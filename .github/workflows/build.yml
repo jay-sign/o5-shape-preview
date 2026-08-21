@@ -1,10 +1,28 @@
-name: Build Multi-Platform Releases
+name: Build & Release Multi-Platform App
 
 on:
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release Tag (e.g. v0.9.0-speedrun)'
+        required: false
+        default: 'v0.9.0-speedrun'
+      draft:
+        description: 'Publish as Draft'
+        required: false
+        type: boolean
+        default: false
+      prerelease:
+        description: 'Publish as Pre-release'
+        required: false
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -20,13 +38,13 @@ jobs:
             arch: x64
             target_flag: --win
 
-          # macOS Apple Silicon (.dmg, .zip)
+          # macOS Apple Silicon (.dmg)
           - os: macos-latest
             platform: mac
             arch: arm64
             target_flag: --mac
 
-          # Linux x64 (.AppImage, .deb)
+          # Linux x64 (.AppImage)
           - os: ubuntu-22.04
             platform: linux
             arch: x64
@@ -82,7 +100,7 @@ jobs:
         run: npm run build
 
       - name: Package Standalone App with Electron Builder
-        run: npx electron-builder ${{ matrix.target_flag }} --${{ matrix.arch }}
+        run: npx electron-builder ${{ matrix.target_flag }} --${{ matrix.arch }} --publish never
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -94,4 +112,54 @@ jobs:
             dist/*.exe
             dist/*.dmg
             dist/*.AppImage
+            dist/*.zip
+            dist/*.deb
           if-no-files-found: warn
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download All Build Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List Release Files
+        run: |
+          echo "=== Ready to publish release assets ==="
+          ls -lh release-assets
+
+      - name: Determine Release Tag and Name
+        id: vars
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          elif [ -n "${{ inputs.tag_name }}" ]; then
+            TAG="${{ inputs.tag_name }}"
+          else
+            TAG="v0.9.0-speedrun"
+          fi
+          echo "tag=${TAG}" >> $GITHUB_OUTPUT
+          echo "name=o5 Shape ${TAG}" >> $GITHUB_OUTPUT
+
+      - name: Create or Update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.vars.outputs.tag }}
+          name: ${{ steps.vars.outputs.name }}
+          draft: ${{ inputs.draft || false }}
+          prerelease: ${{ inputs.prerelease || false }}
+          generate_release_notes: true
+          files: |
+            release-assets/*.exe
+            release-assets/*.dmg
+            release-assets/*.AppImage
+            release-assets/*.zip
+            release-assets/*.deb
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
