@@ -14,6 +14,7 @@ Assembles a 100% self-contained, portable backend-bundle/ directory:
 import os
 import sys
 import shutil
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).parent.resolve()
@@ -44,7 +45,6 @@ BLACKLIST = {
     "scipy",
     "sklearn", "scikit_learn",
     "pandas",
-    "PIL", "pillow", "Pillow",
     "playwright",
     "botocore", "boto3", "s3transfer", "aiobotocore",
     "Cython",
@@ -82,10 +82,11 @@ def should_copy_sp(name):
     low = name.lower()
     if low == "__pycache__" or low.endswith((".pyc", ".pyo")):
         return False
-    if low.endswith((".dist-info", ".egg-info")):
-        return False
+    # Extract base package name (e.g. 'trafilatura-2.1.0.dist-info' -> 'trafilatura')
+    clean_name = re.split(r'[-_.]', low)[0]
     for bl in BLACKLIST:
-        if low == bl.lower() or low.startswith(bl.lower() + "-"):
+        bl_low = bl.lower()
+        if low == bl_low or low.startswith(bl_low + "-") or low.startswith(bl_low + "_") or clean_name == bl_low:
             return False
     return True
 

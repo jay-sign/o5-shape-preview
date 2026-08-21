@@ -39,3 +39,6 @@ pyyaml>=6.0
 
 # Auth & crypto
 cryptography>=41.0
+
+# Image & Texture Processing
+pillow>=10.0
