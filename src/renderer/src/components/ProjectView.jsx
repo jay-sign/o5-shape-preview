@@ -8,31 +8,23 @@ import hillsideTownCover from '../assets/starters/hillside_town.jpg'
 const STARTER_PROMPTS = [
   {
     id: 'village',
-    title: 'Quiet European village',
     prompt: 'A small European village in early summer, old stone houses, crooked streets, flower boxes, and tall grass growing freely between everything, cozy hand-painted anime style.',
     image: villageCover,
-    tag: 'Village',
   },
   {
     id: 'cabin',
-    title: 'Forest lakeside cabin',
     prompt: 'A cozy wooden cabin beside a quiet forest lake, mossy rocks, wildflowers, ferns, and an old wooden dock, peaceful storybook anime style.',
     image: cabinCover,
-    tag: 'Nature',
   },
   {
     id: 'station',
-    title: 'Old countryside train station',
     prompt: 'A tiny countryside train station surrounded by wild grass and flowers, an old wooden platform, rusty signs, bicycles, and distant rolling hills, nostalgic anime style.',
     image: stationCover,
-    tag: 'Scenic',
   },
   {
     id: 'hillside_town',
-    title: 'Rainy hillside town',
     prompt: 'A little hillside town after rain, narrow stone streets, warm windows, flower-covered balconies, wet rooftops, and misty green hills in the distance, cozy hand-painted anime style.',
     image: hillsideTownCover,
-    tag: 'Townscape',
   },
 ]
 
@@ -604,43 +596,30 @@ export default function ProjectView({
             </button>
           </div>
 
-          <div className="starter-prompts-section">
-            <div className="starter-prompts-header">
-              <span className="starter-prompts-title">Quick Starters</span>
-              <span className="starter-prompts-subtitle">Click to load a preset</span>
-            </div>
-            <div className="starter-prompts-grid">
-              {STARTER_PROMPTS.map((starter) => (
-                <button
-                  key={starter.id}
-                  type="button"
-                  className="starter-card"
-                  onClick={() => {
-                    setPromptText(starter.prompt)
-                    if (inputRef.current) {
-                      inputRef.current.focus()
-                      setTimeout(() => {
-                        if (inputRef.current) {
-                          inputRef.current.style.height = 'auto'
-                          inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 200) + 'px'
-                        }
-                      }, 0)
-                    }
-                  }}
-                  disabled={!backendReady || isGenerating}
-                >
-                  <div className="starter-card-media">
-                    <img src={starter.image} alt={starter.title} className="starter-card-img" />
-                    <div className="starter-card-gradient" />
-                    <span className="starter-card-tag">{starter.tag}</span>
-                  </div>
-                  <div className="starter-card-body">
-                    <h3 className="starter-card-title">{starter.title}</h3>
-                    <p className="starter-card-desc">{starter.prompt}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
+          <div className="starters-container">
+            {STARTER_PROMPTS.map((starter) => (
+              <button
+                key={starter.id}
+                type="button"
+                className="starter-item"
+                onClick={() => {
+                  setPromptText(starter.prompt)
+                  if (inputRef.current) {
+                    inputRef.current.focus()
+                    setTimeout(() => {
+                      if (inputRef.current) {
+                        inputRef.current.style.height = 'auto'
+                        inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 200) + 'px'
+                      }
+                    }, 0)
+                  }
+                }}
+                disabled={!backendReady || isGenerating}
+              >
+                <img src={starter.image} alt="" className="starter-thumb" />
+                <span className="starter-text">{starter.prompt}</span>
+              </button>
+            ))}
           </div>
         </div>
       </div>
