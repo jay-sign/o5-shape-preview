@@ -273,7 +273,6 @@ class JsonReporter(Reporter):
                      'attempt': attempt, 'total': total,
                      'ok': ok, 'seconds': seconds, 'text': summary}
         if images:
-            entry['images'] = images
             emit_data['images'] = images
 
         self._add(entry)
@@ -304,8 +303,6 @@ class JsonReporter(Reporter):
         fields = {'elapsed': took}
         if error:
             fields['error'] = error
-        if images:
-            fields['images'] = images
         self._update(call_id, **fields)
 
         emit_data = {

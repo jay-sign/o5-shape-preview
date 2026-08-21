@@ -25,6 +25,7 @@ The two facts worth knowing before editing:
 """
 
 from pathlib import Path
+from typing import Any
 import json
 import os
 import shutil
@@ -38,6 +39,41 @@ def _default_on_error(message: str):
         sys.stderr.flush()
     except Exception:
         pass
+
+
+def _sanitize_log_entry(entry: Any) -> Any:
+    """Strip bulky binary/base64 data URLs from an activity log entry before persisting or loading."""
+    if not isinstance(entry, dict):
+        return entry
+    clean = dict(entry)
+
+    # Strip heavy data: URLs from images list
+    if "images" in clean:
+        images_val = clean["images"]
+        if isinstance(images_val, (list, tuple)):
+            clean_images = [img for img in images_val if isinstance(img, str) and not img.startswith("data:")]
+            if clean_images:
+                clean["images"] = clean_images
+            else:
+                clean.pop("images", None)
+        elif isinstance(images_val, str) and images_val.startswith("data:"):
+            clean.pop("images", None)
+
+    # Strip data: URLs from preview field if any
+    if "preview" in clean and isinstance(clean["preview"], str) and clean["preview"].startswith("data:"):
+        clean.pop("preview", None)
+
+    return clean
+
+
+def _sanitize_data(data: dict | None) -> dict | None:
+    """Ensure project.json data dictionary is lightweight and contains no base64 payloads."""
+    if not isinstance(data, dict):
+        return data
+    clean = dict(data)
+    if "log" in clean and isinstance(clean["log"], list):
+        clean["log"] = [_sanitize_log_entry(e) for e in clean["log"]]
+    return clean
 
 
 class ProjectStore:
@@ -110,7 +146,18 @@ class ProjectStore:
             if not path.exists():
                 return None
             try:
-                return json.loads(path.read_text(encoding="utf-8"))
+                raw_text = path.read_text(encoding="utf-8")
+                data = json.loads(raw_text)
+                if isinstance(data, dict):
+                    sanitized = _sanitize_data(data)
+                    # If the file was bloated with base64 data, compact it on disk immediately
+                    if len(raw_text) > 100_000 and len(raw_text) > len(json.dumps(sanitized)) * 2:
+                        try:
+                            path.write_text(json.dumps(sanitized, ensure_ascii=False, indent=2), encoding="utf-8")
+                        except Exception:
+                            pass
+                    return sanitized
+                return data
             except Exception:
                 return None
 
@@ -125,7 +172,8 @@ class ProjectStore:
         tmp = project_dir / "project.json.tmp"
 
         try:
-            payload = json.dumps(data, default=str, ensure_ascii=False, indent=2)
+            clean_data = _sanitize_data(data)
+            payload = json.dumps(clean_data, default=str, ensure_ascii=False, indent=2)
         except Exception as exc:
             self._on_error(f"Failed to serialize project.json: {exc}")
             return
