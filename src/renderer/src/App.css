@@ -408,6 +408,12 @@ body {
   border-color: #52525b;
 }
 
+.prompt-input-box.is-dragging {
+  border-color: #818cf8;
+  background: rgba(99, 102, 241, 0.08);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+}
+
 .prompt-input {
   flex: 1;
   background: transparent;

@@ -560,14 +560,14 @@ export default function ProjectView({
     }
   }
 
-  const handleAttach = () => fileInputRef.current?.click()
+  const [isDragging, setIsDragging] = useState(false)
 
-  const handleFileSelect = (e) => {
-    const files = Array.from(e.target.files || [])
+  const processFileList = (fileList) => {
+    const files = Array.from(fileList || [])
     const resolved = files.map((f) => {
       const path = window.api?.getPathForFile?.(f) || ''
-      const isImg = isImageFile(f.name)
-      const isVid = isVideoFile(f.name)
+      const isImg = isImageFile(f.name) || (f.type && f.type.startsWith('image/'))
+      const isVid = isVideoFile(f.name) || (f.type && f.type.startsWith('video/'))
       let previewUrl = ''
       try {
         if (isImg || isVid) {
@@ -577,15 +577,53 @@ export default function ProjectView({
         console.warn('[ProjectView] Could not create preview URL:', err)
       }
       return {
-        name: f.name,
+        name: f.name || (isImg ? 'reference-image.png' : 'reference-file'),
         path: path,
         previewUrl: previewUrl,
         type: isVid ? 'video' : isImg ? 'image' : 'file',
       }
     }).filter((f) => f.path || f.previewUrl)
 
-    setAttachments((prev) => [...prev, ...resolved])
+    if (resolved.length > 0) {
+      setAttachments((prev) => [...prev, ...resolved])
+    }
+  }
+
+  const handleFileSelect = (e) => {
+    processFileList(e.target.files)
     e.target.value = ''
+  }
+
+  const handlePaste = (e) => {
+    const items = Array.from(e.clipboardData?.items || [])
+    const fileItems = items.filter((item) => item.kind === 'file')
+    if (fileItems.length > 0) {
+      const files = fileItems.map((item) => item.getAsFile()).filter(Boolean)
+      if (files.length > 0) {
+        processFileList(files)
+      }
+    }
+  }
+
+  const handleDragOver = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!isDragging) setIsDragging(true)
+  }
+
+  const handleDragLeave = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+  }
+
+  const handleDrop = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDragging(false)
+    if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
+      processFileList(e.dataTransfer.files)
+    }
   }
 
   const removeAttachment = (idx) => {
@@ -707,7 +745,12 @@ export default function ProjectView({
             </div>
           )}
 
-          <div className="prompt-input-box">
+          <div
+            className={`prompt-input-box ${isDragging ? 'is-dragging' : ''}`}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+          >
             <input
               ref={fileInputRef}
               type="file"
@@ -716,7 +759,7 @@ export default function ProjectView({
               style={{ display: 'none' }}
               onChange={handleFileSelect}
             />
-            <button className="prompt-action-btn" onClick={handleAttach} title="Attach files">
+            <button className="prompt-action-btn" onClick={handleAttach} title="Attach files (or drag & drop / paste)">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
               </svg>
@@ -734,6 +777,7 @@ export default function ProjectView({
               value={promptText}
               onChange={(e) => setPromptText(e.target.value)}
               onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
               disabled={!backendReady || isGenerating}
               rows={1}
             />
