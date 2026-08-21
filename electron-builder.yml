@@ -50,6 +50,6 @@ linux:
     - target: AppImage
       arch:
         - x64
-  maintainer: Jay <jay@o5shape.app>
+  maintainer: Jay
   icon: resources/icon.png
   category: Graphics

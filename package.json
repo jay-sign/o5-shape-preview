@@ -1,8 +1,8 @@
 {
-  "name": "o5-shape",
-  "version": "1.0.0",
-  "description": "o5 Shape — AI-Powered 3D Procedural Generation",
-  "author": "Jay <jay@o5shape.app>",
+  "name": "o5-shape-speedrun",
+  "version": "0.9.0-speedrun",
+  "description": "o5 Shape — AI-Powered 3D Procedural Generation (Speedrun Prototype)",
+  "author": "Jay",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
