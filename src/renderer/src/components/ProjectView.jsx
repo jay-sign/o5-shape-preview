@@ -8,6 +8,7 @@ import hillsideTownCover from '../assets/starters/hillside_town.jpg'
 const STARTER_PROMPTS = [
   {
     id: 'village',
+    label: 'European village',
     name: 'Quiet European village.jpg',
     filename: 'village.jpg',
     prompt: 'A small European village in early summer, old stone houses, crooked streets, flower boxes, and tall grass growing freely between everything, cozy hand-painted anime style.',
@@ -15,6 +16,7 @@ const STARTER_PROMPTS = [
   },
   {
     id: 'cabin',
+    label: 'Lakeside cabin',
     name: 'Forest lakeside cabin.jpg',
     filename: 'cabin.jpg',
     prompt: 'A cozy wooden cabin beside a quiet forest lake, mossy rocks, wildflowers, ferns, and an old wooden dock, peaceful storybook anime style.',
@@ -22,6 +24,7 @@ const STARTER_PROMPTS = [
   },
   {
     id: 'station',
+    label: 'Countryside station',
     name: 'Old countryside train station.jpg',
     filename: 'station.jpg',
     prompt: 'A tiny countryside train station surrounded by wild grass and flowers, an old wooden platform, rusty signs, bicycles, and distant rolling hills, nostalgic anime style.',
@@ -29,6 +32,7 @@ const STARTER_PROMPTS = [
   },
   {
     id: 'hillside_town',
+    label: 'Rainy hillside town',
     name: 'Rainy hillside town.jpg',
     filename: 'hillside_town.jpg',
     prompt: 'A little hillside town after rain, narrow stone streets, warm windows, flower-covered balconies, wet rooftops, and misty green hills in the distance, cozy hand-painted anime style.',
@@ -627,17 +631,17 @@ export default function ProjectView({
             </button>
           </div>
 
-          <div className="starters-container">
+          <div className="starters-pills-row">
             {STARTER_PROMPTS.map((starter) => (
-              <div key={starter.id} className="starter-item-wrapper">
+              <div key={starter.id} className="starter-pill-wrapper">
                 <button
                   type="button"
-                  className="starter-item"
+                  className="starter-pill"
                   onClick={() => handleSelectStarter(starter)}
                   disabled={!backendReady || isGenerating}
                 >
-                  <img src={starter.image} alt="" className="starter-thumb" />
-                  <span className="starter-text">{starter.prompt}</span>
+                  <img src={starter.image} alt="" className="starter-pill-thumb" />
+                  <span className="starter-pill-label">{starter.label}</span>
                 </button>
                 <div className="starter-hover-popover">
                   <div className="starter-popover-media">
