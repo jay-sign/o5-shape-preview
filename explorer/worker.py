@@ -49,6 +49,15 @@ EXP_ROOT = Path(__file__).resolve().parents[1]
 if str(EXP_ROOT) not in sys.path:
     sys.path.insert(0, str(EXP_ROOT))
 
+# Ensure bundled standalone site-packages are always in sys.path
+for sp_candidate in [
+    EXP_ROOT / "python" / "Lib" / "site-packages",
+    EXP_ROOT / "python" / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages",
+    EXP_ROOT / "python" / "lib" / "site-packages",
+]:
+    if sp_candidate.exists() and str(sp_candidate) not in sys.path:
+        sys.path.insert(0, str(sp_candidate))
+
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 

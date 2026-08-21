@@ -29,5 +29,13 @@ psutil>=5.9
 colorama>=0.4
 rich>=13.0
 
+# Explorer HTTP Server
+flask>=3.0
+werkzeug>=3.0
+
+# 3D Math & Serializers
+numpy>=1.24
+pyyaml>=6.0
+
 # Auth & crypto
 cryptography>=41.0

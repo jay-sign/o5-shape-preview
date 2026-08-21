@@ -196,9 +196,22 @@ class Session:
                     continue
 
     def _spawn(self) -> None:
+        env = dict(os.environ)
+        extra_paths = [str(EXP_ROOT)]
+        for sp in [
+            EXP_ROOT / "python" / "Lib" / "site-packages",
+            EXP_ROOT / "python" / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages",
+            EXP_ROOT / "python" / "lib" / "site-packages",
+        ]:
+            if sp.exists():
+                extra_paths.append(str(sp))
+        existing_pypath = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = os.pathsep.join(extra_paths + ([existing_pypath] if existing_pypath else []))
+
         proc = subprocess.Popen(
             [sys.executable, "-u", "-m", "explorer.worker"],
             cwd=str(EXP_ROOT),
+            env=env,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

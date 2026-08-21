@@ -57,7 +57,17 @@ if getattr(sys, 'frozen', False):
 else:
     ROOT_DIR = Path(__file__).parent.resolve()
 
-sys.path.insert(0, str(ROOT_DIR))
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+# Ensure bundled standalone site-packages are always in sys.path
+for sp_candidate in [
+    ROOT_DIR / "python" / "Lib" / "site-packages",
+    ROOT_DIR / "python" / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages",
+    ROOT_DIR / "python" / "lib" / "site-packages",
+]:
+    if sp_candidate.exists() and str(sp_candidate) not in sys.path:
+        sys.path.insert(0, str(sp_candidate))
 
 from shape import Environment
 from shape_reporting import Reporter, format_arg, format_result
