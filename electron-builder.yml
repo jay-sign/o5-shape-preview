@@ -46,29 +46,16 @@ mac:
     - target: dmg
       arch:
         - arm64
-        - x64
   icon: resources/icon.icns
   category: public.app-category.graphics-design
   hardenedRuntime: true
   gatekeeperAssess: false
-  artifactName: "${productName}-${version}-${arch}.${ext}"
-dmg:
-  title: "${productName}"
-  artifactName: "${productName}-${version}-${arch}.${ext}"
 
 linux:
   target:
     - target: AppImage
       arch:
         - x64
-    - target: deb
-      arch:
-        - x64
   maintainer: Jay
   icon: resources/icon.png
   category: Graphics
-  artifactName: "${productName}-${version}-${arch}.${ext}"
-  desktop:
-    Name: o5 Shape
-    Comment: o5 Shape — AI-Powered 3D Procedural Generation
-    Categories: Graphics;3DGraphics;Development;
