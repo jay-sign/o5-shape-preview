@@ -70,11 +70,11 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  // Handle media:// requests for local preview images & assets
+  // Handle media:// requests for local preview images, videos & assets
   protocol.handle('media', (request) => {
     try {
-      let filePath = request.url.replace(/^media:\/\//, '')
-      filePath = decodeURIComponent(filePath)
+      let raw = request.url.replace(/^media:\/\/(local\/)?/i, '')
+      let filePath = decodeURIComponent(raw)
       // On Windows, fix leading slash if present: e.g. /C:/ -> C:/
       if (process.platform === 'win32' && filePath.startsWith('/') && filePath.length > 2 && filePath[2] === ':') {
         filePath = filePath.slice(1)

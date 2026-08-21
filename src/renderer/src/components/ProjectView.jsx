@@ -190,11 +190,31 @@ function formatActivity(entry) {
 
 function isImageFile(pathOrName) {
   if (!pathOrName || typeof pathOrName !== 'string') return false
-  return /\.(jpe?g|png|webp|gif|bmp|svg)$/i.test(pathOrName.split('?')[0])
+  return /\.(jpe?g|png|webp|gif|bmp|svg|tiff?)$/i.test(pathOrName.split('?')[0])
+}
+
+function isVideoFile(pathOrName) {
+  if (!pathOrName || typeof pathOrName !== 'string') return false
+  return /\.(mp4|webm|mov|mkv|avi|m4v|ogv)$/i.test(pathOrName.split('?')[0])
 }
 
 
-function PromptDisplay({ prompt, files = [], projectPath, onOpenImage }) {
+function resolveMediaSrc(imgSrc, projectPath) {
+  if (!imgSrc || typeof imgSrc !== 'string') return ''
+  if (imgSrc.startsWith('blob:') || imgSrc.startsWith('data:') || imgSrc.startsWith('http:') || imgSrc.startsWith('https:') || imgSrc.startsWith('media:')) {
+    return imgSrc
+  }
+  let fullPath = imgSrc
+  if (projectPath && !imgSrc.startsWith('/') && !imgSrc.includes(':')) {
+    const sep = projectPath.includes('\\') ? '\\' : '/'
+    fullPath = `${projectPath}${sep}${imgSrc}`
+  }
+  const cleanPath = fullPath.replace(/\\/g, '/')
+  return `media://local/${encodeURIComponent(cleanPath)}`
+}
+
+
+function PromptDisplay({ prompt, files = [], projectPath, onOpenMedia }) {
   if (!prompt) return null
 
   return (
@@ -212,21 +232,23 @@ function PromptDisplay({ prompt, files = [], projectPath, onOpenImage }) {
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
             </svg>
-            <span>Reference Files ({files.length})</span>
+            <span>Reference Media ({files.length})</span>
           </div>
           <div className="prompt-attachments-grid">
             {files.map((file, i) => {
               const filePath = typeof file === 'string' ? file : file?.path || ''
               const name = typeof file === 'string' ? file.split(/[\\/]/).pop() : file?.name || filePath.split(/[\\/]/).pop() || 'Reference'
+              const previewUrl = typeof file === 'object' ? file?.previewUrl : null
               const isImg = isImageFile(filePath) || isImageFile(name)
-              const mediaSrc = isImg ? resolveMediaSrc(filePath, projectPath) : null
+              const isVid = isVideoFile(filePath) || isVideoFile(name)
+              const mediaSrc = previewUrl || ((isImg || isVid) ? resolveMediaSrc(filePath, projectPath) : null)
 
               return (
                 <div
                   key={i}
-                  className={`prompt-attachment-card ${isImg && mediaSrc ? 'has-preview' : ''}`}
-                  onClick={() => isImg && mediaSrc && onOpenImage?.(mediaSrc)}
-                  title={isImg ? `Click to inspect full reference image: ${name}` : name}
+                  className={`prompt-attachment-card ${(isImg || isVid) && mediaSrc ? 'has-preview' : ''}`}
+                  onClick={() => (isImg || isVid) && mediaSrc && onOpenMedia?.({ src: mediaSrc, type: isVid ? 'video' : 'image', name })}
+                  title={(isImg || isVid) ? `Click to inspect: ${name}` : name}
                 >
                   {isImg && mediaSrc ? (
                     <div className="prompt-attachment-thumb-wrap">
@@ -237,6 +259,15 @@ function PromptDisplay({ prompt, files = [], projectPath, onOpenImage }) {
                           <line x1="21" y1="21" x2="16.65" y2="16.65" />
                           <line x1="11" y1="8" x2="11" y2="14" />
                           <line x1="8" y1="11" x2="14" y2="11" />
+                        </svg>
+                      </div>
+                    </div>
+                  ) : isVid && mediaSrc ? (
+                    <div className="prompt-attachment-thumb-wrap is-video">
+                      <video src={mediaSrc} className="prompt-attachment-thumb" preload="metadata" muted />
+                      <div className="prompt-attachment-zoom-icon is-play">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                          <polygon points="5 3 19 12 5 21 5 3" />
                         </svg>
                       </div>
                     </div>
@@ -260,8 +291,8 @@ function PromptDisplay({ prompt, files = [], projectPath, onOpenImage }) {
 }
 
 
-function ImageLightboxModal({ src, onClose }) {
-  if (!src) return null
+function MediaLightboxModal({ media, onClose }) {
+  if (!media) return null
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -271,34 +302,36 @@ function ImageLightboxModal({ src, onClose }) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
+  const src = typeof media === 'string' ? media : media?.src || ''
+  const name = typeof media === 'object' ? media?.name || '' : ''
+  const isVideo = (typeof media === 'object' && media?.type === 'video') || isVideoFile(src) || isVideoFile(name)
+
+  if (!src) return null
+
   return (
     <div className="image-lightbox-backdrop" onClick={onClose}>
       <div className="image-lightbox-wrapper" onClick={(e) => e.stopPropagation()}>
-        <img src={src} alt="Full Render Preview" className="image-lightbox-img" />
+        {isVideo ? (
+          <video
+            src={src}
+            controls
+            autoPlay
+            playsInline
+            className="image-lightbox-video"
+          />
+        ) : (
+          <img src={src} alt={name || "Media Preview"} className="image-lightbox-img" />
+        )}
         <button className="image-lightbox-close" onClick={onClose} title="Close (Esc)" aria-label="Close preview">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
+        {name && <div className="image-lightbox-caption">{name}</div>}
       </div>
     </div>
   )
-}
-
-
-function resolveMediaSrc(imgSrc, projectPath) {
-  if (!imgSrc || typeof imgSrc !== 'string') return ''
-  if (imgSrc.startsWith('data:') || imgSrc.startsWith('http:') || imgSrc.startsWith('https:') || imgSrc.startsWith('media:')) {
-    return imgSrc
-  }
-  let fullPath = imgSrc
-  if (projectPath && !imgSrc.startsWith('/') && !imgSrc.includes(':')) {
-    const sep = projectPath.includes('\\') ? '\\' : '/'
-    fullPath = `${projectPath}${sep}${imgSrc}`
-  }
-  const cleanPath = fullPath.replace(/\\/g, '/')
-  return `media://${encodeURIComponent(cleanPath)}`
 }
 
 
@@ -463,7 +496,7 @@ export default function ProjectView({
   const [attachments, setAttachments] = useState([])
   const [logExpanded, setLogExpanded] = useState(false)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
-  const [lightboxImage, setLightboxImage] = useState(null)
+  const [lightboxMedia, setLightboxMedia] = useState(null)
   const inputRef = useRef(null)
   const fileInputRef = useRef(null)
   const logEndRef = useRef(null)
@@ -528,16 +561,27 @@ export default function ProjectView({
 
   const handleFileSelect = (e) => {
     const files = Array.from(e.target.files || [])
-    // File.path was removed in Electron 33 — webUtils.getPathForFile() (exposed
-    // by the preload bridge) is the documented replacement. Without a real path
-    // the backend has nothing to attach, so drop unresolvable files.
-    const resolved = files
-      .map((f) => ({ name: f.name, path: window.api?.getPathForFile?.(f) || '' }))
-      .filter((f) => f.path)
+    const resolved = files.map((f) => {
+      const path = window.api?.getPathForFile?.(f) || ''
+      const isImg = isImageFile(f.name)
+      const isVid = isVideoFile(f.name)
+      let previewUrl = ''
+      try {
+        if (isImg || isVid) {
+          previewUrl = URL.createObjectURL(f)
+        }
+      } catch (err) {
+        console.warn('[ProjectView] Could not create preview URL:', err)
+      }
+      return {
+        name: f.name,
+        path: path,
+        previewUrl: previewUrl,
+        type: isVid ? 'video' : isImg ? 'image' : 'file',
+      }
+    }).filter((f) => f.path || f.previewUrl)
+
     setAttachments((prev) => [...prev, ...resolved])
-    if (resolved.length < files.length) {
-      console.warn('[ProjectView] Could not resolve disk paths for some attachments')
-    }
     e.target.value = ''
   }
 
@@ -547,16 +591,20 @@ export default function ProjectView({
 
   const handleSelectStarter = async (starter) => {
     setPromptText(starter.prompt)
+    let diskPath = ''
     if (window.api?.getStarterAssetPath && starter.filename) {
       try {
-        const diskPath = await window.api.getStarterAssetPath(starter.filename)
-        if (diskPath) {
-          setAttachments([{ name: starter.name || starter.filename, path: diskPath }])
-        }
+        diskPath = await window.api.getStarterAssetPath(starter.filename)
       } catch (err) {
         console.warn('[ProjectView] Could not resolve starter asset path:', err)
       }
     }
+    setAttachments([{
+      name: starter.name || starter.filename,
+      path: diskPath,
+      previewUrl: starter.image,
+      type: 'image'
+    }])
     if (inputRef.current) {
       inputRef.current.focus()
       setTimeout(() => {
@@ -613,22 +661,36 @@ export default function ProjectView({
               {attachments.map((att, i) => {
                 const filePath = att.path || ''
                 const name = att.name || filePath.split(/[\\/]/).pop() || 'Attachment'
-                const isImg = isImageFile(filePath) || isImageFile(name)
-                const mediaSrc = isImg && filePath ? resolveMediaSrc(filePath) : null
+                const previewUrl = att.previewUrl
+                const isImg = att.type === 'image' || isImageFile(filePath) || isImageFile(name)
+                const isVid = att.type === 'video' || isVideoFile(filePath) || isVideoFile(name)
+                const mediaSrc = previewUrl || ((isImg || isVid) && filePath ? resolveMediaSrc(filePath) : null)
 
                 return (
-                  <div key={i} className={`attachment-chip ${isImg ? 'has-thumb' : ''}`}>
+                  <div key={i} className={`attachment-chip ${isImg || isVid ? 'has-thumb' : ''}`}>
                     {isImg && mediaSrc ? (
-                      <img
-                        src={mediaSrc}
-                        alt=""
-                        className="attachment-chip-thumb"
+                      <div
+                        className="attachment-chip-thumb-wrap"
                         onClick={(e) => {
                           e.stopPropagation()
-                          setLightboxImg(mediaSrc)
+                          setLightboxMedia({ src: mediaSrc, type: 'image', name })
                         }}
-                        title={`Click to inspect ${name}`}
-                      />
+                        title={`Click to preview ${name}`}
+                      >
+                        <img src={mediaSrc} alt="" className="attachment-chip-thumb" />
+                      </div>
+                    ) : isVid && mediaSrc ? (
+                      <div
+                        className="attachment-chip-thumb-wrap is-video"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setLightboxMedia({ src: mediaSrc, type: 'video', name })
+                        }}
+                        title={`Click to play video: ${name}`}
+                      >
+                        <video src={mediaSrc} className="attachment-chip-thumb" preload="metadata" muted />
+                        <div className="attachment-chip-play-badge">▶</div>
+                      </div>
                     ) : (
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.6, flexShrink: 0 }}>
                         <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
@@ -647,6 +709,7 @@ export default function ProjectView({
               ref={fileInputRef}
               type="file"
               multiple
+              accept="image/*,video/*,.gltf,.glb,.obj,.fbx"
               style={{ display: 'none' }}
               onChange={handleFileSelect}
             />
@@ -716,6 +779,8 @@ export default function ProjectView({
             ))}
           </div>
         </div>
+
+        <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
       </div>
     )
   }
@@ -732,7 +797,7 @@ export default function ProjectView({
           prompt={livePrompt || '...'}
           files={attachments}
           projectPath={currentProjectPath}
-          onOpenImage={setLightboxImg}
+          onOpenMedia={setLightboxMedia}
         />
 
         <div className="generating-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
@@ -795,10 +860,15 @@ export default function ProjectView({
         )}
 
         {logExpanded && (
-          <ActivityLog entries={liveLog} endRef={logEndRef} onOpenImage={setLightboxImage} projectPath={selectedProject?.path} />
+          <ActivityLog
+            entries={liveLog}
+            endRef={logEndRef}
+            onOpenImage={(img) => setLightboxMedia({ src: img, type: 'image' })}
+            projectPath={selectedProject?.path}
+          />
         )}
 
-        <ImageLightboxModal src={lightboxImage} onClose={() => setLightboxImage(null)} />
+        <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
       </div>
     )
   }
@@ -876,7 +946,7 @@ export default function ProjectView({
             prompt={prompt}
             files={project?.files || []}
             projectPath={project?.path || projectPath}
-            onOpenImage={setLightboxImg}
+            onOpenMedia={setLightboxMedia}
           />
 
           <div className="project-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
@@ -947,7 +1017,11 @@ export default function ProjectView({
               </button>
 
               {logExpanded && (
-                <ActivityLog entries={log} onOpenImage={setLightboxImage} projectPath={project?.path || selectedProject?.path} />
+                <ActivityLog
+                  entries={log}
+                  onOpenImage={(img) => setLightboxMedia({ src: img, type: 'image' })}
+                  projectPath={project?.path || selectedProject?.path}
+                />
               )}
             </div>
           )}
@@ -962,7 +1036,7 @@ export default function ProjectView({
         </>
       )}
 
-      <ImageLightboxModal src={lightboxImage} onClose={() => setLightboxImage(null)} />
+      <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
     </div>
   )
 }
