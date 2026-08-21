@@ -25,6 +25,9 @@ export default function App() {
   const [liveBlendPath, setLiveBlendPath] = useState(null)
   const [isCancelling, setIsCancelling] = useState(false)
 
+  // In-memory cache for fast, instantaneous project switching
+  const projectCacheRef = useRef(new Map())
+
   // The backend message handler is installed once, so it can't read state
   // directly — livePrompt would be frozen at its initial '' and every new
   // sidebar entry would have a blank title until the next list_projects.
@@ -55,7 +58,11 @@ export default function App() {
         if (Array.isArray(msg.result)) {
           setProjects(msg.result)
         } else if (msg.result?.type === 'project') {
-          setSelectedProject(msg.result.data)
+          const pData = msg.result.data
+          if (pData?.slug) {
+            projectCacheRef.current.set(pData.slug, pData)
+          }
+          setSelectedProject(pData)
         }
         return
       }
@@ -286,7 +293,12 @@ export default function App() {
     if (slug === generatingSlug) {
       setSelectedProject(null)
     } else {
-      setSelectedProject(null) // clear while loading
+      const cached = projectCacheRef.current.get(slug)
+      if (cached) {
+        setSelectedProject(cached)
+      } else {
+        setSelectedProject(null) // only show skeleton if not in cache yet
+      }
       window.api.send('get_project', { slug })
     }
   }, [generatingSlug])
@@ -341,6 +353,12 @@ export default function App() {
     const trimmed = newPrompt.trim()
     setRenameTarget(null)
 
+    // Update in-memory cache
+    const cached = projectCacheRef.current.get(slug)
+    if (cached) {
+      projectCacheRef.current.set(slug, { ...cached, prompt: trimmed })
+    }
+
     // Optimistic update
     setProjects((prev) =>
       prev.map((p) => (p.slug === slug ? { ...p, prompt: trimmed } : p))
@@ -361,6 +379,9 @@ export default function App() {
     if (!deleteTarget) return
     const slug = deleteTarget.slug
     setDeleteTarget(null)
+
+    // Invalidate cache
+    projectCacheRef.current.delete(slug)
 
     if (selectedSlug === slug) {
       setSelectedSlug(null)
