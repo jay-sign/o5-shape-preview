@@ -21,15 +21,9 @@ jobs:
             target_flag: --win
 
           # macOS Apple Silicon (.dmg, .zip)
-          - os: macos-14
+          - os: macos-latest
             platform: mac
             arch: arm64
-            target_flag: --mac
-
-          # macOS Intel (.dmg, .zip)
-          - os: macos-13
-            platform: mac
-            arch: x64
             target_flag: --mac
 
           # Linux x64 (.AppImage, .deb)
@@ -44,10 +38,10 @@ jobs:
         with:
           lfs: true
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Set up Python 3.11

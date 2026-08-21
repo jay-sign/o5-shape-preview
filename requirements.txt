@@ -8,7 +8,7 @@ requests>=2.31
 aiohttp>=3.9
 
 # Blender engine
-bpy>=5.0
+bpy
 
 # Code analysis (tree-sitter grammars)
 tree-sitter>=0.21
