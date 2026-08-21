@@ -63,9 +63,11 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             ./.venv/Scripts/pip install --upgrade pip
             ./.venv/Scripts/pip install -r requirements.txt
+            ./.venv/Scripts/pip install bpy --extra-index-url https://download.blender.org/pypi/
           else
             ./.venv/bin/pip install --upgrade pip
             ./.venv/bin/pip install -r requirements.txt
+            ./.venv/bin/pip install bpy --extra-index-url https://download.blender.org/pypi/
           fi
 
       - name: Assemble Standalone Python Backend
