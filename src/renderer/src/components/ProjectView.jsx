@@ -632,6 +632,7 @@ export default function ProjectView({
           </div>
 
           <div className="starters-pills-row">
+            <span className="starters-hint">Or try:</span>
             {STARTER_PROMPTS.map((starter) => (
               <div key={starter.id} className="starter-pill-wrapper">
                 <button

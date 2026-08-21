@@ -291,6 +291,15 @@ body {
   width: 100%;
 }
 
+.starters-hint {
+  font-size: 12px;
+  font-weight: 500;
+  color: #71717a;
+  user-select: none;
+  margin-right: 2px;
+  letter-spacing: -0.01em;
+}
+
 .starter-pill-wrapper {
   position: relative;
 }
