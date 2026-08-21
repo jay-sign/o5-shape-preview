@@ -94,10 +94,11 @@ Use the following as `tools_context` when calling `deliberate()`:
 """
 
 GENERATE_PROMPT = """\
-{user_prompt}
+{attachment_note}{user_prompt}
 
 The design for this scene is already written. `{design_file}` is attached and is in this \
-directory — it is your source of truth. Build what it describes and export `{scene_file}`.\
+directory — it is your source of truth. Reference images/videos are also attached. \
+Build what it describes faithfully and export `{scene_file}`.\
 """
 
 
@@ -279,13 +280,17 @@ class Environment:
         prompt = self.prompt
         if design:
             prompt = GENERATE_PROMPT.format(
+                attachment_note=self._attachment_note(),
                 user_prompt=self.prompt,
                 design_file=self.config.design_file,
                 scene_file=self.config.scene_file,
             )
+        else:
+            prompt = f"{self._attachment_note()}{self.prompt}"
 
+        build_files = ([design] if design else []) + (self.files or [])
         self._converse(coder, prompt, phase="Build",
-                       files=[design] if design else None)
+                       files=build_files if build_files else None)
 
     def _phase_review(self):
         """
@@ -313,11 +318,13 @@ class Environment:
         reviewer.tools.remove("review_scene")
 
         design = self._artifact(self.config.design_file)
+        review_prompt = f"{self._attachment_note()}{self.prompt}\n\nCritique the scene against the user prompt and reference attachments. Render views, inspect materials and geometry, and make any required fixes."
+        review_files = ([design] if design else []) + (self.files or [])
         self._converse(
             reviewer,
-            self.prompt,
+            review_prompt,
             phase="Review",
-            files=[str(design)] if design else None,
+            files=review_files if review_files else None,
         )
 
     # ─────────────────────────────────────────────────────────────────────
