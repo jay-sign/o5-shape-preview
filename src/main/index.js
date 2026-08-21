@@ -1,25 +1,25 @@
 import { app, BrowserWindow, ipcMain, shell, Menu, protocol, net } from 'electron'
 import { join } from 'path'
-import { readFile } from 'fs/promises'
 import { pathToFileURL } from 'url'
+import { readFile } from 'fs/promises'
 import { PythonBridge } from './pythonBridge'
 
-// Register shape-file scheme as privileged before app is ready
+// Fix GPU rendering issues on some Windows machines
+app.disableHardwareAcceleration()
+
+// Register media protocol scheme as privileged before app is ready
 protocol.registerSchemesAsPrivileged([
   {
-    scheme: 'shape-file',
+    scheme: 'media',
     privileges: {
       secure: true,
       standard: true,
       supportFetchAPI: true,
+      corsEnabled: true,
       bypassCSP: true,
-      stream: true,
     },
   },
 ])
-
-// Fix GPU rendering issues on some Windows machines
-app.disableHardwareAcceleration()
 
 const isDev = !app.isPackaged
 
@@ -70,14 +70,20 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  // Handle shape-file:// URLs for direct, high-performance image loading
-  protocol.handle('shape-file', (request) => {
-    let url = request.url.replace(/^shape-file:\/\//, '')
-    if (url.startsWith('/') && process.platform === 'win32') {
-      url = url.slice(1)
+  // Handle media:// requests for local preview images & assets
+  protocol.handle('media', (request) => {
+    try {
+      let filePath = request.url.replace(/^media:\/\//, '')
+      filePath = decodeURIComponent(filePath)
+      // On Windows, fix leading slash if present: e.g. /C:/ -> C:/
+      if (process.platform === 'win32' && filePath.startsWith('/') && filePath.length > 2 && filePath[2] === ':') {
+        filePath = filePath.slice(1)
+      }
+      return net.fetch(pathToFileURL(filePath).toString())
+    } catch (err) {
+      console.error('[media protocol] Failed to load:', request.url, err)
+      return new Response('File not found', { status: 404 })
     }
-    const decoded = decodeURIComponent(url)
-    return net.fetch(pathToFileURL(decoded).toString())
   })
 
   // Start the Python backend as a child process

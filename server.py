@@ -134,34 +134,30 @@ class JsonReporter(Reporter):
     the saved log shows each tool once rather than as a call/result pair.
     """
 
-import base64
-
-
-def _image_to_data_url(file_path: Path | str, max_bytes: int = 4 * 1024 * 1024) -> str | None:
-    """Read a local PNG/JPG image and return a base64 data URL if under max_bytes."""
+def _normalize_image_path(file_path: Path | str, project_dir: Path | None) -> str | None:
+    """Validate that the image exists and return its normalized path string."""
     try:
         p = Path(file_path)
+        if not p.is_absolute() and project_dir:
+            p = (project_dir / p).resolve()
         if not p.is_file():
             return None
-        size = p.stat().st_size
-        if size == 0 or size > max_bytes:
-            return None
-        ext = p.suffix.lower().lstrip(".")
-        if ext == "jpg":
-            ext = "jpeg"
-        mime = f"image/{ext}" if ext in ("png", "jpeg", "webp", "gif") else "image/png"
-        raw = p.read_bytes()
-        encoded = base64.b64encode(raw).decode("ascii")
-        return f"data:{mime};base64,{encoded}"
+        # Return path relative to project_dir if inside, else absolute
+        if project_dir:
+            try:
+                rel = p.resolve().relative_to(project_dir.resolve())
+                return str(rel).replace("\\", "/")
+            except ValueError:
+                pass
+        return str(p.resolve()).replace("\\", "/")
     except Exception as exc:
-        log(f"Failed to read image for preview: {exc}")
+        log(f"Failed to resolve image path: {exc}")
         return None
 
 
-def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: Path | None) -> tuple[list[str], list[str]]:
-    """Find any image paths in tool args/results and return (base64 data URLs for live emission, file paths for persistence)."""
+def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: Path | None) -> list[str]:
+    """Find any image paths in tool args/results and return normalized path strings."""
     urls = []
-    paths = []
     candidates = []
 
     # 1. Check ToolResponse / object attributes
@@ -195,14 +191,11 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
         if not p.is_absolute() and project_dir:
             p = (project_dir / p).resolve()
         if p.exists() and p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
-            path_str = str(p)
-            if path_str not in paths:
-                paths.append(path_str)
-            data_url = _image_to_data_url(p)
-            if data_url and data_url not in urls:
-                urls.append(data_url)
+            norm_path = _normalize_image_path(p, project_dir)
+            if norm_path and norm_path not in urls:
+                urls.append(norm_path)
 
-    return urls, paths
+    return urls
 
 
 class JsonReporter(Reporter):
@@ -256,8 +249,7 @@ class JsonReporter(Reporter):
         elif error:
             summary += f" (retrying)"
 
-        data_urls = []
-        file_paths = []
+        images = []
         if data and isinstance(data, dict):
             previews = data.get("previews") or []
             if isinstance(previews, str):
@@ -267,24 +259,19 @@ class JsonReporter(Reporter):
                 if not p.is_absolute() and self.project_dir:
                     p = (self.project_dir / p).resolve()
                 if p.exists() and p.is_file():
-                    path_str = str(p)
-                    if path_str not in file_paths:
-                        file_paths.append(path_str)
-                    url = _image_to_data_url(p)
-                    if url and url not in data_urls:
-                        data_urls.append(url)
+                    norm_path = _normalize_image_path(p, self.project_dir)
+                    if norm_path and norm_path not in images:
+                        images.append(norm_path)
 
         entry = {'type': 'design_step', 'kind': kind, 'label': f"Designing {kind_label}",
                  'attempt': attempt, 'total': total, 'ok': ok, 'seconds': seconds,
                  'text': summary, 'time': time.time()}
-        if file_paths:
-            entry['images'] = file_paths
-
         emit_data = {'kind': kind, 'label': f"Designing {kind_label}",
                      'attempt': attempt, 'total': total,
                      'ok': ok, 'seconds': seconds, 'text': summary}
-        if data_urls:
-            emit_data['images'] = data_urls
+        if images:
+            entry['images'] = images
+            emit_data['images'] = images
 
         self._add(entry)
         self._emit('design_step', emit_data)
@@ -301,7 +288,7 @@ class JsonReporter(Reporter):
     def tool_finished(self, call_id, name, *, elapsed=None, result=None,
                       error=None, skipped=False):
         raw_args = self._raw_args_map.pop(call_id, {})
-        data_urls, file_paths = _extract_images_from_tool(name, raw_args, result, self.project_dir)
+        images = _extract_images_from_tool(name, raw_args, result, self.project_dir)
 
         if skipped:
             self._update(call_id, elapsed=0.0, skipped=True)
@@ -314,8 +301,8 @@ class JsonReporter(Reporter):
         fields = {'elapsed': took}
         if error:
             fields['error'] = error
-        if file_paths:
-            fields['images'] = file_paths
+        if images:
+            fields['images'] = images
         self._update(call_id, **fields)
 
         emit_data = {
@@ -325,8 +312,8 @@ class JsonReporter(Reporter):
             'preview': format_result(result),
             'error': error,
         }
-        if data_urls:
-            emit_data['images'] = data_urls
+        if images:
+            emit_data['images'] = images
 
         self._emit('tool_result', emit_data)
 

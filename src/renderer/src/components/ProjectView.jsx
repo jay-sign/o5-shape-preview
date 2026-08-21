@@ -208,7 +208,22 @@ function ImageLightboxModal({ src, onClose }) {
 }
 
 
-function ActivityLog({ entries, endRef, onOpenImage }) {
+function resolveMediaSrc(imgSrc, projectPath) {
+  if (!imgSrc || typeof imgSrc !== 'string') return ''
+  if (imgSrc.startsWith('data:') || imgSrc.startsWith('http:') || imgSrc.startsWith('https:') || imgSrc.startsWith('media:')) {
+    return imgSrc
+  }
+  let fullPath = imgSrc
+  if (projectPath && !imgSrc.startsWith('/') && !imgSrc.includes(':')) {
+    const sep = projectPath.includes('\\') ? '\\' : '/'
+    fullPath = `${projectPath}${sep}${imgSrc}`
+  }
+  const cleanPath = fullPath.replace(/\\/g, '/')
+  return `media://${encodeURIComponent(cleanPath)}`
+}
+
+
+function ActivityLog({ entries, endRef, onOpenImage, projectPath }) {
   if (!entries || entries.length === 0) return null
 
   return (
@@ -252,21 +267,19 @@ function ActivityLog({ entries, endRef, onOpenImage }) {
 
                 {images && images.length > 0 && (
                   <div className="log-images-strip">
-                    {images.map((rawSrc, imgIdx) => {
-                      const imgSrc = !rawSrc ? '' : (rawSrc.startsWith('data:') || rawSrc.startsWith('http://') || rawSrc.startsWith('https://') || rawSrc.startsWith('shape-file://'))
-                        ? rawSrc
-                        : `shape-file://${rawSrc}`
+                    {images.map((imgSrc, imgIdx) => {
+                      const resolvedSrc = resolveMediaSrc(imgSrc, projectPath)
                       return (
                         <div
                           key={imgIdx}
                           className="log-image-thumb-card"
                           onClick={(e) => {
                             e.stopPropagation()
-                            onOpenImage?.(imgSrc)
+                            onOpenImage?.(resolvedSrc)
                           }}
                           title="Click to expand full preview"
                         >
-                          <img src={imgSrc} alt="Preview Render" className="log-image-thumb" />
+                          <img src={resolvedSrc} alt="Preview Render" className="log-image-thumb" loading="lazy" />
                           <div className="log-image-overlay-badge">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <circle cx="11" cy="11" r="8" />
@@ -630,7 +643,7 @@ export default function ProjectView({
         )}
 
         {logExpanded && (
-          <ActivityLog entries={liveLog} endRef={logEndRef} onOpenImage={setLightboxImage} />
+          <ActivityLog entries={liveLog} endRef={logEndRef} onOpenImage={setLightboxImage} projectPath={selectedProject?.path} />
         )}
 
         <ImageLightboxModal src={lightboxImage} onClose={() => setLightboxImage(null)} />
@@ -777,7 +790,7 @@ export default function ProjectView({
               </button>
 
               {logExpanded && (
-                <ActivityLog entries={log} onOpenImage={setLightboxImage} />
+                <ActivityLog entries={log} onOpenImage={setLightboxImage} projectPath={project?.path || selectedProject?.path} />
               )}
             </div>
           )}
