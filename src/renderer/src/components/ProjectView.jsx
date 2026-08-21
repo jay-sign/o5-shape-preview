@@ -632,7 +632,7 @@ export default function ProjectView({
           </div>
 
           <div className="starters-section">
-            <span className="starters-hint">Or start with an inspiration</span>
+            <span className="starters-hint">Try one of these</span>
             <div className="starters-pills-row">
               {STARTER_PROMPTS.map((starter) => (
                 <div key={starter.id} className="starter-pill-wrapper">

@@ -290,11 +290,11 @@ body {
 }
 
 .starters-hint {
-  font-size: 11.5px;
-  color: #71717a;
-  font-weight: 450;
-  letter-spacing: 0.01em;
-  margin-bottom: 10px;
+  font-size: 13px;
+  color: #a1a1aa;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  margin-bottom: 12px;
   user-select: none;
 }
 
