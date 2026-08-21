@@ -252,28 +252,33 @@ function ActivityLog({ entries, endRef, onOpenImage }) {
 
                 {images && images.length > 0 && (
                   <div className="log-images-strip">
-                    {images.map((imgSrc, imgIdx) => (
-                      <div
-                        key={imgIdx}
-                        className="log-image-thumb-card"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onOpenImage?.(imgSrc)
-                        }}
-                        title="Click to expand full preview"
-                      >
-                        <img src={imgSrc} alt="Preview Render" className="log-image-thumb" />
-                        <div className="log-image-overlay-badge">
-                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="11" cy="11" r="8" />
-                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                            <line x1="11" y1="8" x2="11" y2="14" />
-                            <line x1="8" y1="11" x2="14" y2="11" />
-                          </svg>
-                          <span>Preview</span>
+                    {images.map((rawSrc, imgIdx) => {
+                      const imgSrc = !rawSrc ? '' : (rawSrc.startsWith('data:') || rawSrc.startsWith('http://') || rawSrc.startsWith('https://') || rawSrc.startsWith('shape-file://'))
+                        ? rawSrc
+                        : `shape-file://${rawSrc}`
+                      return (
+                        <div
+                          key={imgIdx}
+                          className="log-image-thumb-card"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onOpenImage?.(imgSrc)
+                          }}
+                          title="Click to expand full preview"
+                        >
+                          <img src={imgSrc} alt="Preview Render" className="log-image-thumb" />
+                          <div className="log-image-overlay-badge">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <circle cx="11" cy="11" r="8" />
+                              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                              <line x1="11" y1="8" x2="11" y2="14" />
+                              <line x1="8" y1="11" x2="14" y2="11" />
+                            </svg>
+                            <span>Preview</span>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </div>

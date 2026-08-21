@@ -1,7 +1,22 @@
-import { app, BrowserWindow, ipcMain, shell, Menu } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, Menu, protocol, net } from 'electron'
 import { join } from 'path'
 import { readFile } from 'fs/promises'
+import { pathToFileURL } from 'url'
 import { PythonBridge } from './pythonBridge'
+
+// Register shape-file scheme as privileged before app is ready
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'shape-file',
+    privileges: {
+      secure: true,
+      standard: true,
+      supportFetchAPI: true,
+      bypassCSP: true,
+      stream: true,
+    },
+  },
+])
 
 // Fix GPU rendering issues on some Windows machines
 app.disableHardwareAcceleration()
@@ -55,6 +70,16 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // Handle shape-file:// URLs for direct, high-performance image loading
+  protocol.handle('shape-file', (request) => {
+    let url = request.url.replace(/^shape-file:\/\//, '')
+    if (url.startsWith('/') && process.platform === 'win32') {
+      url = url.slice(1)
+    }
+    const decoded = decodeURIComponent(url)
+    return net.fetch(pathToFileURL(decoded).toString())
+  })
+
   // Start the Python backend as a child process
   bridge = new PythonBridge(isDev)
   bridge.start()
