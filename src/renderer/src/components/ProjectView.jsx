@@ -589,6 +589,8 @@ export default function ProjectView({
     }
   }
 
+  const handleAttach = () => fileInputRef.current?.click()
+
   const handleFileSelect = (e) => {
     processFileList(e.target.files)
     e.target.value = ''
