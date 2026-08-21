@@ -159,6 +159,25 @@ class Environment:
         self.project_dir = base / self.project_slug
         self.project_dir.mkdir(parents=True, exist_ok=True)
 
+        # Copy reference attachments into project_dir / "references" for permanence
+        copied_files = []
+        if self.files:
+            ref_dir = self.project_dir / "references"
+            ref_dir.mkdir(parents=True, exist_ok=True)
+            import shutil
+            for src_file in self.files:
+                try:
+                    if src_file.is_file():
+                        dst_file = ref_dir / src_file.name
+                        if not dst_file.exists() or dst_file.resolve() != src_file.resolve():
+                            shutil.copy2(src_file, dst_file)
+                        copied_files.append(dst_file)
+                    else:
+                        copied_files.append(src_file)
+                except Exception:
+                    copied_files.append(src_file)
+            self.files = copied_files
+
         self.agent = Agent(
             model=model or self.config.model,
             client_type=self.config.client_type,

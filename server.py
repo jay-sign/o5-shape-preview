@@ -528,17 +528,26 @@ class Server:
                 )
                 self.current_env = env
 
+                rel_files = []
+                for f in getattr(env, 'files', []):
+                    try:
+                        rel_files.append(str(Path(f).relative_to(env.project_dir)).replace('\\', '/'))
+                    except Exception:
+                        rel_files.append(str(f).replace('\\', '/'))
+
                 self.store.write(env.project_dir, {
                     'prompt': prompt,
                     'slug': env.project_slug,
                     'status': 'generating',
                     'created': time.time(),
+                    'files': rel_files,
                     'log': [],
                 })
 
                 emit({'id': req_id, 'event': 'build_started',
                       'data': {'slug': env.project_slug,
-                               'project_dir': str(env.project_dir)}})
+                               'project_dir': str(env.project_dir),
+                               'files': rel_files}})
 
                 env.build()     # the whole workflow — see shape.py
 

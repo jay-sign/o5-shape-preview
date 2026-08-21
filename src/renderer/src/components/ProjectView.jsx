@@ -188,7 +188,13 @@ function formatActivity(entry) {
 }
 
 
-function PromptDisplay({ prompt, files = [] }) {
+function isImageFile(pathOrName) {
+  if (!pathOrName || typeof pathOrName !== 'string') return false
+  return /\.(jpe?g|png|webp|gif|bmp|svg)$/i.test(pathOrName.split('?')[0])
+}
+
+
+function PromptDisplay({ prompt, files = [], projectPath, onOpenImage }) {
   if (!prompt) return null
 
   return (
@@ -201,18 +207,52 @@ function PromptDisplay({ prompt, files = [] }) {
       </div>
       <div className="prompt-display-text">{prompt}</div>
       {files && files.length > 0 && (
-        <div className="prompt-display-files">
-          {files.map((file, i) => {
-            const name = typeof file === 'string' ? file.split(/[\\/]/).pop() : file.name || 'Attachment'
-            return (
-              <span key={i} className="prompt-file-tag">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-                </svg>
-                {name}
-              </span>
-            )
-          })}
+        <div className="prompt-display-attachments">
+          <div className="prompt-attachments-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+            </svg>
+            <span>Reference Files ({files.length})</span>
+          </div>
+          <div className="prompt-attachments-grid">
+            {files.map((file, i) => {
+              const filePath = typeof file === 'string' ? file : file?.path || ''
+              const name = typeof file === 'string' ? file.split(/[\\/]/).pop() : file?.name || filePath.split(/[\\/]/).pop() || 'Reference'
+              const isImg = isImageFile(filePath) || isImageFile(name)
+              const mediaSrc = isImg ? resolveMediaSrc(filePath, projectPath) : null
+
+              return (
+                <div
+                  key={i}
+                  className={`prompt-attachment-card ${isImg && mediaSrc ? 'has-preview' : ''}`}
+                  onClick={() => isImg && mediaSrc && onOpenImage?.(mediaSrc)}
+                  title={isImg ? `Click to inspect full reference image: ${name}` : name}
+                >
+                  {isImg && mediaSrc ? (
+                    <div className="prompt-attachment-thumb-wrap">
+                      <img src={mediaSrc} alt={name} className="prompt-attachment-thumb" loading="lazy" />
+                      <div className="prompt-attachment-zoom-icon">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="11" cy="11" r="8" />
+                          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                          <line x1="11" y1="8" x2="11" y2="14" />
+                          <line x1="8" y1="11" x2="14" y2="11" />
+                        </svg>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="prompt-attachment-icon">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                      </svg>
+                    </div>
+                  )}
+                  <span className="prompt-attachment-name">{name}</span>
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
     </div>
@@ -570,12 +610,35 @@ export default function ProjectView({
 
           {attachments.length > 0 && (
             <div className="attachments-row">
-              {attachments.map((att, i) => (
-                <div key={i} className="attachment-chip">
-                  <span className="attachment-name">{att.name}</span>
-                  <button className="attachment-remove" onClick={() => removeAttachment(i)}>×</button>
-                </div>
-              ))}
+              {attachments.map((att, i) => {
+                const filePath = att.path || ''
+                const name = att.name || filePath.split(/[\\/]/).pop() || 'Attachment'
+                const isImg = isImageFile(filePath) || isImageFile(name)
+                const mediaSrc = isImg && filePath ? resolveMediaSrc(filePath) : null
+
+                return (
+                  <div key={i} className={`attachment-chip ${isImg ? 'has-thumb' : ''}`}>
+                    {isImg && mediaSrc ? (
+                      <img
+                        src={mediaSrc}
+                        alt=""
+                        className="attachment-chip-thumb"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setLightboxImg(mediaSrc)
+                        }}
+                        title={`Click to inspect ${name}`}
+                      />
+                    ) : (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.6, flexShrink: 0 }}>
+                        <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                      </svg>
+                    )}
+                    <span className="attachment-name" title={filePath}>{name}</span>
+                    <button className="attachment-remove" onClick={() => removeAttachment(i)} title="Remove attachment">×</button>
+                  </div>
+                )
+              })}
             </div>
           )}
 
@@ -665,7 +728,12 @@ export default function ProjectView({
 
     return (
       <div className="project-view generating-state">
-        <PromptDisplay prompt={livePrompt || '...'} files={attachments} />
+        <PromptDisplay
+          prompt={livePrompt || '...'}
+          files={attachments}
+          projectPath={currentProjectPath}
+          onOpenImage={setLightboxImg}
+        />
 
         <div className="generating-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <div className="status-tuple">
@@ -804,7 +872,12 @@ export default function ProjectView({
         </div>
       ) : (
         <>
-          <PromptDisplay prompt={prompt} files={project?.files || []} />
+          <PromptDisplay
+            prompt={prompt}
+            files={project?.files || []}
+            projectPath={project?.path || projectPath}
+            onOpenImage={setLightboxImg}
+          />
 
           <div className="project-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
             <div className="status-tuple">
