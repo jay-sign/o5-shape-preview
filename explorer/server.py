@@ -22,6 +22,7 @@ Two things here are load-bearing rather than defensive:
 from __future__ import annotations
 
 import json
+import os
 import re
 import statistics
 import subprocess
