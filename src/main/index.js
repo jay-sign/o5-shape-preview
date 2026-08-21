@@ -72,7 +72,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   // Handle media:// requests for local preview images, videos & assets
-  protocol.handle('media', (request) => {
+  protocol.handle('media', async (request) => {
     try {
       let raw = request.url.replace(/^media:\/\/(local\/)?/i, '')
       let filePath = decodeURIComponent(raw)
@@ -80,9 +80,13 @@ app.whenReady().then(() => {
       if (process.platform === 'win32' && filePath.startsWith('/') && filePath.length > 2 && filePath[2] === ':') {
         filePath = filePath.slice(1)
       }
-      return net.fetch(pathToFileURL(filePath).toString())
-    } catch (err) {
-      console.error('[media protocol] Failed to load:', request.url, err)
+      if (!existsSync(filePath)) {
+        return new Response('File not found', { status: 404 })
+      }
+      return await net.fetch(pathToFileURL(filePath).toString()).catch(() => {
+        return new Response('File not found', { status: 404 })
+      })
+    } catch {
       return new Response('File not found', { status: 404 })
     }
   })
