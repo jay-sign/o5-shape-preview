@@ -631,27 +631,29 @@ export default function ProjectView({
             </button>
           </div>
 
-          <div className="starters-pills-row">
-            <span className="starters-hint">Or try:</span>
-            {STARTER_PROMPTS.map((starter) => (
-              <div key={starter.id} className="starter-pill-wrapper">
-                <button
-                  type="button"
-                  className="starter-pill"
-                  onClick={() => handleSelectStarter(starter)}
-                  disabled={!backendReady || isGenerating}
-                >
-                  <img src={starter.image} alt="" className="starter-pill-thumb" />
-                  <span className="starter-pill-label">{starter.label}</span>
-                </button>
-                <div className="starter-hover-popover">
-                  <div className="starter-popover-media">
-                    <img src={starter.image} alt="" className="starter-popover-img" />
+          <div className="starters-section">
+            <span className="starters-hint">Or start with an inspiration</span>
+            <div className="starters-pills-row">
+              {STARTER_PROMPTS.map((starter) => (
+                <div key={starter.id} className="starter-pill-wrapper">
+                  <button
+                    type="button"
+                    className="starter-pill"
+                    onClick={() => handleSelectStarter(starter)}
+                    disabled={!backendReady || isGenerating}
+                  >
+                    <img src={starter.image} alt="" className="starter-pill-thumb" />
+                    <span className="starter-pill-label">{starter.label}</span>
+                  </button>
+                  <div className="starter-hover-popover">
+                    <div className="starter-popover-media">
+                      <img src={starter.image} alt="" className="starter-popover-img" />
+                    </div>
+                    <p className="starter-popover-text">{starter.prompt}</p>
                   </div>
-                  <p className="starter-popover-text">{starter.prompt}</p>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </div>
