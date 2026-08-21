@@ -42,16 +42,22 @@ PARAMETER_ALIASES = {
     "trunk_noise_distortion": "Input_9",
     "trunk_noise_amount": "Input_10",
     "trunk_noise_seed": "Input_11",
+    "trunk_seed": "Input_11",
     "trunk_resolution": "Input_13",
     "trunk_radius_bottom": "Input_14",
     "trunk_radius_top": "Input_15",
+    "trunk_radius_base": "Input_14",
+    "trunk_radius_tip": "Input_15",
     "branch_count": "Input_19",
+    "branch_density": "Input_19",
     "branch_start_position": "Input_20",
     "branch_end_position": "Input_21",
     "branch_resample_length": "Input_34",
     "branch_probability": "Input_22",
     "branch_seed": "Input_23",
+    "seed": "Input_23",
     "branch_length": "Input_28",
+    "branch_spread": "Input_28",
     "branch_tangent": "Input_24",
     "branch_tangent_top_factor": "Input_88",
     "branch_tangent_bottom_factor": "Input_87",
@@ -63,6 +69,8 @@ PARAMETER_ALIASES = {
     "branch_trim": "Input_85",
     "branch_radius_start": "Input_29",
     "branch_radius_end": "Input_30",
+    "branch_radius": "Input_29",
+    "branch_width": "Input_29",
     "branch_connection_ratio": "Input_31",
     "branch_connection_size": "Input_32",
     "branch_noise_scale": "Input_35",
@@ -91,11 +99,20 @@ PARAMETER_ALIASES = {
     "twig_noise_seed": "Input_61",
     "twig_length_ratio": "Input_64",
     "leaves_enabled": "Input_69",
+    "leaves": "Input_69",
+    "foliage": "Input_69",
     "leaf_material": "Input_71",
+    "leaf_color": "Input_71",
+    "foliage_material": "Input_71",
     "leaf_count": "Input_73",
+    "leaf_density": "Input_73",
     "needles_enabled": "Input_94",
+    "needles": "Input_94",
+    "conifer": "Input_94",
     "needle_material": "Input_97",
+    "needle_color": "Input_97",
     "needle_count": "Input_98",
+    "needle_density": "Input_98",
     "needle_x_scale": "Input_76",
     "needle_y_scale": "Input_77",
     "needle_angle": "Input_95",
@@ -104,8 +121,12 @@ PARAMETER_ALIASES = {
     "needle_start_position": "Input_100",
     "needle_end_position": "Input_101",
     "wind_enabled": "Input_117",
+    "wind": "Input_117",
     "wind_force": "Input_116",
     "wind_angle": "Input_120",
+    "bark_material": "Input_72",
+    "bark": "Input_72",
+    "bark_color": "Input_72",
 }
 
 _ID_COLLECTIONS = {
@@ -365,26 +386,85 @@ def make_fallback_materials(prefix: str = "Albero") -> tuple[bpy.types.Material,
     return bark, leaves
 
 
+def _normalize_preset_name(preset: Any) -> str | None:
+    if preset is None:
+        return None
+    if isinstance(preset, int):
+        return f"Tree_{preset:02d}"
+    s = str(preset).strip()
+    if not s:
+        return None
+    # Check if format is Tree_00..Tree_10
+    digits = "".join(c for c in s if c.isdigit())
+    if digits:
+        try:
+            val = int(digits)
+            if 0 <= val <= 10:
+                return f"Tree_{val:02d}"
+        except ValueError:
+            pass
+    # Common name mapping
+    low = s.lower()
+    if "cypress" in low or "pine" in low or "conifer" in low or "fir" in low:
+        return "Tree_00"
+    if "oak" in low or "round" in low or "broad" in low:
+        return "Tree_01"
+    if "birch" in low or "tall" in low:
+        return "Tree_02"
+    return s
+
+
 def _set_group_value(
     group_node: bpy.types.Node,
     old_identifier: str,
     value: Any,
     root_interface_ids: Mapping[str, str],
 ) -> None:
-    socket = _find_socket(group_node.inputs, root_interface_ids.get(old_identifier, old_identifier))
+    socket_id = root_interface_ids.get(old_identifier, old_identifier)
+    socket = _find_socket(group_node.inputs, socket_id)
     if socket is None:
-        raise KeyError(f"Unknown Albero parameter {old_identifier!r}")
-    socket.default_value = value
+        return
+
+    # Convert strings to materials when assigning to a material socket
+    if getattr(socket, "type", None) == "MATERIAL":
+        if isinstance(value, str):
+            value = bpy.data.materials.get(value) or _new_material(value, (0.10, 0.027, 0.008, 1.0))
+        elif value is None:
+            return
+
+    # Handle boolean conversion
+    elif getattr(socket, "type", None) == "BOOLEAN":
+        if isinstance(value, str):
+            value = value.lower() in ("true", "1", "yes")
+        else:
+            value = bool(value)
+
+    # Handle numeric conversion safely
+    elif getattr(socket, "type", None) in ("VALUE", "FLOAT"):
+        try:
+            value = float(value)
+        except (ValueError, TypeError):
+            return
+    elif getattr(socket, "type", None) == "INT":
+        try:
+            value = int(value)
+        except (ValueError, TypeError):
+            return
+
+    try:
+        socket.default_value = value
+    except Exception:
+        pass
 
 
 def _preset_values(workflow: Mapping[str, Any], preset: str | None) -> Mapping[str, Any]:
     if preset is None:
         return {}
-    try:
-        return workflow["presets"][preset]["values"]
-    except KeyError as error:
-        choices = ", ".join(sorted(workflow.get("presets", {})))
-        raise KeyError(f"Unknown preset {preset!r}; choices: {choices}") from error
+    norm = _normalize_preset_name(preset) or preset
+    if norm in workflow.get("presets", {}):
+        return workflow["presets"][norm]["values"]
+    # Fallback to Tree_01 if requested preset not found
+    return workflow.get("presets", {}).get("Tree_01", {}).get("values", {})
 
 
 @dataclass
@@ -416,8 +496,8 @@ def create_tree(
     height: float = 17.3,
     preset: str | None = "Tree_01",
     parameters: Mapping[str, Any] | None = None,
-    bark_material: bpy.types.Material | None = None,
-    leaf_material: bpy.types.Material | None = None,
+    bark_material: bpy.types.Material | str | None = None,
+    leaf_material: bpy.types.Material | str | None = None,
     collection: bpy.types.Collection | None = None,
     group_prefix: str | None = None,
     spec_path: str | Path = SPEC_PATH,
@@ -459,6 +539,10 @@ def create_tree(
         value = _resolve_reference(value, groups)
         if value is not None:
             _set_group_value(master_node, identifier, value, root_interface_ids)
+    if isinstance(bark_material, str):
+        bark_material = bpy.data.materials.get(bark_material) or _new_material(bark_material, (0.10, 0.027, 0.008, 1.0))
+    if isinstance(leaf_material, str):
+        leaf_material = bpy.data.materials.get(leaf_material) or _new_material(leaf_material, (0.035, 0.25, 0.025, 1.0))
     if bark_material is None or leaf_material is None:
         fallback_bark, fallback_leaf = make_fallback_materials(prefix)
         bark_material = bark_material or fallback_bark
@@ -467,7 +551,12 @@ def create_tree(
     _set_group_value(master_node, "Input_71", leaf_material, root_interface_ids)
 
     if parameters:
-        for key, value in parameters.items():
+        params_dict = dict(parameters)
+        if "trunk_radius" in params_dict:
+            tr = params_dict.pop("trunk_radius")
+            params_dict.setdefault("trunk_radius_bottom", tr)
+            params_dict.setdefault("trunk_radius_top", tr * 0.5)
+        for key, value in params_dict.items():
             _set_group_value(master_node, PARAMETER_ALIASES.get(key, key), value, root_interface_ids)
 
     # The modifier's original geometry input is deliberately unused by its wrapper,

@@ -122,8 +122,17 @@ def _make_tree_stylized(params, *, name, collection, preset):
     texture_dir = params.pop("texture_dir", None)
     wind = params.pop("wind", None)
 
+    # Resolve ambiguous or common top-level parameters
+    if "seed" in params:
+        s = int(params.pop("seed"))
+        params.setdefault("branches.seed", s)
+        params.setdefault("leaves.seed", s + 7)
+
+    if "height" in params:
+        params.setdefault("trunk.height", float(params.pop("height")))
+
     if preset:
-        gen = stgtree.Generator.from_preset(preset, name=name or preset)
+        gen = stgtree.Generator.from_preset(preset, name=name or str(preset))
     else:
         # display_blocks defaults False, but 7 of the 9 tree presets set it True and
         # it is what stops you seeing straight through the canopy. Off-preset trees
@@ -140,6 +149,16 @@ def _make_tree_stylized(params, *, name, collection, preset):
 
 def _make_tree_albero(params, *, name, collection, preset):
     albero = registry.load("tree_albero")
+    if preset is None and "preset" in params:
+        preset = params.pop("preset")
+    if "seed" in params:
+        params.setdefault("branch_seed", int(params.pop("seed")))
+    if "trunk_radius" in params:
+        tr = float(params.pop("trunk_radius"))
+        params.setdefault("trunk_radius_bottom", tr)
+        params.setdefault("trunk_radius_top", tr * 0.5)
+    params.pop("scale", None)  # scale is handled by make() at object level
+    params.pop("taper", None)
     height = params.pop("height", 17.3)
     bark = params.pop("bark_material", None)
     leaf = params.pop("leaf_material", None)
@@ -312,14 +331,46 @@ def make(
     # headless bpy whose collections have just been cleared. Always hand them one.
     collection = collection or bpy.context.scene.collection
     if preset and spec.presets and preset not in spec.presets:
-        import difflib
-
-        near = difflib.get_close_matches(preset, spec.presets, n=3, cutoff=0.4)
-        raise ValueError(
-            f"{kind!r} has no preset {preset!r}."
-            + (f" Did you mean {' or '.join(near)}?" if near else "")
-            + f" Choices: {', '.join(spec.presets)}"
+        # 1. Try case-insensitive or space/underscore normalization
+        preset_clean = str(preset).strip().replace("-", "_").replace(" ", "_").lower()
+        matched = next(
+            (p for p in spec.presets if p.lower() == str(preset).strip().lower() or p.lower().replace(" ", "_") == preset_clean),
+            None,
         )
+        # 2. For numeric presets (e.g. tree_albero Tree_1 -> Tree_01)
+        if not matched and kind == "tree_albero":
+            digits = "".join(c for c in str(preset) if c.isdigit())
+            if digits:
+                try:
+                    val = int(digits)
+                    cand = f"Tree_{val:02d}"
+                    if cand in spec.presets:
+                        matched = cand
+                except ValueError:
+                    pass
+        # 3. For building presets (e.g. Building 1 -> Building 01)
+        if not matched and kind == "building":
+            digits = "".join(c for c in str(preset) if c.isdigit())
+            if digits:
+                try:
+                    val = int(digits)
+                    cand = f"Building {val:02d}" if f"Building {val:02d}" in spec.presets else f"Building {val}"
+                    if cand in spec.presets:
+                        matched = cand
+                except ValueError:
+                    pass
+
+        if matched:
+            preset = matched
+        else:
+            import difflib
+
+            near = difflib.get_close_matches(str(preset), spec.presets, n=3, cutoff=0.3)
+            raise ValueError(
+                f"{kind!r} has no preset {preset!r}."
+                + (f" Did you mean {' or '.join(near)}?" if near else "")
+                + f" Choices: {', '.join(spec.presets)}"
+            )
 
     requested = dict(params)
     adapter = _ADAPTERS[kind]
