@@ -1,0 +1,532 @@
+00:00.609  blend            | Read blend: "C:\Users\91907\Desktop\o5 Shape\experiments\Test\buildings_generator\assets\Buildings Generator.blend"
+====================================================================================================
+STRUCTURAL SIGNATURE PER TREE
+====================================================================================================
+b1    nodes=32  links=38  FNAlignEulerToVector=6 GNCollectionInfo=6 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b2    nodes=27  links=38  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b3    nodes=27  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b4    nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b5    nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b6    nodes=27  links=38  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b7    nodes=27  links=38  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b8    nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b9    nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b10   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b11   nodes=27  links=38  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b12   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b13   nodes=27  links=38  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b14   nodes=27  links=38  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b15   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b16   nodes=27  links=38  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b17   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b18   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b19   nodes=27  links=38  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b20   nodes=27  links=38  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b21   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b22   nodes=27  links=38  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b23   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b25   nodes=27  links=38  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b26   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b27   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b28   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b29   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+b30   nodes=28  links=36  FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+
+distinct signatures: 3
+  x16: FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=2 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+  x12: FNAlignEulerToVector=6 GNCollectionInfo=1 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+  x1: FNAlignEulerToVector=6 GNCollectionInfo=6 GNInstanceOnPoints=7 GNJoinGeometry=1 GNMeshCube=1 GNMeshLine=1 GNSetMaterial=1 GNStoreNamedAttribute=1 GNTransform=7 NodeGroupOutput=1
+
+====================================================================================================
+PARAMETERS PER TREE
+====================================================================================================
+
+--- b1 ---  slab_mat=window1  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=2 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.002': fc1 space=ORIGINAL
+    collinfo 'Collection Info.003': fc1 space=ORIGINAL
+    collinfo 'Collection Info': fc1 space=ORIGINAL
+    collinfo 'Collection Info.001': fc1 space=ORIGINAL
+    collinfo 'Collection Info.004': fc1 space=ORIGINAL
+    collinfo 'Collection Info.005': fc1 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.002'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.003'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4999999701976776, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info'      align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.001'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.005'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b2 ---  slab_mat=w4  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc4 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4999999701976776, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b3 ---  slab_mat=w2  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc2 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.5009999871253967, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b4 ---  slab_mat=w3  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc3 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.5009999871253967, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b5 ---  slab_mat=w3  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc4 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.5009999871253967, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b6 ---  slab_mat=w5  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc5 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4999999701976776, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b7 ---  slab_mat=w6  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc6 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4999999701976776, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b8 ---  slab_mat=w3  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc7 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.5009999871253967, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b9 ---  slab_mat=w3  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc8 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.5009999871253967, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b10 ---  slab_mat=w3  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc9 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.5009999871253967, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b11 ---  slab_mat=w6  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc10 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4999999701976776, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b12 ---  slab_mat=w3  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc11 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.503000020980835, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b13 ---  slab_mat=w6  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc12 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4999999701976776, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b14 ---  slab_mat=w6  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc13 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4999999701976776, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b15 ---  slab_mat=w3  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc13 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.5009999871253967, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b16 ---  slab_mat=w6  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc14 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4999999701976776, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b17 ---  slab_mat=w3  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc15 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.5009999871253967, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b18 ---  slab_mat=w3  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc16 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.5009999871253967, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b19 ---  slab_mat=w6  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc17 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4999999701976776, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b20 ---  slab_mat=w6  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc18 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4999999701976776, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b21 ---  slab_mat=w3  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc19 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.5009999871253967, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b22 ---  slab_mat=w6  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc20 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4950000047683716, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b23 ---  slab_mat=w21  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc21 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.503000020980835, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b25 ---  slab_mat=w6  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc23 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, -0.4950000047683716, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line'    inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b26 ---  slab_mat=w21  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc24 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.503000020980835, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b27 ---  slab_mat=w21  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc25 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.503000020980835, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b28 ---  slab_mat=w21  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc26 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.503000020980835, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b29 ---  slab_mat=w21  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc27 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.503000020980835, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+--- b30 ---  slab_mat=w21  cube_size=[1.100000023841858, 2.0999999046325684, 0.10000000149011612]
+    meshline 'Mesh Line': count=3 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    meshline 'Mesh Line.001': count=1 offset=[0.0, 0.0, 1.0] start=[0.0, 0.0, 0.0] mode=OFFSET/TOTAL
+    collinfo 'Collection Info.004': fc28 space=ORIGINAL
+    Instance on Points.002   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 1.4999998807907104, 4.900000095367432] Rdeg=[0.0, 0.0, 90.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.003   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-0.4999999701976776, 0.503000020980835, 4.900000095367432] Rdeg=[0.0, 0.0, 270.0] S=[1.0, 1.0, 1.0]
+    Instance on Points       pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.001   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[0.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.004   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.0, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.005   pts='Mesh Line'    inst='Collection Info.004'  align=X/[0.0, 0.0, 1.0] T=[-1.0, 0.9999999403953552, 4.899999618530273] Rdeg=[0.0, 0.0, 0.0] S=[1.0, 1.0, 1.0]
+    Instance on Points.006   pts='Mesh Line.001' inst='Transform.006'        align=None/None T=None Rdeg=[0.0, 0.0, 0.0] S=None
+
+====================================================================================================
+FACADE OBJECTS f1..f28
+====================================================================================================
+  f1    verts=10     polys=6      uv=['UVMap'] mats=['window1']
+        loc=(-4.384, 0.0, 0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[-0.501,+0.501]  z[-0.012,+0.000]
+  f2    verts=4      polys=1      uv=['UVMap'] mats=['w2']
+        loc=(-4.104, -3.229, 0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.499,+0.499]  y[+2.730,+3.727]  z[+0.000,+0.000]
+  f3    verts=4      polys=1      uv=['UVMap'] mats=['w3']
+        loc=(-4.104, -3.229, 0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f4    verts=4      polys=1      uv=['UVMap'] mats=['w4']
+        loc=(-4.104, -3.229, 0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f5    verts=4      polys=1      uv=['UVMap'] mats=['w5']
+        loc=(-4.104, -3.229, 0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f6    verts=4      polys=1      uv=['UVMap'] mats=['w7']
+        loc=(-4.104, -3.229, 0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f7    verts=4      polys=1      uv=['UVMap'] mats=['w6']
+        loc=(-4.104, -3.229, 0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f8    verts=4      polys=1      uv=['UVMap'] mats=['w8']
+        loc=(-4.104, -3.229, 0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f9    verts=4      polys=1      uv=['UVMap'] mats=['w9']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f10   verts=4      polys=1      uv=['UVMap'] mats=['w10']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f11   verts=4      polys=1      uv=['UVMap'] mats=['w11']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f12   verts=4      polys=1      uv=['UVMap'] mats=['w12']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f13   verts=4      polys=1      uv=['UVMap'] mats=['w13']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f14   verts=4      polys=1      uv=['UVMap'] mats=['w14']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f15   verts=4      polys=1      uv=['UVMap'] mats=['w15']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f16   verts=4      polys=1      uv=['UVMap'] mats=['w16']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f17   verts=4      polys=1      uv=['UVMap'] mats=['w17']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f18   verts=4      polys=1      uv=['UVMap'] mats=['w18']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f19   verts=4      polys=1      uv=['UVMap'] mats=['w19']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f20   verts=4      polys=1      uv=['UVMap'] mats=['w20']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f21   verts=4      polys=1      uv=['UVMap'] mats=['w21']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f22   verts=4      polys=1      uv=['UVMap'] mats=['w22']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f23   verts=4      polys=1      uv=['UVMap'] mats=['w23']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f24   verts=4      polys=1      uv=['UVMap'] mats=['w24']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f25   verts=4      polys=1      uv=['UVMap'] mats=['w25']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f26   verts=4      polys=1      uv=['UVMap'] mats=['w26']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f27   verts=4      polys=1      uv=['UVMap'] mats=['w27']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+  f28   verts=4      polys=1      uv=['UVMap'] mats=['w28']
+        loc=(-4.103, -3.225, -0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+        bbox(local) x[-0.501,+0.501]  y[+2.728,+3.730]  z[+0.000,+0.000]
+
+====================================================================================================
+BUILDING OBJECTS
+====================================================================================================
+  Building 1     ng=b1    basemesh_verts=8 slots=['w10'] overrides={}
+        loc=(0.356, -4.515, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 10    ng=b10   basemesh_verts=8 slots=[] overrides={}
+        loc=(-0.652, -10.229, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 11    ng=b11   basemesh_verts=8 slots=['w2'] overrides={}
+        loc=(0.167, -5.248, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 12    ng=b12   basemesh_verts=8 slots=[] overrides={}
+        loc=(-0.652, -14.772, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 13    ng=b13   basemesh_verts=8 slots=['w2'] overrides={}
+        loc=(0.167, -6.53, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 14    ng=b14   basemesh_verts=8 slots=['w2'] overrides={}
+        loc=(0.167, -8.802, 0.214) scale=(9.292, 9.292, 9.292)
+  Building 15    ng=b15   basemesh_verts=8 slots=[] overrides={}
+        loc=(-0.652, -11.674, 0.214) scale=(9.913, 9.913, 9.913)
+  Building 16    ng=b16   basemesh_verts=8 slots=['w2'] overrides={}
+        loc=(0.167, -6.35, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 17    ng=b17   basemesh_verts=8 slots=[] overrides={}
+        loc=(-0.652, -12.113, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 18    ng=b18   basemesh_verts=8 slots=[] overrides={}
+        loc=(-0.783, -12.113, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 19    ng=b19   basemesh_verts=8 slots=['w2'] overrides={}
+        loc=(-0.694, -8.149, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 2     ng=b2    basemesh_verts=8 slots=['w2'] overrides={}
+        loc=(0.356, -4.659, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 20    ng=b20   basemesh_verts=8 slots=['w2'] overrides={}
+        loc=(-0.694, -5.214, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 21    ng=b21   basemesh_verts=8 slots=[] overrides={}
+        loc=(-3.253, -7.863, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 22    ng=b22   basemesh_verts=8 slots=['w2'] overrides={}
+        loc=(-0.694, -3.762, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 23    ng=b23   basemesh_verts=8 slots=[] overrides={}
+        loc=(-0.837, -17.279, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 24    ng=b25   basemesh_verts=8 slots=['w2'] overrides={}
+        loc=(-0.694, -6.896, 0.214) scale=(9.978, 9.978, 9.978)
+  Building 25    ng=b26   basemesh_verts=8 slots=[] overrides={}
+        loc=(-0.837, -12.444, 0.214) scale=(10.019, 10.019, 10.019)
+  Building 26    ng=b27   basemesh_verts=8 slots=[] overrides={}
+        loc=(-0.302, -11.003, 0.214) scale=(10.447, 10.447, 10.447)
+  Building 27    ng=b28   basemesh_verts=8 slots=[] overrides={}
+        loc=(-0.302, -9.654, 0.214) scale=(10.447, 10.447, 10.447)
+  Building 28    ng=b29   basemesh_verts=8 slots=[] overrides={}
+        loc=(-0.302, -13.913, 0.214) scale=(10.447, 10.447, 10.447)
+  Building 29    ng=b30   basemesh_verts=8 slots=[] overrides={}
+        loc=(-0.302, -13.376, 0.214) scale=(10.447, 10.447, 10.447)
+  Building 3     ng=b3    basemesh_verts=8 slots=[] overrides={}
+        loc=(0.356, -8.681, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 4     ng=b4    basemesh_verts=8 slots=[] overrides={}
+        loc=(0.356, -8.502, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 5     ng=b5    basemesh_verts=8 slots=[] overrides={}
+        loc=(0.356, -7.783, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 6     ng=b6    basemesh_verts=8 slots=['w2'] overrides={}
+        loc=(0.356, -4.53, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 7     ng=b7    basemesh_verts=8 slots=['w2'] overrides={}
+        loc=(0.356, -6.116, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 8     ng=b8    basemesh_verts=8 slots=[] overrides={}
+        loc=(0.356, -10.397, 0.214) scale=(9.06, 9.06, 9.06)
+  Building 9     ng=b9    basemesh_verts=8 slots=[] overrides={}
+        loc=(0.356, -8.83, 0.214) scale=(9.06, 9.06, 9.06)

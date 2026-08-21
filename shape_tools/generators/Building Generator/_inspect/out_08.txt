@@ -1,0 +1,45 @@
+start: objects=0 node_groups=0 materials=0
+rebuilt: 29 node groups, 29 materials, 57 meshes, 57 objects, 28 collections; 113 warnings
+
+warning kinds:
+  image placeholder        113
+
+non-image warnings: 0
+
+====================================================================================================
+REBUILT vs ORIGINAL
+====================================================================================================
+  Building 1     ng=b1    f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 2     ng=b2    f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 3     ng=b3    f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 4     ng=b4    f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 5     ng=b5    f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 6     ng=b6    f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 7     ng=b7    f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 8     ng=b8    f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 9     ng=b9    f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 10    ng=b10   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 11    ng=b11   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 12    ng=b12   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 13    ng=b13   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 14    ng=b14   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 15    ng=b15   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 16    ng=b16   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 17    ng=b17   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 18    ng=b18   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 19    ng=b19   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 20    ng=b20   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 21    ng=b21   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 22    ng=b22   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 23    ng=b23   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 24    ng=b25   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 25    ng=b26   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 26    ng=b27   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 27    ng=b28   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 28    ng=b29   f1:ok f2:ok f3:ok f5:ok f8:ok
+  Building 29    ng=b30   f1:ok f2:ok f3:ok f5:ok f8:ok
+
+checked 145 cases, 0 failures
+Info: Saved as "rebuilt_from_python.blend"
+
+saved C:\Users\91907\Desktop\o5 Shape\experiments\Test\_inspect\..\python_api\out\rebuilt_from_python.blend

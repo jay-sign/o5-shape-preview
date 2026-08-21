@@ -1,0 +1,440 @@
+==============================================================================
+TREE 'Distribute Rocks'  [GeometryNodeTree]  nodes=76 links=98
+==============================================================================
+
+--- INTERFACE ---
+  OUTPUT [NodeSocketGeometry] 'Geometry' id=Socket_1
+  INPUT  [NodeSocketGeometry] 'Geometry' id=Socket_0
+
+--- DATAFLOW (topological) ---
+
+[  0] NodeGroupInput  'Group Input'
+        out Geometry                 -> 'Set Position.002'.Geometry
+
+[  1] GeometryNodeInputNamedAttribute  'Named Attribute'
+        props: data_type='FLOAT'
+        in  0:Name                   =  'Group'
+        out Attribute                -> 'Math.007'.Value
+
+[  2] GeometryNodeMeshCube  'Cube'
+        in  0:Size                   =  (1, 1, 1)
+        in  1:Vertices X             =  2
+        in  2:Vertices Y             =  2
+        in  3:Vertices Z             =  2
+        out Mesh                     -> 'Group'.Geometry
+
+[  3] GeometryNodeInputPosition  'Position'
+        out Position                 -> 'Vector Rotate'.Vector
+
+[  4] GeometryNodeInputMeshIsland  'Mesh Island'
+        out Island Index             -> 'Random Value'.ID, 'Random Value.001'.ID, 'Random Value.002'.ID, 'Random Value.003'.ID, 'Random Value.004'.ID, 'Random Value.005'.ID, 'Random Value.006'.ID
+
+[  5] GeometryNodeInputPosition  'Position.001'
+        out Position                 -> 'Vector Math'.Vector
+
+[  6] ShaderNodeTexNoise  'Noise Texture'
+        props: noise_dimensions='3D', noise_type='FBM', normalize=True
+        in  0:Vector                 =  (0, 0, 0)
+        in  2:Scale                  =  0.1
+        in  3:Detail                 =  2
+        in  4:Roughness              =  0.5
+        in  5:Lacunarity             =  2
+        in  8:Distortion             =  0
+        out Factor                   -> 'Color Ramp'.Factor, 'Math.008'.Value
+
+[  7] FunctionNodeRandomValue  'Random Value.007'
+        props: data_type='BOOLEAN'
+        in  6:Probability            =  0.75
+        in  7:ID                     =  0
+        in  8:Seed                   =  -2
+        out Value                    -> 'Delete Geometry'.Selection
+
+[  8] GeometryNodeInputNormal  'Normal'
+        props: legacy_corner_normals=False
+        out Normal                   -> 'Vector Math.001'.Vector
+
+[  9] GeometryNodeSubdivideMesh  'Subdivide Mesh.001'
+        in  1:Level                  =  1
+
+[ 10] ShaderNodeTexNoise  'Noise Texture.001'
+        props: noise_dimensions='3D', noise_type='FBM', normalize=True
+        in  0:Vector                 =  (0, 0, 0)
+        in  2:Scale                  =  20
+        in  3:Detail                 =  2
+        in  4:Roughness              =  0.5
+        in  5:Lacunarity             =  2
+        in  8:Distortion             =  0
+        out Factor                   -> 'Color Ramp.001'.Factor
+
+[ 11] GeometryNodeInputNormal  'Normal.001'
+        props: legacy_corner_normals=False
+        out Normal                   -> 'Sample Nearest Surface'.Value
+
+[ 12] GeometryNodeIsViewport  'Is Viewport'
+        out Is Viewport              -> 'Switch'.Switch
+
+[ 13] ShaderNodeValToRGB  'Color Ramp'
+        ramp[EASE/RGB]: 0:(0, 0, 0, 1), 1:(1, 1, 1, 1)
+        in  0:Factor                 <- 'Noise Texture'.Factor
+        out Color                    -> 'Math.007'.Value
+
+[ 14] ShaderNodeMath  'Math.008'
+        props: operation='SUBTRACT', use_clamp=False
+        in  0:Value                  <- 'Noise Texture'.Factor
+        in  1:Value                  =  0.5
+        out Value                    -> 'Math.009'.Value
+
+[ 15] ShaderNodeValToRGB  'Color Ramp.001'
+        ramp[LINEAR/RGB]: 0.55:(0, 0, 0, 1), 0.7:(1, 1, 1, 1)
+        in  0:Factor                 <- 'Noise Texture.001'.Factor
+
+[ 16] GeometryNodeSwitch  'Switch'
+        props: input_type='INT'
+        in  0:Switch                 <- 'Is Viewport'.Is Viewport
+        in  1:False                  =  1
+        in  2:True                   =  0
+        out Output                   -> 'Clamp'.Value
+
+[ 17] ShaderNodeMath  'Math.007'  [MUTED]
+        props: operation='MULTIPLY', use_clamp=False
+        in  0:Value                  <- 'Named Attribute'.Attribute
+        in  1:Value                  <- 'Color Ramp'.Color
+        out Value                    -> 'Distribute Points on Faces'.Density Factor
+
+[ 18] ShaderNodeMath  'Math.009'
+        props: operation='MULTIPLY', use_clamp=False
+        in  0:Value                  <- 'Math.008'.Value
+        in  1:Value                  =  2
+        out Value                    -> 'Vector Math.001'.Scale
+
+[ 19] ShaderNodeClamp  'Clamp'
+        props: clamp_type='MINMAX'
+        in  0:Value                  <- 'Switch'.Output
+        in  1:Min                    =  0
+        in  2:Max                    =  11
+        out Result                   -> 'Subdivision Surface'.Level
+
+[ 20] ShaderNodeVectorMath  'Vector Math.001'
+        props: operation='SCALE'
+        in  0:Vector                 <- 'Normal'.Normal
+        in  3:Scale                  <- 'Math.009'.Value
+        out Vector                   -> 'Set Position.002'.Offset
+
+[ 21] GeometryNodeSetPosition  'Set Position.002'
+        in  0:Geometry               <- 'Group Input'.Geometry
+        in  1:Selection              =  True
+        in  2:Position               =  (0, 0, 0)
+        in  3:Offset                 <- 'Vector Math.001'.Vector
+        out Geometry                 -> 'Reroute'.Input
+
+[ 23] GeometryNodeDistributePointsOnFaces  'Distribute Points on Faces'
+        props: distribute_method='POISSON', use_legacy_normal=False
+        in  0:Mesh                   <- 'Reroute'.Output
+        in  1:Selection              =  True
+        in  2:Distance Min           =  3
+        in  3:Density Max            =  1
+        in  5:Density Factor         <- 'Math.007'.Value
+        in  6:Seed                   =  23
+        out Points                   -> 'Delete Geometry'.Geometry
+
+[ 25] GeometryNodeDeleteGeometry  'Delete Geometry'
+        props: domain='POINT', mode='ALL'
+        in  0:Geometry               <- 'Distribute Points on Faces'.Points
+        in  1:Selection              <- 'Random Value.007'.Value
+        out Geometry                 -> 'Reroute.006'.Input
+
+[ 26] GeometryNodeSubdivideMesh  'Subdivide Mesh'
+        in  0:Mesh                   <- 'Reroute.003'.Output
+        in  1:Level                  =  1
+        out Mesh                     -> 'Geometry Proximity'.Geometry
+
+[ 27] GeometryNodeSampleNearestSurface  'Sample Nearest Surface'
+        props: data_type='FLOAT_VECTOR'
+        in  0:Mesh                   <- 'Reroute.003'.Output
+        in  1:Value                  <- 'Normal.001'.Normal
+        in  2:Group ID               =  0
+        in  3:Sample Position        =  (0, 0, 0)
+        in  4:Sample Group ID        =  0
+        out Value                    -> 'Store Named Attribute.001'.Value
+
+[ 28] GeometryNodeRepeatInput  'Repeat Input'
+        in  0:Iterations             =  32
+        in  2:Seed                   =  0
+        in  3:Output                 <- 'Reroute.003'.Output
+        out Seed                     -> 'Reroute.001'.Input
+        out Geometry                 -> 'Join Geometry'.Geometry
+        out Output                   -> 'Reroute.008'.Input
+
+[ 31] GeometryNodeProximity  'Geometry Proximity'
+        props: target_element='FACES'
+        in  0:Geometry               <- 'Subdivide Mesh'.Mesh
+        in  1:Group ID               =  0
+        in  2:Sample Position        =  (0, 0, 0)
+        in  3:Sample Group ID        =  0
+        out Distance                 -> 'Store Named Attribute'.Value
+
+[ 35] GeometryNodeViewer  'Viewer'
+        props: active_index=0, active_item=<NodeGeometryViewerItem 'Geometry'>, domain='AUTO', ui_shortcut=0
+        in  0:Geometry               <- 'Reroute.006'.Output
+        in  1:Value                  =  0
+
+[ 36] GeometryNodeAttributeDomainSize  'Domain Size'
+        props: component='POINTCLOUD'
+        in  0:Geometry               <- 'Reroute.006'.Output
+
+[ 37] GeometryNodeGroup  'Group'
+        props: node_tree=<GeometryNodeTree 'Rock_GN'>
+        in  0:Geometry               <- 'Cube'.Mesh
+        in  1:Seed                   <- 'Reroute.001'.Output
+        in  2:Cut Instance Distance Min =  1.25
+        in  3:Cut Instance Subdivisions =  1
+        in  4:Cut Instance Radius    =  2.75
+        in  5:Slice Strength         =  2
+        in  6:Slice Scale            =  (0.5, 0.5, 1.5)
+        in  7:Voronoi Scale          =  (0.5, 0.5, 1)
+        in  8:Material               =  <Material 'RockGen'>
+        out Geometry                 -> 'Set Position'.Geometry, 'Geometry Proximity.001'.Geometry
+
+[ 38] ShaderNodeMath  'Math'
+        props: operation='ADD', use_clamp=False
+        in  0:Value                  <- 'Reroute.001'.Output
+        in  1:Value                  =  1
+        out Value                    -> 'Reroute.002'.Input, 'Random Value.001'.Seed, 'Math.001'.Value
+
+[ 39] GeometryNodeSetShadeSmooth  'Set Shade Smooth'
+        props: domain='FACE'
+        in  0:Mesh                   <- 'Reroute.007'.Output
+        in  1:Selection              =  True
+        in  2:Shade Smooth           =  True
+        out Mesh                     -> 'Join Geometry.001'.Geometry
+
+[ 40] GeometryNodeProximity  'Geometry Proximity.001'
+        props: target_element='FACES'
+        in  0:Geometry               <- 'Group'.Geometry
+        in  1:Group ID               =  0
+        in  2:Sample Position        =  (0, 0, 0)
+        in  3:Sample Group ID        =  0
+        out Distance                 -> 'Store Named Attribute.003'.Value
+
+[ 42] FunctionNodeRandomValue  'Random Value.001'
+        props: data_type='FLOAT'
+        in  2:Min                    =  -6.2832
+        in  3:Max                    =  6.2832
+        in  7:ID                     <- 'Mesh Island'.Island Index
+        in  8:Seed                   <- 'Math'.Value
+        out Value                    -> 'Combine XYZ'.Z, 'Vector Rotate'.Angle
+
+[ 43] ShaderNodeMath  'Math.001'
+        props: operation='ADD', use_clamp=False
+        in  0:Value                  <- 'Math'.Value
+        in  1:Value                  =  1
+        out Value                    -> 'Random Value'.Seed, 'Math.002'.Value
+
+[ 44] GeometryNodeStoreNamedAttribute  'Store Named Attribute.003'
+        props: data_type='FLOAT', domain='POINT'
+        in  0:Geometry               <- 'Reroute.008'.Output
+        in  1:Selection              =  True
+        in  2:Name                   =  'RockProx'
+        in  3:Value                  <- 'Geometry Proximity.001'.Distance
+        out Geometry                 -> 'Join Geometry.002'.Geometry
+
+[ 45] FunctionNodeRandomValue  'Random Value'
+        props: data_type='FLOAT'
+        in  2:Min                    =  -0.524
+        in  3:Max                    =  0.524
+        in  7:ID                     <- 'Mesh Island'.Island Index
+        in  8:Seed                   <- 'Math.001'.Value
+        out Value                    -> 'Combine XYZ'.X, 'Combine XYZ'.Y
+
+[ 46] ShaderNodeMath  'Math.002'
+        props: operation='ADD', use_clamp=False
+        in  0:Value                  <- 'Math.001'.Value
+        in  1:Value                  =  1
+        out Value                    -> 'Random Value.002'.Seed, 'Math.003'.Value
+
+[ 47] GeometryNodeJoinGeometry  'Join Geometry.002'
+        in  0:Geometry               <- 'Store Named Attribute.003'.Geometry
+        in  0:Geometry               <- 'Reroute.008'.Output
+        out Geometry                 -> 'Repeat Output'.Output
+
+[ 48] ShaderNodeCombineXYZ  'Combine XYZ'
+        in  0:X                      <- 'Random Value'.Value
+        in  1:Y                      <- 'Random Value'.Value
+        in  2:Z                      <- 'Random Value.001'.Value
+        out Vector                   -> 'Reroute.005'.Input, 'Vector Rotate'.Rotation
+
+[ 49] FunctionNodeRandomValue  'Random Value.002'
+        props: data_type='BOOLEAN'
+        in  6:Probability            =  0.5
+        in  7:ID                     <- 'Mesh Island'.Island Index
+        in  8:Seed                   <- 'Math.002'.Value
+        out Value                    -> 'Mix'.Factor
+
+[ 50] ShaderNodeMath  'Math.003'
+        props: operation='ADD', use_clamp=False
+        in  0:Value                  <- 'Math.002'.Value
+        in  1:Value                  =  1
+        out Value                    -> 'Random Value.003'.Seed, 'Math.004'.Value
+
+[ 52] ShaderNodeVectorRotate  'Vector Rotate'
+        props: invert=False, rotation_type='EULER_XYZ'
+        in  0:Vector                 <- 'Position'.Position
+        in  1:Center                 =  (0, 0, 0)
+        in  3:Angle                  <- 'Random Value.001'.Value
+        in  4:Rotation               <- 'Combine XYZ'.Vector
+        out Vector                   -> 'Set Position'.Position
+
+[ 53] FunctionNodeRandomValue  'Random Value.003'
+        props: data_type='FLOAT_VECTOR'
+        in  0:Min                    =  (0.5, 0.5, 0.5)
+        in  1:Max                    =  (1, 1, 1.5)
+        in  7:ID                     <- 'Mesh Island'.Island Index
+        in  8:Seed                   <- 'Math.003'.Value
+        out Value                    -> 'Mix'.A
+
+[ 54] ShaderNodeMath  'Math.004'
+        props: operation='ADD', use_clamp=False
+        in  0:Value                  <- 'Math.003'.Value
+        in  1:Value                  =  1
+        out Value                    -> 'Random Value.004'.Seed, 'Math.005'.Value
+
+[ 55] GeometryNodeSetPosition  'Set Position'
+        in  0:Geometry               <- 'Group'.Geometry
+        in  1:Selection              =  True
+        in  2:Position               <- 'Vector Rotate'.Vector
+        in  3:Offset                 =  (0, 0, 0)
+        out Geometry                 -> 'Set Position.001'.Geometry
+
+[ 56] FunctionNodeRandomValue  'Random Value.004'
+        props: data_type='FLOAT_VECTOR'
+        in  0:Min                    =  (1, 1, 1)
+        in  1:Max                    =  (1.25, 1.25, 1.25)
+        in  7:ID                     <- 'Mesh Island'.Island Index
+        in  8:Seed                   <- 'Math.004'.Value
+        out Value                    -> 'Mix'.B
+
+[ 57] ShaderNodeMath  'Math.005'
+        props: operation='ADD', use_clamp=False
+        in  0:Value                  <- 'Math.004'.Value
+        in  1:Value                  =  1
+        out Value                    -> 'Math.006'.Value, 'Random Value.005'.Seed
+
+[ 58] ShaderNodeMix  'Mix'
+        props: blend_type='MIX', clamp_factor=True, clamp_result=False, data_type='VECTOR', factor_mode='UNIFORM'
+        in  0:Factor                 <- 'Random Value.002'.Value
+        in  4:A                      <- 'Random Value.003'.Value
+        in  5:B                      <- 'Random Value.004'.Value
+        out Result                   -> 'Mix.001'.A
+
+[ 59] ShaderNodeMath  'Math.006'
+        props: operation='ADD', use_clamp=False
+        in  0:Value                  <- 'Math.005'.Value
+        in  1:Value                  =  1
+        out Value                    -> 'Random Value.006'.Seed
+
+[ 60] FunctionNodeRandomValue  'Random Value.005'
+        props: data_type='FLOAT_VECTOR'
+        in  0:Min                    =  (0.6, 0.6, 0.6)
+        in  1:Max                    =  (2, 2, 2)
+        in  7:ID                     <- 'Mesh Island'.Island Index
+        in  8:Seed                   <- 'Math.005'.Value
+        out Value                    -> 'Mix.001'.B
+
+[ 61] FunctionNodeRandomValue  'Random Value.006'
+        props: data_type='BOOLEAN'
+        in  6:Probability            =  0.25
+        in  7:ID                     <- 'Mesh Island'.Island Index
+        in  8:Seed                   <- 'Math.006'.Value
+        out Value                    -> 'Mix.001'.Factor
+
+[ 62] ShaderNodeMix  'Mix.001'
+        props: blend_type='MIX', clamp_factor=True, clamp_result=False, data_type='VECTOR', factor_mode='UNIFORM'
+        in  0:Factor                 <- 'Random Value.006'.Value
+        in  4:A                      <- 'Mix'.Result
+        in  5:B                      <- 'Random Value.005'.Value
+        out Result                   -> 'Reroute.004'.Input, 'Vector Math'.Vector
+
+[ 64] ShaderNodeVectorMath  'Vector Math'
+        props: operation='MULTIPLY'
+        in  0:Vector                 <- 'Position.001'.Position
+        in  1:Vector                 <- 'Mix.001'.Result
+        out Vector                   -> 'Set Position.001'.Position
+
+[ 65] GeometryNodeSetPosition  'Set Position.001'
+        in  0:Geometry               <- 'Set Position'.Geometry
+        in  1:Selection              =  True
+        in  2:Position               <- 'Vector Math'.Vector
+        in  3:Offset                 =  (0, 0, 0)
+        out Geometry                 -> 'Subdivision Surface'.Mesh
+
+[ 66] GeometryNodeSubdivisionSurface  'Subdivision Surface'
+        in  0:Mesh                   <- 'Set Position.001'.Geometry
+        in  1:Level                  <- 'Clamp'.Result
+        in  2:Edge Crease            =  0
+        in  3:Vertex Crease          =  0
+        in  4:Limit Surface          =  True
+        in  5:UV Smooth              =  'Keep Boundaries'
+        in  6:Boundary Smooth        =  'All'
+        out Mesh                     -> 'Store Named Attribute.001'.Geometry
+
+[ 67] GeometryNodeStoreNamedAttribute  'Store Named Attribute.001'
+        props: data_type='FLOAT_VECTOR', domain='POINT'
+        in  0:Geometry               <- 'Subdivision Surface'.Mesh
+        in  1:Selection              =  True
+        in  2:Name                   =  'SampleNormal'
+        in  3:Value                  <- 'Sample Nearest Surface'.Value
+        out Geometry                 -> 'Store Named Attribute.002'.Geometry
+
+[ 68] GeometryNodeStoreNamedAttribute  'Store Named Attribute.002'
+        props: data_type='BOOLEAN', domain='POINT'
+        in  0:Geometry               <- 'Store Named Attribute.001'.Geometry
+        in  1:Selection              =  True
+        in  2:Name                   =  'Sample'
+        in  3:Value                  =  True
+        out Geometry                 -> 'Store Named Attribute'.Geometry
+
+[ 69] GeometryNodeStoreNamedAttribute  'Store Named Attribute'
+        props: data_type='FLOAT', domain='POINT'
+        in  0:Geometry               <- 'Store Named Attribute.002'.Geometry
+        in  1:Selection              =  True
+        in  2:Name                   =  'Prox'
+        in  3:Value                  <- 'Geometry Proximity'.Distance
+        out Geometry                 -> 'Geometry to Instance'.Geometry
+
+[ 70] GeometryNodeGeometryToInstance  'Geometry to Instance'
+        in  0:Geometry               <- 'Store Named Attribute'.Geometry
+        out Instances                -> 'Join Geometry'.Geometry
+
+[ 71] GeometryNodeJoinGeometry  'Join Geometry'
+        in  0:Geometry               <- 'Geometry to Instance'.Instances
+        in  0:Geometry               <- 'Repeat Input'.Geometry
+        out Geometry                 -> 'Repeat Output'.Geometry
+
+[ 72] GeometryNodeRepeatOutput  'Repeat Output'
+        props: active_index=2, active_item=<RepeatItem 'Output'>, inspection_index=0
+        repeat_items: {'name': 'Geometry', 'socket_type': 'GEOMETRY'}
+        repeat_items: {'name': 'Seed', 'socket_type': 'INT'}
+        repeat_items: {'name': 'Output', 'socket_type': 'GEOMETRY'}
+        in  0:Geometry               <- 'Join Geometry'.Geometry
+        in  1:Seed                   <- 'Reroute.002'.Output
+        in  2:Output                 <- 'Join Geometry.002'.Geometry
+        out Geometry                 -> 'Instance on Points'.Instance
+
+[ 73] GeometryNodeInstanceOnPoints  'Instance on Points'
+        in  0:Points                 <- 'Reroute.006'.Output
+        in  1:Selection              =  True
+        in  2:Instance               <- 'Repeat Output'.Geometry
+        in  3:Pick Instance          =  True
+        in  4:Instance Index         =  0
+        in  5:Rotation               =  (0, 0, 0)
+        in  6:Scale                  =  (1, 1, 1)
+        out Instances                -> 'Join Geometry.001'.Geometry
+
+[ 74] GeometryNodeJoinGeometry  'Join Geometry.001'
+        in  0:Geometry               <- 'Set Shade Smooth'.Mesh
+        in  0:Geometry               <- 'Instance on Points'.Instances
+        out Geometry                 -> 'Group Output'.Geometry
+
+[ 75] NodeGroupOutput  'Group Output'
+        props: is_active_output=True
+        in  0:Geometry               <- 'Join Geometry.001'.Geometry

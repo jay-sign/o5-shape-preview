@@ -1,0 +1,1649 @@
+{
+ "schema": {
+  "Stylized Tree Generator GN": [
+   {
+    "identifier": "Input_53",
+    "section": "global",
+    "name": "Random Generator",
+    "key": "random_generator",
+    "socket_type": "NodeSocketInt",
+    "default": 0,
+    "min": -2147483648,
+    "max": 2147483647,
+    "subtype": "NONE",
+    "description": "Master random seed for all the random features"
+   },
+   {
+    "identifier": "Socket_0",
+    "section": "global",
+    "name": "Leaves Material",
+    "key": "leaves_material",
+    "socket_type": "NodeSocketMaterial",
+    "default": {
+     "__id__": "materials",
+     "name": "leaves01",
+     "type": "Material"
+    },
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Material for the leaves"
+   },
+   {
+    "identifier": "Input_8",
+    "section": "global",
+    "name": "Trunk Material",
+    "key": "trunk_material",
+    "socket_type": "NodeSocketMaterial",
+    "default": {
+     "__id__": "materials",
+     "name": "tree_stylizedBark01",
+     "type": "Material"
+    },
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Material for the trunk and branches"
+   },
+   {
+    "identifier": "Input_2",
+    "section": "trunk",
+    "name": "Height",
+    "key": "trunk.height",
+    "socket_type": "NodeSocketFloat",
+    "default": 5.0,
+    "min": 0.0,
+    "max": 3.4028234663852886e+38,
+    "subtype": "DISTANCE",
+    "description": "Height of the trunk"
+   },
+   {
+    "identifier": "Input_13",
+    "section": "trunk",
+    "name": "Width",
+    "key": "trunk.width",
+    "socket_type": "NodeSocketFloat",
+    "default": 3.0,
+    "min": 0.0010000000474974513,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Width of the trunk"
+   },
+   {
+    "identifier": "Input_9",
+    "section": "trunk",
+    "name": "Resolution Height",
+    "key": "trunk.resolution_height",
+    "socket_type": "NodeSocketInt",
+    "default": 20,
+    "min": 1,
+    "max": 100000,
+    "subtype": "NONE",
+    "description": "Number of subdivisions on the height of the trunk"
+   },
+   {
+    "identifier": "Input_12",
+    "section": "trunk",
+    "name": "Resolution Width",
+    "key": "trunk.resolution_width",
+    "socket_type": "NodeSocketInt",
+    "default": 8,
+    "min": 3,
+    "max": 512,
+    "subtype": "NONE",
+    "description": "Number of subdivisions on the circle profile of the trunk"
+   },
+   {
+    "identifier": "Input_10",
+    "section": "trunk",
+    "name": "Disp. Strength",
+    "key": "trunk.disp_strength",
+    "socket_type": "NodeSocketFloat",
+    "default": 3.0,
+    "min": -10000.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Intensity of the displace deforming the trunk"
+   },
+   {
+    "identifier": "Input_54",
+    "section": "trunk",
+    "name": "Disp. Scale",
+    "key": "trunk.disp_scale",
+    "socket_type": "NodeSocketFloat",
+    "default": 2.5,
+    "min": -10000.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Noise scale of the displace deforming the trunk"
+   },
+   {
+    "identifier": "Input_11",
+    "section": "trunk",
+    "name": "Disp. Seed",
+    "key": "trunk.disp_seed",
+    "socket_type": "NodeSocketFloat",
+    "default": 0.0,
+    "min": -1000.0,
+    "max": 1000.0,
+    "subtype": "NONE",
+    "description": "Random seed of the displace deforming the trunk"
+   },
+   {
+    "identifier": "Input_55",
+    "section": "trunk",
+    "name": "Base Scale",
+    "key": "trunk.base_scale",
+    "socket_type": "NodeSocketFloat",
+    "default": 0.30000001192092896,
+    "min": 0.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": ""
+   },
+   {
+    "identifier": "Input_56",
+    "section": "trunk",
+    "name": "Base Position",
+    "key": "trunk.base_position",
+    "socket_type": "NodeSocketFloat",
+    "default": 0.6000000238418579,
+    "min": 0.0,
+    "max": 3.402820018375656e+38,
+    "subtype": "NONE",
+    "description": ""
+   },
+   {
+    "identifier": "Input_14",
+    "section": "branches",
+    "name": "Density",
+    "key": "branches.density",
+    "socket_type": "NodeSocketInt",
+    "default": 20,
+    "min": 1,
+    "max": 100000,
+    "subtype": "NONE",
+    "description": "Number of branches on the trunk"
+   },
+   {
+    "identifier": "Input_17",
+    "section": "branches",
+    "name": "Start From",
+    "key": "branches.start_from",
+    "socket_type": "NodeSocketFloat",
+    "default": 0.30000001192092896,
+    "min": 0.0,
+    "max": 1.0,
+    "subtype": "FACTOR",
+    "description": "Position on the trunk from where the branches start appearing"
+   },
+   {
+    "identifier": "Input_18",
+    "section": "branches",
+    "name": "Length",
+    "key": "branches.length",
+    "socket_type": "NodeSocketFloat",
+    "default": 2.0,
+    "min": 0.0,
+    "max": 3.4028234663852886e+38,
+    "subtype": "DISTANCE",
+    "description": "Length of the main branches"
+   },
+   {
+    "identifier": "Input_22",
+    "section": "branches",
+    "name": "Width",
+    "key": "branches.width",
+    "socket_type": "NodeSocketFloat",
+    "default": 0.6000000238418579,
+    "min": 0.0,
+    "max": 2.0,
+    "subtype": "NONE",
+    "description": "Width of all branches"
+   },
+   {
+    "identifier": "Input_21",
+    "section": "branches",
+    "name": "Resolution Length",
+    "key": "branches.resolution_length",
+    "socket_type": "NodeSocketInt",
+    "default": 10,
+    "min": 1,
+    "max": 100000,
+    "subtype": "NONE",
+    "description": "Number of subdivisions on the length of all branches"
+   },
+   {
+    "identifier": "Input_20",
+    "section": "branches",
+    "name": "Resolution Width",
+    "key": "branches.resolution_width",
+    "socket_type": "NodeSocketInt",
+    "default": 4,
+    "min": 3,
+    "max": 512,
+    "subtype": "NONE",
+    "description": "Number of subdivisions on the circle profile of all branches"
+   },
+   {
+    "identifier": "Input_57",
+    "section": "branches",
+    "name": "Disp. Strength",
+    "key": "branches.disp_strength",
+    "socket_type": "NodeSocketFloat",
+    "default": 2.0,
+    "min": 0.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": ""
+   },
+   {
+    "identifier": "Input_19",
+    "section": "branches",
+    "name": "Angle Offset",
+    "key": "branches.angle_offset",
+    "socket_type": "NodeSocketFloat",
+    "default": 0.0,
+    "min": -2.0,
+    "max": 2.0,
+    "subtype": "NONE",
+    "description": "Offset the angle of the main branches"
+   },
+   {
+    "identifier": "Input_15",
+    "section": "branches",
+    "name": "Seed",
+    "key": "branches.seed",
+    "socket_type": "NodeSocketInt",
+    "default": 0,
+    "min": -10000,
+    "max": 10000,
+    "subtype": "NONE",
+    "description": "Random seed for the main branches"
+   },
+   {
+    "identifier": "Input_26",
+    "section": "secondary_branches",
+    "name": "Density",
+    "key": "secondary_branches.density",
+    "socket_type": "NodeSocketInt",
+    "default": 6,
+    "min": 1,
+    "max": 100000,
+    "subtype": "NONE",
+    "description": "Number of secondary branches on each main branches"
+   },
+   {
+    "identifier": "Input_25",
+    "section": "secondary_branches",
+    "name": "Start From",
+    "key": "secondary_branches.start_from",
+    "socket_type": "NodeSocketFloat",
+    "default": 0.30000001192092896,
+    "min": 0.0,
+    "max": 1.0,
+    "subtype": "FACTOR",
+    "description": "Position on the branches from where the second. branches start"
+   },
+   {
+    "identifier": "Input_27",
+    "section": "secondary_branches",
+    "name": "Length",
+    "key": "secondary_branches.length",
+    "socket_type": "NodeSocketFloat",
+    "default": 1.0,
+    "min": 0.0,
+    "max": 3.4028234663852886e+38,
+    "subtype": "DISTANCE",
+    "description": "Length of the secondary branches"
+   },
+   {
+    "identifier": "Input_28",
+    "section": "secondary_branches",
+    "name": "Angle Offset",
+    "key": "secondary_branches.angle_offset",
+    "socket_type": "NodeSocketFloat",
+    "default": 0.0,
+    "min": -5.0,
+    "max": 5.0,
+    "subtype": "NONE",
+    "description": "Offset the angle of the secondary branches"
+   },
+   {
+    "identifier": "Input_24",
+    "section": "secondary_branches",
+    "name": "Seed",
+    "key": "secondary_branches.seed",
+    "socket_type": "NodeSocketInt",
+    "default": 0,
+    "min": -10000,
+    "max": 10000,
+    "subtype": "NONE",
+    "description": "Random seed for the secondary branches"
+   },
+   {
+    "identifier": "Input_36",
+    "section": "leaves_blocks",
+    "name": "Display Blocks",
+    "key": "leaves_blocks.display_blocks",
+    "socket_type": "NodeSocketBool",
+    "default": false,
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Displays or hide the leaves blocks"
+   },
+   {
+    "identifier": "Socket_1",
+    "section": "leaves_blocks",
+    "name": "Cast Shadows",
+    "key": "leaves_blocks.cast_shadows",
+    "socket_type": "NodeSocketBool",
+    "default": true,
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Leaves blocks cast shadows or not"
+   },
+   {
+    "identifier": "Input_32",
+    "section": "leaves_blocks",
+    "name": "Size",
+    "key": "leaves_blocks.size",
+    "socket_type": "NodeSocketFloat",
+    "default": 0.800000011920929,
+    "min": 0.10000000149011612,
+    "max": 3.4028234663852886e+38,
+    "subtype": "DISTANCE",
+    "description": "Size of the individual parts of the blocks"
+   },
+   {
+    "identifier": "Input_33",
+    "section": "leaves_blocks",
+    "name": "Width",
+    "key": "leaves_blocks.width",
+    "socket_type": "NodeSocketFloat",
+    "default": 1.0,
+    "min": 0.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Width of the individual parts of the blocks (1 = round)"
+   },
+   {
+    "identifier": "Input_34",
+    "section": "leaves_blocks",
+    "name": "Resolution",
+    "key": "leaves_blocks.resolution",
+    "socket_type": "NodeSocketInt",
+    "default": 20,
+    "min": 2,
+    "max": 100,
+    "subtype": "NONE",
+    "description": "Resolution of the leaves blocks"
+   },
+   {
+    "identifier": "Input_37",
+    "section": "leaves",
+    "name": "Density",
+    "key": "leaves.density",
+    "socket_type": "NodeSocketFloat",
+    "default": 10.0,
+    "min": 0.0,
+    "max": 3.4028234663852886e+38,
+    "subtype": "NONE",
+    "description": "Density of the leaves"
+   },
+   {
+    "identifier": "Input_38",
+    "section": "leaves",
+    "name": "Size",
+    "key": "leaves.size",
+    "socket_type": "NodeSocketFloat",
+    "default": 2.0,
+    "min": 0.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Size of each individual leaf cards"
+   },
+   {
+    "identifier": "Input_39",
+    "section": "leaves",
+    "name": "Seed",
+    "key": "leaves.seed",
+    "socket_type": "NodeSocketInt",
+    "default": 0,
+    "min": -10000,
+    "max": 10000,
+    "subtype": "NONE",
+    "description": "Random seed for the leaves"
+   },
+   {
+    "identifier": "Input_42",
+    "section": "leaves",
+    "name": "Add Outer Leaves",
+    "key": "leaves.add_outer_leaves",
+    "socket_type": "NodeSocketBool",
+    "default": true,
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Adds leaves outside the blocks for more interesting shape"
+   },
+   {
+    "identifier": "Input_43",
+    "section": "leaves",
+    "name": "Outer Offset",
+    "key": "leaves.outer_offset",
+    "socket_type": "NodeSocketFloat",
+    "default": 2.5,
+    "min": -10000.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Offset position of the outer leaves"
+   }
+  ],
+  "Stylized Tree Block GN": [
+   {
+    "identifier": "Input_64",
+    "section": "global",
+    "name": "Random Generator",
+    "key": "random_generator",
+    "socket_type": "NodeSocketInt",
+    "default": 0,
+    "min": -2147483648,
+    "max": 2147483647,
+    "subtype": "NONE",
+    "description": "Master random seed for all the random features"
+   },
+   {
+    "identifier": "Socket_1",
+    "section": "global",
+    "name": "Leaves Material",
+    "key": "leaves_material",
+    "socket_type": "NodeSocketMaterial",
+    "default": {
+     "__id__": "materials",
+     "name": "leaves01",
+     "type": "Material"
+    },
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Material for the leaves"
+   },
+   {
+    "identifier": "Input_36",
+    "section": "leaves_block",
+    "name": "Display Blocks",
+    "key": "leaves_block.display_blocks",
+    "socket_type": "NodeSocketBool",
+    "default": false,
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Displays or hide the leaves blocks"
+   },
+   {
+    "identifier": "Socket_0",
+    "section": "leaves_block",
+    "name": "Cast Shadows",
+    "key": "leaves_block.cast_shadows",
+    "socket_type": "NodeSocketBool",
+    "default": true,
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Leaves blocks cast shadows or not"
+   },
+   {
+    "identifier": "Input_60",
+    "section": "leaves_block",
+    "name": "Subdivisions",
+    "key": "leaves_block.subdivisions",
+    "socket_type": "NodeSocketInt",
+    "default": 0,
+    "min": 0,
+    "max": 6,
+    "subtype": "NONE",
+    "description": "Adds extra subdivisions to the base leaves block"
+   },
+   {
+    "identifier": "Input_58",
+    "section": "leaves_block",
+    "name": "Scale",
+    "key": "leaves_block.scale",
+    "socket_type": "NodeSocketFloat",
+    "default": 1.0,
+    "min": 0.0,
+    "max": 3.4028234663852886e+38,
+    "subtype": "NONE",
+    "description": "Scale of the base leaves block"
+   },
+   {
+    "identifier": "Input_61",
+    "section": "leaves_block",
+    "name": "Disp. Strength",
+    "key": "leaves_block.disp_strength",
+    "socket_type": "NodeSocketFloat",
+    "default": 1.0,
+    "min": 0.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Intensity of the displace deforming the leaves block"
+   },
+   {
+    "identifier": "Input_62",
+    "section": "leaves_block",
+    "name": "Disp. Scale",
+    "key": "leaves_block.disp_scale",
+    "socket_type": "NodeSocketFloat",
+    "default": 2.0,
+    "min": 0.0,
+    "max": 1000.0,
+    "subtype": "NONE",
+    "description": "Noise scale of the displace deforming the leaves block"
+   },
+   {
+    "identifier": "Input_63",
+    "section": "leaves_block",
+    "name": "Disp. Seed",
+    "key": "leaves_block.disp_seed",
+    "socket_type": "NodeSocketFloat",
+    "default": 0.0,
+    "min": -1000.0,
+    "max": 1000.0,
+    "subtype": "NONE",
+    "description": "Random seed of the displace deforming the leaves block"
+   },
+   {
+    "identifier": "Input_35",
+    "section": "leaves",
+    "name": "Material",
+    "key": "leaves.material",
+    "socket_type": "NodeSocketInt",
+    "default": 1,
+    "min": 1,
+    "max": 10,
+    "subtype": "NONE",
+    "description": "Material ID of leaves and leaves blocks"
+   },
+   {
+    "identifier": "Input_37",
+    "section": "leaves",
+    "name": "Density",
+    "key": "leaves.density",
+    "socket_type": "NodeSocketFloat",
+    "default": 25.0,
+    "min": 0.0,
+    "max": 3.4028234663852886e+38,
+    "subtype": "NONE",
+    "description": "Density of the leaves"
+   },
+   {
+    "identifier": "Input_38",
+    "section": "leaves",
+    "name": "Size",
+    "key": "leaves.size",
+    "socket_type": "NodeSocketFloat",
+    "default": 1.2000000476837158,
+    "min": 0.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Size of each individual leaf cards"
+   },
+   {
+    "identifier": "Input_39",
+    "section": "leaves",
+    "name": "Seed",
+    "key": "leaves.seed",
+    "socket_type": "NodeSocketInt",
+    "default": 0,
+    "min": -10000,
+    "max": 10000,
+    "subtype": "NONE",
+    "description": "Random seed for the leaves"
+   },
+   {
+    "identifier": "Input_42",
+    "section": "leaves",
+    "name": "Add Outer Leaves",
+    "key": "leaves.add_outer_leaves",
+    "socket_type": "NodeSocketBool",
+    "default": true,
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Adds leaves outside the blocks for more interesting shape"
+   },
+   {
+    "identifier": "Input_59",
+    "section": "leaves",
+    "name": "Outer Density",
+    "key": "leaves.outer_density",
+    "socket_type": "NodeSocketFloat",
+    "default": 1.0,
+    "min": -10000.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": ""
+   },
+   {
+    "identifier": "Input_43",
+    "section": "leaves",
+    "name": "Outer Offset",
+    "key": "leaves.outer_offset",
+    "socket_type": "NodeSocketFloat",
+    "default": 2.5,
+    "min": -10000.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Offset position of the outer leaves"
+   }
+  ],
+  "Scatter STG": [
+   {
+    "identifier": "Input_11",
+    "section": "global",
+    "name": "Assets Collection",
+    "key": "assets_collection",
+    "socket_type": "NodeSocketCollection",
+    "default": null,
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Collection of the assets used as instances"
+   },
+   {
+    "identifier": "Input_2",
+    "section": "global",
+    "name": "Display Base Mesh",
+    "key": "display_base_mesh",
+    "socket_type": "NodeSocketBool",
+    "default": true,
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Displays or hide the base mesh used to scatter"
+   },
+   {
+    "identifier": "Input_3",
+    "section": "global",
+    "name": "Base Material",
+    "key": "base_material",
+    "socket_type": "NodeSocketMaterial",
+    "default": null,
+    "min": null,
+    "max": null,
+    "subtype": null,
+    "description": "Material of the base mesh used to scatter"
+   },
+   {
+    "identifier": "Input_4",
+    "section": "global",
+    "name": "Density",
+    "key": "density",
+    "socket_type": "NodeSocketFloat",
+    "default": 10.0,
+    "min": 0.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Number of instances scattered"
+   },
+   {
+    "identifier": "Input_5",
+    "section": "global",
+    "name": "Distance Min",
+    "key": "distance_min",
+    "socket_type": "NodeSocketFloat",
+    "default": 2.0,
+    "min": 0.0,
+    "max": 3.4028234663852886e+38,
+    "subtype": "DISTANCE",
+    "description": "Distance minimum between each assets"
+   },
+   {
+    "identifier": "Input_10",
+    "section": "global",
+    "name": "Density Mask",
+    "key": "density_mask",
+    "socket_type": "NodeSocketFloat",
+    "default": 0.0,
+    "min": 0.0,
+    "max": 1.0,
+    "subtype": "NONE",
+    "description": "Click on the cross to add a vertex group as mask"
+   },
+   {
+    "identifier": "Input_6",
+    "section": "global",
+    "name": "Scatter Seed",
+    "key": "scatter_seed",
+    "socket_type": "NodeSocketInt",
+    "default": 0,
+    "min": -2147483648,
+    "max": 2147483647,
+    "subtype": "NONE",
+    "description": "Random seed for the scatter tool"
+   },
+   {
+    "identifier": "Input_7",
+    "section": "global",
+    "name": "Rotation Random",
+    "key": "rotation_random",
+    "socket_type": "NodeSocketFloat",
+    "default": 1.0,
+    "min": -15.0,
+    "max": 15.0,
+    "subtype": "NONE",
+    "description": "Value of the random rotation of the assets"
+   },
+   {
+    "identifier": "Input_9",
+    "section": "global",
+    "name": "Scale Random",
+    "key": "scale_random",
+    "socket_type": "NodeSocketFloat",
+    "default": 1.0,
+    "min": -10000.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Value of the random scale of the assets"
+   },
+   {
+    "identifier": "Input_8",
+    "section": "global",
+    "name": "Assets Seed",
+    "key": "assets_seed",
+    "socket_type": "NodeSocketInt",
+    "default": 0,
+    "min": -10000,
+    "max": 10000,
+    "subtype": "NONE",
+    "description": "Random seed on rotation and scale of each asset"
+   }
+  ],
+  "Add Wind Leaves": [
+   {
+    "identifier": "Input_3",
+    "section": "global",
+    "name": "Wind Scale",
+    "key": "wind_scale",
+    "socket_type": "NodeSocketFloat",
+    "default": 2.5,
+    "min": -1000.0,
+    "max": 1000.0,
+    "subtype": "NONE",
+    "description": "Noise scale of the wind"
+   },
+   {
+    "identifier": "Input_4",
+    "section": "global",
+    "name": "Wind Speed",
+    "key": "wind_speed",
+    "socket_type": "NodeSocketFloat",
+    "default": 1.0,
+    "min": 0.0,
+    "max": 1000.0,
+    "subtype": "NONE",
+    "description": "Speed of the wind"
+   },
+   {
+    "identifier": "Input_2",
+    "section": "global",
+    "name": "Big Wind Multiplier",
+    "key": "big_wind_multiplier",
+    "socket_type": "NodeSocketFloat",
+    "default": 1.0,
+    "min": 0.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Intensity of the big wind movements"
+   },
+   {
+    "identifier": "Input_7",
+    "section": "global",
+    "name": "Small Wind Multiplier",
+    "key": "small_wind_multiplier",
+    "socket_type": "NodeSocketFloat",
+    "default": 1.0,
+    "min": 0.0,
+    "max": 10000.0,
+    "subtype": "NONE",
+    "description": "Intensity of the wind on individual leaves"
+   }
+  ]
+ },
+ "presets": {
+  "STG_presetBirch.001": {
+   "object": "STG_presetBirch.001",
+   "base_mesh": "Vert.017",
+   "base_mesh_kind": "single_vertex",
+   "location": [
+    5.0,
+    0.0,
+    4.470348358154297e-07
+   ],
+   "rotation_euler": [
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "Stylized Tree Generator",
+     "tree": "Stylized Tree Generator GN",
+     "params": {
+      "random_generator": 0,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves03"
+      },
+      "trunk_material": {
+       "__id__": "materials",
+       "name": "tree_stylizedBark04"
+      },
+      "trunk.height": 9.5,
+      "trunk.width": 2.5,
+      "trunk.resolution_height": 20,
+      "trunk.resolution_width": 8,
+      "trunk.disp_strength": 1.0,
+      "trunk.disp_scale": 2.0,
+      "trunk.disp_seed": 0.0,
+      "trunk.base_scale": 0.30000001192092896,
+      "trunk.base_position": 0.6000000238418579,
+      "branches.density": 15,
+      "branches.start_from": 0.30000001192092896,
+      "branches.length": 2.200000047683716,
+      "branches.width": 0.5,
+      "branches.resolution_length": 10,
+      "branches.resolution_width": 8,
+      "branches.disp_strength": 3.0,
+      "branches.angle_offset": -0.09999999403953552,
+      "branches.seed": 21,
+      "secondary_branches.density": 4,
+      "secondary_branches.start_from": 0.20000000298023224,
+      "secondary_branches.length": 1.0,
+      "secondary_branches.angle_offset": 0.0,
+      "secondary_branches.seed": 0,
+      "leaves_blocks.display_blocks": true,
+      "leaves_blocks.cast_shadows": false,
+      "leaves_blocks.size": 0.5,
+      "leaves_blocks.width": 1.5,
+      "leaves_blocks.resolution": 20,
+      "leaves.density": 10.0,
+      "leaves.size": 2.0,
+      "leaves.seed": 0,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_offset": 2.5
+     }
+    }
+   ]
+  },
+  "STG_presetBushBig.001": {
+   "object": "STG_presetBushBig.001",
+   "base_mesh": "Icosphere.004",
+   "base_mesh_kind": "baked",
+   "location": [
+    -7.0,
+    0.0,
+    0.06272261589765549
+   ],
+   "rotation_euler": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.202489972114563,
+    1.202489972114563,
+    1.202489972114563
+   ],
+   "modifiers": [
+    {
+     "modifier": "GeometryNodes",
+     "tree": "Stylized Tree Block GN",
+     "params": {
+      "random_generator": 0,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves01"
+      },
+      "leaves_block.display_blocks": false,
+      "leaves_block.cast_shadows": true,
+      "leaves_block.subdivisions": 0,
+      "leaves_block.scale": 1.0,
+      "leaves_block.disp_strength": 1.0,
+      "leaves_block.disp_scale": 2.0,
+      "leaves_block.disp_seed": 0.0,
+      "leaves.material": 1,
+      "leaves.density": 40.0,
+      "leaves.size": 1.0,
+      "leaves.seed": 11,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_density": 2.0,
+      "leaves.outer_offset": 2.5
+     }
+    }
+   ]
+  },
+  "STG_presetBushSmall.001": {
+   "object": "STG_presetBushSmall.001",
+   "base_mesh": "Icosphere.001",
+   "base_mesh_kind": "baked",
+   "location": [
+    -7.0,
+    7.0,
+    -0.05000003054738045
+   ],
+   "rotation_euler": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "GeometryNodes",
+     "tree": "Stylized Tree Block GN",
+     "params": {
+      "random_generator": 0,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves01"
+      },
+      "leaves_block.display_blocks": false,
+      "leaves_block.cast_shadows": true,
+      "leaves_block.subdivisions": 0,
+      "leaves_block.scale": 1.0,
+      "leaves_block.disp_strength": 1.0,
+      "leaves_block.disp_scale": 2.0,
+      "leaves_block.disp_seed": 2.1500000953674316,
+      "leaves.material": 1,
+      "leaves.density": 50.0,
+      "leaves.size": 0.800000011920929,
+      "leaves.seed": 0,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_density": 2.0,
+      "leaves.outer_offset": 1.1800000667572021
+     }
+    }
+   ]
+  },
+  "STG_presetTreeBig Fantasy.001": {
+   "object": "STG_presetTreeBig Fantasy.001",
+   "base_mesh": "Vert.020",
+   "base_mesh_kind": "single_vertex",
+   "location": [
+    5.0,
+    -7.0,
+    0.0
+   ],
+   "rotation_euler": [
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "Stylized Tree Generator",
+     "tree": "Stylized Tree Generator GN",
+     "params": {
+      "random_generator": 4,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves05"
+      },
+      "trunk_material": {
+       "__id__": "materials",
+       "name": "tree_stylizedBark03"
+      },
+      "trunk.height": 5.5,
+      "trunk.width": 5.5,
+      "trunk.resolution_height": 25,
+      "trunk.resolution_width": 8,
+      "trunk.disp_strength": 11.34999942779541,
+      "trunk.disp_scale": 2.0,
+      "trunk.disp_seed": 0.0,
+      "trunk.base_scale": 0.699999988079071,
+      "trunk.base_position": 0.800000011920929,
+      "branches.density": 12,
+      "branches.start_from": 0.30000001192092896,
+      "branches.length": 2.5,
+      "branches.width": 0.6000000238418579,
+      "branches.resolution_length": 10,
+      "branches.resolution_width": 8,
+      "branches.disp_strength": 2.0,
+      "branches.angle_offset": 0.0,
+      "branches.seed": 15,
+      "secondary_branches.density": 6,
+      "secondary_branches.start_from": 0.20000000298023224,
+      "secondary_branches.length": 1.0,
+      "secondary_branches.angle_offset": 0.0,
+      "secondary_branches.seed": 0,
+      "leaves_blocks.display_blocks": true,
+      "leaves_blocks.cast_shadows": false,
+      "leaves_blocks.size": 0.44999998807907104,
+      "leaves_blocks.width": 1.5,
+      "leaves_blocks.resolution": 20,
+      "leaves.density": 10.0,
+      "leaves.size": 2.0,
+      "leaves.seed": 0,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_offset": 2.5
+     }
+    }
+   ]
+  },
+  "STG_presetTreeBig.001": {
+   "object": "STG_presetTreeBig.001",
+   "base_mesh": "Vert.013",
+   "base_mesh_kind": "single_vertex",
+   "location": [
+    0.0,
+    -7.0,
+    -2.9802322387695312e-08
+   ],
+   "rotation_euler": [
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "Stylized Tree Generator",
+     "tree": "Stylized Tree Generator GN",
+     "params": {
+      "random_generator": 0,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves01"
+      },
+      "trunk_material": {
+       "__id__": "materials",
+       "name": "tree_painterlySimple01"
+      },
+      "trunk.height": 4.0,
+      "trunk.width": 3.5,
+      "trunk.resolution_height": 20,
+      "trunk.resolution_width": 8,
+      "trunk.disp_strength": 3.0,
+      "trunk.disp_scale": 2.0,
+      "trunk.disp_seed": 0.0,
+      "trunk.base_scale": 0.30000001192092896,
+      "trunk.base_position": 0.6000000238418579,
+      "branches.density": 14,
+      "branches.start_from": 0.30000001192092896,
+      "branches.length": 1.5,
+      "branches.width": 0.6000000238418579,
+      "branches.resolution_length": 10,
+      "branches.resolution_width": 8,
+      "branches.disp_strength": 3.0,
+      "branches.angle_offset": 0.0,
+      "branches.seed": 5,
+      "secondary_branches.density": 6,
+      "secondary_branches.start_from": 0.20000000298023224,
+      "secondary_branches.length": 1.0,
+      "secondary_branches.angle_offset": 0.0,
+      "secondary_branches.seed": 0,
+      "leaves_blocks.display_blocks": true,
+      "leaves_blocks.cast_shadows": false,
+      "leaves_blocks.size": 0.6000000238418579,
+      "leaves_blocks.width": 1.0,
+      "leaves_blocks.resolution": 20,
+      "leaves.density": 10.0,
+      "leaves.size": 2.0,
+      "leaves.seed": 0,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_offset": 2.5
+     }
+    }
+   ]
+  },
+  "STG_presetTreeBlock.001": {
+   "object": "STG_presetTreeBlock.001",
+   "base_mesh": "Icosphere.011",
+   "base_mesh_kind": "other",
+   "location": [
+    5.0,
+    7.0,
+    -0.10000279545783997
+   ],
+   "rotation_euler": [
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "GeometryNodes",
+     "tree": "Object Rotation to Normals",
+     "params": {}
+    }
+   ]
+  },
+  "STG_presetTreeFantasyMid.001": {
+   "object": "STG_presetTreeFantasyMid.001",
+   "base_mesh": "Vert.004",
+   "base_mesh_kind": "single_vertex",
+   "location": [
+    0.0,
+    7.0,
+    -2.9802322387695312e-08
+   ],
+   "rotation_euler": [
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "Stylized Tree Generator",
+     "tree": "Stylized Tree Generator GN",
+     "params": {
+      "random_generator": 1,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves02"
+      },
+      "trunk_material": {
+       "__id__": "materials",
+       "name": "tree_simpleBark01"
+      },
+      "trunk.height": 3.0,
+      "trunk.width": 1.2200000286102295,
+      "trunk.resolution_height": 20,
+      "trunk.resolution_width": 8,
+      "trunk.disp_strength": 2.0,
+      "trunk.disp_scale": 1.6200000047683716,
+      "trunk.disp_seed": 0.0,
+      "trunk.base_scale": 0.30000001192092896,
+      "trunk.base_position": 0.6000000238418579,
+      "branches.density": 22,
+      "branches.start_from": 0.30000001192092896,
+      "branches.length": 0.800000011920929,
+      "branches.width": 0.6000000238418579,
+      "branches.resolution_length": 10,
+      "branches.resolution_width": 4,
+      "branches.disp_strength": 3.0,
+      "branches.angle_offset": -0.05999999865889549,
+      "branches.seed": 3,
+      "secondary_branches.density": 9,
+      "secondary_branches.start_from": 0.30000001192092896,
+      "secondary_branches.length": 0.5,
+      "secondary_branches.angle_offset": 0.0,
+      "secondary_branches.seed": 3,
+      "leaves_blocks.display_blocks": true,
+      "leaves_blocks.cast_shadows": false,
+      "leaves_blocks.size": 0.30000001192092896,
+      "leaves_blocks.width": 0.800000011920929,
+      "leaves_blocks.resolution": 20,
+      "leaves.density": 19.0,
+      "leaves.size": 1.399999976158142,
+      "leaves.seed": 7,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_offset": 2.5
+     }
+    }
+   ]
+  },
+  "STG_presetTreeFantasyMid.002": {
+   "object": "STG_presetTreeFantasyMid.002",
+   "base_mesh": "Vert.001",
+   "base_mesh_kind": "single_vertex",
+   "location": [
+    -3.5,
+    -7.0,
+    -2.9802322387695312e-08
+   ],
+   "rotation_euler": [
+    0.0,
+    -0.0,
+    -1.0836207866668701
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "Stylized Tree Generator",
+     "tree": "Stylized Tree Generator GN",
+     "params": {
+      "random_generator": 0,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves03"
+      },
+      "trunk_material": {
+       "__id__": "materials",
+       "name": "tree_painterlySimple02"
+      },
+      "trunk.height": 3.0,
+      "trunk.width": 1.2200000286102295,
+      "trunk.resolution_height": 20,
+      "trunk.resolution_width": 8,
+      "trunk.disp_strength": 1.5,
+      "trunk.disp_scale": 2.0,
+      "trunk.disp_seed": 0.0,
+      "trunk.base_scale": 0.30000001192092896,
+      "trunk.base_position": 0.6000000238418579,
+      "branches.density": 14,
+      "branches.start_from": 0.30000001192092896,
+      "branches.length": 1.0,
+      "branches.width": 0.800000011920929,
+      "branches.resolution_length": 10,
+      "branches.resolution_width": 4,
+      "branches.disp_strength": 3.0,
+      "branches.angle_offset": 0.0,
+      "branches.seed": 16,
+      "secondary_branches.density": 8,
+      "secondary_branches.start_from": 0.20000000298023224,
+      "secondary_branches.length": 0.6000000238418579,
+      "secondary_branches.angle_offset": 0.0,
+      "secondary_branches.seed": 0,
+      "leaves_blocks.display_blocks": true,
+      "leaves_blocks.cast_shadows": false,
+      "leaves_blocks.size": 0.3499999940395355,
+      "leaves_blocks.width": 0.800000011920929,
+      "leaves_blocks.resolution": 20,
+      "leaves.density": 12.0,
+      "leaves.size": 1.5,
+      "leaves.seed": 0,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_offset": 2.5
+     }
+    }
+   ]
+  },
+  "STG_presetTreeFantasyMid.003": {
+   "object": "STG_presetTreeFantasyMid.003",
+   "base_mesh": "Vert.003",
+   "base_mesh_kind": "single_vertex",
+   "location": [
+    0.0,
+    0.0,
+    4.470348358154297e-07
+   ],
+   "rotation_euler": [
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "Stylized Tree Generator",
+     "tree": "Stylized Tree Generator GN",
+     "params": {
+      "random_generator": 0,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves04"
+      },
+      "trunk_material": {
+       "__id__": "materials",
+       "name": "tree_painterlySimple03"
+      },
+      "trunk.height": 3.0,
+      "trunk.width": 1.2200000286102295,
+      "trunk.resolution_height": 20,
+      "trunk.resolution_width": 8,
+      "trunk.disp_strength": 4.0,
+      "trunk.disp_scale": 1.6200000047683716,
+      "trunk.disp_seed": 1.3599998950958252,
+      "trunk.base_scale": 0.30000001192092896,
+      "trunk.base_position": 0.6000000238418579,
+      "branches.density": 15,
+      "branches.start_from": 0.30000001192092896,
+      "branches.length": 1.0099999904632568,
+      "branches.width": 0.800000011920929,
+      "branches.resolution_length": 10,
+      "branches.resolution_width": 4,
+      "branches.disp_strength": 3.0,
+      "branches.angle_offset": 0.0,
+      "branches.seed": 53,
+      "secondary_branches.density": 9,
+      "secondary_branches.start_from": 0.20000000298023224,
+      "secondary_branches.length": 0.5,
+      "secondary_branches.angle_offset": 0.0,
+      "secondary_branches.seed": 14,
+      "leaves_blocks.display_blocks": true,
+      "leaves_blocks.cast_shadows": false,
+      "leaves_blocks.size": 0.699999988079071,
+      "leaves_blocks.width": 0.4000000059604645,
+      "leaves_blocks.resolution": 20,
+      "leaves.density": 15.0,
+      "leaves.size": 1.5,
+      "leaves.seed": 0,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_offset": 2.5
+     }
+    }
+   ]
+  },
+  "STG_presetTreeFantasySmall.001": {
+   "object": "STG_presetTreeFantasySmall.001",
+   "base_mesh": "Vert.008",
+   "base_mesh_kind": "single_vertex",
+   "location": [
+    -3.5,
+    7.0,
+    -2.9802322387695312e-08
+   ],
+   "rotation_euler": [
+    0.0,
+    -0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "Stylized Tree Generator",
+     "tree": "Stylized Tree Generator GN",
+     "params": {
+      "random_generator": 14,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves01"
+      },
+      "trunk_material": {
+       "__id__": "materials",
+       "name": "tree_simpleBark01"
+      },
+      "trunk.height": 1.5,
+      "trunk.width": 0.6000000238418579,
+      "trunk.resolution_height": 20,
+      "trunk.resolution_width": 8,
+      "trunk.disp_strength": 1.0,
+      "trunk.disp_scale": 1.399999976158142,
+      "trunk.disp_seed": 0.0,
+      "trunk.base_scale": 0.30000001192092896,
+      "trunk.base_position": 0.6000000238418579,
+      "branches.density": 12,
+      "branches.start_from": 0.23835226893424988,
+      "branches.length": 0.4000000059604645,
+      "branches.width": 0.6000000238418579,
+      "branches.resolution_length": 10,
+      "branches.resolution_width": 4,
+      "branches.disp_strength": 1.5,
+      "branches.angle_offset": 0.0,
+      "branches.seed": 10,
+      "secondary_branches.density": 5,
+      "secondary_branches.start_from": 0.30000001192092896,
+      "secondary_branches.length": 0.30000001192092896,
+      "secondary_branches.angle_offset": 0.75,
+      "secondary_branches.seed": 0,
+      "leaves_blocks.display_blocks": false,
+      "leaves_blocks.cast_shadows": false,
+      "leaves_blocks.size": 0.3499999940395355,
+      "leaves_blocks.width": 1.0,
+      "leaves_blocks.resolution": 22,
+      "leaves.density": 50.0,
+      "leaves.size": 0.800000011920929,
+      "leaves.seed": 7,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_offset": 3.0
+     }
+    }
+   ]
+  },
+  "STG_presetTreeFantasySmall.002": {
+   "object": "STG_presetTreeFantasySmall.002",
+   "base_mesh": "Vert.007",
+   "base_mesh_kind": "single_vertex",
+   "location": [
+    -3.5,
+    0.0,
+    2.9802322387695312e-08
+   ],
+   "rotation_euler": [
+    0.0,
+    -0.0,
+    1.360089659690857
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "Stylized Tree Generator",
+     "tree": "Stylized Tree Generator GN",
+     "params": {
+      "random_generator": 23,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves03"
+      },
+      "trunk_material": {
+       "__id__": "materials",
+       "name": "tree_simpleBark04"
+      },
+      "trunk.height": 1.5,
+      "trunk.width": 0.6000000238418579,
+      "trunk.resolution_height": 20,
+      "trunk.resolution_width": 8,
+      "trunk.disp_strength": 1.0,
+      "trunk.disp_scale": 1.399999976158142,
+      "trunk.disp_seed": 0.0,
+      "trunk.base_scale": 0.30000001192092896,
+      "trunk.base_position": 0.6000000238418579,
+      "branches.density": 12,
+      "branches.start_from": 0.23835226893424988,
+      "branches.length": 0.30000001192092896,
+      "branches.width": 0.6000000238418579,
+      "branches.resolution_length": 10,
+      "branches.resolution_width": 4,
+      "branches.disp_strength": 1.5,
+      "branches.angle_offset": 0.0,
+      "branches.seed": 3,
+      "secondary_branches.density": 5,
+      "secondary_branches.start_from": 0.30000001192092896,
+      "secondary_branches.length": 0.30000001192092896,
+      "secondary_branches.angle_offset": 0.75,
+      "secondary_branches.seed": 7,
+      "leaves_blocks.display_blocks": false,
+      "leaves_blocks.cast_shadows": false,
+      "leaves_blocks.size": 0.38999998569488525,
+      "leaves_blocks.width": 1.1299999952316284,
+      "leaves_blocks.resolution": 22,
+      "leaves.density": 40.0,
+      "leaves.size": 0.800000011920929,
+      "leaves.seed": 7,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_offset": 2.5
+     }
+    }
+   ]
+  },
+  "STG_presetTreeFantasySmall.003": {
+   "object": "STG_presetTreeFantasySmall.003",
+   "base_mesh": "Vert.009",
+   "base_mesh_kind": "single_vertex",
+   "location": [
+    -7.0,
+    -7.0,
+    -4.470348358154297e-07
+   ],
+   "rotation_euler": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "Stylized Tree Generator",
+     "tree": "Stylized Tree Generator GN",
+     "params": {
+      "random_generator": 41,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves02"
+      },
+      "trunk_material": {
+       "__id__": "materials",
+       "name": "tree_simpleBark03"
+      },
+      "trunk.height": 1.5,
+      "trunk.width": 0.6000000238418579,
+      "trunk.resolution_height": 20,
+      "trunk.resolution_width": 8,
+      "trunk.disp_strength": 6.0,
+      "trunk.disp_scale": 1.3209999799728394,
+      "trunk.disp_seed": 2.75,
+      "trunk.base_scale": 0.30000001192092896,
+      "trunk.base_position": 0.6000000238418579,
+      "branches.density": 12,
+      "branches.start_from": 0.30000001192092896,
+      "branches.length": 0.30000001192092896,
+      "branches.width": 0.6000000238418579,
+      "branches.resolution_length": 10,
+      "branches.resolution_width": 4,
+      "branches.disp_strength": 1.0,
+      "branches.angle_offset": 0.0,
+      "branches.seed": 8,
+      "secondary_branches.density": 5,
+      "secondary_branches.start_from": 0.30000001192092896,
+      "secondary_branches.length": 0.30000001192092896,
+      "secondary_branches.angle_offset": 0.75,
+      "secondary_branches.seed": 0,
+      "leaves_blocks.display_blocks": false,
+      "leaves_blocks.cast_shadows": false,
+      "leaves_blocks.size": 0.3499999940395355,
+      "leaves_blocks.width": 1.0,
+      "leaves_blocks.resolution": 22,
+      "leaves.density": 75.0,
+      "leaves.size": 0.75,
+      "leaves.seed": 1,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_offset": 3.0
+     }
+    }
+   ]
+  },
+  "Stylized Tree Generator": {
+   "object": "Stylized Tree Generator",
+   "base_mesh": "Vert.005",
+   "base_mesh_kind": "single_vertex",
+   "location": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation_euler": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "modifiers": [
+    {
+     "modifier": "Stylized Tree Generator GN",
+     "tree": "Stylized Tree Generator GN",
+     "params": {
+      "random_generator": 0,
+      "leaves_material": {
+       "__id__": "materials",
+       "name": "leaves01"
+      },
+      "trunk_material": {
+       "__id__": "materials",
+       "name": "tree_stylizedBark01"
+      },
+      "trunk.height": 5.0,
+      "trunk.width": 3.0,
+      "trunk.resolution_height": 20,
+      "trunk.resolution_width": 8,
+      "trunk.disp_strength": 3.0,
+      "trunk.disp_scale": 2.5,
+      "trunk.disp_seed": 0.0,
+      "trunk.base_scale": 0.30000001192092896,
+      "trunk.base_position": 0.6000000238418579,
+      "branches.density": 20,
+      "branches.start_from": 0.30000001192092896,
+      "branches.length": 2.0,
+      "branches.width": 0.6000000238418579,
+      "branches.resolution_length": 10,
+      "branches.resolution_width": 4,
+      "branches.disp_strength": 3.0,
+      "branches.angle_offset": 0.0,
+      "branches.seed": 0,
+      "secondary_branches.density": 6,
+      "secondary_branches.start_from": 0.30000001192092896,
+      "secondary_branches.length": 1.0,
+      "secondary_branches.angle_offset": 0.0,
+      "secondary_branches.seed": 0,
+      "leaves_blocks.display_blocks": true,
+      "leaves_blocks.cast_shadows": true,
+      "leaves_blocks.size": 0.800000011920929,
+      "leaves_blocks.width": 1.0,
+      "leaves_blocks.resolution": 20,
+      "leaves.density": 12.0,
+      "leaves.size": 2.0,
+      "leaves.seed": 2,
+      "leaves.add_outer_leaves": true,
+      "leaves.outer_offset": 2.5
+     }
+    },
+    {
+     "modifier": "Wind Leaves",
+     "tree": "Add Wind Leaves",
+     "params": {
+      "wind_scale": 2.5,
+      "wind_speed": 1.0,
+      "big_wind_multiplier": 1.0,
+      "small_wind_multiplier": 1.0
+     }
+    }
+   ]
+  }
+ }
+}

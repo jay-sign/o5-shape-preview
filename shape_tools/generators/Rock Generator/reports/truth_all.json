@@ -1,0 +1,75 @@
+{
+ "Rock_GN": {
+  "vertices": 24578,
+  "edges": 49152,
+  "polygons": 24576,
+  "materials": [
+   "RockGen"
+  ],
+  "bbox_min": [
+   -1.163187,
+   -1.348031,
+   -0.30628
+  ],
+  "bbox_max": [
+   1.046718,
+   1.104003,
+   1.985907
+  ],
+  "centroid": [
+   -0.010578,
+   -0.001684,
+   0.998724
+  ],
+  "pos_sha256": "3db76ddcc9dc5158",
+  "pos_sorted_sha256": "656ae5c1313edb6a",
+  "attributes": [
+   "Masks",
+   "Rock",
+   "UVMap",
+   "material_index",
+   "position",
+   "rest_position"
+  ]
+ },
+ "Plane": {
+  "vertices": 2164701,
+  "edges": 4328944,
+  "polygons": 2164420,
+  "materials": [
+   "Material.001",
+   null,
+   "RockGen"
+  ],
+  "bbox_min": [
+   -977.272705,
+   -1022.727295,
+   -1.380768
+  ],
+  "bbox_max": [
+   1022.727295,
+   977.272766,
+   1.601083
+  ],
+  "centroid": [
+   38.689933,
+   12.759645,
+   0.009389
+  ],
+  "pos_sha256": "570aa27af4ab246e",
+  "pos_sorted_sha256": "c4d3cf028df99943",
+  "attributes": [
+   "Masks",
+   "Prox",
+   "Rock",
+   "Sample",
+   "SampleNormal",
+   "UVMap",
+   "id",
+   "material_index",
+   "position",
+   "rest_position",
+   "sharp_face"
+  ]
+ }
+}

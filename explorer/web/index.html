@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Shape Explorer</title>
+<link rel="stylesheet" href="/web/styles.css">
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="frame" width="1280" height="720"></canvas>
+  <div id="crosshair"></div>
+
+  <!-- Minimalist First Frame Loader -->
+  <div id="first-frame-loader" class="first-frame-loader">
+    <div class="minimal-spinner"></div>
+    <div class="loader-message" id="loader-message">Warming up real-time rendering pipeline...</div>
+  </div>
+
+  <div id="overlay" class="hidden">
+    <div id="overlay-body"></div>
+  </div>
+</div>
+
+<!-- Minimalist Fullscreen Capturing Overlay -->
+<div id="capturing-overlay" class="hidden">
+  <div class="capturing-content">
+    <div class="capturing-spinner"></div>
+    <div class="capturing-text">Capturing…</div>
+    <button type="button" id="cancel-capture-btn" class="cancel-capture-btn">Cancel</button>
+  </div>
+</div>
+
+<!-- Sleek Floating Graphics Widget (Top-Right) -->
+<header id="graphics-widget">
+  <div class="engine-segment" id="engine-picker">
+    <button type="button" class="segment-btn" data-engine="workbench">Draft</button>
+    <button type="button" class="segment-btn active" data-engine="eevee">Realtime</button>
+    <button type="button" class="segment-btn" data-engine="cycles">Photoreal</button>
+  </div>
+  <div class="quality-wrapper">
+    <select id="level" class="quality-select" title="Live Quality Preset"></select>
+  </div>
+</header>
+
+<!-- Dedicated Master Shot Capture Widget (Bottom-Right) -->
+<aside id="capture-widget">
+  <!-- Minimalist Capture Settings Popover -->
+  <div id="capture-popover" class="capture-popover hidden">
+    <div class="popover-section">
+      <div class="popover-label">Resolution</div>
+      <div class="popover-segmented" id="capture-res-options">
+        <button type="button" class="seg-chip" data-res="720p">720p</button>
+        <button type="button" class="seg-chip" data-res="1080p">1080p</button>
+        <button type="button" class="seg-chip active" data-res="2k">2K</button>
+        <button type="button" class="seg-chip" data-res="4k">4K</button>
+      </div>
+    </div>
+
+    <div class="popover-section">
+      <div class="popover-label">Quality</div>
+      <div class="popover-segmented" id="capture-quality-options">
+        <button type="button" class="seg-chip" data-quality="low">Low</button>
+        <button type="button" class="seg-chip" data-quality="high">High</button>
+        <button type="button" class="seg-chip active" data-quality="max">Max</button>
+        <button type="button" class="seg-chip" data-quality="ultra">Ultra</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Primary Capture Bar -->
+  <div class="capture-bar">
+    <button type="button" id="capture-btn" class="capture-btn" title="Capture image (P)">
+      <svg class="cam-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+        <circle cx="12" cy="13" r="4"></circle>
+      </svg>
+      <span>Capture</span>
+    </button>
+
+    <button type="button" id="capture-settings-btn" class="capture-config-btn" title="Capture resolution & quality">
+      <span id="capture-config-summary">2K · Max</span>
+      <svg class="chevron-icon" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    </button>
+  </div>
+</aside>
+
+<script type="module" src="/web/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,275 @@
+00:00.610  blend            | Read blend: "C:\Users\91907\Desktop\o5 Shape\experiments\Test\buildings_generator\assets\Buildings Generator.blend"
+C:\Users\91907\Desktop\o5 Shape\experiments\Test\_inspect\01_inventory.py:52: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  n = len(m.node_tree.nodes) if m.use_nodes and m.node_tree else 0
+======================================================================
+BLEND: C:/Users/91907/Desktop/o5 Shape/experiments/Test/buildings_generator/assets/Buildings Generator.blend
+version made by: (3, 3, 6)
+======================================================================
+DATABLOCK COUNTS:
+  images         113
+  brushes        74
+  objects        60
+  meshes         58
+  node_groups    31
+  collections    29
+  materials      29
+  worlds         1
+  scenes         1
+  curves         0
+  texts          0
+  actions        0
+  particles      0
+
+SCENES: ['Scene']
+COLLECTIONS: ['Collection', 'fc1', 'fc10', 'fc11', 'fc12', 'fc13', 'fc14', 'fc15', 'fc16', 'fc17', 'fc18', 'fc19', 'fc2', 'fc20', 'fc21', 'fc22', 'fc23', 'fc24', 'fc25', 'fc26', 'fc27', 'fc28', 'fc3', 'fc4', 'fc5', 'fc6', 'fc7', 'fc8', 'fc9']
+
+======================================================================
+OBJECTS (60)
+======================================================================
+by type: {'LIGHT': 1, 'MESH': 58, 'CAMERA': 1}
+
+  'Area'                             type=LIGHT      users=1 mods=[]
+  'Building 1'                       type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b1')]
+  'Building 10'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b10')]
+  'Building 11'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b11')]
+  'Building 12'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b12')]
+  'Building 13'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b13')]
+  'Building 14'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b14')]
+  'Building 15'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b15')]
+  'Building 16'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b16')]
+  'Building 17'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b17')]
+  'Building 18'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b18')]
+  'Building 19'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b19')]
+  'Building 2'                       type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b2')]
+  'Building 20'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b20')]
+  'Building 21'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b21')]
+  'Building 22'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b22')]
+  'Building 23'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b23')]
+  'Building 24'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b25')]
+  'Building 25'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b26')]
+  'Building 26'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b27')]
+  'Building 27'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b28')]
+  'Building 28'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b29')]
+  'Building 29'                      type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b30')]
+  'Building 3'                       type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b3')]
+  'Building 4'                       type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b4')]
+  'Building 5'                       type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b5')]
+  'Building 6'                       type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b6')]
+  'Building 7'                       type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b7')]
+  'Building 8'                       type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b8')]
+  'Building 9'                       type=MESH       users=1 mods=[('NODES', 'GeometryNodes', 'b9')]
+  'Camera'                           type=CAMERA     users=1 mods=[]
+  'Cube'                             type=MESH       users=1 mods=[]
+  'f1'                               type=MESH       users=1 mods=[]
+  'f10'                              type=MESH       users=1 mods=[]
+  'f11'                              type=MESH       users=1 mods=[]
+  'f12'                              type=MESH       users=1 mods=[]
+  'f13'                              type=MESH       users=1 mods=[]
+  'f14'                              type=MESH       users=1 mods=[]
+  'f15'                              type=MESH       users=1 mods=[]
+  'f16'                              type=MESH       users=1 mods=[]
+  'f17'                              type=MESH       users=1 mods=[]
+  'f18'                              type=MESH       users=1 mods=[]
+  'f19'                              type=MESH       users=1 mods=[]
+  'f2'                               type=MESH       users=1 mods=[]
+  'f20'                              type=MESH       users=1 mods=[]
+  'f21'                              type=MESH       users=1 mods=[]
+  'f22'                              type=MESH       users=1 mods=[]
+  'f23'                              type=MESH       users=1 mods=[]
+  'f24'                              type=MESH       users=1 mods=[]
+  'f25'                              type=MESH       users=1 mods=[]
+  'f26'                              type=MESH       users=1 mods=[]
+  'f27'                              type=MESH       users=1 mods=[]
+  'f28'                              type=MESH       users=1 mods=[]
+  'f3'                               type=MESH       users=1 mods=[]
+  'f4'                               type=MESH       users=1 mods=[]
+  'f5'                               type=MESH       users=1 mods=[]
+  'f6'                               type=MESH       users=1 mods=[]
+  'f7'                               type=MESH       users=1 mods=[]
+  'f8'                               type=MESH       users=1 mods=[]
+  'f9'                               type=MESH       users=1 mods=[]
+
+======================================================================
+NODE GROUPS (31)
+======================================================================
+  'Blur'                                   bl_idname=ShaderNodeTree               nodes=6    links=7    users=1
+  'White Balance'                          bl_idname=ShaderNodeTree               nodes=12   links=17   users=1
+  'b1'                                     bl_idname=GeometryNodeTree             nodes=32   links=38   users=1
+  'b10'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b11'                                    bl_idname=GeometryNodeTree             nodes=27   links=38   users=1
+  'b12'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b13'                                    bl_idname=GeometryNodeTree             nodes=27   links=38   users=1
+  'b14'                                    bl_idname=GeometryNodeTree             nodes=27   links=38   users=1
+  'b15'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b16'                                    bl_idname=GeometryNodeTree             nodes=27   links=38   users=1
+  'b17'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b18'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b19'                                    bl_idname=GeometryNodeTree             nodes=27   links=38   users=1
+  'b2'                                     bl_idname=GeometryNodeTree             nodes=27   links=38   users=1
+  'b20'                                    bl_idname=GeometryNodeTree             nodes=27   links=38   users=1
+  'b21'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b22'                                    bl_idname=GeometryNodeTree             nodes=27   links=38   users=1
+  'b23'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b25'                                    bl_idname=GeometryNodeTree             nodes=27   links=38   users=1
+  'b26'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b27'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b28'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b29'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b3'                                     bl_idname=GeometryNodeTree             nodes=27   links=36   users=1
+  'b30'                                    bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b4'                                     bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b5'                                     bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b6'                                     bl_idname=GeometryNodeTree             nodes=27   links=38   users=1
+  'b7'                                     bl_idname=GeometryNodeTree             nodes=27   links=38   users=1
+  'b8'                                     bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+  'b9'                                     bl_idname=GeometryNodeTree             nodes=28   links=36   users=1
+
+======================================================================
+MATERIALS (29)
+======================================================================
+  'Dots Stroke'                            nodes=5    users=2
+  'w10'                                    nodes=12   users=2
+  'w11'                                    nodes=13   users=1
+  'w12'                                    nodes=14   users=1
+  'w13'                                    nodes=13   users=1
+  'w14'                                    nodes=14   users=1
+  'w15'                                    nodes=13   users=1
+  'w16'                                    nodes=13   users=1
+  'w17'                                    nodes=14   users=1
+  'w18'                                    nodes=14   users=1
+  'w19'                                    nodes=14   users=1
+  'w2'                                     nodes=12   users=13
+  'w20'                                    nodes=14   users=1
+  'w21'                                    nodes=13   users=7
+  'w22'                                    nodes=13   users=1
+  'w23'                                    nodes=14   users=1
+  'w24'                                    nodes=14   users=1
+  'w25'                                    nodes=13   users=1
+  'w26'                                    nodes=14   users=1
+  'w27'                                    nodes=13   users=1
+  'w28'                                    nodes=13   users=1
+  'w3'                                     nodes=13   users=11
+  'w4'                                     nodes=13   users=2
+  'w5'                                     nodes=13   users=2
+  'w6'                                     nodes=14   users=10
+  'w7'                                     nodes=14   users=1
+  'w8'                                     nodes=12   users=1
+  'w9'                                     nodes=12   users=1
+  'window1'                                nodes=12   users=2
+
+======================================================================
+IMAGES (113)
+======================================================================
+  '4K-facade_1_basecolor.png'                  size=(4096, 4096) src=FILE packed=True file='//facade_1-4K\\4K-facade_1_basecolor.png'
+  '4K-facade_1_normal.png'                     size=(4096, 4096) src=FILE packed=True file='//facade_1-4K\\4K-facade_1_normal.png'
+  '4K-facade_1_roughness.png'                  size=(4096, 4096) src=FILE packed=True file='//facade_1-4K\\4K-facade_1_roughness.png'
+  '4K-facade_1_roughness.png.001'              size=(4096, 4096) src=FILE packed=True file='//facade_1-4K\\4K-facade_1_roughness.png'
+  '4K-facade_2_basecolor.png'                  size=(4096, 4096) src=FILE packed=True file='//facade_2-4K\\4K-facade_2_basecolor.png'
+  '4K-facade_2_normal.png.001'                 size=(4096, 4096) src=FILE packed=True file='//facade_2-4K\\4K-facade_2_normal.png'
+  '4K-facade_2_roughness.png.001'              size=(4096, 4096) src=FILE packed=True file='//facade_2-4K\\4K-facade_2_roughness.png'
+  'Facade001_4K_Color.jpg'                     size=(4096, 4096) src=FILE packed=True file='//f10\\Facade001_4K_Color.jpg'
+  'Facade001_4K_Metalness.jpg'                 size=(4096, 4096) src=FILE packed=True file='//f10\\Facade001_4K_Metalness.jpg'
+  'Facade001_4K_NormalGL.jpg'                  size=(4096, 4096) src=FILE packed=True file='//f10\\Facade001_4K_NormalGL.jpg'
+  'Facade001_4K_Roughness.jpg'                 size=(4096, 4096) src=FILE packed=True file='//f10\\Facade001_4K_Roughness.jpg'
+  'Facade002_2K_Color.jpg'                     size=(2048, 2048) src=FILE packed=True file='//f19\\Facade002_2K_Color.jpg'
+  'Facade002_2K_Emission.jpg'                  size=(2048, 2048) src=FILE packed=True file='//f19\\Facade002_2K_Emission.jpg'
+  'Facade002_2K_Metalness.jpg'                 size=(2048, 2048) src=FILE packed=True file='//f19\\Facade002_2K_Metalness.jpg'
+  'Facade002_2K_NormalGL.jpg'                  size=(2048, 2048) src=FILE packed=True file='//f19\\Facade002_2K_NormalGL.jpg'
+  'Facade002_2K_Roughness.jpg'                 size=(2048, 2048) src=FILE packed=True file='//f19\\Facade002_2K_Roughness.jpg'
+  'Facade003_2K_Color.jpg'                     size=(2048, 2048) src=FILE packed=True file='//f21\\Facade003_2K_Color.jpg'
+  'Facade003_2K_Emission.jpg'                  size=(2048, 2048) src=FILE packed=True file='//f21\\Facade003_2K_Emission.jpg'
+  'Facade003_2K_Metalness.jpg'                 size=(2048, 2048) src=FILE packed=True file='//f21\\Facade003_2K_Metalness.jpg'
+  'Facade003_2K_NormalGL.jpg'                  size=(2048, 2048) src=FILE packed=True file='//f21\\Facade003_2K_NormalGL.jpg'
+  'Facade003_2K_Roughness.jpg'                 size=(2048, 2048) src=FILE packed=True file='//f21\\Facade003_2K_Roughness.jpg'
+  'Facade005_2K_Color.jpg'                     size=(2048, 2048) src=FILE packed=True file='//f20\\Facade005_2K_Color.jpg'
+  'Facade005_2K_Metalness.jpg'                 size=(2048, 2048) src=FILE packed=True file='//f20\\Facade005_2K_Metalness.jpg'
+  'Facade005_2K_NormalGL.jpg'                  size=(2048, 2048) src=FILE packed=True file='//f20\\Facade005_2K_NormalGL.jpg'
+  'Facade005_2K_Roughness.jpg'                 size=(2048, 2048) src=FILE packed=True file='//f20\\Facade005_2K_Roughness.jpg'
+  'Facade006_2K_Color.jpg'                     size=(2048, 2048) src=FILE packed=True file='//f16\\Facade006_2K_Color.jpg'
+  'Facade006_2K_Metalness.jpg'                 size=(2048, 2048) src=FILE packed=True file='//f16\\Facade006_2K_Metalness.jpg'
+  'Facade006_2K_NormalGL.jpg'                  size=(2048, 2048) src=FILE packed=True file='//f16\\Facade006_2K_NormalGL.jpg'
+  'Facade006_2K_Roughness.jpg'                 size=(2048, 2048) src=FILE packed=True file='//f16\\Facade006_2K_Roughness.jpg'
+  'Facade009_2K_Color.jpg'                     size=(2048, 2048) src=FILE packed=True file='//f14\\Facade009_2K_Color.jpg'
+  'Facade009_2K_Emission.jpg'                  size=(2048, 2048) src=FILE packed=True file='//f14\\Facade009_2K_Emission.jpg'
+  'Facade009_2K_Metalness.jpg'                 size=(2048, 2048) src=FILE packed=True file='//f14\\Facade009_2K_Metalness.jpg'
+  'Facade009_2K_NormalGL.jpg'                  size=(2048, 2048) src=FILE packed=True file='//f14\\Facade009_2K_NormalGL.jpg'
+  'Facade009_2K_Roughness.jpg'                 size=(2048, 2048) src=FILE packed=True file='//f14\\Facade009_2K_Roughness.jpg'
+  'Facade010_1K_Color.jpg'                     size=(1024, 1024) src=FILE packed=True file='//f22\\Facade010_1K_Color.jpg'
+  'Facade010_1K_Metalness.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f22\\Facade010_1K_Metalness.jpg'
+  'Facade010_1K_NormalGL.jpg'                  size=(1024, 1024) src=FILE packed=True file='//f22\\Facade010_1K_NormalGL.jpg'
+  'Facade010_1K_Roughness.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f22\\Facade010_1K_Roughness.jpg'
+  'Facade013_1K_Color.jpg'                     size=(1024, 1024) src=FILE packed=True file='//f11\\Facade013_1K_Color.jpg'
+  'Facade013_1K_Emission.jpg'                  size=(1024, 1024) src=FILE packed=True file='//f11\\Facade013_1K_Emission.jpg'
+  'Facade013_1K_NormalGL.jpg'                  size=(1024, 1024) src=FILE packed=True file='//f11\\Facade013_1K_NormalGL.jpg'
+  'Facade013_1K_Roughness.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f11\\Facade013_1K_Roughness.jpg'
+  'Facade014_1K_Color.jpg'                     size=(1024, 1024) src=FILE packed=True file='//f17\\Facade014_1K_Color.jpg'
+  'Facade014_1K_Emission.jpg'                  size=(1024, 1024) src=FILE packed=True file='//f17\\Facade014_1K_Emission.jpg'
+  'Facade014_1K_NormalGL.jpg'                  size=(1024, 1024) src=FILE packed=True file='//f17\\Facade014_1K_NormalGL.jpg'
+  'Facade014_1K_Roughness.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f17\\Facade014_1K_Roughness.jpg'
+  'Facade015_1K_Color.jpg'                     size=(1024, 1024) src=FILE packed=True file='//f6\\Facade015_1K_Color.jpg'
+  'Facade015_1K_Emission.jpg'                  size=(1024, 1024) src=FILE packed=True file='//f6\\Facade015_1K_Emission.jpg'
+  'Facade015_1K_NormalGL.jpg'                  size=(1024, 1024) src=FILE packed=True file='//f6\\Facade015_1K_NormalGL.jpg'
+  'Facade015_1K_Roughness.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f6\\Facade015_1K_Roughness.jpg'
+  'Facade016_1K_Color.jpg'                     size=(1024, 1024) src=FILE packed=True file='//f23\\Facade016_1K_Color.jpg'
+  'Facade016_1K_Emission.jpg'                  size=(1024, 1024) src=FILE packed=True file='//f23\\Facade016_1K_Emission.jpg'
+  'Facade016_1K_NormalGL.jpg'                  size=(1024, 1024) src=FILE packed=True file='//f23\\Facade016_1K_NormalGL.jpg'
+  'Facade016_1K_Roughness.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f23\\Facade016_1K_Roughness.jpg'
+  'Facade017_1K_Color.jpg'                     size=(1024, 1024) src=FILE packed=True file='//f8\\Facade017_1K_Color.jpg'
+  'Facade017_1K_Emission.jpg'                  size=(1024, 1024) src=FILE packed=True file='//f8\\Facade017_1K_Emission.jpg'
+  'Facade017_1K_NormalGL.jpg'                  size=(1024, 1024) src=FILE packed=True file='//f8\\Facade017_1K_NormalGL.jpg'
+  'Facade017_1K_Roughness.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f8\\Facade017_1K_Roughness.jpg'
+  'Facade018A_1K_Color.jpg'                    size=(1024, 1024) src=FILE packed=True file='//f7\\Facade018A_1K_Color.jpg'
+  'Facade018A_1K_Emission.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f7\\Facade018A_1K_Emission.jpg'
+  'Facade018A_1K_Metalness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f7\\Facade018A_1K_Metalness.jpg'
+  'Facade018A_1K_NormalGL.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f7\\Facade018A_1K_NormalGL.jpg'
+  'Facade018A_1K_Roughness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f7\\Facade018A_1K_Roughness.jpg'
+  'Facade018B_1K_Color.jpg'                    size=(1024, 1024) src=FILE packed=True file='//f13\\Facade018B_1K_Color.jpg'
+  'Facade018B_1K_Emission.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f13\\Facade018B_1K_Emission.jpg'
+  'Facade018B_1K_Metalness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f13\\Facade018B_1K_Metalness.jpg'
+  'Facade018B_1K_NormalGL.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f13\\Facade018B_1K_NormalGL.jpg'
+  'Facade018B_1K_Roughness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f13\\Facade018B_1K_Roughness.jpg'
+  'Facade018C_1K_Color.jpg'                    size=(1024, 1024) src=FILE packed=True file='//f18\\Facade018C_1K_Color.jpg'
+  'Facade018C_1K_Emission.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f18\\Facade018C_1K_Emission.jpg'
+  'Facade018C_1K_Metalness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f18\\Facade018C_1K_Metalness.jpg'
+  'Facade018C_1K_NormalGL.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f18\\Facade018C_1K_NormalGL.jpg'
+  'Facade018C_1K_Roughness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f18\\Facade018C_1K_Roughness.jpg'
+  'Facade019A_1K_Color.jpg'                    size=(1024, 1024) src=FILE packed=True file='//f12\\Facade019A_1K_Color.jpg'
+  'Facade019A_1K_Emission.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f12\\Facade019A_1K_Emission.jpg'
+  'Facade019A_1K_Metalness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f12\\Facade019A_1K_Metalness.jpg'
+  'Facade019A_1K_NormalGL.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f12\\Facade019A_1K_NormalGL.jpg'
+  'Facade019A_1K_Roughness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f12\\Facade019A_1K_Roughness.jpg'
+  'Facade020A_1K_Color.jpg'                    size=(1024, 1024) src=FILE packed=True file='//f15\\Facade020A_1K_Color.jpg'
+  'Facade020A_1K_Emission.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f15\\Facade020A_1K_Emission.jpg'
+  'Facade020A_1K_Metalness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f15\\Facade020A_1K_Metalness.jpg'
+  'Facade020A_1K_NormalGL.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f15\\Facade020A_1K_NormalGL.jpg'
+  'Facade020A_1K_Roughness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f15\\Facade020A_1K_Roughness.jpg'
+  'Facade020B_1K_Color.jpg'                    size=(1024, 1024) src=FILE packed=True file='//f9\\Facade020B_1K_Color.jpg'
+  'Facade020B_1K_Emission.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f9\\Facade020B_1K_Emission.jpg'
+  'Facade020B_1K_Metalness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f9\\Facade020B_1K_Metalness.jpg'
+  'Facade020B_1K_NormalGL.jpg'                 size=(1024, 1024) src=FILE packed=True file='//f9\\Facade020B_1K_NormalGL.jpg'
+  'Facade020B_1K_Roughness.jpg'                size=(1024, 1024) src=FILE packed=True file='//f9\\Facade020B_1K_Roughness.jpg'
+  'Render Result'                              size=(0, 0) src=VIEWER packed=False file=''
+  'others_0021_color_1k.jpg'                   size=(1024, 1024) src=FILE packed=True file='//f4\\others_0021_color_1k.jpg'
+  'others_0021_normal_opengl_1k.png'           size=(1024, 1024) src=FILE packed=True file='//f4\\others_0021_normal_opengl_1k.png'
+  'others_0021_roughness_1k.jpg'               size=(1024, 1024) src=FILE packed=True file='//f4\\others_0021_roughness_1k.jpg'
+  'others_0022_color_4k.jpg'                   size=(4096, 4096) src=FILE packed=True file='//f1\\others_0022_color_4k.jpg'
+  'others_0022_normal_opengl_4k.png'           size=(4096, 4096) src=FILE packed=True file='//f1\\others_0022_normal_opengl_4k.png'
+  'others_0022_roughness_4k.jpg'               size=(4096, 4096) src=FILE packed=True file='//f1\\others_0022_roughness_4k.jpg'
+  'others_0025_color_4k.jpg'                   size=(4096, 4096) src=FILE packed=True file='//t5\\others_0025_color_4k.jpg'
+  'others_0025_normal_directx_4k.png'          size=(4096, 4096) src=FILE packed=True file='//t5\\others_0025_normal_directx_4k.png'
+  'others_0025_roughness_4k.jpg'               size=(4096, 4096) src=FILE packed=True file='//t5\\others_0025_roughness_4k.jpg'
+  'others_0026_color_1k.jpg'                   size=(1024, 1024) src=FILE packed=True file='//f5\\others_0026_color_1k.jpg'
+  'others_0026_normal_opengl_1k.png'           size=(1024, 1024) src=FILE packed=True file='//f5\\others_0026_normal_opengl_1k.png'
+  'others_0026_roughness_1k.jpg'               size=(1024, 1024) src=FILE packed=True file='//f5\\others_0026_roughness_1k.jpg'
+  'others_0027_color_1k.jpg'                   size=(1024, 1024) src=FILE packed=True file='//f2\\others_0027_color_1k.jpg'
+  'others_0027_emissive_1k.jpg'                size=(1024, 1024) src=FILE packed=True file='//f2\\others_0027_emissive_1k.jpg'
+  'others_0027_normal_opengl_1k.png'           size=(1024, 1024) src=FILE packed=True file='//f2\\others_0027_normal_opengl_1k.png'
+  'others_0027_roughness_1k.jpg'               size=(1024, 1024) src=FILE packed=True file='//f2\\others_0027_roughness_1k.jpg'
+  'others_0029_color_1k.jpg'                   size=(1024, 1024) src=FILE packed=True file='//f\\others_0029_color_1k.jpg'
+  'others_0029_normal_directx_1k.png'          size=(1024, 1024) src=FILE packed=True file='//f\\others_0029_normal_directx_1k.png'
+  'others_0029_roughness_1k.jpg'               size=(1024, 1024) src=FILE packed=True file='//f\\others_0029_roughness_1k.jpg'
+  'others_0030_color_1k.jpg'                   size=(1024, 1024) src=FILE packed=True file='//f3\\others_0030_color_1k.jpg'
+  'others_0030_emission_1k.jpg'                size=(1024, 1024) src=FILE packed=True file='//f3\\others_0030_emission_1k.jpg'
+  'others_0030_normal_opengl_1k.png'           size=(1024, 1024) src=FILE packed=True file='//f3\\others_0030_normal_opengl_1k.png'
+  'others_0030_roughness_1k.jpg'               size=(1024, 1024) src=FILE packed=True file='//f3\\others_0030_roughness_1k.jpg'
+  'spruit_sunrise_4k.exr'                      size=(4096, 2048) src=FILE packed=True file='C:\\Users\\asus\\Documents\\KeyShot 10\\Downloads\\Environments\\No'

@@ -1,0 +1,36 @@
+# o5 Shape — Python Backend Dependencies
+
+# Core AI framework
+google-auth>=2.0
+google-auth-oauthlib>=1.0
+pydantic>=2.0
+requests>=2.31
+aiohttp>=3.9
+
+# Blender engine
+bpy>=5.0
+
+# Code analysis (tree-sitter grammars)
+tree-sitter>=0.21
+tree-sitter-python
+tree-sitter-javascript
+tree-sitter-typescript
+tree-sitter-html
+tree-sitter-css
+tree-sitter-json
+tree-sitter-yaml
+
+# Web scraping
+beautifulsoup4>=4.12
+trafilatura>=1.6
+markdownify>=0.11
+lxml>=4.9
+httpx>=0.25
+
+# System utilities
+psutil>=5.9
+colorama>=0.4
+rich>=13.0
+
+# Auth & crypto
+cryptography>=41.0

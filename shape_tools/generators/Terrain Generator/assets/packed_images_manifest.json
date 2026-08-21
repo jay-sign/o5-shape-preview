@@ -1,0 +1,72 @@
+[
+  {
+    "image": "forest.exr",
+    "file": "forest.exr",
+    "source_path": "D:\\hdr\\forest.exr",
+    "size": [
+      1024,
+      512
+    ],
+    "colorspace": "Linear Rec.709"
+  },
+  {
+    "image": "grass 03_Albedo.jpg",
+    "file": "grass_03_Albedo.jpg",
+    "source_path": "F:\\PBR materials\\MIXER MATS\\grass 03\\grass 2k\\grass textures\\grass 03_Albedo.jpg",
+    "size": [
+      2048,
+      2048
+    ],
+    "colorspace": "sRGB"
+  },
+  {
+    "image": "grass 03_Normal.jpg",
+    "file": "grass_03_Normal.jpg",
+    "source_path": "F:\\PBR materials\\MIXER MATS\\grass 03\\grass 2k\\grass textures\\grass 03_Normal.jpg",
+    "size": [
+      2048,
+      2048
+    ],
+    "colorspace": "Non-Color"
+  },
+  {
+    "image": "grass 03_Roughness.jpg",
+    "file": "grass_03_Roughness.jpg",
+    "source_path": "F:\\PBR materials\\MIXER MATS\\grass 03\\grass 2k\\grass textures\\grass 03_Roughness.jpg",
+    "size": [
+      2048,
+      2048
+    ],
+    "colorspace": "Non-Color"
+  },
+  {
+    "image": "rock_face_03_diff.png",
+    "file": "rock_face_03_diff.png",
+    "source_path": "F:\\PBR materials\\rock_face_03_4k\\2k\\rock_face_03_diff.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "colorspace": "sRGB"
+  },
+  {
+    "image": "rock_face_03_disp_4k.png",
+    "file": "rock_face_03_disp_4k.png",
+    "source_path": "F:\\PBR materials\\rock_face_03_4k\\textures\\rock_face_03_disp_4k.png",
+    "size": [
+      4096,
+      4096
+    ],
+    "colorspace": "Non-Color"
+  },
+  {
+    "image": "rock_face_03_rough.png",
+    "file": "rock_face_03_rough.png",
+    "source_path": "F:\\PBR materials\\rock_face_03_4k\\2k\\rock_face_03_rough.png",
+    "size": [
+      2048,
+      2048
+    ],
+    "colorspace": "Non-Color"
+  }
+]

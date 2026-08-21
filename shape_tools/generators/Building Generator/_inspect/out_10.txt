@@ -1,0 +1,32 @@
+C:\Users\91907\Desktop\o5 Shape\experiments\Test\_inspect\..\python_api\out\generated\build_b1.py:55: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+C:\Users\91907\Desktop\o5 Shape\experiments\Test\_inspect\..\python_api\out\generated\build_b3.py:55: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+C:\Users\91907\Desktop\o5 Shape\experiments\Test\_inspect\..\python_api\out\generated\build_b5.py:55: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+C:\Users\91907\Desktop\o5 Shape\experiments\Test\_inspect\..\python_api\out\generated\build_b5.py:393: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+C:\Users\91907\Desktop\o5 Shape\experiments\Test\_inspect\..\python_api\out\generated\build_b30.py:55: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+C:\Users\91907\Desktop\o5 Shape\experiments\Test\_inspect\..\python_api\out\generated\build_b30.py:394: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  mat.use_nodes = True
+  wrote generated\build_b1.py  52 KiB  colls=['fc1'] mats=1 objs=2
+  wrote generated\build_b3.py  47 KiB  colls=['fc2'] mats=1 objs=2
+  wrote generated\build_b5.py  64 KiB  colls=['fc4'] mats=2 objs=2
+  wrote generated\build_b30.py  65 KiB  colls=['fc28'] mats=2 objs=2
+  wrote generated\build_all_buildings.py  1397 KiB
+all generated files compile
+
+============================================================================================
+GENERATED SCRIPT vs ORIGINAL
+============================================================================================
+rebuilt
+  Building 1    ng=b1   f1:ok f2:ok f3:ok f5:ok f8:ok
+rebuilt
+  Building 3    ng=b3   f1:ok f2:ok f3:ok f5:ok f8:ok
+rebuilt
+  Building 5    ng=b5   f1:ok f2:ok f3:ok f5:ok f8:ok
+rebuilt
+  Building 29   ng=b30  f1:ok f2:ok f3:ok f5:ok f8:ok
+
+0 failures

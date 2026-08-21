@@ -1,0 +1,127 @@
+{
+ "source": "blender/Rock_GN.blend",
+ "mode": "viewport",
+ "objects": {
+  "Rock_GN": {
+   "vertices": 24578,
+   "edges": 49152,
+   "polygons": 24576,
+   "materials": [
+    "RockGen"
+   ],
+   "bbox_min": [
+    -1.163187,
+    -1.348031,
+    -0.30628
+   ],
+   "bbox_max": [
+    1.046718,
+    1.104003,
+    1.985907
+   ],
+   "centroid": [
+    -0.010578,
+    -0.001684,
+    0.998724
+   ],
+   "pos_sha256": "3db76ddcc9dc5158",
+   "pos_sorted_sha256": "656ae5c1313edb6a",
+   "attributes": {
+    "Masks": {
+     "domain": "POINT",
+     "data_type": "FLOAT_COLOR",
+     "count": 24578,
+     "c0": {
+      "min": 0.367154,
+      "max": 0.367154,
+      "mean": 0.367154
+     },
+     "c1": {
+      "min": 1e-06,
+      "max": 0.224108,
+      "mean": 0.030849
+     },
+     "c2": {
+      "min": 0.0,
+      "max": 0.041868,
+      "mean": 0.011838
+     },
+     "c3": {
+      "min": 1.0,
+      "max": 1.0,
+      "mean": 1.0
+     }
+    },
+    "position": {
+     "domain": "POINT",
+     "data_type": "FLOAT_VECTOR",
+     "count": 24578,
+     "c0": {
+      "min": -1.163187,
+      "max": 1.046718,
+      "mean": -0.010578
+     },
+     "c1": {
+      "min": -1.348031,
+      "max": 1.104003,
+      "mean": -0.001684
+     },
+     "c2": {
+      "min": -0.30628,
+      "max": 1.985907,
+      "mean": 0.998724
+     }
+    },
+    "Rock": {
+     "domain": "POINT",
+     "data_type": "BOOLEAN",
+     "count": 24578,
+     "true_count": 24578
+    },
+    "material_index": {
+     "domain": "FACE",
+     "data_type": "INT",
+     "count": 24576,
+     "min": 0,
+     "max": 0,
+     "mean": 0.0
+    },
+    "rest_position": {
+     "domain": "CORNER",
+     "data_type": "FLOAT_VECTOR",
+     "count": 98304,
+     "c0": {
+      "min": -1.163187,
+      "max": 1.046718,
+      "mean": -0.01058
+     },
+     "c1": {
+      "min": -1.348031,
+      "max": 1.104003,
+      "mean": -0.001682
+     },
+     "c2": {
+      "min": -0.30628,
+      "max": 1.985907,
+      "mean": 0.998724
+     }
+    },
+    "UVMap": {
+     "domain": "CORNER",
+     "data_type": "FLOAT2",
+     "count": 98304,
+     "c0": {
+      "min": 0.125,
+      "max": 0.875,
+      "mean": 0.5
+     },
+     "c1": {
+      "min": 0.0,
+      "max": 1.0,
+      "mean": 0.541667
+     }
+    }
+   }
+  }
+ }
+}

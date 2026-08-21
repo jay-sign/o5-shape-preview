@@ -1,0 +1,356 @@
+==============================================================================
+TREE 'Rock_GN'  [GeometryNodeTree]  nodes=61 links=76
+==============================================================================
+
+--- INTERFACE ---
+  OUTPUT [NodeSocketGeometry] 'Geometry' id=Socket_1
+  INPUT  [NodeSocketGeometry] 'Geometry' id=Socket_0
+  INPUT  [NodeSocketInt] 'Seed' id=Socket_3 default_value=0 min_value=-2147483648 max_value=2147483647 subtype='NONE'
+  INPUT  [NodeSocketFloat] 'Cut Instance Distance Min' id=Socket_2 default_value=1.1 min_value=0 max_value=3.40282e+38 subtype='DISTANCE'
+  INPUT  [NodeSocketInt] 'Cut Instance Subdivisions' id=Socket_4 default_value=1 min_value=1 max_value=7 subtype='NONE'
+  INPUT  [NodeSocketFloat] 'Cut Instance Radius' id=Socket_5 default_value=2.6 min_value=0 max_value=3.40282e+38 subtype='DISTANCE'
+  INPUT  [NodeSocketFloat] 'Slice Strength' id=Socket_9 default_value=2 min_value=-10000 max_value=10000 subtype='NONE'
+  INPUT  [NodeSocketVector] 'Slice Scale' id=Socket_7 default_value=(0.5, 0.5, 1.5) min_value=-10000 max_value=10000 subtype='NONE'
+  INPUT  [NodeSocketVector] 'Voronoi Scale' id=Socket_8 default_value=(0.5, 0.5, 1) min_value=-10000 max_value=10000 subtype='NONE'
+  INPUT  [NodeSocketMaterial] 'Material' id=Socket_10 default_value=<Material 'RockGen'>
+
+--- DATAFLOW (topological) ---
+
+[  0] NodeGroupInput  'Group Input'  frame='Cut'
+        out Geometry                 -> 'Subdivision Surface'.Mesh, 'Distribute Points on Faces'.Mesh, 'Bounding Box'.Geometry
+        out Seed                     -> 'Distribute Points on Faces'.Seed
+        out Cut Instance Subdivisions -> 'Ico Sphere'.Subdivisions
+        out Cut Instance Radius      -> 'Reroute'.Input
+        out Cut Instance Distance Min -> 'Math.004'.Value
+
+[  1] GeometryNodeInputNormal  'Normal'
+        props: legacy_corner_normals=True
+        out Normal                   -> 'Vector Math.003'.Vector
+
+[  2] GeometryNodeInputPosition  'Position.001'
+        out Position                 -> 'Vector Math.005'.Vector
+
+[  4] GeometryNodeInputNormal  'Normal.003'
+        props: legacy_corner_normals=True
+        out Normal                   -> 'Vector Math.017'.Vector
+
+[  5] GeometryNodeInputPosition  'Position'  frame='Cut'
+        out Position                 -> 'Sample Nearest Surface'.Value
+
+[  7] NodeGroupInput  'Group Input.002'
+        out Slice Scale              -> 'Vector Math'.Vector
+        out Voronoi Scale            -> 'Vector Math.002'.Vector
+        out Seed                     -> 'Random Value'.Seed, 'Math'.Value
+
+[  8] GeometryNodeInputMeshIsland  'Mesh Island'
+        out Island Count             -> 'Random Value'.ID, 'Random Value.003'.ID, 'Random Value.004'.ID
+
+[  9] NodeGroupInput  'Group Input.007'
+        out Slice Strength           -> 'Math.005'.Value
+
+[ 10] GeometryNodeInputPosition  'Position.004'  frame='Cut'
+        out Position                 -> 'Map Range'.Vector
+
+[ 11] GeometryNodeInputMeshEdgeAngle  'Edge Angle'
+        out Unsigned Angle           -> 'Blur Attribute'.Value
+
+[ 12] NodeGroupInput  'Group Input.001'
+        out Material                 -> 'Set Material'.Material
+
+[ 13] GeometryNodeSubdivisionSurface  'Subdivision Surface'  frame='Cut'
+        in  0:Mesh                   <- 'Group Input'.Geometry
+        in  1:Level                  =  5
+        in  2:Edge Crease            =  0
+        in  3:Vertex Crease          =  0
+        in  4:Limit Surface          =  False
+        in  5:UV Smooth              =  'Keep Boundaries'
+        in  6:Boundary Smooth        =  'All'
+        out Mesh                     -> 'Set Position.001'.Geometry
+
+[ 14] GeometryNodeBoundBox  'Bounding Box'  frame='Cut'
+        in  0:Geometry               <- 'Group Input'.Geometry
+        in  1:Use Radius             =  True
+        out Max                      -> 'Map Range'.From Max, 'Vector Math.001'.Vector
+        out Min                      -> 'Map Range'.From Min, 'Vector Math.001'.Vector
+
+[ 16] ShaderNodeVectorMath  'Vector Math.005'
+        props: operation='ADD'
+        in  0:Vector                 <- 'Position.001'.Position
+        in  1:Vector                 =  (0, 0, 0)
+        out Vector                   -> 'Reroute.001'.Input
+
+[ 17] ShaderNodeMath  'Math'
+        props: operation='ADD', use_clamp=False
+        in  0:Value                  <- 'Group Input.002'.Seed
+        in  1:Value                  =  1
+        out Value                    -> 'Random Value.003'.Seed, 'Math.002'.Value
+
+[ 18] FunctionNodeRandomValue  'Random Value'
+        props: data_type='INT'
+        in  4:Min                    =  0
+        in  5:Max                    =  1000
+        in  7:ID                     <- 'Mesh Island'.Island Count
+        in  8:Seed                   <- 'Group Input.002'.Seed
+        out Value                    -> 'Voronoi Texture.001'.W
+
+[ 19] GeometryNodeBlurAttribute  'Blur Attribute'
+        props: data_type='FLOAT'
+        in  0:Value                  <- 'Edge Angle'.Unsigned Angle
+        in  1:Iterations             =  2
+        in  2:Weight                 =  1
+        out Value                    -> 'Combine Color'.Green
+
+[ 20] ShaderNodeMapRange  'Map Range'  frame='Cut'
+        props: clamp=True, data_type='FLOAT_VECTOR', interpolation_type='LINEAR'
+        in  6:Vector                 <- 'Position.004'.Position
+        in  7:From Min               <- 'Bounding Box'.Min
+        in  8:From Max               <- 'Bounding Box'.Max
+        in  9:To Min                 =  (0, 0, 0)
+        in  10:To Max                 =  (1, 1, 1)
+
+[ 21] ShaderNodeVectorMath  'Vector Math.001'  frame='Cut'
+        props: operation='DISTANCE'
+        in  0:Vector                 <- 'Bounding Box'.Min
+        in  1:Vector                 <- 'Bounding Box'.Max
+        out Value                    -> 'Math.003'.Value
+
+[ 23] FunctionNodeRandomValue  'Random Value.003'
+        props: data_type='INT'
+        in  4:Min                    =  0
+        in  5:Max                    =  1000
+        in  7:ID                     <- 'Mesh Island'.Island Count
+        in  8:Seed                   <- 'Math'.Value
+        out Value                    -> 'Voronoi Texture'.W
+
+[ 24] ShaderNodeMath  'Math.002'
+        props: operation='ADD', use_clamp=False
+        in  0:Value                  <- 'Math'.Value
+        in  1:Value                  =  1
+        out Value                    -> 'Random Value.004'.Seed
+
+[ 25] ShaderNodeMath  'Math.003'  frame='Cut'
+        props: operation='MULTIPLY', use_clamp=False
+        in  0:Value                  <- 'Vector Math.001'.Value
+        in  1:Value                  =  0.3
+        out Value                    -> 'Math.001'.Value, 'Math.004'.Value
+
+[ 26] ShaderNodeVectorMath  'Vector Math'
+        props: operation='MULTIPLY'
+        in  0:Vector                 <- 'Reroute.001'.Output
+        in  1:Vector                 <- 'Group Input.002'.Slice Scale
+        out Vector                   -> 'Voronoi Texture.001'.Vector
+
+[ 27] FunctionNodeRandomValue  'Random Value.004'
+        props: data_type='FLOAT'
+        in  2:Min                    =  0
+        in  3:Max                    =  1
+        in  7:ID                     <- 'Mesh Island'.Island Count
+        in  8:Seed                   <- 'Math.002'.Value
+        out Value                    -> 'Reroute.002'.Input
+
+[ 28] ShaderNodeMath  'Math.001'  frame='Cut'
+        props: operation='MULTIPLY', use_clamp=False
+        in  0:Value                  <- 'Math.003'.Value
+        in  1:Value                  <- 'Reroute'.Output
+        out Value                    -> 'Ico Sphere'.Radius
+
+[ 29] ShaderNodeMath  'Math.004'  frame='Cut'
+        props: operation='MULTIPLY', use_clamp=False
+        in  0:Value                  <- 'Group Input'.Cut Instance Distance Min
+        in  1:Value                  <- 'Math.003'.Value
+        out Value                    -> 'Distribute Points on Faces'.Distance Min
+
+[ 30] ShaderNodeTexVoronoi  'Voronoi Texture.001'
+        props: distance='EUCLIDEAN', feature='F1', normalize=False, voronoi_dimensions='4D'
+        in  0:Vector                 <- 'Vector Math'.Vector
+        in  1:W                      <- 'Random Value'.Value
+        in  2:Scale                  =  0.5
+        in  3:Detail                 =  0.5
+        in  4:Roughness              =  0.5
+        in  5:Lacunarity             =  2
+        in  8:Randomness             =  1
+        out Color                    -> 'Blur Attribute.003'.Value
+
+[ 32] GeometryNodeMeshIcoSphere  'Ico Sphere'  frame='Cut'
+        in  0:Radius                 <- 'Math.001'.Value
+        in  1:Subdivisions           <- 'Group Input'.Cut Instance Subdivisions
+        out Mesh                     -> 'Instance on Points'.Instance
+
+[ 33] GeometryNodeDistributePointsOnFaces  'Distribute Points on Faces'  frame='Cut'
+        props: distribute_method='POISSON', use_legacy_normal=False
+        in  0:Mesh                   <- 'Group Input'.Geometry
+        in  1:Selection              =  True
+        in  2:Distance Min           <- 'Math.004'.Value
+        in  3:Density Max            =  1
+        in  5:Density Factor         =  1
+        in  6:Seed                   <- 'Group Input'.Seed
+        out Points                   -> 'Instance on Points'.Points
+
+[ 34] GeometryNodeBlurAttribute  'Blur Attribute.003'
+        props: data_type='FLOAT_COLOR'
+        in  0:Value                  <- 'Voronoi Texture.001'.Color
+        in  1:Iterations             =  2
+        in  2:Weight                 =  1
+        out Value                    -> 'Separate XYZ.002'.Vector
+
+[ 35] GeometryNodeInstanceOnPoints  'Instance on Points'  frame='Cut'
+        in  0:Points                 <- 'Distribute Points on Faces'.Points
+        in  1:Selection              =  True
+        in  2:Instance               <- 'Ico Sphere'.Mesh
+        in  3:Pick Instance          =  False
+        in  4:Instance Index         =  0
+        in  5:Rotation               =  (0, 0, 0)
+        in  6:Scale                  =  (1, 1, 1)
+        out Instances                -> 'Realize Instances'.Geometry
+
+[ 36] ShaderNodeSeparateXYZ  'Separate XYZ.002'
+        in  0:Vector                 <- 'Blur Attribute.003'.Value
+        out X                        -> 'Vector Math.017'.Scale
+
+[ 37] GeometryNodeRealizeInstances  'Realize Instances'  frame='Cut'
+        in  0:Geometry               <- 'Instance on Points'.Instances
+        in  1:Selection              =  True
+        in  2:Realize All            =  True
+        in  3:Depth                  =  0
+        out Geometry                 -> 'Sample Nearest Surface'.Mesh
+
+[ 38] ShaderNodeVectorMath  'Vector Math.017'
+        props: operation='SCALE'
+        in  0:Vector                 <- 'Normal.003'.Normal
+        in  3:Scale                  <- 'Separate XYZ.002'.X
+        out Vector                   -> 'Vector Math.018'.Vector
+
+[ 39] GeometryNodeSampleNearestSurface  'Sample Nearest Surface'  frame='Cut'
+        props: data_type='FLOAT_VECTOR'
+        in  0:Mesh                   <- 'Realize Instances'.Geometry
+        in  1:Value                  <- 'Position'.Position
+        in  2:Group ID               =  0
+        in  3:Sample Position        =  (0, 0, 0)
+        in  4:Sample Group ID        =  0
+        out Value                    -> 'Blur Attribute.001'.Value
+
+[ 40] ShaderNodeVectorMath  'Vector Math.018'
+        props: operation='SCALE'
+        in  0:Vector                 <- 'Vector Math.017'.Vector
+        in  3:Scale                  =  1
+        out Vector                   -> 'Vector Math.004'.Vector
+
+[ 41] GeometryNodeBlurAttribute  'Blur Attribute.001'  frame='Cut'
+        props: data_type='FLOAT_VECTOR'
+        in  0:Value                  <- 'Sample Nearest Surface'.Value
+        in  1:Iterations             =  5
+        in  2:Weight                 =  1
+        out Value                    -> 'Reroute.018'.Input
+
+[ 42] ShaderNodeVectorMath  'Vector Math.004'
+        props: operation='ADD'
+        in  0:Vector                 <- 'Reroute.001'.Output
+        in  1:Vector                 <- 'Vector Math.018'.Vector
+        out Vector                   -> 'Vector Math.002'.Vector
+
+[ 44] ShaderNodeVectorMath  'Vector Math.002'
+        props: operation='MULTIPLY'
+        in  0:Vector                 <- 'Vector Math.004'.Vector
+        in  1:Vector                 <- 'Group Input.002'.Voronoi Scale
+        out Vector                   -> 'Voronoi Texture'.Vector
+
+[ 45] GeometryNodeSetPosition  'Set Position.001'  frame='Cut'
+        in  0:Geometry               <- 'Subdivision Surface'.Mesh
+        in  1:Selection              =  True
+        in  2:Position               <- 'Reroute.018'.Output
+        in  3:Offset                 =  (0, 0, 0)
+        out Geometry                 -> 'Subdivision Surface.001'.Mesh
+
+[ 46] ShaderNodeTexVoronoi  'Voronoi Texture'  frame='Voronoi'
+        props: distance='EUCLIDEAN', feature='DISTANCE_TO_EDGE', normalize=False, voronoi_dimensions='4D'
+        in  0:Vector                 <- 'Vector Math.002'.Vector
+        in  1:W                      <- 'Random Value.003'.Value
+        in  2:Scale                  =  0.3
+        in  3:Detail                 =  0.5
+        in  4:Roughness              =  1
+        in  5:Lacunarity             =  2
+        in  8:Randomness             =  0.5
+        out Distance                 -> 'Float Curve.008'.Value
+
+[ 47] GeometryNodeSubdivisionSurface  'Subdivision Surface.001'
+        in  0:Mesh                   <- 'Set Position.001'.Geometry
+        in  1:Level                  =  1
+        in  2:Edge Crease            =  0
+        in  3:Vertex Crease          =  0
+        in  4:Limit Surface          =  False
+        in  5:UV Smooth              =  'Keep Boundaries'
+        in  6:Boundary Smooth        =  'All'
+        out Mesh                     -> 'Set Position'.Geometry
+
+[ 48] ShaderNodeFloatCurve  'Float Curve.008'  frame='Voronoi'
+        curve[0]: (0,0:AUTO), (0.3222,0.121:AUTO), (0.5015,0.504:VECT), (1,1:AUTO)
+        in  0:Factor                 =  1
+        in  1:Value                  <- 'Voronoi Texture'.Distance
+        out Value                    -> 'Reroute.003'.Input
+
+[ 50] ShaderNodeMath  'Math.005'
+        props: operation='MULTIPLY', use_clamp=False
+        in  0:Value                  <- 'Reroute.003'.Output
+        in  1:Value                  <- 'Group Input.007'.Slice Strength
+        out Value                    -> 'Vector Math.003'.Scale
+
+[ 51] FunctionNodeCombineColor  'Combine Color'
+        props: mode='RGB'
+        in  0:Red                    <- 'Reroute.002'.Output
+        in  1:Green                  <- 'Blur Attribute'.Value
+        in  2:Blue                   <- 'Reroute.003'.Output
+        in  3:Alpha                  =  1
+        out Color                    -> 'Store Named Attribute.001'.Value
+
+[ 52] ShaderNodeVectorMath  'Vector Math.003'
+        props: operation='SCALE'
+        in  0:Vector                 <- 'Normal'.Normal
+        in  3:Scale                  <- 'Math.005'.Value
+        out Vector                   -> 'Reroute.004'.Input
+
+[ 54] GeometryNodeSetPosition  'Set Position'
+        in  0:Geometry               <- 'Subdivision Surface.001'.Mesh
+        in  1:Selection              =  True
+        in  2:Position               =  (0, 0, 0)
+        in  3:Offset                 <- 'Reroute.004'.Output
+        out Geometry                 -> 'Viewer'.Geometry, 'Group'.Geometry
+
+[ 55] GeometryNodeViewer  'Viewer'
+        props: active_index=0, active_item=<NodeGeometryViewerItem 'Geometry'>, domain='AUTO', ui_shortcut=0
+        in  0:Geometry               <- 'Set Position'.Geometry
+        in  1:Value                  <- 'Reroute.003'.Output
+
+[ 56] GeometryNodeGroup  'Group'
+        props: node_tree=<GeometryNodeTree 'StorePosition'>
+        in  0:Geometry               <- 'Set Position'.Geometry
+        in  1:Name                   =  'rest_position'
+        in  2:Switch to UV           =  False
+        in  3:X                      =  1
+        in  4:Y                      =  1
+        out Geometry                 -> 'Store Named Attribute.001'.Geometry
+
+[ 57] GeometryNodeStoreNamedAttribute  'Store Named Attribute.001'
+        props: data_type='FLOAT_COLOR', domain='POINT'
+        in  0:Geometry               <- 'Group'.Geometry
+        in  1:Selection              =  True
+        in  2:Name                   =  'Masks'
+        in  3:Value                  <- 'Combine Color'.Color
+        out Geometry                 -> 'Store Named Attribute.002'.Geometry
+
+[ 58] GeometryNodeStoreNamedAttribute  'Store Named Attribute.002'
+        props: data_type='BOOLEAN', domain='POINT'
+        in  0:Geometry               <- 'Store Named Attribute.001'.Geometry
+        in  1:Selection              =  True
+        in  2:Name                   =  'Rock'
+        in  3:Value                  =  True
+        out Geometry                 -> 'Set Material'.Geometry
+
+[ 59] GeometryNodeSetMaterial  'Set Material'
+        in  0:Geometry               <- 'Store Named Attribute.002'.Geometry
+        in  1:Selection              =  True
+        in  2:Material               <- 'Group Input.001'.Material
+        out Geometry                 -> 'Group Output'.Geometry
+
+[ 60] NodeGroupOutput  'Group Output'
+        props: is_active_output=True
+        in  0:Geometry               <- 'Set Material'.Geometry

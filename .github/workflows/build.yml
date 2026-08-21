@@ -1,0 +1,103 @@
+name: Build Multi-Platform Releases
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }} - ${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Windows x64 (.exe installer)
+          - os: windows-latest
+            platform: win
+            arch: x64
+            target_flag: --win
+
+          # macOS Apple Silicon (.dmg, .zip)
+          - os: macos-14
+            platform: mac
+            arch: arm64
+            target_flag: --mac
+
+          # macOS Intel (.dmg, .zip)
+          - os: macos-13
+            platform: mac
+            arch: x64
+            target_flag: --mac
+
+          # Linux x64 (.AppImage, .deb)
+          - os: ubuntu-22.04
+            platform: linux
+            arch: x64
+            target_flag: --linux
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # Linux dependencies for AppImage & OpenGL/Headless support
+      - name: Install Linux Build Dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1 libgl1-mesa-glx libegl1 libxcursor1 libxi6 libxinerama1 libxrandr2 libxxf86vm1 libasound2
+
+      - name: Create Python Virtual Environment & Install Requirements
+        shell: bash
+        run: |
+          python -m venv .venv
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./.venv/Scripts/pip install --upgrade pip
+            ./.venv/Scripts/pip install -r requirements.txt
+          else
+            ./.venv/bin/pip install --upgrade pip
+            ./.venv/bin/pip install -r requirements.txt
+          fi
+
+      - name: Assemble Standalone Python Backend
+        shell: bash
+        run: |
+          python build_backend.py
+
+      - name: Install Node Dependencies
+        run: npm ci || npm install
+
+      - name: Compile Electron & Frontend
+        run: npm run build
+
+      - name: Package Standalone App with Electron Builder
+        run: npx electron-builder ${{ matrix.target_flag }} --${{ matrix.arch }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Installer Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: o5-Shape-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.deb
+          if-no-files-found: warn

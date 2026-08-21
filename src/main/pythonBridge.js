@@ -1,0 +1,136 @@
+import { spawn } from 'child_process'
+import { join, delimiter } from 'path'
+import { existsSync } from 'fs'
+import { EventEmitter } from 'events'
+
+/**
+ * Manages the Python backend child process.
+ *
+ * Communication is via stdin/stdout JSON-RPC:
+ * - Electron writes JSON lines to Python's stdin
+ * - Python writes JSON lines to stdout (events + responses)
+ * - Python writes debug logs to stderr
+ */
+export class PythonBridge extends EventEmitter {
+  constructor(isDev) {
+    super()
+    this.isDev = isDev
+    this.process = null
+    this.requestId = 0
+    this.buffer = '' // partial-line buffer for stdout
+  }
+
+  start() {
+    let command, args, cwd, customEnv = {}
+
+    if (this.isDev) {
+      // Development — run server.py with the project's venv Python
+      const root = join(__dirname, '../..')
+      command =
+        process.platform === 'win32'
+          ? join(root, '.venv', 'Scripts', 'python.exe')
+          : join(root, '.venv', 'bin', 'python')
+      args = [join(root, 'server.py')]
+      cwd = root
+    } else {
+      // Production — run embedded standalone Python with bundled server.py
+      const backendDir = join(process.resourcesPath, 'backend')
+      const pythonDir = join(backendDir, 'python')
+      
+      let sitePackages = join(pythonDir, 'Lib', 'site-packages')
+      if (!existsSync(sitePackages)) {
+        sitePackages = join(pythonDir, 'lib', 'python3.11', 'site-packages')
+      }
+      if (!existsSync(sitePackages)) {
+        sitePackages = join(pythonDir, 'lib', 'site-packages')
+      }
+      
+      command =
+        process.platform === 'win32'
+          ? join(pythonDir, 'python.exe')
+          : join(pythonDir, 'bin', 'python3')
+      
+      if (!existsSync(command)) {
+        if (process.platform === 'win32') {
+          command = join(pythonDir, 'Scripts', 'python.exe')
+        } else {
+          command = join(pythonDir, 'bin', 'python')
+        }
+      }
+
+      args = [join(backendDir, 'server.py')]
+      cwd = backendDir
+      customEnv = {
+        PYTHONHOME: pythonDir,
+        PYTHONPATH: `${backendDir}${delimiter}${sitePackages}`,
+      }
+    }
+
+    console.log(`[PythonBridge] Starting: ${command} ${args.join(' ')}`)
+
+    this.process = spawn(command, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      cwd,
+      env: {
+        ...process.env,
+        PYTHONUNBUFFERED: '1',
+        PYTHONIOENCODING: 'utf-8',
+        PYTHONUTF8: '1',
+        ...customEnv,
+      },
+    })
+
+    // Parse stdout line-by-line as JSON-RPC messages
+    this.process.stdout.on('data', (chunk) => {
+      this.buffer += chunk.toString()
+      const lines = this.buffer.split('\n')
+      this.buffer = lines.pop() // keep incomplete trailing line
+
+      for (const line of lines) {
+        const trimmed = line.trim()
+        if (!trimmed) continue
+        try {
+          this.emit('message', JSON.parse(trimmed))
+        } catch {
+          // Not valid JSON — stray print() output, ignore
+        }
+      }
+    })
+
+    // Pipe stderr through to Electron's console
+    this.process.stderr.on('data', (chunk) => {
+      process.stderr.write(chunk)
+    })
+
+    this.process.on('exit', (code) => {
+      console.log(`[PythonBridge] Exited (code ${code})`)
+      this.emit('exit', code)
+    })
+
+    this.process.on('error', (err) => {
+      console.error('[PythonBridge] Spawn error:', err.message)
+      this.emit('error', err)
+    })
+  }
+
+  /**
+   * Send a JSON-RPC message to the Python backend.
+   * Returns the auto-incremented request ID.
+   */
+  send(method, params = {}) {
+    if (!this.process) return -1
+    const id = ++this.requestId
+    this.process.stdin.write(JSON.stringify({ id, method, params }) + '\n')
+    return id
+  }
+
+  stop() {
+    if (this.process) {
+      try {
+        this.process.stdin.end()
+      } catch { /* already closed */ }
+      this.process.kill()
+      this.process = null
+    }
+  }
+}

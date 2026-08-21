@@ -1,0 +1,793 @@
+import { useState, useRef, useEffect, useMemo } from 'react'
+import ProjectMenu from './ProjectMenu'
+
+// ── Format tool activity into human-readable text ──────────────────────
+
+// Tool name → activity verb. These are the real tool names: the schema the model
+// sees is derived from the function signatures in ai/tools/*.py, so this is the
+// complete set of names the backend can emit. Anything unmapped falls through to
+// a title-cased default.
+const TOOL_LABELS = {
+  // edit_tools
+  write_file: 'Writing File',
+  write_file_chunked: 'Writing File',
+  append_to_file: 'Appending File',
+  replace_in_file: 'Editing File',
+  replace_lines: 'Editing File',
+  insert_at_line: 'Editing File',
+  delete_lines: 'Editing File',
+  replace_symbol: 'Refactoring Symbol',
+  delete_symbol: 'Deleting Symbol',
+  insert_into_class: 'Editing Class',
+  rollback_file: 'Reverting File',
+  validate_syntax: 'Checking Syntax',
+  // search_tools
+  search_code: 'Searching Codebase',
+  get_file_outline: 'Outlining File',
+  get_symbol_definition: 'Reading Definition',
+  read_file_chunk: 'Reading File',
+  // shell_tools
+  run_command: 'Executing Script',
+  run_background: 'Running Background',
+  get_process_status: 'Checking Process',
+  get_process_output: 'Reading Output',
+  kill_process: 'Stopping Process',
+  list_background_processes: 'Listing Processes',
+  // vision_tools
+  view_image: 'Inspecting Render',
+  inspect_scene_renders: 'Reviewing Renders',
+  // web_tools
+  fetch_url: 'Fetching URL',
+  post_url: 'Posting URL',
+  scrape_page: 'Scraping Web',
+  download_file: 'Downloading Asset',
+  fetch_json: 'Fetching JSON',
+  // shape_tools — sub-agent design tools
+  design_rock: 'Designing Rock',
+  design_tree: 'Designing Tree',
+  design_tree_realistic: 'Designing Realistic Tree',
+  design_building: 'Designing Architecture',
+  design_terrain: 'Designing Terrain',
+  design_cloud: 'Designing Clouds',
+  design_city: 'Designing City Layout',
+  design_material: 'Crafting Material',
+  design_lighting: 'Configuring Lighting',
+  review_scene: 'Reviewing Scene',
+  list_generators: 'Cataloging Generators',
+  generator_reference: 'Reading Generator Docs',
+  list_surfaces: 'Cataloging Surfaces',
+  list_lighting: 'Cataloging Lighting',
+  // reasoning_tools — cognitive workspace
+  deliberate: 'Deliberating',
+  predict_outcome: 'Predicting Outcome',
+  record_outcome: 'Recording Outcome',
+}
+
+const PROCESS_TOOLS = new Set([
+  'get_process_status', 'get_process_output', 'kill_process',
+])
+
+const truncate = (s, n) => (s && s.length > n ? s.slice(0, n) + '…' : s || '')
+
+function titleCase(name) {
+  return name.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())
+}
+
+function cleanLogText(text) {
+  if (!text) return ''
+  // Strip code fences (```python ... ```)
+  let clean = text.replace(/```[a-zA-Z0-9_-]*\n?/g, '').replace(/```/g, '')
+  // Strip markdown headers like ### or ##
+  clean = clean.replace(/^#+\s*/gm, '')
+  // Collapse whitespace
+  clean = clean.replace(/\s+/g, ' ').trim()
+  return truncate(clean, 65)
+}
+
+function formatActivity(entry) {
+  if (entry.type === 'thought') {
+    const clean = cleanLogText(entry.text)
+    return { label: 'Thinking', detail: clean || 'Analyzing next step' }
+  }
+  if (entry.type === 'design_step') {
+    return { label: entry.label || 'Designing', detail: cleanLogText(entry.text) }
+  }
+  if (entry.type === 'error') {
+    return { label: 'Error', detail: cleanLogText(entry.text) }
+  }
+  if (entry.type === 'warning') {
+    return { label: 'Note', detail: cleanLogText(entry.text) }
+  }
+
+  const { name = '', args = {} } = entry
+  const file = args.file_path || args.path || args.save_path || args.filename || ''
+  const fileName = file ? file.split(/[\\/]/).pop() : ''
+  const command = args.command || ''
+  const label = TOOL_LABELS[name] || titleCase(name) || 'Working'
+
+  // Shape design tools — show description / focus
+  if (name.startsWith('design_') || name === 'review_scene') {
+    const desc = cleanLogText(args.description || args.focus || args.script || '')
+    return { label, detail: truncate(desc, 60) }
+  }
+  // Reasoning tools — show goal
+  if (name === 'deliberate') {
+    return { label: 'Deep Deliberation', detail: truncate(cleanLogText(args.goal || ''), 60) }
+  }
+  if (name === 'predict_outcome') {
+    return { label: 'Predicting Outcome', detail: truncate(cleanLogText(args.action || args.goal || ''), 60) }
+  }
+  if (name === 'record_outcome') {
+    return { label: 'Recording Experience', detail: truncate(cleanLogText(args.actual_outcome || ''), 60) }
+  }
+  // Generator reference tools — show kind
+  if (name === 'generator_reference') {
+    return { label, detail: args.kind ? `Generator: ${args.kind}` : '' }
+  }
+
+  if (name === 'run_command' || name === 'run_background') {
+    const script = command.match(/([\w.\-]+\.py)/i)
+    if (script) return { label: 'Running Script', detail: script[1] }
+    return { label, detail: truncate(command, 40) }
+  }
+  if (name === 'view_image') {
+    return { label: 'Inspecting Render', detail: fileName || truncate(args.image_path || '', 40) }
+  }
+  if (name === 'search_code') {
+    return { label, detail: args.query || fileName }
+  }
+  if (PROCESS_TOOLS.has(name)) {
+    return { label, detail: args.process_id || '' }
+  }
+  if (args.url) {
+    return { label, detail: truncate(args.url, 40) }
+  }
+
+  const symbol = args.symbol_name || args.class_name || ''
+  if (symbol && fileName) return { label, detail: `${symbol} in ${fileName}` }
+  return { label, detail: symbol || fileName }
+}
+
+
+function PromptDisplay({ prompt, files = [] }) {
+  if (!prompt) return null
+
+  return (
+    <div className="prompt-display-section">
+      <div className="prompt-display-badge">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        </svg>
+        <span>Prompt</span>
+      </div>
+      <div className="prompt-display-text">{prompt}</div>
+      {files && files.length > 0 && (
+        <div className="prompt-display-files">
+          {files.map((file, i) => {
+            const name = typeof file === 'string' ? file.split(/[\\/]/).pop() : file.name || 'Attachment'
+            return (
+              <span key={i} className="prompt-file-tag">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                </svg>
+                {name}
+              </span>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+
+function ImageLightboxModal({ src, onClose }) {
+  if (!src) return null
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
+  return (
+    <div className="image-lightbox-backdrop" onClick={onClose}>
+      <div className="image-lightbox-wrapper" onClick={(e) => e.stopPropagation()}>
+        <img src={src} alt="Full Render Preview" className="image-lightbox-img" />
+        <button className="image-lightbox-close" onClick={onClose} title="Close (Esc)" aria-label="Close preview">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  )
+}
+
+
+function ActivityLog({ entries, endRef, onOpenImage }) {
+  if (!entries || entries.length === 0) return null
+
+  return (
+    <div className="generation-log-wrapper">
+      <div className="generation-log">
+        {entries.map((entry, idx) => {
+          const { label, detail } = formatActivity(entry)
+          const isRunning = entry.status === 'running'
+          const isFailed = entry.status === 'failed' || !!entry.error
+          const images = entry.images || (entry.preview ? [entry.preview] : [])
+
+          return (
+            <div
+              key={entry.callId || entry.call_id || entry.id || idx}
+              className={`log-row ${entry.type || 'tool'}${isFailed ? ' failed' : ''}${isRunning ? ' running' : ''}`}
+            >
+              <div className="log-spine-node">
+                {isRunning ? (
+                  <span className="log-node-spinner" />
+                ) : isFailed ? (
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="log-node-icon error">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                ) : (
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`log-node-icon ${entry.type || 'done'}`}>
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
+              </div>
+
+              <div className="log-content">
+                <div className="log-row-header">
+                  <span className="log-label">{label}</span>
+                  {detail && (
+                    <span className="log-detail" title={detail}>
+                      {detail}
+                    </span>
+                  )}
+                </div>
+
+                {images && images.length > 0 && (
+                  <div className="log-images-strip">
+                    {images.map((imgSrc, imgIdx) => (
+                      <div
+                        key={imgIdx}
+                        className="log-image-thumb-card"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onOpenImage?.(imgSrc)
+                        }}
+                        title="Click to expand full preview"
+                      >
+                        <img src={imgSrc} alt="Preview Render" className="log-image-thumb" />
+                        <div className="log-image-overlay-badge">
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="11" cy="11" r="8" />
+                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            <line x1="11" y1="8" x2="11" y2="14" />
+                            <line x1="8" y1="11" x2="14" y2="11" />
+                          </svg>
+                          <span>Preview</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {entry.elapsed != null && (
+                <span className="log-time">{entry.elapsed}s</span>
+              )}
+            </div>
+          )
+        })}
+        {endRef && <div ref={endRef} />}
+      </div>
+    </div>
+  )
+}
+
+
+function formatDuration(totalSeconds) {
+  if (totalSeconds == null || isNaN(totalSeconds)) return '0s'
+  const s = Math.max(0, Math.round(totalSeconds))
+  const mins = Math.floor(s / 60)
+  const secs = s % 60
+  if (mins > 0) {
+    return `${mins}m ${secs.toString().padStart(2, '0')}s`
+  }
+  return `${secs}s`
+}
+
+
+// Projects generated before the logging fix persisted a separate 'tool_call' and
+// 'tool_result' entry for every tool, so each tool rendered twice and the log
+// count was roughly double. Fold the results back into their calls so older logs
+// read the same as new ones (which store one 'tool' entry per call).
+function normalizeSavedLog(log) {
+  const out = []
+  for (const entry of log) {
+    if (entry.type === 'deliberation') continue
+
+    if (entry.type === 'tool_result') {
+      let merged = false
+      for (let i = out.length - 1; i >= 0; i--) {
+        if (out[i].name === entry.name && out[i].elapsed == null) {
+          out[i].elapsed = entry.elapsed
+          out[i].status = entry.error ? 'failed' : 'done'
+          if (entry.images && entry.images.length > 0) {
+            out[i].images = entry.images
+          }
+          merged = true
+          break
+        }
+      }
+      if (merged) continue
+    }
+    // Copy so the fold above never mutates the object we were handed.
+    // Ensure all saved entries have a definitive completed status.
+    out.push({
+      ...entry,
+      type: entry.type === 'tool_call' ? 'tool' : entry.type,
+      status: entry.error ? 'failed' : 'done',
+      images: entry.images || (entry.preview ? [entry.preview] : []),
+    })
+  }
+  return out
+}
+
+
+// ── Main Component ─────────────────────────────────────────────────────
+
+export default function ProjectView({
+  selectedProject,
+  selectedSlug,
+  generatingSlug,
+  generatingStartTime,
+  isGenerating,
+  isCancelling,
+  liveLog,
+  liveText,
+  livePrompt,
+  liveGlbPath,
+  liveBlendPath,
+  backendReady,
+  onGenerate,
+  onCancel,
+  onExplore,
+  onRenameProject,
+  onDeleteProject,
+  onSelectProject,
+}) {
+  const [promptText, setPromptText] = useState('')
+  const [attachments, setAttachments] = useState([])
+  const [logExpanded, setLogExpanded] = useState(false)
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const [lightboxImage, setLightboxImage] = useState(null)
+  const inputRef = useRef(null)
+  const fileInputRef = useRef(null)
+  const logEndRef = useRef(null)
+
+  // Saved activity log, with legacy double entries folded together. Computed
+  // here (not below) because the states further down return early.
+  const savedLog = useMemo(
+    () => normalizeSavedLog(selectedProject?.log || []),
+    [selectedProject]
+  )
+
+  // Live generation timer — anchored to generatingStartTime so it never resets when switching views
+  useEffect(() => {
+    if (!isGenerating) {
+      setElapsedSeconds(0)
+      return
+    }
+
+    const start = generatingStartTime || Date.now()
+    const updateElapsed = () => {
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - start) / 1000)))
+    }
+
+    updateElapsed()
+    const interval = setInterval(updateElapsed, 250)
+    return () => {
+      if (interval) clearInterval(interval)
+    }
+  }, [isGenerating, generatingStartTime])
+
+  // Auto-resize textarea
+  useEffect(() => {
+    if (inputRef.current) {
+      inputRef.current.style.height = 'auto'
+      inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 200) + 'px'
+    }
+  }, [promptText])
+
+  // Auto-scroll live log
+  useEffect(() => {
+    if (logEndRef.current && isGenerating) {
+      logEndRef.current.scrollIntoView({ behavior: 'smooth' })
+    }
+  }, [liveLog, isGenerating])
+
+  const handleSubmit = () => {
+    if (promptText.trim() && !isGenerating) {
+      onGenerate(promptText, attachments)
+      setPromptText('')
+      setAttachments([])
+    }
+  }
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      handleSubmit()
+    }
+  }
+
+  const handleAttach = () => fileInputRef.current?.click()
+
+  const handleFileSelect = (e) => {
+    const files = Array.from(e.target.files || [])
+    // File.path was removed in Electron 33 — webUtils.getPathForFile() (exposed
+    // by the preload bridge) is the documented replacement. Without a real path
+    // the backend has nothing to attach, so drop unresolvable files.
+    const resolved = files
+      .map((f) => ({ name: f.name, path: window.api?.getPathForFile?.(f) || '' }))
+      .filter((f) => f.path)
+    setAttachments((prev) => [...prev, ...resolved])
+    if (resolved.length < files.length) {
+      console.warn('[ProjectView] Could not resolve disk paths for some attachments')
+    }
+    e.target.value = ''
+  }
+
+  const removeAttachment = (idx) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  // ── STATE 1: Empty / New Project ──────────────────────────────────
+
+  if (!selectedSlug) {
+    return (
+      <div className="project-view empty-state">
+        <div className="empty-content">
+          {isGenerating && generatingSlug && (
+            <div
+              className="background-generating-banner"
+              onClick={() => onSelectProject?.({ slug: generatingSlug })}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '10px 16px',
+                marginBottom: '20px',
+                background: 'rgba(99, 102, 241, 0.12)',
+                border: '1px solid rgba(99, 102, 241, 0.3)',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontSize: '13px',
+                color: '#e0e7ff',
+                width: '100%',
+                maxWidth: '680px',
+              }}
+              title="Click to view live generation progress"
+            >
+              <div className="generating-spinner" style={{ width: '12px', height: '12px' }} />
+              <span>
+                Generation running in background for <strong>"{livePrompt ? (livePrompt.length > 40 ? livePrompt.slice(0, 40) + '…' : livePrompt) : 'project'}"</strong>
+              </span>
+              <span style={{ marginLeft: 'auto', color: '#818cf8', fontWeight: 500 }}>
+                View Live Progress →
+              </span>
+            </div>
+          )}
+
+          <h1 className="empty-title">o5 Shape</h1>
+          <p className="empty-sub">Describe a 3D environment to generate</p>
+
+          {attachments.length > 0 && (
+            <div className="attachments-row">
+              {attachments.map((att, i) => (
+                <div key={i} className="attachment-chip">
+                  <span className="attachment-name">{att.name}</span>
+                  <button className="attachment-remove" onClick={() => removeAttachment(i)}>×</button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="prompt-input-box">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              style={{ display: 'none' }}
+              onChange={handleFileSelect}
+            />
+            <button className="prompt-action-btn" onClick={handleAttach} title="Attach files">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+              </svg>
+            </button>
+            <textarea
+              ref={inputRef}
+              className="prompt-input"
+              placeholder={
+                !backendReady
+                  ? "Connecting to local AI engine..."
+                  : isGenerating
+                  ? "Generation in progress..."
+                  : "A medieval castle on a floating island with waterfalls..."
+              }
+              value={promptText}
+              onChange={(e) => setPromptText(e.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={!backendReady || isGenerating}
+              rows={1}
+            />
+            <button
+              className="prompt-action-btn send-btn"
+              onClick={handleSubmit}
+              disabled={!backendReady || !promptText.trim() || isGenerating}
+              title={
+                !backendReady
+                  ? "Connecting to backend..."
+                  : isGenerating
+                  ? "A build is currently running"
+                  : "Generate"
+              }
+            >
+              {!backendReady ? (
+                <div className="generating-spinner" style={{ width: '13px', height: '13px' }} />
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5" />
+                  <polyline points="5 12 12 5 19 12" />
+                </svg>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ── STATE 2: Generating Active Project ─────────────────────────────
+
+  if (isGenerating && (!generatingSlug || selectedSlug === generatingSlug)) {
+    const latest = liveLog.length > 0 ? liveLog[liveLog.length - 1] : null
+    const latestFormatted = latest ? formatActivity(latest) : null
+
+    return (
+      <div className="project-view generating-state">
+        <PromptDisplay prompt={livePrompt || '...'} files={attachments} />
+
+        <div className="generating-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+          <div className="status-tuple">
+            <div className="generating-spinner" />
+            <span className="tuple-label">
+              {isCancelling ? 'Stopping' : latestFormatted ? latestFormatted.label : 'Generating'}
+            </span>
+            {!isCancelling && latestFormatted?.detail && (
+              <span
+                className={`tuple-detail${latest.type === 'tool' ? '' : ' prose'}`}
+                title={latestFormatted.detail}
+              >
+                {latestFormatted.detail}
+              </span>
+            )}
+            <span className="tuple-timer">
+              {formatDuration(elapsedSeconds)}
+            </span>
+            <button
+              className="stop-btn"
+              onClick={onCancel}
+              disabled={isCancelling}
+              title="Stop generation"
+            >
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="5" y="5" width="14" height="14" rx="2" />
+              </svg>
+              {isCancelling ? 'Stopping…' : 'Stop'}
+            </button>
+          </div>
+
+          {(liveBlendPath || liveGlbPath) && (
+            <button
+              className="explore-btn"
+              onClick={() => onExplore({ slug: generatingSlug || selectedSlug, blend_path: liveBlendPath, glb_path: liveGlbPath, prompt: livePrompt })}
+              title="Walk through the live environment with real-time rendering on demand"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+              Explore Environment
+            </button>
+          )}
+        </div>
+
+        {liveLog.length > 0 && (
+          <div className="generating-log-toggle">
+            <button
+              className={`log-toggle-btn ${logExpanded ? 'expanded' : ''}`}
+              onClick={() => setLogExpanded(!logExpanded)}
+              title={logExpanded ? 'Collapse activity' : 'Expand activity'}
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="log-toggle-chevron">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+              <span>{logExpanded ? 'Hide Activity' : `${liveLog.length} ${liveLog.length === 1 ? 'Activity' : 'Activities'}`}</span>
+            </button>
+          </div>
+        )}
+
+        {logExpanded && (
+          <ActivityLog entries={liveLog} endRef={logEndRef} onOpenImage={setLightboxImage} />
+        )}
+
+        <ImageLightboxModal src={lightboxImage} onClose={() => setLightboxImage(null)} />
+      </div>
+    )
+  }
+
+  // ── STATE 3: Completed / Saved Project ────────────────────────────
+
+  const project = selectedProject
+  const prompt = project?.prompt || ''
+  const log = savedLog
+  const status = project?.status || 'unknown'
+  const errorMessage = project?.error || ''
+
+  const isLiveSelected = selectedSlug === generatingSlug
+  const hasBlend = Boolean(project?.has_blend || (isLiveSelected && liveBlendPath))
+  const blendPath = (hasBlend && project?.blend_path) || (isLiveSelected ? liveBlendPath : null)
+  const hasGlb = Boolean(project?.has_glb || (isLiveSelected && liveGlbPath))
+  const glbPath = (hasGlb && project?.glb_path) || (isLiveSelected ? liveGlbPath : null)
+
+  const statusText = {
+    complete: '✓ Generated',
+    cancelled: '■ Stopped',
+    error: '✕ Incomplete',
+    failed: '✕ Incomplete',
+  }[status] || status
+
+  // Calculate duration
+  let duration = ''
+  if (project?.created && project?.completed) {
+    duration = formatDuration(project.completed - project.created)
+  }
+
+  return (
+    <div className="project-view complete-state">
+      {isGenerating && generatingSlug && selectedSlug !== generatingSlug && (
+        <div
+          className="background-generating-banner"
+          onClick={() => onSelectProject?.({ slug: generatingSlug })}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            padding: '10px 16px',
+            marginBottom: '16px',
+            background: 'rgba(99, 102, 241, 0.12)',
+            border: '1px solid rgba(99, 102, 241, 0.3)',
+            borderRadius: '8px',
+            cursor: 'pointer',
+            fontSize: '13px',
+            color: '#e0e7ff',
+          }}
+          title="Click to view live generation progress"
+        >
+          <div className="generating-spinner" style={{ width: '12px', height: '12px' }} />
+          <span>
+            Generation running in background for <strong>"{livePrompt ? (livePrompt.length > 50 ? livePrompt.slice(0, 50) + '…' : livePrompt) : 'project'}"</strong>
+          </span>
+          <span style={{ marginLeft: 'auto', color: '#818cf8', fontWeight: 500 }}>
+            View Live Progress →
+          </span>
+        </div>
+      )}
+
+      {!project ? (
+        <div className="skeleton-project-container">
+          <div className="skeleton-shimmer skeleton-title" />
+          <div className="skeleton-meta">
+            <div className="skeleton-shimmer skeleton-pill" />
+            <div className="skeleton-shimmer skeleton-pill" style={{ width: '90px' }} />
+          </div>
+          <div className="skeleton-shimmer skeleton-box" />
+        </div>
+      ) : (
+        <>
+          <PromptDisplay prompt={prompt} files={project?.files || []} />
+
+          <div className="project-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+            <div className="status-tuple">
+              <span className={`tuple-badge ${status}`}>{statusText}</span>
+              {log.length > 0 && (
+                <span className="tuple-item">{log.length} logs</span>
+              )}
+              {duration && (
+                <span className="tuple-item">{duration}</span>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginLeft: 'auto' }}>
+              {hasBlend && blendPath && (
+                <button
+                  className="explore-btn"
+                  onClick={() => onExplore(project || { slug: selectedSlug, blend_path: blendPath, prompt })}
+                  title="Walk through the live environment with real-time rendering on demand"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="5 3 19 12 5 21 5 3" />
+                  </svg>
+                  Explore Environment
+                </button>
+              )}
+
+              {!hasBlend && hasGlb && glbPath && (
+                <button
+                  className="explore-btn"
+                  onClick={() => onExplore(glbPath)}
+                  title="Explore 3D WebGL preview"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="5 3 19 12 5 21 5 3" />
+                  </svg>
+                  Explore 3D Preview
+                </button>
+              )}
+
+              <ProjectMenu
+                project={project || { slug: selectedSlug, prompt }}
+                onRename={onRenameProject}
+                onDelete={onDeleteProject}
+              />
+            </div>
+          </div>
+
+          {/* Only the failure reason surfaces here. */}
+          {errorMessage && (
+            <div className="project-notices">
+              <div className="project-notice error">{errorMessage}</div>
+            </div>
+          )}
+
+          {/* Log viewer */}
+          {log.length > 0 && (
+            <div className="saved-log-section">
+              <button
+                className={`log-toggle-btn ${logExpanded ? 'expanded' : ''}`}
+                onClick={() => setLogExpanded(!logExpanded)}
+                title={logExpanded ? 'Collapse activity' : 'Expand activity'}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="log-toggle-chevron">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+                <span>{logExpanded ? 'Hide Activity' : `Activity Log (${log.length})`}</span>
+              </button>
+
+              {logExpanded && (
+                <ActivityLog entries={log} onOpenImage={setLightboxImage} />
+              )}
+            </div>
+          )}
+
+          {!hasBlend && !hasGlb && status !== 'generating' && (
+            <div className="no-env-message">
+              {status === 'cancelled'
+                ? 'Generation was stopped before a 3D scene was saved.'
+                : 'Environment generation failed — no 3D output was produced.'}
+            </div>
+          )}
+        </>
+      )}
+
+      <ImageLightboxModal src={lightboxImage} onClose={() => setLightboxImage(null)} />
+    </div>
+  )
+}

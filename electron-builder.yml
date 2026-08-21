@@ -1,0 +1,62 @@
+appId: com.o5shape.app
+productName: o5 Shape
+directories:
+  output: dist
+files:
+  - out/**/*
+  - "!node_modules"
+extraResources:
+  - from: backend-bundle/
+    to: backend
+    filter:
+      - "**/*"
+compression: normal
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: resources/icon.ico
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  allowElevation: true
+  runAfterFinish: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: o5 Shape
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerHeaderIcon: resources/icon.ico
+  displayLanguageSelector: false
+  deleteAppDataOnUninstall: false
+  differentialPackage: false
+  include: build/installer.nsh
+  useZip: true
+
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+  icon: resources/icon.ico
+  category: public.app-category.graphics-design
+  hardenedRuntime: true
+  gatekeeperAssess: false
+
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  icon: resources/icon.ico
+  category: Graphics

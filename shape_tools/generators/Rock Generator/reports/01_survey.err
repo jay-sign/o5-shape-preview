@@ -1,0 +1,9 @@
+C:\Users\91907\Desktop\o5 Shape\experiments\Test\tools\survey_blend.py:100: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  print(f"\n  {mat.name!r} use_nodes={mat.use_nodes} users={mat.users}")
+Traceback (most recent call last):
+  File "C:\Users\91907\Desktop\o5 Shape\experiments\Test\tools\survey_blend.py", line 158, in <module>
+    misc()
+  File "C:\Users\91907\Desktop\o5 Shape\experiments\Test\tools\survey_blend.py", line 142, in misc
+    print(f"  ACT {act.name!r} fcurves={len(act.fcurves)}")
+                                            ^^^^^^^^^^^
+AttributeError: 'Action' object has no attribute 'fcurves'

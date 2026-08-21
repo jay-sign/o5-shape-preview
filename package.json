@@ -1,0 +1,34 @@
+{
+  "name": "o5-shape",
+  "version": "1.0.0",
+  "description": "o5 Shape — AI-Powered 3D Procedural Generation",
+  "author": "Jay",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "bundle": ".venv\\Scripts\\python.exe build_backend.py",
+    "pack": "npm run bundle && npm run build && electron-builder --win",
+    "pack:quick": "npm run build && electron-builder --win",
+    "dist": "npm run build && electron-builder",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:mac": "npm run build && electron-builder --mac",
+    "dist:linux": "npm run build && electron-builder --linux"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-markdown": "^9.0.0",
+    "remark-gfm": "^4.0.0",
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.0.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "electron": "^43.0.0",
+    "electron-builder": "^25.1.0",
+    "electron-vite": "^5.0.0",
+    "vite": "^6.0.0"
+  }
+}

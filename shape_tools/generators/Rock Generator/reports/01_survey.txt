@@ -1,0 +1,151 @@
+00:01.234  blend            | Read blend: "C:\Users\91907\Desktop\o5 Shape\experiments\Test\blender\Rock_GN.blend"
+Warning: Repairing invalid state in node link from Switch:Output to Clamp:Value
+FILE: experiments/Test/blender/Rock_GN.blend
+blend version written by: (4, 4, 32)
+running bpy: 5.0.1
+==============================================================================
+DATABLOCK CENSUS
+==============================================================================
+  actions                      1
+  brushes                     74
+  cameras                      2
+  collections                  1
+  curves                       1
+  images                       3
+  lights                       1
+  linestyles                   1
+  materials                    2
+  meshes                       3
+  node_groups                  6
+  objects                      9
+  palettes                     1
+  scenes                       1
+  screens                     11
+  version                      3
+  window_managers              1
+  workspaces                  11
+  worlds                       1
+
+==============================================================================
+SCENES / COLLECTIONS
+==============================================================================
+
+  scene 'Scene' engine=CYCLES frames=20..140 fps=24
+      res=2048x2048 @100%
+      world='World_HDRI.001'
+    COLL 'Scene Collection' objects=[]
+      COLL 'Collection' objects=['Sun', 'Camera', 'Empty', 'Rock_GN', 'Plane', 'CameraTrack.001', 'CameraPath.001', 'Camera.001', 'Cam_Focus.001']
+
+==============================================================================
+OBJECTS
+==============================================================================
+
+  [MESH] 'Cam_Focus.001'
+      loc=(0.0, 0.0, -2.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+      mesh 'Cube.012': verts=8 edges=12 polys=6
+      CON [FOLLOW_PATH] 'Follow Path'
+
+  [CAMERA] 'Camera'
+      loc=(0.049, -4.2779, 1.9672) rot=(1.2683, -0.0, 0.0093) scale=(1.0, 1.0, 1.0)
+
+  [CAMERA] 'Camera.001'
+      loc=(0.0, 0.0, 0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+      CON [FOLLOW_PATH] 'Follow Path'
+      CON [TRACK_TO] 'Track To'
+
+  [CURVE] 'CameraPath.001'
+      loc=(-4.418, 16.0389, 2.8446) rot=(0.0, -0.0, 11.0181) scale=(1.0, 1.0, 1.0)
+
+  [EMPTY] 'CameraTrack.001'
+      loc=(0.0, 0.0, -3.059) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+      CON [CHILD_OF] 'Child Of'
+      CON [FOLLOW_PATH] 'Follow Path'
+
+  [EMPTY] 'Empty'
+      loc=(0.0, -0.569, 0.6665) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+
+  [MESH] 'Plane'
+      loc=(0.0, 0.0, 0.0) rot=(0.0, 0.0, 0.0) scale=(1.0, 1.0, 1.0)
+      mesh 'Plane': verts=1837 edges=3568 polys=1732
+      materials=['Material.001']
+      MOD [NODES] 'GeometryNodes'
+           node_group=Distribute Rocks
+
+  [MESH] 'Rock_GN'
+      loc=(0.0, 0.0, -0.4311) rot=(0.0, -0.0, -2.6767) scale=(0.677, 0.677, 0.677)
+      mesh 'Cube.022': verts=8 edges=12 polys=6
+      materials=['RockGen']
+      MOD [NODES] 'Rock_GN'
+           node_group=Rock_GN
+
+  [LIGHT] 'Sun'
+      loc=(-2.1362, 0.0, 3.5737) rot=(0.0298, 0.0784, 1.2198) scale=(1.0, 1.0, 1.0)
+
+==============================================================================
+NODE GROUPS
+==============================================================================
+
+  [CompositorNodeTree] 'Compositing Nodetree'  nodes=20 links=22 users=1
+      IF OUTPUT [NodeSocketColor] 'Image'
+      IF INPUT  [NodeSocketColor] 'Image'
+      node types: {'CompositorNodeBlur': 2, 'CompositorNodeCurveRGB': 1, 'CompositorNodeEllipseMask': 1, 'CompositorNodeGlare': 2, 'CompositorNodeHueSat': 1, 'CompositorNodeRGB': 1, 'CompositorNodeRLayers': 1, 'CompositorNodeViewer': 1, 'NodeGroupOutput': 1, 'NodeReroute': 4, 'ShaderNodeMix': 4, 'ShaderNodeValToRGB': 1}
+
+  [ShaderNodeTree] 'Dirt'  nodes=89 links=115 users=1
+      IF OUTPUT [NodeSocketShader] 'BSDF'
+      IF INPUT  [NodeSocketVector] 'Input'
+      node types: {'NodeFrame': 5, 'NodeGroupInput': 1, 'NodeGroupOutput': 1, 'NodeReroute': 19, 'ShaderNodeAttribute': 4, 'ShaderNodeBsdfPrincipled': 1, 'ShaderNodeBump': 1, 'ShaderNodeFloatCurve': 5, 'ShaderNodeHueSaturation': 3, 'ShaderNodeMath': 13, 'ShaderNodeMix': 16, 'ShaderNodeRGB': 3, 'ShaderNodeSeparateColor': 1, 'ShaderNodeTexCoord': 1, 'ShaderNodeTexNoise': 6, 'ShaderNodeTexVoronoi': 2, 'ShaderNodeValToRGB': 6, 'ShaderNodeValue': 1}
+
+  [GeometryNodeTree] 'Distribute Rocks'  nodes=76 links=98 users=2
+      IF OUTPUT [NodeSocketGeometry] 'Geometry'
+      IF INPUT  [NodeSocketGeometry] 'Geometry'
+      node types: {'FunctionNodeRandomValue': 8, 'GeometryNodeAttributeDomainSize': 1, 'GeometryNodeDeleteGeometry': 1, 'GeometryNodeDistributePointsOnFaces': 1, 'GeometryNodeGeometryToInstance': 1, 'GeometryNodeGroup': 1, 'GeometryNodeInputMeshIsland': 1, 'GeometryNodeInputNamedAttribute': 1, 'GeometryNodeInputNormal': 2, 'GeometryNodeInputPosition': 2, 'GeometryNodeInstanceOnPoints': 1, 'GeometryNodeIsViewport': 1, 'GeometryNodeJoinGeometry': 3, 'GeometryNodeMeshCube': 1, 'GeometryNodeProximity': 2, 'GeometryNodeRepeatInput': 1, 'GeometryNodeRepeatOutput': 1, 'GeometryNodeSampleNearestSurface': 1, 'GeometryNodeSetPosition': 3, 'GeometryNodeSetShadeSmooth': 1, 'GeometryNodeStoreNamedAttribute': 4, 'GeometryNodeSubdivideMesh': 2, 'GeometryNodeSubdivisionSurface': 1, 'GeometryNodeSwitch': 1, 'GeometryNodeViewer': 1, 'NodeGroupInput': 1, 'NodeGroupOutput': 1, 'NodeReroute': 10, 'ShaderNodeClamp': 1, 'ShaderNodeCombineXYZ': 1, 'ShaderNodeMath': 10, 'ShaderNodeMix': 2, 'ShaderNodeTexNoise': 2, 'ShaderNodeValToRGB': 2, 'ShaderNodeVectorMath': 2, 'ShaderNodeVectorRotate': 1}
+
+  [GeometryNodeTree] 'Rock_GN'  nodes=61 links=76 users=3
+      IF OUTPUT [NodeSocketGeometry] 'Geometry'
+      IF INPUT  [NodeSocketGeometry] 'Geometry'
+      IF INPUT  [NodeSocketInt] 'Seed'
+      IF INPUT  [NodeSocketFloat] 'Cut Instance Distance Min'
+      IF INPUT  [NodeSocketInt] 'Cut Instance Subdivisions'
+      IF INPUT  [NodeSocketFloat] 'Cut Instance Radius'
+      IF INPUT  [NodeSocketFloat] 'Slice Strength'
+      IF INPUT  [NodeSocketVector] 'Slice Scale'
+      IF INPUT  [NodeSocketVector] 'Voronoi Scale'
+      IF INPUT  [NodeSocketMaterial] 'Material'
+      node types: {'FunctionNodeCombineColor': 1, 'FunctionNodeRandomValue': 3, 'GeometryNodeBlurAttribute': 3, 'GeometryNodeBoundBox': 1, 'GeometryNodeDistributePointsOnFaces': 1, 'GeometryNodeGroup': 1, 'GeometryNodeInputMeshEdgeAngle': 1, 'GeometryNodeInputMeshIsland': 1, 'GeometryNodeInputNormal': 2, 'GeometryNodeInputPosition': 3, 'GeometryNodeInstanceOnPoints': 1, 'GeometryNodeMeshIcoSphere': 1, 'GeometryNodeRealizeInstances': 1, 'GeometryNodeSampleNearestSurface': 1, 'GeometryNodeSetMaterial': 1, 'GeometryNodeSetPosition': 2, 'GeometryNodeStoreNamedAttribute': 2, 'GeometryNodeSubdivisionSurface': 2, 'GeometryNodeViewer': 1, 'NodeFrame': 2, 'NodeGroupInput': 4, 'NodeGroupOutput': 1, 'NodeReroute': 6, 'ShaderNodeFloatCurve': 1, 'ShaderNodeMapRange': 1, 'ShaderNodeMath': 6, 'ShaderNodeSeparateXYZ': 1, 'ShaderNodeTexVoronoi': 2, 'ShaderNodeVectorMath': 8}
+
+  [ShaderNodeTree] 'RockyDirt'  nodes=76 links=98 users=1
+      IF OUTPUT [NodeSocketShader] 'BSDF'
+      IF OUTPUT [NodeSocketColor] 'Height'
+      IF INPUT  [NodeSocketVector] 'Input'
+      IF INPUT  [NodeSocketFloat] 'Scale'
+      IF INPUT  [NodeSocketColor] 'A'
+      node types: {'NodeFrame': 7, 'NodeGroupInput': 2, 'NodeGroupOutput': 1, 'NodeReroute': 10, 'ShaderNodeBsdfPrincipled': 1, 'ShaderNodeBump': 1, 'ShaderNodeFloatCurve': 3, 'ShaderNodeHueSaturation': 2, 'ShaderNodeMath': 10, 'ShaderNodeMix': 16, 'ShaderNodeRGB': 2, 'ShaderNodeSeparateColor': 1, 'ShaderNodeTexNoise': 5, 'ShaderNodeTexVoronoi': 4, 'ShaderNodeValToRGB': 9, 'ShaderNodeValue': 2}
+
+  [GeometryNodeTree] 'StorePosition'  nodes=8 links=11 users=1
+      IF OUTPUT [NodeSocketGeometry] 'Geometry'
+      IF INPUT  [NodeSocketGeometry] 'Geometry'
+      IF INPUT  [NodeSocketString] 'Name'
+      IF INPUT  [NodeSocketBool] 'Switch to UV'
+      IF INPUT  [NodeSocketFloat] 'X'
+      IF INPUT  [NodeSocketFloat] 'Y'
+      node types: {'GeometryNodeInputNamedAttribute': 1, 'GeometryNodeInputPosition': 1, 'GeometryNodeStoreNamedAttribute': 1, 'GeometryNodeSwitch': 1, 'NodeGroupInput': 1, 'NodeGroupOutput': 1, 'ShaderNodeCombineXYZ': 1, 'ShaderNodeVectorMath': 1}
+
+==============================================================================
+MATERIALS
+==============================================================================
+
+  'Material.001' users=1
+      nodes=94 links=118
+      node types: {'NodeFrame': 5, 'NodeReroute': 19, 'ShaderNodeAmbientOcclusion': 1, 'ShaderNodeAttribute': 4, 'ShaderNodeBsdfPrincipled': 2, 'ShaderNodeBump': 1, 'ShaderNodeFloatCurve': 5, 'ShaderNodeGroup': 1, 'ShaderNodeHueSaturation': 3, 'ShaderNodeMath': 13, 'ShaderNodeMix': 17, 'ShaderNodeOutputMaterial': 1, 'ShaderNodeRGB': 3, 'ShaderNodeSeparateColor': 1, 'ShaderNodeTexCoord': 2, 'ShaderNodeTexNoise': 6, 'ShaderNodeTexVoronoi': 2, 'ShaderNodeValToRGB': 7, 'ShaderNodeValue': 1}
+
+  'RockGen' users=5
+      nodes=140 links=171
+      node types: {'NodeFrame': 1, 'NodeReroute': 39, 'ShaderNodeAttribute': 5, 'ShaderNodeBsdfPrincipled': 1, 'ShaderNodeBump': 1, 'ShaderNodeClamp': 2, 'ShaderNodeCombineXYZ': 1, 'ShaderNodeFloatCurve': 17, 'ShaderNodeGroup': 1, 'ShaderNodeHueSaturation': 8, 'ShaderNodeMapRange': 2, 'ShaderNodeMath': 18, 'ShaderNodeMix': 19, 'ShaderNodeMixShader': 1, 'ShaderNodeNewGeometry': 3, 'ShaderNodeOutputMaterial': 1, 'ShaderNodeSeparateColor': 3, 'ShaderNodeSeparateXYZ': 2, 'ShaderNodeTexCoord': 2, 'ShaderNodeTexNoise': 3, 'ShaderNodeTexVoronoi': 2, 'ShaderNodeValToRGB': 5, 'ShaderNodeVectorMath': 3}
+
+==============================================================================
+IMAGES / TEXTS / ACTIONS / LIBRARIES
+==============================================================================
+  IMG 'Render Result' src=VIEWER size=(0, 0) packed=False path=''
+  IMG 'spree_bank_4k (1).hdr' src=FILE size=(0, 0) packed=False path='E:\\HDRI\\SunsetSunrise\\spree_bank_4k (1).hdr'
+  IMG 'Viewer Node' src=VIEWER size=(256, 256) packed=False path=''
+  ACT 'CameraPath.001Action' fcurves=3 slots=1

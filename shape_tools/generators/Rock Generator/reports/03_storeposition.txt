@@ -1,0 +1,59 @@
+==============================================================================
+TREE 'StorePosition'  [GeometryNodeTree]  nodes=8 links=11
+==============================================================================
+
+--- INTERFACE ---
+  OUTPUT [NodeSocketGeometry] 'Geometry' id=Socket_1
+  INPUT  [NodeSocketGeometry] 'Geometry' id=Socket_0
+  INPUT  [NodeSocketString] 'Name' id=Socket_2 default_value='RestPosition' subtype='NONE'
+  INPUT  [NodeSocketBool] 'Switch to UV' id=Socket_3 default_value=False
+  INPUT  [NodeSocketFloat] 'X' id=Socket_5 default_value=1 min_value=-10000 max_value=10000 subtype='NONE'
+  INPUT  [NodeSocketFloat] 'Y' id=Socket_6 default_value=1 min_value=-10000 max_value=10000 subtype='NONE'
+
+--- DATAFLOW (topological) ---
+
+[  0] NodeGroupInput  'Group Input'
+        out Geometry                 -> 'Store Named Attribute'.Geometry
+        out Name                     -> 'Store Named Attribute'.Name
+        out Switch to UV             -> 'Switch'.Switch
+        out X                        -> 'Combine XYZ'.X
+        out Y                        -> 'Combine XYZ'.Y
+
+[  1] GeometryNodeInputPosition  'Position'
+        out Position                 -> 'Switch'.False
+
+[  2] GeometryNodeInputNamedAttribute  'Named Attribute'
+        props: data_type='FLOAT_VECTOR'
+        in  0:Name                   =  'UVMap'
+        out Attribute                -> 'Vector Math'.Vector
+
+[  3] ShaderNodeCombineXYZ  'Combine XYZ'
+        in  0:X                      <- 'Group Input'.X
+        in  1:Y                      <- 'Group Input'.Y
+        in  2:Z                      =  1
+        out Vector                   -> 'Vector Math'.Vector
+
+[  4] ShaderNodeVectorMath  'Vector Math'
+        props: operation='MULTIPLY'
+        in  0:Vector                 <- 'Named Attribute'.Attribute
+        in  1:Vector                 <- 'Combine XYZ'.Vector
+        out Vector                   -> 'Switch'.True
+
+[  5] GeometryNodeSwitch  'Switch'
+        props: input_type='VECTOR'
+        in  0:Switch                 <- 'Group Input'.Switch to UV
+        in  1:False                  <- 'Position'.Position
+        in  2:True                   <- 'Vector Math'.Vector
+        out Output                   -> 'Store Named Attribute'.Value
+
+[  6] GeometryNodeStoreNamedAttribute  'Store Named Attribute'
+        props: data_type='FLOAT_VECTOR', domain='CORNER'
+        in  0:Geometry               <- 'Group Input'.Geometry
+        in  1:Selection              =  True
+        in  2:Name                   <- 'Group Input'.Name
+        in  3:Value                  <- 'Switch'.Output
+        out Geometry                 -> 'Group Output'.Geometry
+
+[  7] NodeGroupOutput  'Group Output'
+        props: is_active_output=True
+        in  0:Geometry               <- 'Store Named Attribute'.Geometry

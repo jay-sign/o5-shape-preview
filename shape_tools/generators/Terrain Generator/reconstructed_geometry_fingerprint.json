@@ -1,0 +1,17 @@
+{
+  "object": "Terrain",
+  "vertices": 262144,
+  "edges": 523264,
+  "polygons": 261121,
+  "bounds_min": [
+    -2.0,
+    -2.0,
+    0.33793696761131287
+  ],
+  "bounds_max": [
+    2.0,
+    2.0,
+    0.9121242761611938
+  ],
+  "vertex_coordinate_sha256": "9ae05ebaf80fbade935241db43da7d5aaceeed059c177cb763277331afb25581"
+}

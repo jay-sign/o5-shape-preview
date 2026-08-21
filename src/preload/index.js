@@ -1,0 +1,62 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+
+/**
+ * Secure bridge between the renderer (React) and the main process.
+ * Only exposes a minimal API — no direct Node.js or Electron access.
+ */
+contextBridge.exposeInMainWorld('api', {
+  /**
+   * Send a request to the Python backend.
+   * Returns the request ID (number) for tracking streaming events.
+   */
+  send: (method, params) => ipcRenderer.invoke('send-to-backend', method, params),
+
+  /**
+   * Read a binary file from disk (for loading .glb into Three.js).
+   * Returns an ArrayBuffer or null on error.
+   */
+  readFile: (filePath) => ipcRenderer.invoke('read-file', filePath),
+
+  /**
+   * Open a folder in the system file explorer.
+   */
+  openFolder: (folderPath) => ipcRenderer.invoke('open-folder', folderPath),
+
+  /**
+   * Open a file (e.g. .blend) with the system default application.
+   */
+  openFile: (filePath) => ipcRenderer.invoke('open-file', filePath),
+
+  /**
+   * Open an external URL in the user's default browser.
+   */
+  openUrl: (url) => ipcRenderer.invoke('open-url', url),
+
+  /**
+   * Resolve the absolute disk path of a File from an <input type="file"> or a
+   * drag-and-drop. `File.path` was removed in Electron 33 — this is the
+   * documented replacement. Returns '' if the path can't be resolved.
+   */
+  getPathForFile: (file) => {
+    try {
+      return webUtils.getPathForFile(file)
+    } catch {
+      return ''
+    }
+  },
+
+  /**
+   * Listen for messages from the Python backend.
+   * Returns a cleanup function to remove the listener.
+   */
+  onBackendMessage: (callback) => {
+    const handler = (_event, msg) => callback(msg)
+    ipcRenderer.on('backend-message', handler)
+    return () => ipcRenderer.removeListener('backend-message', handler)
+  },
+
+  /** Remove all backend message listeners. */
+  removeAllBackendListeners: () => {
+    ipcRenderer.removeAllListeners('backend-message')
+  },
+})

@@ -1,0 +1,3497 @@
+{
+  "blend_file": "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\Test\\blender\\cloud_generator\\assets\\Clouds .blend",
+  "blender_version": "5.0.1",
+  "objects": [
+    {
+      "name": "Suzanne",
+      "type": "MESH",
+      "data": "Suzanne",
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_euler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mesh_counts": {
+        "vertices": 507,
+        "edges": 1005,
+        "polygons": 500
+      },
+      "custom_properties": {
+        "cycles": []
+      },
+      "modifiers": [
+        {
+          "object": "Suzanne",
+          "name": "GeometryNodes",
+          "type": "NODES",
+          "node_group": "Clouds G",
+          "properties": {
+            "Socket_2": 3500.0,
+            "Socket_2_use_attribute": 0,
+            "Socket_2_attribute_name": "",
+            "Socket_3": 0.1599999964237213,
+            "Socket_3_use_attribute": 0,
+            "Socket_3_attribute_name": "",
+            "Socket_4": 1.0,
+            "Socket_4_use_attribute": 0,
+            "Socket_4_attribute_name": "",
+            "Socket_5": 0.2999999225139618,
+            "Socket_5_use_attribute": 0,
+            "Socket_5_attribute_name": "",
+            "Socket_6": 0.5899999737739563,
+            "Socket_6_use_attribute": 0,
+            "Socket_6_attribute_name": "",
+            "Socket_7": "Cloud"
+          }
+        }
+      ],
+      "materials": [
+        "Cloud"
+      ]
+    }
+  ],
+  "geometry_node_groups": [
+    {
+      "name": "Clouds G",
+      "bl_idname": "GeometryNodeTree",
+      "description": "",
+      "color_tag": "NONE",
+      "custom_properties": {},
+      "interface": [
+        {
+          "name": "Geometry",
+          "identifier": "Socket_1",
+          "item_type": "SOCKET",
+          "in_out": "OUTPUT",
+          "socket_type": "NodeSocketGeometry",
+          "description": "",
+          "default_value": null,
+          "min_value": null,
+          "max_value": null
+        },
+        {
+          "name": "Geometry",
+          "identifier": "Socket_0",
+          "item_type": "SOCKET",
+          "in_out": "INPUT",
+          "socket_type": "NodeSocketGeometry",
+          "description": "",
+          "default_value": null,
+          "min_value": null,
+          "max_value": null
+        },
+        {
+          "name": "Density",
+          "identifier": "Socket_2",
+          "item_type": "SOCKET",
+          "in_out": "INPUT",
+          "socket_type": "NodeSocketFloat",
+          "description": "",
+          "default_value": 3500.0,
+          "min_value": 0.0,
+          "max_value": 100000.0
+        },
+        {
+          "name": "Scale",
+          "identifier": "Socket_3",
+          "item_type": "SOCKET",
+          "in_out": "INPUT",
+          "socket_type": "NodeSocketFloat",
+          "description": "",
+          "default_value": 0.1599999964237213,
+          "min_value": -10000.0,
+          "max_value": 10000.0
+        },
+        {
+          "name": "Density",
+          "identifier": "Socket_4",
+          "item_type": "SOCKET",
+          "in_out": "INPUT",
+          "socket_type": "NodeSocketFloat",
+          "description": "",
+          "default_value": 1.0,
+          "min_value": 0.009999999776482582,
+          "max_value": 3.4028234663852886e+38
+        },
+        {
+          "name": "Scale",
+          "identifier": "Socket_5",
+          "item_type": "SOCKET",
+          "in_out": "INPUT",
+          "socket_type": "NodeSocketFloat",
+          "description": "",
+          "default_value": 0.2999999225139618,
+          "min_value": -10000.0,
+          "max_value": 10000.0
+        },
+        {
+          "name": "Value",
+          "identifier": "Socket_6",
+          "item_type": "SOCKET",
+          "in_out": "INPUT",
+          "socket_type": "NodeSocketFloat",
+          "description": "",
+          "default_value": 0.5899999737739563,
+          "min_value": -10000.0,
+          "max_value": 10000.0
+        },
+        {
+          "name": "Material",
+          "identifier": "Socket_7",
+          "item_type": "SOCKET",
+          "in_out": "INPUT",
+          "socket_type": "NodeSocketMaterial",
+          "description": "",
+          "default_value": "Cloud",
+          "min_value": null,
+          "max_value": null
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Group Input",
+          "label": "",
+          "bl_idname": "NodeGroupInput",
+          "type": "GROUP_INPUT",
+          "location": [
+            -732.137939453125,
+            41.528526306152344
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              -732.137939453125,
+              41.528526306152344
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Group Input",
+            "bl_description": "Expose connected data from inside a node group as inputs to its interface",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 80.0,
+            "bl_width_max": 400.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0
+          },
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "Geometry",
+              "identifier": "Socket_0",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            },
+            {
+              "name": "Density",
+              "identifier": "Socket_2",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 3500.0
+            },
+            {
+              "name": "Scale",
+              "identifier": "Socket_3",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.1599999964237213
+            },
+            {
+              "name": "Density",
+              "identifier": "Socket_4",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 1.0
+            },
+            {
+              "name": "Scale",
+              "identifier": "Socket_5",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.2999999225139618
+            },
+            {
+              "name": "Value",
+              "identifier": "Socket_6",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.5899999737739563
+            },
+            {
+              "name": "Material",
+              "identifier": "Socket_7",
+              "socket_type": "NodeSocketMaterial",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": null
+            },
+            {
+              "name": "",
+              "identifier": "__extend__",
+              "socket_type": "NodeSocketVirtual",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            }
+          ]
+        },
+        {
+          "name": "Group Output",
+          "label": "",
+          "bl_idname": "NodeGroupOutput",
+          "type": "GROUP_OUTPUT",
+          "location": [
+            2794.71044921875,
+            88.43302917480469
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              2794.71044921875,
+              88.43302917480469
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Group Output",
+            "bl_description": "Output data from inside of a node group",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 80.0,
+            "bl_width_max": 400.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0,
+            "is_active_output": true
+          },
+          "inputs": [
+            {
+              "name": "Geometry",
+              "identifier": "Socket_1",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            },
+            {
+              "name": "",
+              "identifier": "__extend__",
+              "socket_type": "NodeSocketVirtual",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "name": "Mesh to Volume",
+          "label": "",
+          "bl_idname": "GeometryNodeMeshToVolume",
+          "type": "MESH_TO_VOLUME",
+          "location": [
+            -539.7197265625,
+            53.05218505859375
+          ],
+          "width": 200.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              -539.7197265625,
+              53.05218505859375
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Mesh to Volume",
+            "bl_description": "Create a fog volume with the shape of the input mesh's surface",
+            "bl_icon": "NONE",
+            "bl_width_default": 200.0,
+            "bl_width_min": 120.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0
+          },
+          "inputs": [
+            {
+              "name": "Mesh",
+              "identifier": "Mesh",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            },
+            {
+              "name": "Density",
+              "identifier": "Density",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 1.0
+            },
+            {
+              "name": "Resolution Mode",
+              "identifier": "Resolution Mode",
+              "socket_type": "NodeSocketMenu",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": "Size"
+            },
+            {
+              "name": "Voxel Size",
+              "identifier": "Voxel Size",
+              "socket_type": "NodeSocketFloatDistance",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.10000000149011612
+            },
+            {
+              "name": "Voxel Amount",
+              "identifier": "Voxel Amount",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.10000000149011612
+            },
+            {
+              "name": "Interior Band Width",
+              "identifier": "Interior Band Width",
+              "socket_type": "NodeSocketFloatDistance",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.20000000298023224
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Volume",
+              "identifier": "Volume",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            }
+          ]
+        },
+        {
+          "name": "Distribute Points in Volume",
+          "label": "",
+          "bl_idname": "GeometryNodeDistributePointsInVolume",
+          "type": "DISTRIBUTE_POINTS_IN_VOLUME",
+          "location": [
+            -259.9937438964844,
+            32.96702194213867
+          ],
+          "width": 170.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              -259.9937438964844,
+              32.96702194213867
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Distribute Points in Volume",
+            "bl_description": "Generate points inside a volume",
+            "bl_icon": "NONE",
+            "bl_width_default": 170.0,
+            "bl_width_min": 100.0,
+            "bl_width_max": 320.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0
+          },
+          "inputs": [
+            {
+              "name": "Volume",
+              "identifier": "Volume",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            },
+            {
+              "name": "Mode",
+              "identifier": "Mode",
+              "socket_type": "NodeSocketMenu",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": "Random"
+            },
+            {
+              "name": "Density",
+              "identifier": "Density",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 3500.0
+            },
+            {
+              "name": "Seed",
+              "identifier": "Seed",
+              "socket_type": "NodeSocketInt",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 101
+            },
+            {
+              "name": "Spacing",
+              "identifier": "Spacing",
+              "socket_type": "NodeSocketVectorXYZ",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.30000001192092896,
+                0.30000001192092896,
+                0.30000001192092896
+              ]
+            },
+            {
+              "name": "Threshold",
+              "identifier": "Threshold",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.10000000149011612
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Points",
+              "identifier": "Points",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            }
+          ]
+        },
+        {
+          "name": "Set Position",
+          "label": "",
+          "bl_idname": "GeometryNodeSetPosition",
+          "type": "SET_POSITION",
+          "location": [
+            69.30683898925781,
+            29.93016242980957
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              69.30683898925781,
+              29.93016242980957
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Set Position",
+            "bl_description": "Set the location of each point",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 100.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0
+          },
+          "inputs": [
+            {
+              "name": "Geometry",
+              "identifier": "Geometry",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            },
+            {
+              "name": "Selection",
+              "identifier": "Selection",
+              "socket_type": "NodeSocketBool",
+              "in_out": null,
+              "hide_value": true,
+              "is_multi_input": false,
+              "default_value": true
+            },
+            {
+              "name": "Position",
+              "identifier": "Position",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": true,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Offset",
+              "identifier": "Offset",
+              "socket_type": "NodeSocketVectorTranslation",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Geometry",
+              "identifier": "Geometry",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            }
+          ]
+        },
+        {
+          "name": "Noise Texture",
+          "label": "",
+          "bl_idname": "ShaderNodeTexNoise",
+          "type": "TEX_NOISE",
+          "location": [
+            -291.3388977050781,
+            -180.23260498046875
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              -291.3388977050781,
+              -180.23260498046875
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Noise Texture",
+            "bl_description": "Generate fractal Perlin noise",
+            "bl_icon": "NONE",
+            "bl_width_default": 145.0,
+            "bl_width_min": 140.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0,
+            "noise_dimensions": "3D",
+            "noise_type": "FBM",
+            "normalize": false
+          },
+          "inputs": [
+            {
+              "name": "Vector",
+              "identifier": "Vector",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": true,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "W",
+              "identifier": "W",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            },
+            {
+              "name": "Scale",
+              "identifier": "Scale",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 2.799999952316284
+            },
+            {
+              "name": "Detail",
+              "identifier": "Detail",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 2.0
+            },
+            {
+              "name": "Roughness",
+              "identifier": "Roughness",
+              "socket_type": "NodeSocketFloatFactor",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.5
+            },
+            {
+              "name": "Lacunarity",
+              "identifier": "Lacunarity",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 2.0
+            },
+            {
+              "name": "Offset",
+              "identifier": "Offset",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            },
+            {
+              "name": "Gain",
+              "identifier": "Gain",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 1.0
+            },
+            {
+              "name": "Distortion",
+              "identifier": "Distortion",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.3400000035762787
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Factor",
+              "identifier": "Fac",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            },
+            {
+              "name": "Color",
+              "identifier": "Color",
+              "socket_type": "NodeSocketColor",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.800000011920929,
+                0.800000011920929,
+                0.800000011920929,
+                1.0
+              ]
+            }
+          ],
+          "noise_dimensions": "3D",
+          "normalize": false
+        },
+        {
+          "name": "Vector Math",
+          "label": "",
+          "bl_idname": "ShaderNodeVectorMath",
+          "type": "VECT_MATH",
+          "location": [
+            -111.00001525878906,
+            -151.1952362060547
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              -111.00001525878906,
+              -151.1952362060547
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Vector Math",
+            "bl_description": "Perform vector math operation",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 100.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0,
+            "operation": "SCALE"
+          },
+          "inputs": [
+            {
+              "name": "Vector",
+              "identifier": "Vector",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Vector",
+              "identifier": "Vector_001",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Vector",
+              "identifier": "Vector_002",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Scale",
+              "identifier": "Scale",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.1599999964237213
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Vector",
+              "identifier": "Vector",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Value",
+              "identifier": "Value",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            }
+          ],
+          "operation": "SCALE"
+        },
+        {
+          "name": "Set Position.001",
+          "label": "",
+          "bl_idname": "GeometryNodeSetPosition",
+          "type": "SET_POSITION",
+          "location": [
+            951.5255737304688,
+            24.45832633972168
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              951.5255737304688,
+              24.45832633972168
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Set Position",
+            "bl_description": "Set the location of each point",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 100.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0
+          },
+          "inputs": [
+            {
+              "name": "Geometry",
+              "identifier": "Geometry",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            },
+            {
+              "name": "Selection",
+              "identifier": "Selection",
+              "socket_type": "NodeSocketBool",
+              "in_out": null,
+              "hide_value": true,
+              "is_multi_input": false,
+              "default_value": true
+            },
+            {
+              "name": "Position",
+              "identifier": "Position",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": true,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Offset",
+              "identifier": "Offset",
+              "socket_type": "NodeSocketVectorTranslation",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Geometry",
+              "identifier": "Geometry",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            }
+          ]
+        },
+        {
+          "name": "Voronoi Texture",
+          "label": "",
+          "bl_idname": "ShaderNodeTexVoronoi",
+          "type": "TEX_VORONOI",
+          "location": [
+            232.20460510253906,
+            -356.1300048828125
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              232.20460510253906,
+              -356.1300048828125
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Voronoi Texture",
+            "bl_description": "Generate Worley noise based on the distance to random points. Typically used to generate textures such as stones, water, or biological cells",
+            "bl_icon": "NONE",
+            "bl_width_default": 155.0,
+            "bl_width_min": 140.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0,
+            "voronoi_dimensions": "3D",
+            "distance": "EUCLIDEAN",
+            "feature": "F1",
+            "normalize": false
+          },
+          "inputs": [
+            {
+              "name": "Vector",
+              "identifier": "Vector",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": true,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "W",
+              "identifier": "W",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            },
+            {
+              "name": "Scale",
+              "identifier": "Scale",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 1.1999999284744263
+            },
+            {
+              "name": "Detail",
+              "identifier": "Detail",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            },
+            {
+              "name": "Roughness",
+              "identifier": "Roughness",
+              "socket_type": "NodeSocketFloatFactor",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.5
+            },
+            {
+              "name": "Lacunarity",
+              "identifier": "Lacunarity",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 2.0
+            },
+            {
+              "name": "Smoothness",
+              "identifier": "Smoothness",
+              "socket_type": "NodeSocketFloatFactor",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 1.0
+            },
+            {
+              "name": "Exponent",
+              "identifier": "Exponent",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.5
+            },
+            {
+              "name": "Randomness",
+              "identifier": "Randomness",
+              "socket_type": "NodeSocketFloatFactor",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 1.0
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Distance",
+              "identifier": "Distance",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            },
+            {
+              "name": "Color",
+              "identifier": "Color",
+              "socket_type": "NodeSocketColor",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.800000011920929,
+                0.800000011920929,
+                0.800000011920929,
+                1.0
+              ]
+            },
+            {
+              "name": "Position",
+              "identifier": "Position",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "W",
+              "identifier": "W",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            },
+            {
+              "name": "Radius",
+              "identifier": "Radius",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            }
+          ],
+          "normalize": false
+        },
+        {
+          "name": "Position",
+          "label": "",
+          "bl_idname": "GeometryNodeInputPosition",
+          "type": "POSITION",
+          "location": [
+            189.62307739257812,
+            -229.8732452392578
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              189.62307739257812,
+              -229.8732452392578
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Position",
+            "bl_description": "Retrieve a vector indicating the location of each element",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 100.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0
+          },
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "Position",
+              "identifier": "Position",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Vector Math.001",
+          "label": "",
+          "bl_idname": "ShaderNodeVectorMath",
+          "type": "VECT_MATH",
+          "location": [
+            771.9998779296875,
+            -131.7622528076172
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              771.9998779296875,
+              -131.7622528076172
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Vector Math",
+            "bl_description": "Perform vector math operation",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 100.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0,
+            "operation": "SCALE"
+          },
+          "inputs": [
+            {
+              "name": "Vector",
+              "identifier": "Vector",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Vector",
+              "identifier": "Vector_001",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Vector",
+              "identifier": "Vector_002",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Scale",
+              "identifier": "Scale",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.10000000149011612
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Vector",
+              "identifier": "Vector",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Value",
+              "identifier": "Value",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            }
+          ],
+          "operation": "SCALE"
+        },
+        {
+          "name": "Math",
+          "label": "",
+          "bl_idname": "ShaderNodeMath",
+          "type": "MATH",
+          "location": [
+            592.0000610351562,
+            -288.98150634765625
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              592.0000610351562,
+              -288.98150634765625
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Math",
+            "bl_description": "Perform math operations",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 100.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0,
+            "operation": "MULTIPLY",
+            "use_clamp": false
+          },
+          "inputs": [
+            {
+              "name": "Value",
+              "identifier": "Value",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.5
+            },
+            {
+              "name": "Value",
+              "identifier": "Value_001",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.5899999737739563
+            },
+            {
+              "name": "Value",
+              "identifier": "Value_002",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.5
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Value",
+              "identifier": "Value",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            }
+          ],
+          "operation": "MULTIPLY"
+        },
+        {
+          "name": "Math.001",
+          "label": "",
+          "bl_idname": "ShaderNodeMath",
+          "type": "MATH",
+          "location": [
+            412.0,
+            -321.86810302734375
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              412.0,
+              -321.86810302734375
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": true,
+            "show_texture": false,
+            "bl_label": "Math",
+            "bl_description": "Perform math operations",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 100.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0,
+            "operation": "MULTIPLY",
+            "use_clamp": false
+          },
+          "inputs": [
+            {
+              "name": "Value",
+              "identifier": "Value",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.5
+            },
+            {
+              "name": "Value",
+              "identifier": "Value_001",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": -1.0
+            },
+            {
+              "name": "Value",
+              "identifier": "Value_002",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.5
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Value",
+              "identifier": "Value",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            }
+          ],
+          "operation": "MULTIPLY"
+        },
+        {
+          "name": "Points to Volume",
+          "label": "",
+          "bl_idname": "GeometryNodePointsToVolume",
+          "type": "POINTS_TO_VOLUME",
+          "location": [
+            1255.2349853515625,
+            79.15824890136719
+          ],
+          "width": 170.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              1255.2349853515625,
+              79.15824890136719
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Points to Volume",
+            "bl_description": "Generate a fog volume sphere around every point",
+            "bl_icon": "NONE",
+            "bl_width_default": 170.0,
+            "bl_width_min": 120.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0
+          },
+          "inputs": [
+            {
+              "name": "Points",
+              "identifier": "Points",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            },
+            {
+              "name": "Density",
+              "identifier": "Density",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 1.0
+            },
+            {
+              "name": "Resolution Mode",
+              "identifier": "Resolution Mode",
+              "socket_type": "NodeSocketMenu",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": "Size"
+            },
+            {
+              "name": "Voxel Size",
+              "identifier": "Voxel Size",
+              "socket_type": "NodeSocketFloatDistance",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.10000000149011612
+            },
+            {
+              "name": "Voxel Amount",
+              "identifier": "Voxel Amount",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 64.0
+            },
+            {
+              "name": "Radius",
+              "identifier": "Radius",
+              "socket_type": "NodeSocketFloatDistance",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.20000000298023224
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Volume",
+              "identifier": "Volume",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            }
+          ]
+        },
+        {
+          "name": "Set Material",
+          "label": "",
+          "bl_idname": "GeometryNodeSetMaterial",
+          "type": "SET_MATERIAL",
+          "location": [
+            2596.97509765625,
+            101.3699722290039
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              2596.97509765625,
+              101.3699722290039
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Set Material",
+            "bl_description": "Assign a material to geometry elements",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 100.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0
+          },
+          "inputs": [
+            {
+              "name": "Geometry",
+              "identifier": "Geometry",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            },
+            {
+              "name": "Selection",
+              "identifier": "Selection",
+              "socket_type": "NodeSocketBool",
+              "in_out": null,
+              "hide_value": true,
+              "is_multi_input": false,
+              "default_value": true
+            },
+            {
+              "name": "Material",
+              "identifier": "Material",
+              "socket_type": "NodeSocketMaterial",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": "Cloud"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Geometry",
+              "identifier": "Geometry",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            }
+          ]
+        },
+        {
+          "name": "Volume to Mesh",
+          "label": "",
+          "bl_idname": "GeometryNodeVolumeToMesh",
+          "type": "VOLUME_TO_MESH",
+          "location": [
+            1519.021240234375,
+            103.25310516357422
+          ],
+          "width": 170.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              1519.021240234375,
+              103.25310516357422
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Volume to Mesh",
+            "bl_description": "Generate a mesh on the \"surface\" of a volume",
+            "bl_icon": "NONE",
+            "bl_width_default": 170.0,
+            "bl_width_min": 120.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0
+          },
+          "inputs": [
+            {
+              "name": "Volume",
+              "identifier": "Volume",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            },
+            {
+              "name": "Resolution Mode",
+              "identifier": "Resolution Mode",
+              "socket_type": "NodeSocketMenu",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": "Size"
+            },
+            {
+              "name": "Voxel Size",
+              "identifier": "Voxel Size",
+              "socket_type": "NodeSocketFloatDistance",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.10000002384185791
+            },
+            {
+              "name": "Voxel Amount",
+              "identifier": "Voxel Amount",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 64.0
+            },
+            {
+              "name": "Threshold",
+              "identifier": "Threshold",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.10000000149011612
+            },
+            {
+              "name": "Adaptivity",
+              "identifier": "Adaptivity",
+              "socket_type": "NodeSocketFloatFactor",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Mesh",
+              "identifier": "Mesh",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            }
+          ]
+        },
+        {
+          "name": "Set Position.002",
+          "label": "",
+          "bl_idname": "GeometryNodeSetPosition",
+          "type": "SET_POSITION",
+          "location": [
+            2052.602294921875,
+            82.18576049804688
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              2052.602294921875,
+              82.18576049804688
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Set Position",
+            "bl_description": "Set the location of each point",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 100.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0
+          },
+          "inputs": [
+            {
+              "name": "Geometry",
+              "identifier": "Geometry",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            },
+            {
+              "name": "Selection",
+              "identifier": "Selection",
+              "socket_type": "NodeSocketBool",
+              "in_out": null,
+              "hide_value": true,
+              "is_multi_input": false,
+              "default_value": true
+            },
+            {
+              "name": "Position",
+              "identifier": "Position",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": true,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Offset",
+              "identifier": "Offset",
+              "socket_type": "NodeSocketVectorTranslation",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Geometry",
+              "identifier": "Geometry",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            }
+          ]
+        },
+        {
+          "name": "Vector Math.002",
+          "label": "",
+          "bl_idname": "ShaderNodeVectorMath",
+          "type": "VECT_MATH",
+          "location": [
+            1865.79150390625,
+            -115.89888763427734
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              1865.79150390625,
+              -115.89888763427734
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Vector Math",
+            "bl_description": "Perform vector math operation",
+            "bl_icon": "NONE",
+            "bl_width_default": 140.0,
+            "bl_width_min": 100.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0,
+            "operation": "SCALE"
+          },
+          "inputs": [
+            {
+              "name": "Vector",
+              "identifier": "Vector",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Vector",
+              "identifier": "Vector_001",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Vector",
+              "identifier": "Vector_002",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Scale",
+              "identifier": "Scale",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.2999999225139618
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Vector",
+              "identifier": "Vector",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "Value",
+              "identifier": "Value",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            }
+          ],
+          "operation": "SCALE"
+        },
+        {
+          "name": "Noise Texture.001",
+          "label": "",
+          "bl_idname": "ShaderNodeTexNoise",
+          "type": "TEX_NOISE",
+          "location": [
+            1622.680908203125,
+            -131.49305725097656
+          ],
+          "width": 140.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              1622.680908203125,
+              -131.49305725097656
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": true,
+            "bl_label": "Noise Texture",
+            "bl_description": "Generate fractal Perlin noise",
+            "bl_icon": "NONE",
+            "bl_width_default": 145.0,
+            "bl_width_min": 140.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0,
+            "noise_dimensions": "3D",
+            "noise_type": "FBM",
+            "normalize": false
+          },
+          "inputs": [
+            {
+              "name": "Vector",
+              "identifier": "Vector",
+              "socket_type": "NodeSocketVector",
+              "in_out": null,
+              "hide_value": true,
+              "is_multi_input": false,
+              "default_value": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "name": "W",
+              "identifier": "W",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            },
+            {
+              "name": "Scale",
+              "identifier": "Scale",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 2.299999713897705
+            },
+            {
+              "name": "Detail",
+              "identifier": "Detail",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 3.9000000953674316
+            },
+            {
+              "name": "Roughness",
+              "identifier": "Roughness",
+              "socket_type": "NodeSocketFloatFactor",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.5
+            },
+            {
+              "name": "Lacunarity",
+              "identifier": "Lacunarity",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 6.0
+            },
+            {
+              "name": "Offset",
+              "identifier": "Offset",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            },
+            {
+              "name": "Gain",
+              "identifier": "Gain",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 1.0
+            },
+            {
+              "name": "Distortion",
+              "identifier": "Distortion",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Factor",
+              "identifier": "Fac",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.0
+            },
+            {
+              "name": "Color",
+              "identifier": "Color",
+              "socket_type": "NodeSocketColor",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": [
+                0.800000011920929,
+                0.800000011920929,
+                0.800000011920929,
+                1.0
+              ]
+            }
+          ],
+          "noise_dimensions": "3D",
+          "normalize": false
+        },
+        {
+          "name": "Mesh to Volume.001",
+          "label": "",
+          "bl_idname": "GeometryNodeMeshToVolume",
+          "type": "MESH_TO_VOLUME",
+          "location": [
+            2318.20458984375,
+            82.433837890625
+          ],
+          "width": 200.0,
+          "mute": false,
+          "parent": null,
+          "settings": {
+            "location_absolute": [
+              2318.20458984375,
+              82.433837890625
+            ],
+            "warning_propagation": "ALL",
+            "use_custom_color": false,
+            "color": [
+              0.6079999804496765,
+              0.6079999804496765,
+              0.6079999804496765
+            ],
+            "show_options": true,
+            "show_preview": false,
+            "hide": false,
+            "show_texture": false,
+            "bl_label": "Mesh to Volume",
+            "bl_description": "Create a fog volume with the shape of the input mesh's surface",
+            "bl_icon": "NONE",
+            "bl_width_default": 200.0,
+            "bl_width_min": 120.0,
+            "bl_width_max": 700.0,
+            "bl_height_default": 100.0,
+            "bl_height_min": 30.0,
+            "bl_height_max": 30.0
+          },
+          "inputs": [
+            {
+              "name": "Mesh",
+              "identifier": "Mesh",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            },
+            {
+              "name": "Density",
+              "identifier": "Density",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 1.0
+            },
+            {
+              "name": "Resolution Mode",
+              "identifier": "Resolution Mode",
+              "socket_type": "NodeSocketMenu",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": "Size"
+            },
+            {
+              "name": "Voxel Size",
+              "identifier": "Voxel Size",
+              "socket_type": "NodeSocketFloatDistance",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.10000002384185791
+            },
+            {
+              "name": "Voxel Amount",
+              "identifier": "Voxel Amount",
+              "socket_type": "NodeSocketFloat",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 64.0
+            },
+            {
+              "name": "Interior Band Width",
+              "identifier": "Interior Band Width",
+              "socket_type": "NodeSocketFloatDistance",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false,
+              "default_value": 0.20000000298023224
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Volume",
+              "identifier": "Volume",
+              "socket_type": "NodeSocketGeometry",
+              "in_out": null,
+              "hide_value": false,
+              "is_multi_input": false
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from_node": "Group Input",
+          "from_socket": "Socket_0",
+          "from_socket_name": "Geometry",
+          "to_node": "Mesh to Volume",
+          "to_socket": "Mesh",
+          "to_socket_name": "Mesh"
+        },
+        {
+          "from_node": "Mesh to Volume",
+          "from_socket": "Volume",
+          "from_socket_name": "Volume",
+          "to_node": "Distribute Points in Volume",
+          "to_socket": "Volume",
+          "to_socket_name": "Volume"
+        },
+        {
+          "from_node": "Distribute Points in Volume",
+          "from_socket": "Points",
+          "from_socket_name": "Points",
+          "to_node": "Set Position",
+          "to_socket": "Geometry",
+          "to_socket_name": "Geometry"
+        },
+        {
+          "from_node": "Vector Math",
+          "from_socket": "Vector",
+          "from_socket_name": "Vector",
+          "to_node": "Set Position",
+          "to_socket": "Offset",
+          "to_socket_name": "Offset"
+        },
+        {
+          "from_node": "Noise Texture",
+          "from_socket": "Color",
+          "from_socket_name": "Color",
+          "to_node": "Vector Math",
+          "to_socket": "Vector",
+          "to_socket_name": "Vector"
+        },
+        {
+          "from_node": "Set Position",
+          "from_socket": "Geometry",
+          "from_socket_name": "Geometry",
+          "to_node": "Set Position.001",
+          "to_socket": "Geometry",
+          "to_socket_name": "Geometry"
+        },
+        {
+          "from_node": "Vector Math.001",
+          "from_socket": "Vector",
+          "from_socket_name": "Vector",
+          "to_node": "Set Position.001",
+          "to_socket": "Offset",
+          "to_socket_name": "Offset"
+        },
+        {
+          "from_node": "Position",
+          "from_socket": "Position",
+          "from_socket_name": "Position",
+          "to_node": "Vector Math.001",
+          "to_socket": "Vector",
+          "to_socket_name": "Vector"
+        },
+        {
+          "from_node": "Math",
+          "from_socket": "Value",
+          "from_socket_name": "Value",
+          "to_node": "Vector Math.001",
+          "to_socket": "Scale",
+          "to_socket_name": "Scale"
+        },
+        {
+          "from_node": "Math.001",
+          "from_socket": "Value",
+          "from_socket_name": "Value",
+          "to_node": "Math",
+          "to_socket": "Value",
+          "to_socket_name": "Value"
+        },
+        {
+          "from_node": "Voronoi Texture",
+          "from_socket": "Color",
+          "from_socket_name": "Color",
+          "to_node": "Math.001",
+          "to_socket": "Value",
+          "to_socket_name": "Value"
+        },
+        {
+          "from_node": "Set Material",
+          "from_socket": "Geometry",
+          "from_socket_name": "Geometry",
+          "to_node": "Group Output",
+          "to_socket": "Socket_1",
+          "to_socket_name": "Geometry"
+        },
+        {
+          "from_node": "Set Position.001",
+          "from_socket": "Geometry",
+          "from_socket_name": "Geometry",
+          "to_node": "Points to Volume",
+          "to_socket": "Points",
+          "to_socket_name": "Points"
+        },
+        {
+          "from_node": "Volume to Mesh",
+          "from_socket": "Mesh",
+          "from_socket_name": "Mesh",
+          "to_node": "Set Position.002",
+          "to_socket": "Geometry",
+          "to_socket_name": "Geometry"
+        },
+        {
+          "from_node": "Vector Math.002",
+          "from_socket": "Vector",
+          "from_socket_name": "Vector",
+          "to_node": "Set Position.002",
+          "to_socket": "Offset",
+          "to_socket_name": "Offset"
+        },
+        {
+          "from_node": "Noise Texture.001",
+          "from_socket": "Color",
+          "from_socket_name": "Color",
+          "to_node": "Vector Math.002",
+          "to_socket": "Vector",
+          "to_socket_name": "Vector"
+        },
+        {
+          "from_node": "Set Position.002",
+          "from_socket": "Geometry",
+          "from_socket_name": "Geometry",
+          "to_node": "Mesh to Volume.001",
+          "to_socket": "Mesh",
+          "to_socket_name": "Mesh"
+        },
+        {
+          "from_node": "Points to Volume",
+          "from_socket": "Volume",
+          "from_socket_name": "Volume",
+          "to_node": "Volume to Mesh",
+          "to_socket": "Volume",
+          "to_socket_name": "Volume"
+        },
+        {
+          "from_node": "Mesh to Volume.001",
+          "from_socket": "Volume",
+          "from_socket_name": "Volume",
+          "to_node": "Set Material",
+          "to_socket": "Geometry",
+          "to_socket_name": "Geometry"
+        },
+        {
+          "from_node": "Group Input",
+          "from_socket": "Socket_2",
+          "from_socket_name": "Density",
+          "to_node": "Distribute Points in Volume",
+          "to_socket": "Density",
+          "to_socket_name": "Density"
+        },
+        {
+          "from_node": "Group Input",
+          "from_socket": "Socket_3",
+          "from_socket_name": "Scale",
+          "to_node": "Vector Math",
+          "to_socket": "Scale",
+          "to_socket_name": "Scale"
+        },
+        {
+          "from_node": "Group Input",
+          "from_socket": "Socket_4",
+          "from_socket_name": "Density",
+          "to_node": "Mesh to Volume.001",
+          "to_socket": "Density",
+          "to_socket_name": "Density"
+        },
+        {
+          "from_node": "Group Input",
+          "from_socket": "Socket_5",
+          "from_socket_name": "Scale",
+          "to_node": "Vector Math.002",
+          "to_socket": "Scale",
+          "to_socket_name": "Scale"
+        },
+        {
+          "from_node": "Group Input",
+          "from_socket": "Socket_6",
+          "from_socket_name": "Value",
+          "to_node": "Math",
+          "to_socket": "Value_001",
+          "to_socket_name": "Value"
+        },
+        {
+          "from_node": "Group Input",
+          "from_socket": "Socket_7",
+          "from_socket_name": "Material",
+          "to_node": "Set Material",
+          "to_socket": "Material",
+          "to_socket_name": "Material"
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "Cloud",
+      "use_nodes": true,
+      "blend_method": "DITHERED",
+      "node_tree": {
+        "name": "Shader Nodetree",
+        "bl_idname": "ShaderNodeTree",
+        "description": "",
+        "color_tag": "NONE",
+        "custom_properties": {},
+        "interface": [],
+        "nodes": [
+          {
+            "name": "Material Output",
+            "label": "",
+            "bl_idname": "ShaderNodeOutputMaterial",
+            "type": "OUTPUT_MATERIAL",
+            "location": [
+              300.0,
+              300.0
+            ],
+            "width": 140.0,
+            "mute": false,
+            "parent": null,
+            "settings": {
+              "location_absolute": [
+                300.0,
+                300.0
+              ],
+              "warning_propagation": "ALL",
+              "use_custom_color": false,
+              "color": [
+                0.6079999804496765,
+                0.6079999804496765,
+                0.6079999804496765
+              ],
+              "show_options": true,
+              "show_preview": false,
+              "hide": false,
+              "show_texture": false,
+              "bl_label": "Material Output",
+              "bl_description": "Output surface material information for use in rendering",
+              "bl_icon": "NONE",
+              "bl_width_default": 140.0,
+              "bl_width_min": 100.0,
+              "bl_width_max": 700.0,
+              "bl_height_default": 100.0,
+              "bl_height_min": 30.0,
+              "bl_height_max": 30.0,
+              "is_active_output": true,
+              "target": "ALL"
+            },
+            "inputs": [
+              {
+                "name": "Surface",
+                "identifier": "Surface",
+                "socket_type": "NodeSocketShader",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false
+              },
+              {
+                "name": "Volume",
+                "identifier": "Volume",
+                "socket_type": "NodeSocketShader",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false
+              },
+              {
+                "name": "Displacement",
+                "identifier": "Displacement",
+                "socket_type": "NodeSocketVector",
+                "in_out": null,
+                "hide_value": true,
+                "is_multi_input": false,
+                "default_value": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "name": "Thickness",
+                "identifier": "Thickness",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": true,
+                "is_multi_input": false,
+                "default_value": 0.0
+              }
+            ],
+            "outputs": []
+          },
+          {
+            "name": "Principled Volume",
+            "label": "",
+            "bl_idname": "ShaderNodeVolumePrincipled",
+            "type": "PRINCIPLED_VOLUME",
+            "location": [
+              10.0,
+              280.0
+            ],
+            "width": 240.0,
+            "mute": false,
+            "parent": null,
+            "settings": {
+              "location_absolute": [
+                10.0,
+                280.0
+              ],
+              "warning_propagation": "ALL",
+              "use_custom_color": false,
+              "color": [
+                0.6079999804496765,
+                0.6079999804496765,
+                0.6079999804496765
+              ],
+              "show_options": true,
+              "show_preview": false,
+              "hide": false,
+              "show_texture": false,
+              "bl_label": "Principled Volume",
+              "bl_description": "Combine all volume shading components into a single easy to use node",
+              "bl_icon": "NONE",
+              "bl_width_default": 240.0,
+              "bl_width_min": 140.0,
+              "bl_width_max": 700.0,
+              "bl_height_default": 100.0,
+              "bl_height_min": 30.0,
+              "bl_height_max": 30.0
+            },
+            "inputs": [
+              {
+                "name": "Color",
+                "identifier": "Color",
+                "socket_type": "NodeSocketColor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "Color Attribute",
+                "identifier": "Color Attribute",
+                "socket_type": "NodeSocketString",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": ""
+              },
+              {
+                "name": "Density",
+                "identifier": "Density",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 2.0
+              },
+              {
+                "name": "Density Attribute",
+                "identifier": "Density Attribute",
+                "socket_type": "NodeSocketString",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": "density"
+              },
+              {
+                "name": "Anisotropy",
+                "identifier": "Anisotropy",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Absorption Color",
+                "identifier": "Absorption Color",
+                "socket_type": "NodeSocketColor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "Emission Strength",
+                "identifier": "Emission Strength",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Emission Color",
+                "identifier": "Emission Color",
+                "socket_type": "NodeSocketColor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "Blackbody Intensity",
+                "identifier": "Blackbody Intensity",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Blackbody Tint",
+                "identifier": "Blackbody Tint",
+                "socket_type": "NodeSocketColor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "Temperature",
+                "identifier": "Temperature",
+                "socket_type": "NodeSocketFloatColorTemperature",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 1000.0
+              },
+              {
+                "name": "Temperature Attribute",
+                "identifier": "Temperature Attribute",
+                "socket_type": "NodeSocketString",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": "temperature"
+              },
+              {
+                "name": "Weight",
+                "identifier": "Weight",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              }
+            ],
+            "outputs": [
+              {
+                "name": "Volume",
+                "identifier": "Volume",
+                "socket_type": "NodeSocketShader",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from_node": "Principled Volume",
+            "from_socket": "Volume",
+            "from_socket_name": "Volume",
+            "to_node": "Material Output",
+            "to_socket": "Volume",
+            "to_socket_name": "Volume"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Dots Stroke",
+      "use_nodes": true,
+      "blend_method": "DITHERED",
+      "node_tree": {
+        "name": "Material Node Tree Versioning",
+        "bl_idname": "ShaderNodeTree",
+        "description": "",
+        "color_tag": "NONE",
+        "custom_properties": {},
+        "interface": [],
+        "nodes": [
+          {
+            "name": "Frame",
+            "label": "Versioning: Use Nodes was removed",
+            "bl_idname": "NodeFrame",
+            "type": "FRAME",
+            "location": [
+              0.0,
+              0.0
+            ],
+            "width": 150.0,
+            "mute": false,
+            "parent": null,
+            "settings": {
+              "location_absolute": [
+                0.0,
+                0.0
+              ],
+              "warning_propagation": "ALL",
+              "use_custom_color": false,
+              "color": [
+                0.6079999804496765,
+                0.6079999804496765,
+                0.6079999804496765
+              ],
+              "show_options": true,
+              "show_preview": false,
+              "hide": false,
+              "show_texture": false,
+              "bl_label": "Frame",
+              "bl_description": "Collect related nodes together in a common area. Useful for organization when the re-usability of a node group is not required",
+              "bl_icon": "NONE",
+              "bl_width_default": 150.0,
+              "bl_width_min": 100.0,
+              "bl_width_max": 3.4028234663852886e+38,
+              "bl_height_default": 100.0,
+              "bl_height_min": 30.0,
+              "bl_height_max": 30.0,
+              "shrink": true,
+              "label_size": 20
+            },
+            "inputs": [],
+            "outputs": []
+          },
+          {
+            "name": "Material Output",
+            "label": "",
+            "bl_idname": "ShaderNodeOutputMaterial",
+            "type": "OUTPUT_MATERIAL",
+            "location": [
+              480.0,
+              0.0
+            ],
+            "width": 140.0,
+            "mute": false,
+            "parent": "Frame",
+            "settings": {
+              "location_absolute": [
+                480.0,
+                0.0
+              ],
+              "warning_propagation": "ALL",
+              "use_custom_color": false,
+              "color": [
+                0.6079999804496765,
+                0.6079999804496765,
+                0.6079999804496765
+              ],
+              "show_options": true,
+              "show_preview": false,
+              "hide": false,
+              "show_texture": false,
+              "bl_label": "Material Output",
+              "bl_description": "Output surface material information for use in rendering",
+              "bl_icon": "NONE",
+              "bl_width_default": 140.0,
+              "bl_width_min": 100.0,
+              "bl_width_max": 700.0,
+              "bl_height_default": 100.0,
+              "bl_height_min": 30.0,
+              "bl_height_max": 30.0,
+              "is_active_output": true,
+              "target": "EEVEE"
+            },
+            "inputs": [
+              {
+                "name": "Surface",
+                "identifier": "Surface",
+                "socket_type": "NodeSocketShader",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false
+              },
+              {
+                "name": "Volume",
+                "identifier": "Volume",
+                "socket_type": "NodeSocketShader",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false
+              },
+              {
+                "name": "Displacement",
+                "identifier": "Displacement",
+                "socket_type": "NodeSocketVector",
+                "in_out": null,
+                "hide_value": true,
+                "is_multi_input": false,
+                "default_value": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "name": "Thickness",
+                "identifier": "Thickness",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": true,
+                "is_multi_input": false,
+                "default_value": 0.0
+              }
+            ],
+            "outputs": []
+          },
+          {
+            "name": "Principled BSDF",
+            "label": "",
+            "bl_idname": "ShaderNodeBsdfPrincipled",
+            "type": "BSDF_PRINCIPLED",
+            "location": [
+              0.0,
+              0.0
+            ],
+            "width": 240.0,
+            "mute": false,
+            "parent": "Frame",
+            "settings": {
+              "location_absolute": [
+                0.0,
+                0.0
+              ],
+              "warning_propagation": "ALL",
+              "use_custom_color": false,
+              "color": [
+                0.6079999804496765,
+                0.6079999804496765,
+                0.6079999804496765
+              ],
+              "show_options": true,
+              "show_preview": false,
+              "hide": false,
+              "show_texture": false,
+              "bl_label": "Principled BSDF",
+              "bl_description": "Physically-based, easy-to-use shader for rendering surface materials, based on the OpenPBR model",
+              "bl_icon": "NONE",
+              "bl_width_default": 240.0,
+              "bl_width_min": 140.0,
+              "bl_width_max": 700.0,
+              "bl_height_default": 100.0,
+              "bl_height_min": 30.0,
+              "bl_height_max": 30.0,
+              "distribution": "MULTI_GGX",
+              "subsurface_method": "RANDOM_WALK"
+            },
+            "inputs": [
+              {
+                "name": "Base Color",
+                "identifier": "Base Color",
+                "socket_type": "NodeSocketColor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": [
+                  0.800000011920929,
+                  0.800000011920929,
+                  0.800000011920929,
+                  1.0
+                ]
+              },
+              {
+                "name": "Metallic",
+                "identifier": "Metallic",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Roughness",
+                "identifier": "Roughness",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.5
+              },
+              {
+                "name": "IOR",
+                "identifier": "IOR",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 1.5
+              },
+              {
+                "name": "Alpha",
+                "identifier": "Alpha",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 1.0
+              },
+              {
+                "name": "Normal",
+                "identifier": "Normal",
+                "socket_type": "NodeSocketVector",
+                "in_out": null,
+                "hide_value": true,
+                "is_multi_input": false,
+                "default_value": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "name": "Weight",
+                "identifier": "Weight",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Diffuse Roughness",
+                "identifier": "Diffuse Roughness",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Subsurface Weight",
+                "identifier": "Subsurface Weight",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Subsurface Radius",
+                "identifier": "Subsurface Radius",
+                "socket_type": "NodeSocketVector",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": [
+                  1.0,
+                  0.20000000298023224,
+                  0.10000000149011612
+                ]
+              },
+              {
+                "name": "Subsurface Scale",
+                "identifier": "Subsurface Scale",
+                "socket_type": "NodeSocketFloatDistance",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.05000000074505806
+              },
+              {
+                "name": "Subsurface IOR",
+                "identifier": "Subsurface IOR",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 1.399999976158142
+              },
+              {
+                "name": "Subsurface Anisotropy",
+                "identifier": "Subsurface Anisotropy",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Specular IOR Level",
+                "identifier": "Specular IOR Level",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.5
+              },
+              {
+                "name": "Specular Tint",
+                "identifier": "Specular Tint",
+                "socket_type": "NodeSocketColor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "Anisotropic",
+                "identifier": "Anisotropic",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Anisotropic Rotation",
+                "identifier": "Anisotropic Rotation",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Tangent",
+                "identifier": "Tangent",
+                "socket_type": "NodeSocketVector",
+                "in_out": null,
+                "hide_value": true,
+                "is_multi_input": false,
+                "default_value": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "name": "Transmission Weight",
+                "identifier": "Transmission Weight",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Coat Weight",
+                "identifier": "Coat Weight",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Coat Roughness",
+                "identifier": "Coat Roughness",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.029999999329447746
+              },
+              {
+                "name": "Coat IOR",
+                "identifier": "Coat IOR",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 1.5
+              },
+              {
+                "name": "Coat Tint",
+                "identifier": "Coat Tint",
+                "socket_type": "NodeSocketColor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "Coat Normal",
+                "identifier": "Coat Normal",
+                "socket_type": "NodeSocketVector",
+                "in_out": null,
+                "hide_value": true,
+                "is_multi_input": false,
+                "default_value": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "name": "Sheen Weight",
+                "identifier": "Sheen Weight",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Sheen Roughness",
+                "identifier": "Sheen Roughness",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.5
+              },
+              {
+                "name": "Sheen Tint",
+                "identifier": "Sheen Tint",
+                "socket_type": "NodeSocketColor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "Emission Color",
+                "identifier": "Emission Color",
+                "socket_type": "NodeSocketColor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
+                ]
+              },
+              {
+                "name": "Emission Strength",
+                "identifier": "Emission Strength",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Thin Film Thickness",
+                "identifier": "Thin Film Thickness",
+                "socket_type": "NodeSocketFloatWavelength",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Thin Film IOR",
+                "identifier": "Thin Film IOR",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 1.3300000429153442
+              }
+            ],
+            "outputs": [
+              {
+                "name": "BSDF",
+                "identifier": "BSDF",
+                "socket_type": "NodeSocketShader",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false
+              }
+            ]
+          },
+          {
+            "name": "Material Output.001",
+            "label": "",
+            "bl_idname": "ShaderNodeOutputMaterial",
+            "type": "OUTPUT_MATERIAL",
+            "location": [
+              450.0,
+              0.0
+            ],
+            "width": 140.0,
+            "mute": false,
+            "parent": "Frame",
+            "settings": {
+              "location_absolute": [
+                450.0,
+                0.0
+              ],
+              "warning_propagation": "ALL",
+              "use_custom_color": false,
+              "color": [
+                0.6079999804496765,
+                0.6079999804496765,
+                0.6079999804496765
+              ],
+              "show_options": true,
+              "show_preview": false,
+              "hide": false,
+              "show_texture": false,
+              "bl_label": "Material Output",
+              "bl_description": "Output surface material information for use in rendering",
+              "bl_icon": "NONE",
+              "bl_width_default": 140.0,
+              "bl_width_min": 100.0,
+              "bl_width_max": 700.0,
+              "bl_height_default": 100.0,
+              "bl_height_min": 30.0,
+              "bl_height_max": 30.0,
+              "is_active_output": false,
+              "target": "CYCLES"
+            },
+            "inputs": [
+              {
+                "name": "Surface",
+                "identifier": "Surface",
+                "socket_type": "NodeSocketShader",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false
+              },
+              {
+                "name": "Volume",
+                "identifier": "Volume",
+                "socket_type": "NodeSocketShader",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false
+              },
+              {
+                "name": "Displacement",
+                "identifier": "Displacement",
+                "socket_type": "NodeSocketVector",
+                "in_out": null,
+                "hide_value": true,
+                "is_multi_input": false,
+                "default_value": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "name": "Thickness",
+                "identifier": "Thickness",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": true,
+                "is_multi_input": false,
+                "default_value": 0.0
+              }
+            ],
+            "outputs": []
+          },
+          {
+            "name": "Diffuse BSDF",
+            "label": "",
+            "bl_idname": "ShaderNodeBsdfDiffuse",
+            "type": "BSDF_DIFFUSE",
+            "location": [
+              0.0,
+              0.0
+            ],
+            "width": 150.0,
+            "mute": false,
+            "parent": "Frame",
+            "settings": {
+              "location_absolute": [
+                0.0,
+                0.0
+              ],
+              "warning_propagation": "ALL",
+              "use_custom_color": false,
+              "color": [
+                0.6079999804496765,
+                0.6079999804496765,
+                0.6079999804496765
+              ],
+              "show_options": true,
+              "show_preview": false,
+              "hide": false,
+              "show_texture": false,
+              "bl_label": "Diffuse BSDF",
+              "bl_description": "Lambertian and Oren-Nayar diffuse reflection",
+              "bl_icon": "NONE",
+              "bl_width_default": 150.0,
+              "bl_width_min": 120.0,
+              "bl_width_max": 700.0,
+              "bl_height_default": 100.0,
+              "bl_height_min": 30.0,
+              "bl_height_max": 30.0
+            },
+            "inputs": [
+              {
+                "name": "Color",
+                "identifier": "Color",
+                "socket_type": "NodeSocketColor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": [
+                  0.800000011920929,
+                  0.800000011920929,
+                  0.800000011920929,
+                  1.0
+                ]
+              },
+              {
+                "name": "Roughness",
+                "identifier": "Roughness",
+                "socket_type": "NodeSocketFloatFactor",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              },
+              {
+                "name": "Normal",
+                "identifier": "Normal",
+                "socket_type": "NodeSocketVector",
+                "in_out": null,
+                "hide_value": true,
+                "is_multi_input": false,
+                "default_value": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "name": "Weight",
+                "identifier": "Weight",
+                "socket_type": "NodeSocketFloat",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false,
+                "default_value": 0.0
+              }
+            ],
+            "outputs": [
+              {
+                "name": "BSDF",
+                "identifier": "BSDF",
+                "socket_type": "NodeSocketShader",
+                "in_out": null,
+                "hide_value": false,
+                "is_multi_input": false
+              }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from_node": "Principled BSDF",
+            "from_socket": "BSDF",
+            "from_socket_name": "BSDF",
+            "to_node": "Material Output",
+            "to_socket": "Surface",
+            "to_socket_name": "Surface"
+          },
+          {
+            "from_node": "Diffuse BSDF",
+            "from_socket": "BSDF",
+            "from_socket_name": "BSDF",
+            "to_node": "Material Output.001",
+            "to_socket": "Surface",
+            "to_socket_name": "Surface"
+          }
+        ]
+      }
+    }
+  ],
+  "images": [
+    {
+      "name": "Render Result",
+      "filepath": "",
+      "source": "VIEWER",
+      "packed": false
+    }
+  ]
+}
