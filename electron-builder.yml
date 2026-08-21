@@ -21,6 +21,7 @@ win:
       arch:
         - x64
   icon: resources/icon.ico
+  artifactName: "${productName}-Setup-${version}.${ext}"
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
@@ -30,6 +31,7 @@ nsis:
   createDesktopShortcut: always
   createStartMenuShortcut: true
   shortcutName: o5 Shape
+  uninstallDisplayName: "${productName}"
   installerIcon: resources/icon.ico
   uninstallerIcon: resources/icon.ico
   installerHeaderIcon: resources/icon.ico
