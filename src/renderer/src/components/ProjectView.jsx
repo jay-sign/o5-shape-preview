@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import ProjectMenu from './ProjectMenu'
 import villageCover from '../assets/starters/village.jpg'
-import cabinCover from '../assets/starters/cabin.jpg'
+import classroomCover from '../assets/starters/classroom.jpg'
 import stationCover from '../assets/starters/station.jpg'
 import hillsideTownCover from '../assets/starters/hillside_town.jpg'
 
@@ -15,12 +15,12 @@ const STARTER_PROMPTS = [
     image: villageCover,
   },
   {
-    id: 'cabin',
-    label: 'Lakeside cabin',
-    name: 'Forest lakeside cabin.jpg',
-    filename: 'cabin.jpg',
-    prompt: 'A cozy wooden cabin beside a quiet forest lake, mossy rocks, wildflowers, ferns, and an old wooden dock, peaceful storybook anime style.',
-    image: cabinCover,
+    id: 'classroom',
+    label: 'Warm classroom',
+    name: 'Warm school classroom.jpg',
+    filename: 'classroom.jpg',
+    prompt: 'A warm school classroom on a quiet afternoon, wooden desks, bookshelves, student drawings on the walls, scattered school supplies, and gentle sunlight streaming through the windows.',
+    image: classroomCover,
   },
   {
     id: 'station',
