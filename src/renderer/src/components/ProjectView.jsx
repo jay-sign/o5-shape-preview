@@ -796,7 +796,7 @@ export default function ProjectView({
         <PromptDisplay
           prompt={livePrompt || '...'}
           files={attachments}
-          projectPath={currentProjectPath}
+          projectPath={selectedProject?.path}
           onOpenMedia={setLightboxMedia}
         />
 
@@ -945,7 +945,7 @@ export default function ProjectView({
           <PromptDisplay
             prompt={prompt}
             files={project?.files || []}
-            projectPath={project?.path || projectPath}
+            projectPath={project?.path}
             onOpenMedia={setLightboxMedia}
           />
 
