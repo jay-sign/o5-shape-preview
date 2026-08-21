@@ -46,6 +46,11 @@ contextBridge.exposeInMainWorld('api', {
   },
 
   /**
+   * Get the absolute disk path for bundled starter template images.
+   */
+  getStarterAssetPath: (filename) => ipcRenderer.invoke('get-starter-asset-path', filename),
+
+  /**
    * Listen for messages from the Python backend.
    * Returns a cleanup function to remove the listener.
    */

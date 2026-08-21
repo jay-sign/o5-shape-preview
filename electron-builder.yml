@@ -10,6 +10,10 @@ extraResources:
     to: backend
     filter:
       - "**/*"
+  - from: resources/starters/
+    to: starters
+    filter:
+      - "**/*"
 compression: normal
 win:
   target:

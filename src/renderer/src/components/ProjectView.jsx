@@ -8,21 +8,29 @@ import hillsideTownCover from '../assets/starters/hillside_town.jpg'
 const STARTER_PROMPTS = [
   {
     id: 'village',
+    name: 'Quiet European village.jpg',
+    filename: 'village.jpg',
     prompt: 'A small European village in early summer, old stone houses, crooked streets, flower boxes, and tall grass growing freely between everything, cozy hand-painted anime style.',
     image: villageCover,
   },
   {
     id: 'cabin',
+    name: 'Forest lakeside cabin.jpg',
+    filename: 'cabin.jpg',
     prompt: 'A cozy wooden cabin beside a quiet forest lake, mossy rocks, wildflowers, ferns, and an old wooden dock, peaceful storybook anime style.',
     image: cabinCover,
   },
   {
     id: 'station',
+    name: 'Old countryside train station.jpg',
+    filename: 'station.jpg',
     prompt: 'A tiny countryside train station surrounded by wild grass and flowers, an old wooden platform, rusty signs, bicycles, and distant rolling hills, nostalgic anime style.',
     image: stationCover,
   },
   {
     id: 'hillside_town',
+    name: 'Rainy hillside town.jpg',
+    filename: 'hillside_town.jpg',
     prompt: 'A little hillside town after rain, narrow stone streets, warm windows, flower-covered balconies, wet rooftops, and misty green hills in the distance, cozy hand-painted anime style.',
     image: hillsideTownCover,
   },
@@ -493,6 +501,29 @@ export default function ProjectView({
     setAttachments((prev) => prev.filter((_, i) => i !== idx))
   }
 
+  const handleSelectStarter = async (starter) => {
+    setPromptText(starter.prompt)
+    if (window.api?.getStarterAssetPath && starter.filename) {
+      try {
+        const diskPath = await window.api.getStarterAssetPath(starter.filename)
+        if (diskPath) {
+          setAttachments([{ name: starter.name || starter.filename, path: diskPath }])
+        }
+      } catch (err) {
+        console.warn('[ProjectView] Could not resolve starter asset path:', err)
+      }
+    }
+    if (inputRef.current) {
+      inputRef.current.focus()
+      setTimeout(() => {
+        if (inputRef.current) {
+          inputRef.current.style.height = 'auto'
+          inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 200) + 'px'
+        }
+      }, 0)
+    }
+  }
+
   // ── STATE 1: Empty / New Project ──────────────────────────────────
 
   if (!selectedSlug) {
@@ -602,21 +633,12 @@ export default function ProjectView({
                 key={starter.id}
                 type="button"
                 className="starter-item"
-                onClick={() => {
-                  setPromptText(starter.prompt)
-                  if (inputRef.current) {
-                    inputRef.current.focus()
-                    setTimeout(() => {
-                      if (inputRef.current) {
-                        inputRef.current.style.height = 'auto'
-                        inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 200) + 'px'
-                      }
-                    }, 0)
-                  }
-                }}
+                onClick={() => handleSelectStarter(starter)}
                 disabled={!backendReady || isGenerating}
               >
-                <img src={starter.image} alt="" className="starter-thumb" />
+                <div className="starter-thumb-wrap">
+                  <img src={starter.image} alt="" className="starter-thumb" />
+                </div>
                 <span className="starter-text">{starter.prompt}</span>
               </button>
             ))}

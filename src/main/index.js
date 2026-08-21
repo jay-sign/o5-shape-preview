@@ -133,6 +133,20 @@ app.whenReady().then(() => {
     if (url) shell.openExternal(url)
   })
 
+  // Get absolute disk path for starter template reference images
+  ipcMain.handle('get-starter-asset-path', (_event, filename) => {
+    try {
+      if (isDev) {
+        return join(__dirname, '../../resources/starters', filename)
+      } else {
+        return join(process.resourcesPath, 'starters', filename)
+      }
+    } catch (err) {
+      console.error('[get-starter-asset-path] Error:', err)
+      return null
+    }
+  })
+
   createWindow()
 
   app.on('activate', () => {
