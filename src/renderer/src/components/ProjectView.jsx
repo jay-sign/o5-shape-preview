@@ -629,18 +629,23 @@ export default function ProjectView({
 
           <div className="starters-container">
             {STARTER_PROMPTS.map((starter) => (
-              <button
-                key={starter.id}
-                type="button"
-                className="starter-item"
-                onClick={() => handleSelectStarter(starter)}
-                disabled={!backendReady || isGenerating}
-              >
-                <div className="starter-thumb-wrap">
+              <div key={starter.id} className="starter-item-wrapper">
+                <button
+                  type="button"
+                  className="starter-item"
+                  onClick={() => handleSelectStarter(starter)}
+                  disabled={!backendReady || isGenerating}
+                >
                   <img src={starter.image} alt="" className="starter-thumb" />
+                  <span className="starter-text">{starter.prompt}</span>
+                </button>
+                <div className="starter-hover-popover">
+                  <div className="starter-popover-media">
+                    <img src={starter.image} alt="" className="starter-popover-img" />
+                  </div>
+                  <p className="starter-popover-text">{starter.prompt}</p>
                 </div>
-                <span className="starter-text">{starter.prompt}</span>
-              </button>
+              </div>
             ))}
           </div>
         </div>
