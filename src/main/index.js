@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, shell, Menu, protocol, net } from 'electro
 import { join } from 'path'
 import { pathToFileURL } from 'url'
 import { readFile } from 'fs/promises'
+import { existsSync } from 'fs'
 import { PythonBridge } from './pythonBridge'
 
 // Fix GPU rendering issues on some Windows machines
@@ -136,11 +137,16 @@ app.whenReady().then(() => {
   // Get absolute disk path for starter template reference images
   ipcMain.handle('get-starter-asset-path', (_event, filename) => {
     try {
-      if (isDev) {
-        return join(__dirname, '../../resources/starters', filename)
-      } else {
-        return join(process.resourcesPath, 'starters', filename)
+      const candidatePaths = [
+        join(__dirname, '../../resources/starters', filename),
+        join(process.resourcesPath, 'starters', filename),
+        join(process.resourcesPath, 'resources', 'starters', filename),
+        join(app.getAppPath(), 'resources', 'starters', filename),
+      ]
+      for (const p of candidatePaths) {
+        if (existsSync(p)) return p
       }
+      return candidatePaths[isDev ? 0 : 1]
     } catch (err) {
       console.error('[get-starter-asset-path] Error:', err)
       return null

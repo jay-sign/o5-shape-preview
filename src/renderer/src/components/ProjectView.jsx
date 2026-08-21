@@ -217,6 +217,8 @@ function resolveMediaSrc(imgSrc, projectPath) {
 function PromptDisplay({ prompt, files = [], projectPath, onOpenMedia }) {
   if (!prompt) return null
 
+  const validFiles = (files || []).filter(Boolean)
+
   return (
     <div className="prompt-display-section">
       <div className="prompt-display-badge">
@@ -226,16 +228,16 @@ function PromptDisplay({ prompt, files = [], projectPath, onOpenMedia }) {
         <span>Prompt</span>
       </div>
       <div className="prompt-display-text">{prompt}</div>
-      {files && files.length > 0 && (
+      {validFiles.length > 0 && (
         <div className="prompt-display-attachments">
           <div className="prompt-attachments-label">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
             </svg>
-            <span>Reference Media ({files.length})</span>
+            <span>Reference Media ({validFiles.length})</span>
           </div>
           <div className="prompt-attachments-grid">
-            {files.map((file, i) => {
+            {validFiles.map((file, i) => {
               const filePath = typeof file === 'string' ? file : file?.path || ''
               const name = typeof file === 'string' ? file.split(/[\\/]/).pop() : file?.name || filePath.split(/[\\/]/).pop() || 'Reference'
               const previewUrl = typeof file === 'object' ? file?.previewUrl : null
@@ -482,6 +484,7 @@ export default function ProjectView({
   liveLog,
   liveText,
   livePrompt,
+  liveFiles = [],
   liveGlbPath,
   liveBlendPath,
   backendReady,
@@ -795,7 +798,7 @@ export default function ProjectView({
       <div className="project-view generating-state">
         <PromptDisplay
           prompt={livePrompt || '...'}
-          files={attachments}
+          files={liveFiles && liveFiles.length > 0 ? liveFiles : attachments}
           projectPath={selectedProject?.path}
           onOpenMedia={setLightboxMedia}
         />

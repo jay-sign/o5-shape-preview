@@ -21,12 +21,10 @@ export default function App() {
   const [liveLog, setLiveLog] = useState([])         // live activity during generation
   const [liveText, setLiveText] = useState('')        // live AI text during generation
   const [livePrompt, setLivePrompt] = useState('')    // prompt text for current generation
+  const [liveFiles, setLiveFiles] = useState([])      // attached reference files for current generation
   const [liveGlbPath, setLiveGlbPath] = useState(null)
   const [liveBlendPath, setLiveBlendPath] = useState(null)
   const [isCancelling, setIsCancelling] = useState(false)
-
-  // In-memory cache for fast, instantaneous project switching
-  const projectCacheRef = useRef(new Map())
 
   // The backend message handler is installed once, so it can't read state
   // directly — livePrompt would be frozen at its initial '' and every new
@@ -58,11 +56,7 @@ export default function App() {
         if (Array.isArray(msg.result)) {
           setProjects(msg.result)
         } else if (msg.result?.type === 'project') {
-          const pData = msg.result.data
-          if (pData?.slug) {
-            projectCacheRef.current.set(pData.slug, pData)
-          }
-          setSelectedProject(pData)
+          setSelectedProject(msg.result.data)
         }
         return
       }
@@ -273,6 +267,7 @@ export default function App() {
     setLiveLog([])
     setLiveText('')
     setLivePrompt(trimmed)
+    setLiveFiles(attachments || [])
     livePromptRef.current = trimmed
     setLiveGlbPath(null)
     await window.api.send('build', { prompt: trimmed, files })
@@ -293,12 +288,7 @@ export default function App() {
     if (slug === generatingSlug) {
       setSelectedProject(null)
     } else {
-      const cached = projectCacheRef.current.get(slug)
-      if (cached) {
-        setSelectedProject(cached)
-      } else {
-        setSelectedProject(null) // only show skeleton if not in cache yet
-      }
+      setSelectedProject(null) // clear while loading
       window.api.send('get_project', { slug })
     }
   }, [generatingSlug])
@@ -353,12 +343,6 @@ export default function App() {
     const trimmed = newPrompt.trim()
     setRenameTarget(null)
 
-    // Update in-memory cache
-    const cached = projectCacheRef.current.get(slug)
-    if (cached) {
-      projectCacheRef.current.set(slug, { ...cached, prompt: trimmed })
-    }
-
     // Optimistic update
     setProjects((prev) =>
       prev.map((p) => (p.slug === slug ? { ...p, prompt: trimmed } : p))
@@ -379,9 +363,6 @@ export default function App() {
     if (!deleteTarget) return
     const slug = deleteTarget.slug
     setDeleteTarget(null)
-
-    // Invalidate cache
-    projectCacheRef.current.delete(slug)
 
     if (selectedSlug === slug) {
       setSelectedSlug(null)
@@ -428,6 +409,7 @@ export default function App() {
           liveLog={liveLog}
           liveText={liveText}
           livePrompt={livePrompt}
+          liveFiles={liveFiles}
           liveGlbPath={liveGlbPath}
           liveBlendPath={liveBlendPath}
           backendReady={backendReady}

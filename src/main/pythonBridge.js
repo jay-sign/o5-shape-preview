@@ -118,10 +118,15 @@ export class PythonBridge extends EventEmitter {
    * Returns the auto-incremented request ID.
    */
   send(method, params = {}) {
-    if (!this.process) return -1
+    if (!this.process || !this.process.stdin || !this.process.stdin.writable) return -1
     const id = ++this.requestId
-    this.process.stdin.write(JSON.stringify({ id, method, params }) + '\n')
-    return id
+    try {
+      this.process.stdin.write(JSON.stringify({ id, method, params }) + '\n')
+      return id
+    } catch (err) {
+      console.error('[PythonBridge] Failed to write to stdin:', err)
+      return -1
+    }
   }
 
   stop() {
