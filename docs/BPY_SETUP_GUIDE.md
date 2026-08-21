@@ -21,14 +21,13 @@ Must show:
 - **Daily Builds (Unstable)**: [https://builder.blender.org/download/daily/](https://builder.blender.org/download/daily/)
 - **Archived / Official PyPI Index**: [https://download.blender.org/pypi/](https://download.blender.org/pypi/)
 
-### Choose your platform build:
-- **Architecture**: `x64` / `arm64` (Apple Silicon) / `win_amd64`
-- **Python tag**: `cp311` (for Python 3.11)
-
-**Example Windows Wheel:**
-```
-bpy-5.0.1-cp311-cp311-win_amd64.whl
-```
+### Direct Platform Builds:
+| Platform | Architecture | Download Link |
+|---|---|---|
+| **Windows** | x64 (AMD64) | [bpy-5.2.0-windows.amd64-release.zip](https://cdn.builder.blender.org/download/daily/bpy-5.2.0-stable+v52.fbe6228777e7-windows.amd64-release.zip) |
+| **Linux** | x64 (Ubuntu/Debian) | [bpy-5.2.0-linux.x86_64-release.zip](https://cdn.builder.blender.org/download/daily/bpy-5.2.0-stable+v52.fbe6228777e7-linux.x86_64-release.zip) |
+| **macOS** | Apple Silicon (M1/M2/M3/M4) | [bpy-5.2.0-darwin.arm64-release.zip](https://cdn.builder.blender.org/download/daily/bpy-5.2.0-stable+v52.fbe6228777e7-darwin.arm64-release.zip) |
+| **macOS** | Intel (x86_64) | [bpy-4.5.12-darwin.x86_64-release.zip](https://cdn.builder.blender.org/download/daily/bpy-4.5.12-stable+v45.84afd5f785f7-darwin.x86_64-release.zip) |
 
 ---
 
