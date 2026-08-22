@@ -97,7 +97,9 @@ app.whenReady().then(() => {
 
   // Forward every backend message to the renderer
   bridge.on('message', (msg) => {
-    mainWindow?.webContents.send('backend-message', msg)
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents) {
+      mainWindow.webContents.send('backend-message', msg)
+    }
   })
 
   // Once backend is ready, tell it where to store projects

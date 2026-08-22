@@ -506,6 +506,7 @@ def create_app(project: Path, blend: Path | None = None) -> Flask:
         return response
 
     @app.get("/")
+    @app.get("/index.html")
     def index() -> Response:
         return send_from_directory(WEB_DIR, "index.html")
 
