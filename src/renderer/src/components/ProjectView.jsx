@@ -206,8 +206,9 @@ function resolveMediaSrc(imgSrc, projectPath) {
   }
   let fullPath = imgSrc
   if (projectPath && !imgSrc.startsWith('/') && !imgSrc.includes(':')) {
-    const sep = projectPath.includes('\\') ? '\\' : '/'
-    fullPath = `${projectPath}${sep}${imgSrc}`
+    const cleanProjectPath = projectPath.replace(/\\/g, '/').replace(/\/$/, '')
+    const cleanImgSrc = imgSrc.replace(/\\/g, '/').replace(/^\.\//, '')
+    fullPath = `${cleanProjectPath}/${cleanImgSrc}`
   }
   const cleanPath = fullPath.replace(/\\/g, '/')
   return `media://local/${encodeURIComponent(cleanPath)}`
@@ -485,6 +486,7 @@ export default function ProjectView({
   liveText,
   livePrompt,
   liveFiles = [],
+  liveProjectPath,
   liveGlbPath,
   liveBlendPath,
   backendReady,
@@ -839,13 +841,14 @@ export default function ProjectView({
   if (isGenerating && (!generatingSlug || selectedSlug === generatingSlug)) {
     const latest = liveLog.length > 0 ? liveLog[liveLog.length - 1] : null
     const latestFormatted = latest ? formatActivity(latest) : null
+    const currentProjectPath = liveProjectPath || selectedProject?.path
 
     return (
       <div className="project-view generating-state">
         <PromptDisplay
           prompt={livePrompt || '...'}
           files={liveFiles && liveFiles.length > 0 ? liveFiles : attachments}
-          projectPath={selectedProject?.path}
+          projectPath={currentProjectPath}
           onOpenMedia={setLightboxMedia}
         />
 
@@ -913,7 +916,7 @@ export default function ProjectView({
             entries={liveLog}
             endRef={logEndRef}
             onOpenImage={(img) => setLightboxMedia({ src: img, type: 'image' })}
-            projectPath={selectedProject?.path}
+            projectPath={currentProjectPath}
           />
         )}
 

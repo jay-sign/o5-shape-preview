@@ -22,6 +22,7 @@ export default function App() {
   const [liveText, setLiveText] = useState('')        // live AI text during generation
   const [livePrompt, setLivePrompt] = useState('')    // prompt text for current generation
   const [liveFiles, setLiveFiles] = useState([])      // attached reference files for current generation
+  const [liveProjectPath, setLiveProjectPath] = useState(null) // absolute directory of active generation
   const [liveGlbPath, setLiveGlbPath] = useState(null)
   const [liveBlendPath, setLiveBlendPath] = useState(null)
   const [isCancelling, setIsCancelling] = useState(false)
@@ -64,12 +65,14 @@ export default function App() {
       switch (msg.event) {
         case 'build_started': {
           const slug = msg.data?.slug || null
+          const projectDir = msg.data?.project_dir || null
           setIsGenerating(true)
           setGeneratingSlug(slug)
           setGeneratingStartTime(Date.now())
           setIsCancelling(false)
           setLiveLog([])
           setLiveText('')
+          setLiveProjectPath(projectDir)
           setLiveGlbPath(null)
           setLiveBlendPath(null)
           setSelectedSlug(slug)
@@ -410,6 +413,7 @@ export default function App() {
           liveText={liveText}
           livePrompt={livePrompt}
           liveFiles={liveFiles}
+          liveProjectPath={liveProjectPath}
           liveGlbPath={liveGlbPath}
           liveBlendPath={liveBlendPath}
           backendReady={backendReady}
