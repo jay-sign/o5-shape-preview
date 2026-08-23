@@ -49,16 +49,16 @@ SAMPLE_DELAY_MS = 250
 ENGINES: dict[str, dict[str, Any]] = {
     # Ordered fastest-first: this is also the order the picker shows.
     "workbench": {
-        "label": "Solid",
+        "label": "Sketch",
         "note": "Not a render - flat studio shading. The only engine fast enough "
                 "to move smoothly on a CPU, so it is here as a scouting mode.",
         "chain": ("BLENDER_WORKBENCH",),
         "levels": [
-            {"key": "solid", "label": "Solid", "samples": 1},
+            {"key": "solid", "label": "Sketch", "samples": 1},
         ],
     },
     "eevee": {
-        "label": "EEVEE",
+        "label": "Realtime",
         "note": "Real-time rasteriser. Shadows, screen-space reflections and "
                 "refraction; no true global illumination.",
         # EEVEE Next was folded back into BLENDER_EEVEE in 5.x, but the old name
@@ -72,7 +72,7 @@ ENGINES: dict[str, dict[str, Any]] = {
         ],
     },
     "cycles": {
-        "label": "Cycles",
+        "label": "Photoreal",
         "note": "Path tracer. Correct light, and the only engine that resolves "
                 "volumes and terrain displacement properly. Slow on CPU.",
         "chain": ("CYCLES",),
@@ -81,12 +81,12 @@ ENGINES: dict[str, dict[str, Any]] = {
             {"key": "preview", "label": "Preview", "samples": 64},
             {"key": "good", "label": "Good", "samples": 128},
             {"key": "high", "label": "High", "samples": 512},
-            {"key": "final", "label": "Final", "samples": 1024},
+            {"key": "final", "label": "Ultra", "samples": 1024},
         ],
     },
 }
 
-DEFAULT_ENGINE = "eevee"
+DEFAULT_ENGINE = "cycles"
 DEFAULT_LEVEL = "good"
 
 #: What renders while the user is actually moving, before the ladder starts.

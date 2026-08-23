@@ -41,6 +41,9 @@ export default function App() {
   const [renameTarget, setRenameTarget] = useState(null) // { slug, prompt }
   const [deleteTarget, setDeleteTarget] = useState(null) // { slug, prompt }
 
+  // Service status (Kill Switch / Maintenance)
+  const [serviceStatus, setServiceStatus] = useState(null) // { enabled: boolean, message: string }
+
   // ── Backend message handler ──────────────────────────────────────────
 
   useEffect(() => {
@@ -240,10 +243,17 @@ export default function App() {
           }
           break
 
+        case 'service_status':
+          setServiceStatus(msg.data)
+          break
+
         case 'error':
           setIsGenerating(false)
           setIsCancelling(false)
           setGeneratingSlug(null)
+          if (msg.data?.message && (msg.data.message.includes('disabled') || msg.data.message.includes('offline') || msg.data.message.includes('maintenance'))) {
+            setServiceStatus({ enabled: false, message: msg.data.message })
+          }
           if (msg.data?.blend_path) {
             setLiveBlendPath(msg.data.blend_path)
           }
@@ -417,6 +427,7 @@ export default function App() {
           liveGlbPath={liveGlbPath}
           liveBlendPath={liveBlendPath}
           backendReady={backendReady}
+          serviceStatus={serviceStatus}
           onGenerate={handleGenerate}
           onCancel={handleCancel}
           onExplore={handleExplore}

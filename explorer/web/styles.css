@@ -76,80 +76,128 @@ html, body {
   right: 16px;
   z-index: 100;
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.render-mode-btn {
+  display: flex;
   align-items: center;
   gap: 6px;
   background: var(--surface);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 4px 6px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(255, 255, 255, 0.05) inset;
-}
-
-.engine-segment {
-  display: flex;
-  align-items: center;
-  background: rgba(0, 0, 0, 0.28);
-  border-radius: 8px;
-  padding: 2px;
-  gap: 2px;
-}
-
-.segment-btn {
-  background: transparent;
-  border: none;
-  color: var(--dim);
+  border-radius: 10px;
+  padding: 7px 14px;
+  color: var(--ink);
   font-family: inherit;
   font-size: 12px;
   font-weight: 500;
-  padding: 5px 12px;
-  border-radius: 6px;
   cursor: pointer;
-  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.15s ease;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(255, 255, 255, 0.05) inset;
   white-space: nowrap;
 }
+.render-mode-btn:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(16, 18, 24, 0.8);
+}
+.render-mode-btn.open {
+  border-color: var(--border-focus);
+}
+.render-mode-btn .chevron-icon {
+  opacity: 0.5;
+  transition: transform 0.2s ease;
+}
+.render-mode-btn.open .chevron-icon {
+  transform: rotate(180deg);
+}
 
-.segment-btn:hover {
-  color: var(--ink);
+.render-mode-popover {
+  background: rgba(14, 15, 18, 0.94);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 6px;
+  min-width: 220px;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
+  animation: popFade 0.15s ease;
+}
+.render-mode-popover.hidden { display: none; }
+
+@keyframes popFade {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.rmp-section {
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.rmp-section:hover {
   background: var(--surface-hover);
 }
-
-.segment-btn.active {
-  background: var(--surface-active);
-  color: #fff;
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+.rmp-section.active {
+  background: rgba(121, 217, 164, 0.08);
 }
 
-.quality-wrapper {
-  position: relative;
+.rmp-engine-row {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 2px;
 }
-
-.quality-select {
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+.rmp-engine-name {
+  font-size: 13px;
+  font-weight: 600;
   color: var(--ink);
+}
+.rmp-section.active .rmp-engine-name {
+  color: var(--accent);
+}
+.rmp-engine-hint {
+  font-size: 10.5px;
+  color: var(--dim);
+  font-weight: 400;
+}
+
+.rmp-levels {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.rmp-level-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid transparent;
+  color: var(--dim);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
-  padding: 5px 12px;
-  border-radius: 8px;
+  padding: 3px 10px;
+  border-radius: 6px;
   cursor: pointer;
-  outline: none;
-  transition: all 0.15s ease;
+  transition: all 0.12s ease;
+}
+.rmp-level-chip:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
+}
+.rmp-level-chip.active {
+  background: rgba(121, 217, 164, 0.15);
+  border-color: rgba(121, 217, 164, 0.3);
+  color: var(--accent);
+  font-weight: 600;
 }
 
-.quality-select:hover {
-  border-color: rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.quality-select option {
-  background: #181a20;
-  color: #fff;
+.rmp-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 2px 8px;
 }
 
 /* Dedicated Master Shot Capture Widget (Bottom-Right) */

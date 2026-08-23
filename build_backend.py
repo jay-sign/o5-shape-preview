@@ -15,6 +15,9 @@ import os
 import sys
 import shutil
 import re
+import zlib
+import base64
+import compileall
 from pathlib import Path
 
 ROOT = Path(__file__).parent.resolve()
@@ -82,7 +85,6 @@ def should_copy_sp(name):
     low = name.lower()
     if low == "__pycache__" or low.endswith((".pyc", ".pyo")):
         return False
-    # Extract base package name (e.g. 'trafilatura-2.1.0.dist-info' -> 'trafilatura')
     clean_name = re.split(r'[-_.]', low)[0]
     for bl in BLACKLIST:
         bl_low = bl.lower()
@@ -91,18 +93,24 @@ def should_copy_sp(name):
     return True
 
 
-def copy_tree_no_cache(src, dst, skip_names=None):
-    """Copy directory tree, skipping __pycache__, .pyc files, models, browsers, etc."""
+def copy_tree_no_cache(src, dst, skip_names=None, skip_extensions=None):
+    """Copy directory tree, skipping __pycache__, dev artifacts, etc."""
     src = Path(src)
     dst = Path(dst)
     dst.mkdir(parents=True, exist_ok=True)
     skip = set(skip_names or [])
+    skip_exts = set(skip_extensions or [])
     for item in src.iterdir():
-        if item.name in ("__pycache__", "models", "browsers") or item.name in skip or item.suffix in (".pyc", ".pyo"):
+        if (
+            item.name in ("__pycache__", "models", "browsers", "_inspect", "reports", ".pytest_cache", ".idea", ".vscode", "server", ".credentials", "credentials")
+            or item.name in skip
+            or item.suffix in (".pyc", ".pyo")
+            or item.suffix in skip_exts
+        ):
             continue
         target = dst / item.name
         if item.is_dir():
-            copy_tree_no_cache(item, target, skip_names=skip_names)
+            copy_tree_no_cache(item, target, skip_names=skip_names, skip_extensions=skip_extensions)
         else:
             try:
                 shutil.copy2(item, target)
@@ -110,9 +118,104 @@ def copy_tree_no_cache(src, dst, skip_names=None):
                 pass
 
 
+def generate_prompts_data(bundle_dir: Path):
+    """Embed all system prompts, knowledge docs, and generator docs into a compiled module."""
+    prompts_dict = {}
+    prompts_dir = ROOT / "prompts"
+    if prompts_dir.exists():
+        for f in prompts_dir.rglob("*.txt"):
+            rel = f.relative_to(prompts_dir).as_posix()
+            content = f.read_text(encoding="utf-8")
+            compressed = base64.b64encode(zlib.compress(content.encode("utf-8"), 9)).decode("ascii")
+            prompts_dict[rel] = compressed
+            if rel.endswith(".txt"):
+                prompts_dict[rel[:-4]] = compressed
+
+    docs_dict = {}
+    kb_dir = ROOT / "knowledge_base"
+    if kb_dir.exists():
+        for f in kb_dir.rglob("*.md"):
+            rel = f.relative_to(kb_dir).as_posix()
+            content = f.read_text(encoding="utf-8")
+            compressed = base64.b64encode(zlib.compress(content.encode("utf-8"), 9)).decode("ascii")
+            docs_dict[rel] = compressed
+
+    gen_dir = ROOT / "shape_tools" / "generators"
+    if gen_dir.exists():
+        for f in gen_dir.rglob("*.md"):
+            rel = f.relative_to(gen_dir).as_posix()
+            content = f.read_text(encoding="utf-8")
+            compressed = base64.b64encode(zlib.compress(content.encode("utf-8"), 9)).decode("ascii")
+            docs_dict[rel] = compressed
+
+    code = f'''"""Embedded & compressed system prompts and documentation (auto-generated)."""
+import zlib
+import base64
+
+_PROMPTS = {repr(prompts_dict)}
+_DOCS = {repr(docs_dict)}
+
+def _decompress(b64_str: str) -> str:
+    return zlib.decompress(base64.b64decode(b64_str)).decode("utf-8")
+
+def get_prompt(name: str) -> str | None:
+    if not name:
+        return None
+    name_clean = name.replace("\\\\", "/").strip("/")
+    if name_clean in _PROMPTS:
+        return _decompress(_PROMPTS[name_clean])
+    if name_clean.endswith(".txt") and name_clean[:-4] in _PROMPTS:
+        return _decompress(_PROMPTS[name_clean[:-4]])
+    if f"{{name_clean}}.txt" in _PROMPTS:
+        return _decompress(_PROMPTS[f"{{name_clean}}.txt"])
+    return None
+
+def get_doc(name: str) -> str | None:
+    if not name:
+        return None
+    name_clean = name.replace("\\\\", "/").strip("/")
+    if name_clean in _DOCS:
+        return _decompress(_DOCS[name_clean])
+    return None
+
+def has_prompt(name: str) -> bool:
+    return get_prompt(name) is not None
+
+def has_doc(name: str) -> bool:
+    return get_doc(name) is not None
+'''
+    target = bundle_dir / "prompts_data.py"
+    target.write_text(code, encoding="utf-8")
+    print(f"  Generated {target.name} ({len(prompts_dict)} prompt keys, {len(docs_dict)} doc keys)")
+
+
+def compile_and_strip_project_source(bundle_dir: Path):
+    """Compile all project Python files to legacy .pyc (optimize=2) and delete .py source."""
+    print("  Compiling project modules to optimized bytecode (.pyc, optimize=2)...")
+
+    project_subdirs = ["ai", "shape_tools", "reasoning_tools", "explorer"]
+
+    # 1. Compile root python files
+    for f in list(bundle_dir.glob("*.py")):
+        compileall.compile_file(str(f), legacy=True, optimize=2, force=True, quiet=1)
+        f.unlink()
+
+    # 2. Compile project subdirectories
+    for sdir in project_subdirs:
+        target_path = bundle_dir / sdir
+        if target_path.exists():
+            compileall.compile_dir(str(target_path), maxlevels=20, legacy=True, optimize=2, force=True, quiet=1)
+            # Remove all original .py files
+            for py_file in target_path.rglob("*.py"):
+                py_file.unlink()
+            # Clean any leftover __pycache__ dirs
+            for pycache in target_path.rglob("__pycache__"):
+                shutil.rmtree(pycache, ignore_errors=True)
+
+
 def main():
     print("=" * 60)
-    print(f"o5 Shape — Assembling Standalone backend-bundle/ ({sys.platform})")
+    print(f"o5 Shape — Assembling Hardened Standalone backend-bundle/ ({sys.platform})")
     print("=" * 60)
 
     # 1. Clean previous bundle
@@ -121,7 +224,7 @@ def main():
         shutil.rmtree(BUNDLE)
     BUNDLE.mkdir()
 
-    # 2. Copy Python source files
+    # 2. Copy Python source files (to be compiled)
     NOT_BACKEND = {"build_backend.py"}
     for f in sorted(ROOT.glob("*.py")):
         if f.name in NOT_BACKEND or f.name.startswith("_"):
@@ -129,31 +232,34 @@ def main():
         shutil.copy2(f, BUNDLE / f.name)
         print(f"  Copied {f.name}")
 
-    # 3. Copy ai/ module
+    # 3. Copy ai/ module (excluding auth scripts and docs)
     print("  Copying ai/ module...")
-    copy_tree_no_cache(ROOT / "ai", BUNDLE / "ai")
+    copy_tree_no_cache(ROOT / "ai", BUNDLE / "ai", skip_names=["auth", "thirdparty"], skip_extensions=[".md", ".txt"])
 
-    # 4. Copy shape_tools/
+    # 4. Copy shape_tools/ (excluding dev inspection tools, reports, out trace, and docs)
     print("  Copying shape_tools/...")
-    copy_tree_no_cache(ROOT / "shape_tools", BUNDLE / "shape_tools")
+    copy_tree_no_cache(
+        ROOT / "shape_tools",
+        BUNDLE / "shape_tools",
+        skip_names=["_inspect", "reports", "out"],
+        skip_extensions=[".md", ".txt"],
+    )
 
     # 5. Copy reasoning_tools/
     print("  Copying reasoning_tools/...")
-    copy_tree_no_cache(ROOT / "reasoning_tools", BUNDLE / "reasoning_tools")
+    copy_tree_no_cache(ROOT / "reasoning_tools", BUNDLE / "reasoning_tools", skip_extensions=[".md", ".txt"])
 
-    # 6. Copy prompts/
-    print("  Copying prompts/...")
-    copy_tree_no_cache(ROOT / "prompts", BUNDLE / "prompts")
-
-    # 7. Copy knowledge_base/
-    if (ROOT / "knowledge_base").exists():
-        print("  Copying knowledge_base/...")
-        copy_tree_no_cache(ROOT / "knowledge_base", BUNDLE / "knowledge_base")
-
-    # 8. Copy explorer/
+    # 6. Copy explorer/
     if (ROOT / "explorer").exists():
         print("  Copying explorer/ module & web assets...")
-        copy_tree_no_cache(ROOT / "explorer", BUNDLE / "explorer")
+        copy_tree_no_cache(ROOT / "explorer", BUNDLE / "explorer", skip_extensions=[".md", ".txt"])
+
+    # 7. Embed Prompts & Documentation into compiled module
+    print("  Embedding system prompts & docs into prompts_data...")
+    generate_prompts_data(BUNDLE)
+
+    # 8. Compile project sources to .pyc & strip all .py source files
+    compile_and_strip_project_source(BUNDLE)
 
     # 9. Copy Standalone Python Runtime
     print(f"  Copying Python Runtime ({sys.platform})...")
@@ -247,7 +353,48 @@ command = python
     with open(python_dst / "pyvenv.cfg", "w", encoding="utf-8") as f:
         f.write(cfg_content)
 
-    # 7. Final Report
+    # 10. Audit project source files
+    py_files_left = [
+        str(p.relative_to(BUNDLE))
+        for p in BUNDLE.rglob("*.py")
+        if not str(p).startswith(str(python_dst))
+    ]
+    txt_files_left = [
+        str(p.relative_to(BUNDLE))
+        for p in BUNDLE.rglob("*.txt")
+        if not str(p).startswith(str(python_dst))
+    ]
+    md_files_left = [
+        str(p.relative_to(BUNDLE))
+        for p in BUNDLE.rglob("*.md")
+        if not str(p).startswith(str(python_dst))
+    ]
+
+    creds_files_left = [
+        str(p.relative_to(BUNDLE))
+        for p in BUNDLE.rglob("*.json")
+        if "credentials" in str(p).lower() and not str(p).startswith(str(python_dst))
+    ]
+    server_dir_left = (BUNDLE / "server").exists()
+
+    print("\n--- Security & Hardening Audit ---")
+    print(f"  Project .py source files remaining:   {len(py_files_left)}")
+    print(f"  Project .txt prompt files remaining: {len(txt_files_left)}")
+    print(f"  Project .md doc files remaining:    {len(md_files_left)}")
+    print(f"  Credentials files in bundle:        {len(creds_files_left)}")
+    print(f"  Server directory in bundle:         {'YES (ERROR)' if server_dir_left else '0 (Clean)'}")
+
+    if py_files_left or creds_files_left or server_dir_left:
+        if py_files_left:
+            print(f"  WARNING: Unstripped .py files: {py_files_left[:5]}")
+        if creds_files_left:
+            print(f"  WARNING: Leaked credentials files: {creds_files_left[:5]}")
+        if server_dir_left:
+            print(f"  WARNING: server/ directory leaked into bundle!")
+    else:
+        print("  [OK] 100% hardened: All source code compiled and ZERO credentials shipped!")
+
+    # 11. Final Report
     total_size = 0
     file_count = 0
     for root_dir, dirs, files in os.walk(BUNDLE):
@@ -256,7 +403,7 @@ command = python
             file_count += 1
 
     print()
-    print(f"Standalone Bundle assembled: {BUNDLE}")
+    print(f"Hardened Standalone Bundle assembled: {BUNDLE}")
     print(f"  Files: {file_count:,}")
     print(f"  Size:  {total_size / (1024*1024):.1f} MB")
     print("=" * 60)

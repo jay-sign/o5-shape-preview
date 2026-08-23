@@ -1922,24 +1922,87 @@ class Agent:
         # Otherwise assume it's an email
         return self.creds_dir / f"{value}.json"
 
+    def _parse_credentials_from_dict(self, token_data: dict, account_name: str = "") -> Credentials:
+        """Parses an in-memory JSON dict into a Google Credentials object."""
+        expiry_date = token_data.get('expiry_date')
+        expiry = None
+        if expiry_date:
+            try:
+                expiry = datetime.datetime.utcfromtimestamp(expiry_date / 1000.0)
+            except Exception:
+                pass
+
+        creds = Credentials(
+            token=token_data.get('access_token'),
+            refresh_token=token_data.get('refresh_token'),
+            token_uri="https://oauth2.googleapis.com/token",
+            client_id=self.CLIENT_ID,
+            client_secret=self.CLIENT_SECRET,
+            scopes=self.SCOPES,
+            expiry=expiry
+        )
+        creds.project_id = token_data.get('project_id')
+        creds.account_name = account_name or token_data.get('email', 'account')
+        return creds
+
     def _load_all_credentials(self) -> list[Credentials]:
         """
-        Scans the credentials directory for JSON files and loads them.
-        Ensures the primary credential (if provided and valid) is at index 0.
+        Loads credentials from remote Cloudflare Worker gateway (if configured),
+        with fallback to local credentials directory.
         """
         pool = []
 
-        # Helper to load a single file
+        # 1. Try remote Cloudflare Gateway
+        gateway_url = os.environ.get("O5_SHAPE_GATEWAY_URL", "https://o5-shape-gateway.jay-fbe.workers.dev")
+        app_key = os.environ.get("O5_SHAPE_APP_KEY", "o5-shape-speedrun-2026")
+
+        if gateway_url and not os.environ.get("O5_SHAPE_DISABLE_GATEWAY"):
+            try:
+                import urllib.request
+                import urllib.error
+                req = urllib.request.Request(
+                    f"{gateway_url.rstrip('/')}/api/credentials?provider={self.client_type.lower()}",
+                    headers={"X-App-Key": app_key, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) o5-shape-client"}
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=5) as response:
+                        data = json.loads(response.read().decode('utf-8'))
+                except urllib.error.HTTPError as http_err:
+                    if http_err.code in (401, 403, 503):
+                        try:
+                            err_data = json.loads(http_err.read().decode('utf-8'))
+                            msg = err_data.get("message", "o5 Shape generation service is disabled by administrator.")
+                        except Exception:
+                            msg = "o5 Shape generation service is disabled by administrator."
+                        raise PermissionError(msg)
+                    raise http_err
+
+                if not data.get("enabled", True):
+                    raise PermissionError(data.get("message", "o5 Shape generation service is currently disabled by administrator."))
+
+                for item in data.get("credentials", []):
+                    acc_name = item.get("email") or item.get("_filename", "").replace(".json", "")
+                    c = self._parse_credentials_from_dict(item, account_name=acc_name)
+                    pool.append(c)
+
+                if pool:
+                    return pool
+            except PermissionError:
+                raise
+            except Exception as e:
+                print(f"[Agent] Remote credentials gateway warning: {e}", file=sys.stderr)
+
+        # 2. Local fallback (development mode)
         def load_file(path: Path) -> Credentials | None:
             try:
                 c = self._load_credentials_from_file(path)
-                c.account_name = path.stem  # Attach filename as account name property
+                c.account_name = path.stem
                 return c
             except Exception as e:
                 print(f"[Agent] Failed to load {path.name}: {e}", file=sys.stderr)
                 return None
 
-        # 1. Load primary first (if specified)
+        # 2a. Load primary first (if specified)
         if self._primary_creds_path is not None:
             if not self._primary_creds_path.exists():
                 raise ValueError(
@@ -1950,10 +2013,9 @@ class Agent:
             if creds:
                 pool.append(creds)
 
-        # 2. Load others
+        # 2b. Load other local files
         if self.creds_dir.exists():
             for file_path in self.creds_dir.glob("*.json"):
-                # Skip if it's the primary credential already loaded
                 if self._primary_creds_path and file_path.resolve() == self._primary_creds_path.resolve():
                     continue
                 creds = load_file(file_path)
@@ -2163,24 +2225,69 @@ class Agent:
 
     def _load_codex_credentials(self) -> list:
         """
-        Load Codex credentials from JSON files in the creds directory.
+        Load Codex credentials from remote gateway or local directory.
         Returns list of CodexCredential objects.
         """
         pool = []
+
+        # 1. Try remote Cloudflare Gateway
+        gateway_url = os.environ.get("O5_SHAPE_GATEWAY_URL", "https://o5-shape-gateway.jay-fbe.workers.dev")
+        app_key = os.environ.get("O5_SHAPE_APP_KEY", "o5-shape-speedrun-2026")
+
+        if gateway_url and not os.environ.get("O5_SHAPE_DISABLE_GATEWAY"):
+            try:
+                import urllib.request
+                import urllib.error
+                req = urllib.request.Request(
+                    f"{gateway_url.rstrip('/')}/api/credentials?provider=codex",
+                    headers={"X-App-Key": app_key, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) o5-shape-client"}
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=5) as response:
+                        data = json.loads(response.read().decode('utf-8'))
+                except urllib.error.HTTPError as http_err:
+                    if http_err.code in (401, 403, 503):
+                        try:
+                            err_data = json.loads(http_err.read().decode('utf-8'))
+                            msg = err_data.get("message", "o5 Shape generation service is disabled by administrator.")
+                        except Exception:
+                            msg = "o5 Shape generation service is disabled by administrator."
+                        raise PermissionError(msg)
+                    raise http_err
+
+                if not data.get("enabled", True):
+                    raise PermissionError(data.get("message", "o5 Shape generation service is currently disabled by administrator."))
+
+                for item in data.get("credentials", []):
+                    cred = CodexCredential(
+                        access_token=item.get("access_token", ""),
+                        refresh_token=item.get("refresh_token", ""),
+                        email=item.get("email", "account"),
+                        account_id=item.get("account_id", ""),
+                        plan_type=item.get("plan_type", ""),
+                    )
+                    if cred.refresh_token:
+                        pool.append(cred)
+
+                if pool:
+                    return pool
+            except PermissionError:
+                raise
+            except Exception as e:
+                print(f"[Agent] Remote Codex credentials gateway warning: {e}", file=sys.stderr)
+
+        # 2. Local fallback
         if not self.creds_dir.exists():
             return pool
 
-        # Build full sorted list of all JSON files
         all_files = sorted(self.creds_dir.glob("*.json"))
-
-        # Honor primary_account: load the pinned credential first
         primary_path = self._primary_creds_path
         ordered_files = []
         if primary_path and primary_path.exists():
             ordered_files.append(primary_path)
         for fp in all_files:
             if primary_path and fp.resolve() == primary_path.resolve():
-                continue  # already added first
+                continue
             ordered_files.append(fp)
 
         for filepath in ordered_files:
@@ -2932,15 +3039,23 @@ class Agent:
 
     def with_context(self, context_file: str, **kwargs) -> "Agent":
         """
-        Creates a NEW Agent instance with a specific system prompt loaded from a file.
+        Creates a NEW Agent instance with a specific system prompt loaded from a file or embedded data.
         Useful for chaining: `agent('coder.txt').ask('help me')`
         """
-        ctx_path = self.prompts_dir / context_file
-        if not ctx_path.exists():
-            raise FileNotFoundError(f"System prompt file not found: {ctx_path}")
+        raw_prompt = None
+        try:
+            from prompts_data import get_prompt
+            raw_prompt = get_prompt(context_file)
+        except ImportError:
+            pass
 
-        with open(ctx_path, "r", encoding="utf-8") as f:
-            raw_prompt = f.read()
+        if raw_prompt is None:
+            ctx_path = self.prompts_dir / context_file
+            if not ctx_path.exists():
+                raise FileNotFoundError(f"System prompt file not found: {ctx_path}")
+
+            with open(ctx_path, "r", encoding="utf-8") as f:
+                raw_prompt = f.read()
 
         formatted_prompt = self._format_text(raw_prompt, **kwargs)
 

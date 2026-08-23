@@ -36,3 +36,9 @@ Thumbs.db
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Server & Cloudflare Worker Secrets
+server/credentials/
+server/src/credentials_data.json
+server/.wrangler/
+server/node_modules/

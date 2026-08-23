@@ -125,6 +125,7 @@ export default function ExplorerViewer({ project, onBack }) {
             allow="pointer-lock; fullscreen"
             className="explorer-iframe"
             title="Live 3D Explorer"
+            onLoad={(e) => e.target.focus()}
           />
         )}
       </div>

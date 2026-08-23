@@ -32,15 +32,37 @@
   </div>
 </div>
 
-<!-- Sleek Floating Graphics Widget (Top-Right) -->
+<!-- Compact Render Mode Picker (Top-Right) -->
 <header id="graphics-widget">
-  <div class="engine-segment" id="engine-picker">
-    <button type="button" class="segment-btn" data-engine="workbench">Draft</button>
-    <button type="button" class="segment-btn active" data-engine="eevee">Realtime</button>
-    <button type="button" class="segment-btn" data-engine="cycles">Photoreal</button>
-  </div>
-  <div class="quality-wrapper">
-    <select id="level" class="quality-select" title="Live Quality Preset"></select>
+  <button type="button" id="render-mode-btn" class="render-mode-btn" title="Render mode">
+    <span id="render-mode-label">Photoreal · Good</span>
+    <svg class="chevron-icon" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="6 9 12 15 18 9"></polyline>
+    </svg>
+  </button>
+  <div id="render-mode-popover" class="render-mode-popover hidden">
+    <div class="rmp-section" data-engine="workbench">
+      <div class="rmp-engine-row">
+        <span class="rmp-engine-name">Sketch</span>
+        <span class="rmp-engine-hint">Fastest</span>
+      </div>
+    </div>
+    <div class="rmp-divider"></div>
+    <div class="rmp-section" data-engine="eevee">
+      <div class="rmp-engine-row">
+        <span class="rmp-engine-name">Realtime</span>
+        <span class="rmp-engine-hint">Balanced</span>
+      </div>
+      <div class="rmp-levels" id="rmp-levels-eevee"></div>
+    </div>
+    <div class="rmp-divider"></div>
+    <div class="rmp-section" data-engine="cycles">
+      <div class="rmp-engine-row">
+        <span class="rmp-engine-name">Photoreal</span>
+        <span class="rmp-engine-hint">Highest quality</span>
+      </div>
+      <div class="rmp-levels" id="rmp-levels-cycles"></div>
+    </div>
   </div>
 </header>
 

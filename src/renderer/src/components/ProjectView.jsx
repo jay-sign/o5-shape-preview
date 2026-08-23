@@ -427,8 +427,16 @@ function ActivityLog({ entries, endRef, onOpenImage, projectPath }) {
 function formatDuration(totalSeconds) {
   if (totalSeconds == null || isNaN(totalSeconds)) return '0s'
   const s = Math.max(0, Math.round(totalSeconds))
-  const mins = Math.floor(s / 60)
+  const days = Math.floor(s / 86400)
+  const hrs = Math.floor((s % 86400) / 3600)
+  const mins = Math.floor((s % 3600) / 60)
   const secs = s % 60
+  if (days > 0) {
+    return `${days}d ${hrs}h ${mins.toString().padStart(2, '0')}m`
+  }
+  if (hrs > 0) {
+    return `${hrs}h ${mins.toString().padStart(2, '0')}m ${secs.toString().padStart(2, '0')}s`
+  }
   if (mins > 0) {
     return `${mins}m ${secs.toString().padStart(2, '0')}s`
   }
@@ -490,6 +498,7 @@ export default function ProjectView({
   liveGlbPath,
   liveBlendPath,
   backendReady,
+  serviceStatus,
   onGenerate,
   onCancel,
   onExplore,
@@ -749,8 +758,21 @@ export default function ProjectView({
             </div>
           )}
 
+          {serviceStatus && !serviceStatus.enabled && (
+            <div className="service-status-banner">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="service-status-icon">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+              <span className="service-status-msg">
+                {serviceStatus.message || 'Generation service is currently offline for maintenance.'}
+              </span>
+            </div>
+          )}
+
           <div
-            className={`prompt-input-box ${isDragging ? 'is-dragging' : ''}`}
+            className={`prompt-input-box ${isDragging ? 'is-dragging' : ''} ${serviceStatus && !serviceStatus.enabled ? 'service-disabled' : ''}`}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
@@ -772,8 +794,10 @@ export default function ProjectView({
               ref={inputRef}
               className="prompt-input"
               placeholder={
-                !backendReady
-                  ? "Connecting to local AI engine..."
+                serviceStatus && !serviceStatus.enabled
+                  ? "Service is currently offline for maintenance..."
+                  : !backendReady
+                  ? "Starting up..."
                   : isGenerating
                   ? "Generation in progress..."
                   : "A medieval castle on a floating island with waterfalls..."
@@ -782,15 +806,17 @@ export default function ProjectView({
               onChange={(e) => setPromptText(e.target.value)}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
-              disabled={!backendReady || isGenerating}
+              disabled={!backendReady || isGenerating || (serviceStatus && !serviceStatus.enabled)}
               rows={1}
             />
             <button
               className="prompt-action-btn send-btn"
               onClick={handleSubmit}
-              disabled={!backendReady || !promptText.trim() || isGenerating}
+              disabled={!backendReady || !promptText.trim() || isGenerating || (serviceStatus && !serviceStatus.enabled)}
               title={
-                !backendReady
+                serviceStatus && !serviceStatus.enabled
+                  ? "Generation service is disabled"
+                  : !backendReady
                   ? "Connecting to backend..."
                   : isGenerating
                   ? "A build is currently running"

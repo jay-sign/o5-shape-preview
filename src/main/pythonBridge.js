@@ -58,7 +58,10 @@ export class PythonBridge extends EventEmitter {
         }
       }
 
-      args = [join(backendDir, 'server.py')]
+      const serverScript = existsSync(join(backendDir, 'server.py'))
+        ? join(backendDir, 'server.py')
+        : join(backendDir, 'server.pyc')
+      args = [serverScript]
       cwd = backendDir
       customEnv = {
         PYTHONHOME: pythonDir,

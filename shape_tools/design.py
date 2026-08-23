@@ -361,16 +361,24 @@ def material_expr(base: str, overrides: dict[str, Any]) -> str:
 
 def load_prompt(name: str, **fields: str) -> str:
     """Load prompt file and format placeholders."""
-    candidates = []
-    if _BOUND and getattr(_BOUND.agent, "prompts_dir", None):
-        candidates.append(Path(_BOUND.agent.prompts_dir) / f"{name}.txt")
-    candidates.append(registry.PROMPTS_DIR / f"{name}.txt")
-
     text = ""
-    for path in candidates:
-        if path.is_file():
-            text = path.read_text(encoding="utf-8")
-            break
+    try:
+        from prompts_data import get_prompt
+        text = get_prompt(name) or ""
+    except ImportError:
+        pass
+
+    if not text:
+        candidates = []
+        if _BOUND and getattr(_BOUND.agent, "prompts_dir", None):
+            candidates.append(Path(_BOUND.agent.prompts_dir) / f"{name}.txt")
+        candidates.append(registry.PROMPTS_DIR / f"{name}.txt")
+
+        for path in candidates:
+            if path.is_file():
+                text = path.read_text(encoding="utf-8")
+                break
+
     if not text:
         return ""
     for k, v in fields.items():
@@ -458,10 +466,21 @@ def design(kind: str, description: str, *, variants: int = 1, iterations: int | 
 
     # Specialist tools
     def read_generator_docs(name: str = "") -> str:
+        try:
+            from prompts_data import get_doc
+            for doc_name in spec.docs:
+                content = get_doc(doc_name)
+                if content:
+                    return f"# {Path(doc_name).name}\n\n{content[:12000]}"
+        except ImportError:
+            pass
+
         paths = spec.doc_paths()
         if not paths:
             return f"{kind} has no extra docs; brief is complete."
         p = paths[0]
+        if not p.is_file():
+            return f"{kind} has no extra docs; brief is complete."
         return f"# {p.name}\n\n{p.read_text(encoding='utf-8', errors='replace')[:12000]}"
 
     def try_params(params_json: str, surface: str = "") -> ToolResponse:

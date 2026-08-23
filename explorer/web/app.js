@@ -71,7 +71,7 @@ class Explorer {
     this.scene = null;
     this.engines = [];
     this.tuning = null;
-    this.quality = { engine: "eevee", level: "good" };
+    this.quality = { engine: "cycles", level: "good" };
     this.motionEngine = ""; // always same engine
     this.timeLimit = 8;
     this.renderWidth = 1280;
@@ -86,8 +86,9 @@ class Explorer {
     this.lastTick = 0;
 
     this.el = {
-      enginePicker: document.getElementById("engine-picker"),
-      level: document.getElementById("level"),
+      renderModeBtn: document.getElementById("render-mode-btn"),
+      renderModeLabel: document.getElementById("render-mode-label"),
+      renderModePopover: document.getElementById("render-mode-popover"),
       captureWidget: document.getElementById("capture-widget"),
       capturePopover: document.getElementById("capture-popover"),
       captureSettingsBtn: document.getElementById("capture-settings-btn"),
@@ -221,33 +222,99 @@ class Explorer {
   }
 
   fillControls() {
-    if (this.el.enginePicker) {
-      const buttons = this.el.enginePicker.querySelectorAll(".segment-btn");
-      buttons.forEach((btn) => {
-        const eng = btn.getAttribute("data-engine");
-        btn.classList.toggle("active", eng === this.quality.engine);
-        btn.onclick = () => {
-          if (eng === this.quality.engine) return;
-          buttons.forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-          this.quality.engine = eng;
-          const first = this.levels();
-          this.quality.level = first[Math.min(1, first.length - 1)].key;
-          this.fillLevels();
-          this.restart();
-        };
+    const ENGINE_LABELS = { workbench: "Sketch", eevee: "Realtime", cycles: "Photoreal" };
+    const btn = this.el.renderModeBtn;
+    const popover = this.el.renderModePopover;
+    const label = this.el.renderModeLabel;
+
+    if (btn && popover) {
+      // Toggle popover
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const opening = popover.classList.toggle("hidden");
+        btn.classList.toggle("open", !opening);
+      };
+      // Close on outside click
+      document.addEventListener("click", (e) => {
+        if (!btn.contains(e.target) && !popover.contains(e.target)) {
+          popover.classList.add("hidden");
+          btn.classList.remove("open");
+        }
+      });
+
+      // Wire engine sections
+      popover.querySelectorAll(".rmp-section").forEach((section) => {
+        const eng = section.dataset.engine;
+        const engineRow = section.querySelector(".rmp-engine-row");
+        if (engineRow) {
+          engineRow.onclick = (e) => {
+            e.stopPropagation();
+            if (this.quality.engine !== eng) {
+              this.quality.engine = eng;
+              const lvls = this.levels();
+              this.quality.level = lvls[Math.min(1, lvls.length - 1)]?.key || lvls[0]?.key;
+            }
+            this.syncRenderMode();
+            this.restart();
+            // Auto-close for engines without levels (workbench)
+            if (!this.levels().length || this.levels().length <= 1) {
+              popover.classList.add("hidden");
+              btn.classList.remove("open");
+            }
+          };
+        }
       });
     }
 
-    if (this.el.level) {
-      this.el.level.onchange = () => {
-        this.quality.level = this.el.level.value;
-        this.restart();
-      };
+    this.syncRenderMode();
+    this.initCaptureWidget();
+  }
+
+  syncRenderMode() {
+    const ENGINE_LABELS = { workbench: "Sketch", eevee: "Realtime", cycles: "Photoreal" };
+    const popover = this.el.renderModePopover;
+    const label = this.el.renderModeLabel;
+
+    // Update pill label
+    const engLabel = ENGINE_LABELS[this.quality.engine] || this.quality.engine;
+    const lvls = this.levels();
+    const lvl = lvls.find((l) => l.key === this.quality.level);
+    if (label) {
+      label.textContent = lvl ? `${engLabel} · ${lvl.label}` : engLabel;
     }
 
-    this.fillLevels();
-    this.initCaptureWidget();
+    // Highlight active section
+    if (popover) {
+      popover.querySelectorAll(".rmp-section").forEach((section) => {
+        section.classList.toggle("active", section.dataset.engine === this.quality.engine);
+      });
+
+      // Fill level chips for engines that have levels
+      for (const eng of ["eevee", "cycles"]) {
+        const container = document.getElementById(`rmp-levels-${eng}`);
+        if (!container) continue;
+        const engineSpec = this.engines.find((e) => e.key === eng);
+        if (!engineSpec) continue;
+        container.innerHTML = engineSpec.levels
+          .map((l) => `<button type="button" class="rmp-level-chip${this.quality.engine === eng && this.quality.level === l.key ? ' active' : ''}" data-level="${l.key}">${l.label}</button>`)
+          .join("");
+        container.querySelectorAll(".rmp-level-chip").forEach((chip) => {
+          chip.onclick = (e) => {
+            e.stopPropagation();
+            this.quality.engine = eng;
+            this.quality.level = chip.dataset.level;
+            this.syncRenderMode();
+            this.restart();
+            this.el.renderModePopover?.classList.add("hidden");
+            this.el.renderModeBtn?.classList.remove("open");
+          };
+        });
+      }
+    }
+  }
+
+  levels() {
+    return (this.engines.find((e) => e.key === this.quality.engine) || { levels: [] }).levels;
   }
 
   initCaptureWidget() {
@@ -356,17 +423,7 @@ class Explorer {
     this.restart();
   }
 
-  fillLevels() {
-    if (!this.el.level) return;
-    const levels = this.levels();
-    this.el.level.innerHTML = levels
-      .map((l) => `<option value="${l.key}">${l.label}</option>`).join("");
-    this.el.level.value = this.quality.level;
-  }
 
-  levels() {
-    return (this.engines.find((e) => e.key === this.quality.engine) || { levels: [] }).levels;
-  }
 
   // -- the ladder -----------------------------------------------------------
 
@@ -423,7 +480,7 @@ class Explorer {
     this.next = 0;
     this.lastChangeAt = performance.now();
     this.sig = null;
-    this.fillLevels();
+    this.syncRenderMode();
   }
 
   tick(now) {

@@ -1,0 +1,14 @@
+﻿{
+  "name": "o5-shape-gateway",
+  "version": "1.0.0",
+  "description": "Cloudflare Worker Gateway & Kill Switch for o5 Shape",
+  "main": "src/index.js",
+  "scripts": {
+    "sync": "node scripts/sync_credentials.js",
+    "dev": "npm run sync && wrangler dev",
+    "deploy": "npm run sync && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^3.50.0"
+  }
+}

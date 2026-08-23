@@ -17,6 +17,7 @@ Where the rest lives:
     project_store.py    project.json and everything else on disk
 """
 
+import os
 import sys
 import json
 import threading
@@ -457,6 +458,31 @@ class Server:
     def _ping(self, req_id, _params):
         emit({'id': req_id, 'result': 'pong'})
 
+    def _check_service_status(self):
+        """Asynchronously probes the remote gateway status on startup."""
+        def run():
+            gateway_url = os.environ.get("O5_SHAPE_GATEWAY_URL", "https://o5-shape-gateway.jay-fbe.workers.dev")
+            if not gateway_url or os.environ.get("O5_SHAPE_DISABLE_GATEWAY"):
+                return
+            try:
+                import urllib.request
+                req = urllib.request.Request(
+                    f"{gateway_url.rstrip('/')}/health",
+                    headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) o5-shape-client"}
+                )
+                with urllib.request.urlopen(req, timeout=4) as resp:
+                    data = json.loads(resp.read().decode('utf-8'))
+                    enabled = bool(data.get("service_enabled", True))
+                    msg = data.get("message", "")
+                    emit({
+                        'event': 'service_status',
+                        'data': {'enabled': enabled, 'message': msg}
+                    })
+            except Exception as e:
+                log(f"Service health probe note: {e}")
+
+        threading.Thread(target=run, daemon=True).start()
+
     def _set_data_dir(self, req_id, params):
         """Point the store at Electron's userData dir. Sent once on startup."""
         path = params.get('path')
@@ -469,6 +495,7 @@ class Server:
 
         # The renderer expects the project list to arrive without asking.
         self._list_projects(req_id, {})
+        self._check_service_status()
 
     def _list_models(self, req_id, _params):
         cloud = [
