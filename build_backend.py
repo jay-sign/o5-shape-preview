@@ -102,7 +102,7 @@ def copy_tree_no_cache(src, dst, skip_names=None, skip_extensions=None):
     skip_exts = set(skip_extensions or [])
     for item in src.iterdir():
         if (
-            item.name in ("__pycache__", "models", "browsers", "_inspect", "reports", ".pytest_cache", ".idea", ".vscode", "server", ".credentials", "credentials")
+            item.name in ("__pycache__", "models", "browsers", "_inspect", "reports", ".pytest_cache", ".idea", ".vscode", "server", ".credentials", "credentials", ".snapshots", "snapshots")
             or item.name in skip
             or item.suffix in (".pyc", ".pyo")
             or item.suffix in skip_exts

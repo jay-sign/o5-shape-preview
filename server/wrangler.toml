@@ -1,4 +1,4 @@
-﻿name = "o5-shape-gateway"
+name = "o5-shape-gateway"
 main = "src/index.js"
 compatibility_date = "2024-04-01"
 
@@ -6,3 +6,13 @@ compatibility_date = "2024-04-01"
 SERVICE_ENABLED = "true"
 SERVICE_MESSAGE = "o5 Shape generation service is currently offline for maintenance."
 APP_SECRET_KEY = "o5-shape-speedrun-2026"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true

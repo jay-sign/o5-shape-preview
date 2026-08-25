@@ -199,9 +199,12 @@ function isVideoFile(pathOrName) {
 }
 
 
-function resolveMediaSrc(imgSrc, projectPath) {
+function resolveMediaSrc(imgSrc, projectPath, version) {
   if (!imgSrc || typeof imgSrc !== 'string') return ''
   if (imgSrc.startsWith('blob:') || imgSrc.startsWith('data:') || imgSrc.startsWith('http:') || imgSrc.startsWith('https:') || imgSrc.startsWith('media:')) {
+    if (version && !imgSrc.includes('?')) {
+      return `${imgSrc}?t=${version}`
+    }
     return imgSrc
   }
   let fullPath = imgSrc
@@ -211,7 +214,8 @@ function resolveMediaSrc(imgSrc, projectPath) {
     fullPath = `${cleanProjectPath}/${cleanImgSrc}`
   }
   const cleanPath = fullPath.replace(/\\/g, '/')
-  return `media://local/${encodeURIComponent(cleanPath)}`
+  const url = `media://local/${encodeURIComponent(cleanPath)}`
+  return version ? `${url}?t=${version}` : url
 }
 
 
@@ -383,7 +387,8 @@ function ActivityLog({ entries, endRef, onOpenImage, projectPath }) {
                 {images && images.length > 0 && (
                   <div className="log-images-strip">
                     {images.map((imgSrc, imgIdx) => {
-                      const resolvedSrc = resolveMediaSrc(imgSrc, projectPath)
+                      const version = entry.time ? Math.floor(entry.time) : (entry.elapsed || imgIdx)
+                      const resolvedSrc = resolveMediaSrc(imgSrc, projectPath, version)
                       return (
                         <div
                           key={imgIdx}

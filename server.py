@@ -20,6 +20,8 @@ Where the rest lives:
 import os
 import sys
 import json
+import re
+import shutil
 import threading
 import time
 import traceback
@@ -156,8 +158,52 @@ def _normalize_image_path(file_path: Path | str, project_dir: Path | None) -> st
         return None
 
 
-def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: Path | None) -> list[str]:
-    """Find any image paths in tool args/results and return normalized path strings."""
+def _snapshot_image(p: Path, project_dir: Path | None, prefix: str = "snap") -> str | None:
+    """
+    Saves a persistent copy of an image into `project_dir / ".snapshots"` so that
+    subsequent iterations overwriting the same filename (e.g. preview_perspective.png)
+    do not overwrite historical log renders or trigger stale browser cache collisions.
+    Returns the normalized relative path (e.g. '.snapshots/snap_12_preview_perspective.png').
+    """
+    if not project_dir:
+        return _normalize_image_path(p, project_dir)
+    try:
+        if not p.is_file() or p.stat().st_size == 0:
+            return None
+
+        # If it's already inside .snapshots or snapshots, don't duplicate
+        try:
+            rel = p.resolve().relative_to(project_dir.resolve())
+            rel_str = str(rel).replace("\\", "/")
+            if rel_str.startswith(".snapshots/") or rel_str.startswith("snapshots/"):
+                return rel_str
+        except ValueError:
+            pass
+
+        snapshots_dir = project_dir / ".snapshots"
+        snapshots_dir.mkdir(parents=True, exist_ok=True)
+
+        clean_prefix = re.sub(r'[^a-zA-Z0-9_-]', '_', str(prefix))
+        stem = p.stem[:30]
+        ext = p.suffix.lower()
+
+        snap_name = f"{clean_prefix}_{stem}{ext}"
+        snap_path = snapshots_dir / snap_name
+
+        try:
+            shutil.copy2(p, snap_path)
+            rel_path = snap_path.resolve().relative_to(project_dir.resolve())
+            return str(rel_path).replace("\\", "/")
+        except Exception as exc:
+            log(f"Failed to copy snapshot for {p.name}: {exc}")
+            return _normalize_image_path(p, project_dir)
+    except Exception as exc:
+        log(f"Error in _snapshot_image: {exc}")
+        return _normalize_image_path(p, project_dir)
+
+
+def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: Path | None, call_id: str | None = None) -> list[str]:
+    """Find any image paths in tool args/results and return normalized/snapshotted path strings."""
     urls = []
     candidates = []
 
@@ -185,6 +231,7 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
                 if k in args and isinstance(args[k], str):
                     candidates.append(args[k])
 
+    prefix = f"tool_{call_id}" if call_id else f"tool_{int(time.time() * 1000)}"
     for c in candidates:
         if not c or not isinstance(c, (str, Path)):
             continue
@@ -192,9 +239,9 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
         if not p.is_absolute() and project_dir:
             p = (project_dir / p).resolve()
         if p.exists() and p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
-            norm_path = _normalize_image_path(p, project_dir)
-            if norm_path and norm_path not in urls:
-                urls.append(norm_path)
+            snap_path = _snapshot_image(p, project_dir, prefix=prefix)
+            if snap_path and snap_path not in urls:
+                urls.append(snap_path)
 
     return urls
 
@@ -260,9 +307,9 @@ class JsonReporter(Reporter):
                 if not p.is_absolute() and self.project_dir:
                     p = (self.project_dir / p).resolve()
                 if p.exists() and p.is_file():
-                    norm_path = _normalize_image_path(p, self.project_dir)
-                    if norm_path and norm_path not in images:
-                        images.append(norm_path)
+                    snap_path = _snapshot_image(p, self.project_dir, prefix=f"design_{kind}_{attempt}")
+                    if snap_path and snap_path not in images:
+                        images.append(snap_path)
 
         entry = {'type': 'design_step', 'kind': kind, 'label': f"Designing {kind_label}",
                  'attempt': attempt, 'total': total, 'ok': ok, 'seconds': seconds,
@@ -289,7 +336,7 @@ class JsonReporter(Reporter):
     def tool_finished(self, call_id, name, *, elapsed=None, result=None,
                       error=None, skipped=False):
         raw_args = self._raw_args_map.pop(call_id, {})
-        images = _extract_images_from_tool(name, raw_args, result, self.project_dir)
+        images = _extract_images_from_tool(name, raw_args, result, self.project_dir, call_id=call_id)
 
         if skipped:
             self._update(call_id, elapsed=0.0, skipped=True)
