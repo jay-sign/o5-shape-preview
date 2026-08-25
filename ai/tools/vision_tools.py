@@ -46,7 +46,7 @@ def view_image(path: str) -> ToolResponse:
             )
             
     suffix = file_path.suffix.lower()
-    if suffix not in ('.png', '.jpg', '.jpeg', '.webp', '.bmp'):
+    if suffix not in ('.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif', '.svg', '.avif', '.tif', '.tiff'):
         return ToolResponse(
             output=f"Error: '{path}' is not a supported image file format ({suffix}).",
             files=[]

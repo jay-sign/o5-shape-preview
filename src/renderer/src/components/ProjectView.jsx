@@ -190,7 +190,7 @@ function formatActivity(entry) {
 
 function isImageFile(pathOrName) {
   if (!pathOrName || typeof pathOrName !== 'string') return false
-  return /\.(jpe?g|png|webp|gif|bmp|svg|tiff?)$/i.test(pathOrName.split('?')[0])
+  return /\.(jpe?g|png|webp|gif|bmp|svg|avif|tiff?)$/i.test(pathOrName.split('?')[0])
 }
 
 function isVideoFile(pathOrName) {

@@ -232,13 +232,14 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
                     candidates.append(args[k])
 
     prefix = f"tool_{call_id}" if call_id else f"tool_{int(time.time() * 1000)}"
+    image_exts = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".avif", ".tif", ".tiff"}
     for c in candidates:
         if not c or not isinstance(c, (str, Path)):
             continue
         p = Path(c)
         if not p.is_absolute() and project_dir:
             p = (project_dir / p).resolve()
-        if p.exists() and p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+        if p.exists() and p.is_file() and p.suffix.lower() in image_exts:
             snap_path = _snapshot_image(p, project_dir, prefix=prefix)
             if snap_path and snap_path not in urls:
                 urls.append(snap_path)
