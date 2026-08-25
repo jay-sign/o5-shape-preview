@@ -222,7 +222,9 @@ function resolveMediaSrc(imgSrc, projectPath, version) {
 function PromptDisplay({ prompt, files = [], projectPath, onOpenMedia }) {
   if (!prompt) return null
 
+  const [isExpanded, setIsExpanded] = useState(false)
   const validFiles = (files || []).filter(Boolean)
+  const isLong = (prompt.length > 200) || (prompt.split('\n').filter(Boolean).length > 2)
 
   return (
     <div className="prompt-display-section">
@@ -232,7 +234,35 @@ function PromptDisplay({ prompt, files = [], projectPath, onOpenMedia }) {
         </svg>
         <span>Prompt</span>
       </div>
-      <div className="prompt-display-text">{prompt}</div>
+      <div className="prompt-display-content">
+        <div className={`prompt-display-text ${isLong && !isExpanded ? 'is-collapsed' : ''}`}>{prompt}</div>
+        {isLong && (
+          <button
+            type="button"
+            className="prompt-expand-btn"
+            onClick={() => setIsExpanded(!isExpanded)}
+            title={isExpanded ? 'Show less of prompt' : 'Show full prompt'}
+          >
+            <span>{isExpanded ? 'Show less' : 'Show more'}</span>
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{
+                transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                transition: 'transform 180ms ease'
+              }}
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+        )}
+      </div>
       {validFiles.length > 0 && (
         <div className="prompt-display-attachments">
           <div className="prompt-attachments-label">
@@ -875,83 +905,85 @@ export default function ProjectView({
     const currentProjectPath = liveProjectPath || selectedProject?.path
 
     return (
-      <div className="project-view generating-state">
-        <PromptDisplay
-          prompt={livePrompt || '...'}
-          files={liveFiles && liveFiles.length > 0 ? liveFiles : attachments}
-          projectPath={currentProjectPath}
-          onOpenMedia={setLightboxMedia}
-        />
-
-        <div className="generating-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <div className="status-tuple">
-            <div className="generating-spinner" />
-            <span className="tuple-label">
-              {isCancelling ? 'Stopping' : latestFormatted ? latestFormatted.label : 'Generating'}
-            </span>
-            {!isCancelling && latestFormatted?.detail && (
-              <span
-                className={`tuple-detail${latest.type === 'tool' ? '' : ' prose'}`}
-                title={latestFormatted.detail}
-              >
-                {latestFormatted.detail}
-              </span>
-            )}
-            <span className="tuple-timer">
-              {formatDuration(elapsedSeconds)}
-            </span>
-            <button
-              className="stop-btn"
-              onClick={onCancel}
-              disabled={isCancelling}
-              title="Stop generation"
-            >
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
-                <rect x="5" y="5" width="14" height="14" rx="2" />
-              </svg>
-              {isCancelling ? 'Stopping…' : 'Stop'}
-            </button>
-          </div>
-
-          {(liveBlendPath || liveGlbPath) && (
-            <button
-              className="explore-btn"
-              onClick={() => onExplore({ slug: generatingSlug || selectedSlug, blend_path: liveBlendPath, glb_path: liveGlbPath, prompt: livePrompt })}
-              title="Walk through the live environment with real-time rendering on demand"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="5 3 19 12 5 21 5 3" />
-              </svg>
-              Explore Environment
-            </button>
-          )}
-        </div>
-
-        {liveLog.length > 0 && (
-          <div className="generating-log-toggle">
-            <button
-              className={`log-toggle-btn ${logExpanded ? 'expanded' : ''}`}
-              onClick={() => setLogExpanded(!logExpanded)}
-              title={logExpanded ? 'Collapse activity' : 'Expand activity'}
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="log-toggle-chevron">
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-              <span>{logExpanded ? 'Hide Activity' : `${liveLog.length} ${liveLog.length === 1 ? 'Activity' : 'Activities'}`}</span>
-            </button>
-          </div>
-        )}
-
-        {logExpanded && (
-          <ActivityLog
-            entries={liveLog}
-            endRef={logEndRef}
-            onOpenImage={(img) => setLightboxMedia({ src: img, type: 'image' })}
+      <div className="project-view">
+        <div className="project-view-container generating-state">
+          <PromptDisplay
+            prompt={livePrompt || '...'}
+            files={liveFiles && liveFiles.length > 0 ? liveFiles : attachments}
             projectPath={currentProjectPath}
+            onOpenMedia={setLightboxMedia}
           />
-        )}
 
-        <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
+          <div className="generating-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+            <div className="status-tuple">
+              <div className="generating-spinner" />
+              <span className="tuple-label">
+                {isCancelling ? 'Stopping' : latestFormatted ? latestFormatted.label : 'Generating'}
+              </span>
+              {!isCancelling && latestFormatted?.detail && (
+                <span
+                  className={`tuple-detail${latest.type === 'tool' ? '' : ' prose'}`}
+                  title={latestFormatted.detail}
+                >
+                  {latestFormatted.detail}
+                </span>
+              )}
+              <span className="tuple-timer">
+                {formatDuration(elapsedSeconds)}
+              </span>
+              <button
+                className="stop-btn"
+                onClick={onCancel}
+                disabled={isCancelling}
+                title="Stop generation"
+              >
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                  <rect x="5" y="5" width="14" height="14" rx="2" />
+                </svg>
+                {isCancelling ? 'Stopping…' : 'Stop'}
+              </button>
+            </div>
+
+            {(liveBlendPath || liveGlbPath) && (
+              <button
+                className="explore-btn"
+                onClick={() => onExplore({ slug: generatingSlug || selectedSlug, blend_path: liveBlendPath, glb_path: liveGlbPath, prompt: livePrompt })}
+                title="Walk through the live environment with real-time rendering on demand"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="5 3 19 12 5 21 5 3" />
+                </svg>
+                Explore Environment
+              </button>
+            )}
+          </div>
+
+          {liveLog.length > 0 && (
+            <div className="generating-log-toggle">
+              <button
+                className={`log-toggle-btn ${logExpanded ? 'expanded' : ''}`}
+                onClick={() => setLogExpanded(!logExpanded)}
+                title={logExpanded ? 'Collapse activity' : 'Expand activity'}
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="log-toggle-chevron">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+                <span>{logExpanded ? 'Hide Activity' : `${liveLog.length} ${liveLog.length === 1 ? 'Activity' : 'Activities'}`}</span>
+              </button>
+            </div>
+          )}
+
+          {logExpanded && (
+            <ActivityLog
+              entries={liveLog}
+              endRef={logEndRef}
+              onOpenImage={(img) => setLightboxMedia({ src: img, type: 'image' })}
+              projectPath={currentProjectPath}
+            />
+          )}
+
+          <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
+        </div>
       </div>
     )
   }
@@ -984,142 +1016,144 @@ export default function ProjectView({
   }
 
   return (
-    <div className="project-view complete-state">
-      {isGenerating && generatingSlug && selectedSlug !== generatingSlug && (
-        <div
-          className="background-generating-banner"
-          onClick={() => onSelectProject?.({ slug: generatingSlug })}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            padding: '10px 16px',
-            marginBottom: '16px',
-            background: 'rgba(99, 102, 241, 0.12)',
-            border: '1px solid rgba(99, 102, 241, 0.3)',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            fontSize: '13px',
-            color: '#e0e7ff',
-          }}
-          title="Click to view live generation progress"
-        >
-          <div className="generating-spinner" style={{ width: '12px', height: '12px' }} />
-          <span>
-            Generation running in background for <strong>"{livePrompt ? (livePrompt.length > 50 ? livePrompt.slice(0, 50) + '…' : livePrompt) : 'project'}"</strong>
-          </span>
-          <span style={{ marginLeft: 'auto', color: '#818cf8', fontWeight: 500 }}>
-            View Live Progress →
-          </span>
-        </div>
-      )}
-
-      {!project ? (
-        <div className="skeleton-project-container">
-          <div className="skeleton-shimmer skeleton-title" />
-          <div className="skeleton-meta">
-            <div className="skeleton-shimmer skeleton-pill" />
-            <div className="skeleton-shimmer skeleton-pill" style={{ width: '90px' }} />
+    <div className="project-view">
+      <div className="project-view-container complete-state">
+        {isGenerating && generatingSlug && selectedSlug !== generatingSlug && (
+          <div
+            className="background-generating-banner"
+            onClick={() => onSelectProject?.({ slug: generatingSlug })}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              padding: '10px 16px',
+              marginBottom: '16px',
+              background: 'rgba(99, 102, 241, 0.12)',
+              border: '1px solid rgba(99, 102, 241, 0.3)',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontSize: '13px',
+              color: '#e0e7ff',
+            }}
+            title="Click to view live generation progress"
+          >
+            <div className="generating-spinner" style={{ width: '12px', height: '12px' }} />
+            <span>
+              Generation running in background for <strong>"{livePrompt ? (livePrompt.length > 50 ? livePrompt.slice(0, 50) + '…' : livePrompt) : 'project'}"</strong>
+            </span>
+            <span style={{ marginLeft: 'auto', color: '#818cf8', fontWeight: 500 }}>
+              View Live Progress →
+            </span>
           </div>
-          <div className="skeleton-shimmer skeleton-box" />
-        </div>
-      ) : (
-        <>
-          <PromptDisplay
-            prompt={prompt}
-            files={project?.files || []}
-            projectPath={project?.path}
-            onOpenMedia={setLightboxMedia}
-          />
+        )}
 
-          <div className="project-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-            <div className="status-tuple">
-              <span className={`tuple-badge ${status}`}>{statusText}</span>
-              {log.length > 0 && (
-                <span className="tuple-item">{log.length} logs</span>
-              )}
-              {duration && (
-                <span className="tuple-item">{duration}</span>
-              )}
+        {!project ? (
+          <div className="skeleton-project-container">
+            <div className="skeleton-shimmer skeleton-title" />
+            <div className="skeleton-meta">
+              <div className="skeleton-shimmer skeleton-pill" />
+              <div className="skeleton-shimmer skeleton-pill" style={{ width: '90px' }} />
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginLeft: 'auto' }}>
-              {hasBlend && blendPath && (
-                <button
-                  className="explore-btn"
-                  onClick={() => onExplore(project || { slug: selectedSlug, blend_path: blendPath, prompt })}
-                  title="Walk through the live environment with real-time rendering on demand"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="5 3 19 12 5 21 5 3" />
-                  </svg>
-                  Explore Environment
-                </button>
-              )}
-
-              {!hasBlend && hasGlb && glbPath && (
-                <button
-                  className="explore-btn"
-                  onClick={() => onExplore(glbPath)}
-                  title="Explore 3D WebGL preview"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="5 3 19 12 5 21 5 3" />
-                  </svg>
-                  Explore 3D Preview
-                </button>
-              )}
-
-              <ProjectMenu
-                project={project || { slug: selectedSlug, prompt }}
-                onRename={onRenameProject}
-                onDelete={onDeleteProject}
-              />
-            </div>
+            <div className="skeleton-shimmer skeleton-box" />
           </div>
+        ) : (
+          <>
+            <PromptDisplay
+              prompt={prompt}
+              files={project?.files || []}
+              projectPath={project?.path}
+              onOpenMedia={setLightboxMedia}
+            />
 
-          {/* Only the failure reason surfaces here. */}
-          {errorMessage && (
-            <div className="project-notices">
-              <div className="project-notice error">{errorMessage}</div>
-            </div>
-          )}
+            <div className="project-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+              <div className="status-tuple">
+                <span className={`tuple-badge ${status}`}>{statusText}</span>
+                {log.length > 0 && (
+                  <span className="tuple-item">{log.length} logs</span>
+                )}
+                {duration && (
+                  <span className="tuple-item">{duration}</span>
+                )}
+              </div>
 
-          {/* Log viewer */}
-          {log.length > 0 && (
-            <div className="saved-log-section">
-              <button
-                className={`log-toggle-btn ${logExpanded ? 'expanded' : ''}`}
-                onClick={() => setLogExpanded(!logExpanded)}
-                title={logExpanded ? 'Collapse activity' : 'Expand activity'}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="log-toggle-chevron">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-                <span>{logExpanded ? 'Hide Activity' : `Activity Log (${log.length})`}</span>
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginLeft: 'auto' }}>
+                {hasBlend && blendPath && (
+                  <button
+                    className="explore-btn"
+                    onClick={() => onExplore(project || { slug: selectedSlug, blend_path: blendPath, prompt })}
+                    title="Walk through the live environment with real-time rendering on demand"
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="5 3 19 12 5 21 5 3" />
+                    </svg>
+                    Explore Environment
+                  </button>
+                )}
 
-              {logExpanded && (
-                <ActivityLog
-                  entries={log}
-                  onOpenImage={(img) => setLightboxMedia({ src: img, type: 'image' })}
-                  projectPath={project?.path || selectedProject?.path}
+                {!hasBlend && hasGlb && glbPath && (
+                  <button
+                    className="explore-btn"
+                    onClick={() => onExplore(glbPath)}
+                    title="Explore 3D WebGL preview"
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polygon points="5 3 19 12 5 21 5 3" />
+                    </svg>
+                    Explore 3D Preview
+                  </button>
+                )}
+
+                <ProjectMenu
+                  project={project || { slug: selectedSlug, prompt }}
+                  onRename={onRenameProject}
+                  onDelete={onDeleteProject}
                 />
-              )}
+              </div>
             </div>
-          )}
 
-          {!hasBlend && !hasGlb && status !== 'generating' && (
-            <div className="no-env-message">
-              {status === 'cancelled'
-                ? 'Generation was stopped before a 3D scene was saved.'
-                : 'Environment generation failed — no 3D output was produced.'}
-            </div>
-          )}
-        </>
-      )}
+            {/* Only the failure reason surfaces here. */}
+            {errorMessage && (
+              <div className="project-notices">
+                <div className="project-notice error">{errorMessage}</div>
+              </div>
+            )}
 
-      <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
+            {/* Log viewer */}
+            {log.length > 0 && (
+              <div className="saved-log-section">
+                <button
+                  className={`log-toggle-btn ${logExpanded ? 'expanded' : ''}`}
+                  onClick={() => setLogExpanded(!logExpanded)}
+                  title={logExpanded ? 'Collapse activity' : 'Expand activity'}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="log-toggle-chevron">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                  <span>{logExpanded ? 'Hide Activity' : `Activity Log (${log.length})`}</span>
+                </button>
+
+                {logExpanded && (
+                  <ActivityLog
+                    entries={log}
+                    onOpenImage={(img) => setLightboxMedia({ src: img, type: 'image' })}
+                    projectPath={project?.path || selectedProject?.path}
+                  />
+                )}
+              </div>
+            )}
+
+            {!hasBlend && !hasGlb && status !== 'generating' && (
+              <div className="no-env-message">
+                {status === 'cancelled'
+                  ? 'Generation was stopped before a 3D scene was saved.'
+                  : 'Environment generation failed — no 3D output was produced.'}
+              </div>
+            )}
+          </>
+        )}
+
+        <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
+      </div>
     </div>
   )
 }
