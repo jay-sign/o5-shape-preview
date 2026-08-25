@@ -49,9 +49,36 @@ export default function App() {
   useEffect(() => {
     if (!window.api) return
 
+    // 1. Immediate startup check: query if backend is already ready
+    window.api.getBackendStatus?.().then((status) => {
+      if (status?.ready) {
+        setBackendReady(true)
+        if (status.projects && Array.isArray(status.projects)) {
+          setProjects(status.projects)
+        }
+        window.api.send('list_projects', {})
+      }
+    }).catch((err) => console.warn('[App] Error querying backend status:', err))
+
+    // 2. Fallback startup probe: if backend is not ready, poll every 600ms (stops once ready)
+    const startupInterval = setInterval(() => {
+      window.api.getBackendStatus?.().then((status) => {
+        if (status?.ready) {
+          setBackendReady(true)
+          if (status.projects && Array.isArray(status.projects)) {
+            setProjects((prev) => prev.length === 0 ? status.projects : prev)
+          }
+          window.api.send('list_projects', {})
+          clearInterval(startupInterval)
+        }
+      }).catch(() => {})
+    }, 600)
+
     const cleanup = window.api.onBackendMessage((msg) => {
       if (msg.event === 'ready') {
         setBackendReady(true)
+        window.api.send('list_projects', {})
+        clearInterval(startupInterval)
         return
       }
 
@@ -59,6 +86,8 @@ export default function App() {
       if ('result' in msg) {
         if (Array.isArray(msg.result)) {
           setProjects(msg.result)
+          setBackendReady(true)
+          clearInterval(startupInterval)
         } else if (msg.result?.type === 'project') {
           setSelectedProject(msg.result.data)
         }
@@ -266,7 +295,10 @@ export default function App() {
       }
     })
 
-    return cleanup
+    return () => {
+      clearInterval(startupInterval)
+      cleanup?.()
+    }
   }, [])
 
   // ── Actions ──────────────────────────────────────────────────────────

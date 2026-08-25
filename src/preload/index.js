@@ -6,6 +6,11 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
  */
 contextBridge.exposeInMainWorld('api', {
   /**
+   * Check if backend is already ready and retrieve cached projects.
+   */
+  getBackendStatus: () => ipcRenderer.invoke('get-backend-status'),
+
+  /**
    * Send a request to the Python backend.
    * Returns the request ID (number) for tracking streaming events.
    */

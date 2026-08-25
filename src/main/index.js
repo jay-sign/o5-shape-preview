@@ -92,19 +92,30 @@ app.whenReady().then(() => {
     }
   })
 
+  let isBackendReady = false
+  let cachedProjects = null
+
   // Start the Python backend as a child process
   bridge = new PythonBridge(isDev)
   bridge.start()
 
-  // Forward every backend message to the renderer
+  // Forward every backend message to the renderer and track lifecycle
   bridge.on('message', (msg) => {
+    if (msg.event === 'ready') {
+      isBackendReady = true
+      bridge.send('set_data_dir', { path: dataDir })
+    }
+    if (msg.result && Array.isArray(msg.result)) {
+      cachedProjects = msg.result
+    }
     mainWindow?.webContents.send('backend-message', msg)
   })
 
-  // Once backend is ready, tell it where to store projects
-  bridge.on('message', (msg) => {
-    if (msg.event === 'ready') {
-      bridge.send('set_data_dir', { path: dataDir })
+  // Expose backend status check to avoid startup race conditions
+  ipcMain.handle('get-backend-status', () => {
+    return {
+      ready: isBackendReady,
+      projects: cachedProjects,
     }
   })
 
