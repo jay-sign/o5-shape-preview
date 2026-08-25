@@ -5,6 +5,34 @@ import SceneViewer from './components/SceneViewer'
 import ExplorerViewer from './components/ExplorerViewer'
 import { RenameModal, DeleteConfirmModal } from './components/Modals'
 
+function extractProjectDuration(project) {
+  if (!project) return 0
+  if (typeof project.duration === 'number' && project.duration > 0) {
+    return project.duration
+  }
+  const log = Array.isArray(project.log) ? project.log : []
+  if (log.length > 0) {
+    const times = log.map((e) => typeof e?.time === 'number' ? e.time : null).filter(Boolean)
+    if (times.length >= 2) {
+      const delta = Math.max(...times) - Math.min(...times)
+      if (delta > 0 && delta < 14400) return delta
+    } else if (times.length === 1 && typeof project.created === 'number') {
+      const delta = times[0] - project.created
+      if (delta > 0 && delta < 14400) return delta
+    }
+    const elapseds = log.map((e) => typeof e?.elapsed === 'number' ? e.elapsed : null).filter(Boolean)
+    if (elapseds.length > 0) {
+      const sum = elapseds.reduce((a, b) => a + b, 0)
+      if (sum > 0) return sum
+    }
+  }
+  if (typeof project.created === 'number' && typeof project.completed === 'number') {
+    const delta = project.completed - project.created
+    if (delta > 0 && delta < 14400) return delta
+  }
+  return 0
+}
+
 let logSeq = 0
 const nextLogId = () => `l${++logSeq}`
 
@@ -98,25 +126,40 @@ export default function App() {
         case 'build_started': {
           const slug = msg.data?.slug || null
           const projectDir = msg.data?.project_dir || null
+          const isResumed = !!msg.data?.resumed
           setIsGenerating(true)
           setGeneratingSlug(slug)
-          setGeneratingStartTime(Date.now())
           setIsCancelling(false)
-          setLiveLog([])
-          setLiveText('')
+          if (!isResumed) {
+            setLiveLog([])
+            setLiveText('')
+            setGeneratingStartTime((prev) => prev || Date.now())
+          } else {
+            const prevElapsed = (typeof msg.data?.duration === 'number' && msg.data.duration > 0)
+              ? msg.data.duration
+              : extractProjectDuration(selectedProject)
+            setGeneratingStartTime((prev) => {
+              if (prevElapsed > 0) return Date.now() - (prevElapsed * 1000)
+              return prev || Date.now()
+            })
+          }
           setLiveProjectPath(projectDir)
           setLiveGlbPath(null)
           setLiveBlendPath(null)
           setSelectedSlug(slug)
           setSelectedProject(null)
-          // Add to sidebar immediately
+          // Add to sidebar immediately with valid created timestamp
           if (slug) {
+            const nowTs = Date.now() / 1000
             setProjects((prev) => {
-              if (prev.some((p) => p.slug === slug)) return prev
+              if (prev.some((p) => p.slug === slug)) {
+                return prev.map((p) => (p.slug === slug ? { ...p, status: 'generating', created: p.created || nowTs } : p))
+              }
               return [{
                 slug,
                 prompt: livePromptRef.current,
                 status: 'generating',
+                created: nowTs,
                 has_glb: false,
                 glb_path: null,
                 has_blend: false,
@@ -127,10 +170,48 @@ export default function App() {
           break
         }
 
+        case 'user_guidance':
+          setLiveLog((prev) => [
+            ...prev,
+            {
+              id: nextLogId(),
+              type: 'user_guidance',
+              text: msg.data?.message || '',
+              time: msg.data?.time || Date.now() / 1000,
+            },
+          ])
+          break
+
+        case 'continuation':
+          setLiveLog((prev) => {
+            const txt = msg.data?.instruction || ''
+            const duration = msg.data?.duration
+            const time = msg.data?.time || Date.now() / 1000
+            if (prev.length > 0 && prev[prev.length - 1].type === 'continuation' && prev[prev.length - 1].text === txt) {
+              return prev.map((e, idx) => (idx === prev.length - 1 ? { ...e, duration: duration || e.duration } : e))
+            }
+            return [
+              ...prev,
+              {
+                id: nextLogId(),
+                type: 'continuation',
+                text: txt,
+                time,
+                duration,
+              },
+            ]
+          })
+          break
+
         case 'thought':
           setLiveLog((prev) => [
             ...prev,
-            { id: nextLogId(), type: 'thought', text: msg.data.topic },
+            {
+              id: nextLogId(),
+              type: 'thought',
+              text: msg.data.topic,
+              time: msg.data?.time || Date.now() / 1000,
+            },
           ])
           break
 
@@ -153,6 +234,7 @@ export default function App() {
               elapsed: msg.data?.seconds,
               text: msg.data?.text || '',
               images: msg.data?.images || [],
+              time: msg.data?.time || Date.now() / 1000,
             },
           ])
           break
@@ -178,6 +260,7 @@ export default function App() {
               args: msg.data.args,
               status: 'running',
               images: [],
+              time: msg.data?.time || Date.now() / 1000,
             },
           ])
           break
@@ -313,6 +396,7 @@ export default function App() {
     setLiveText('')
     setLivePrompt(trimmed)
     setLiveFiles(attachments || [])
+    setGeneratingStartTime(Date.now())
     livePromptRef.current = trimmed
     setLiveGlbPath(null)
     await window.api.send('build', { prompt: trimmed, files })
@@ -422,6 +506,54 @@ export default function App() {
     window.api?.send('list_projects', {})
   }, [deleteTarget, selectedSlug])
 
+  // ── Live Steering & Resumption Handlers ──────────────────────────────
+
+  const handleSendGuidance = useCallback(async (message, files = []) => {
+    if (!message || !message.trim() || !isGenerating) return
+    const text = message.trim()
+    try {
+      await (window.api?.sendGuidance ? window.api.sendGuidance(text, files) : window.api?.send('send_guidance', { message: text, files }))
+    } catch (err) {
+      console.error('Failed to send guidance:', err)
+    }
+  }, [isGenerating])
+
+  const handleResumeBuild = useCallback(async (slug, instruction = '', files = []) => {
+    if (!slug || isGenerating) return
+    const insText = instruction.trim()
+    try {
+      if (selectedProject && selectedProject.slug === slug && Array.isArray(selectedProject.log)) {
+        const initialLog = selectedProject.log.map((entry, idx) => ({
+          ...entry,
+          id: entry.id || `prev-${idx}`,
+        }))
+        const prevElapsed = extractProjectDuration(selectedProject)
+        if (insText) {
+          initialLog.push({
+            id: nextLogId(),
+            type: 'continuation',
+            text: insText,
+            time: Date.now() / 1000,
+            duration: prevElapsed > 0 ? prevElapsed : undefined,
+          })
+        }
+        setLiveLog(initialLog)
+        setLiveText(selectedProject.text || '')
+        livePromptRef.current = selectedProject.prompt || slug
+        setLivePrompt(selectedProject.prompt || slug)
+        setLiveFiles(selectedProject.files || [])
+
+        // Carry forward previous generation time so live timer continues smoothly
+        setGeneratingStartTime(Date.now() - (prevElapsed * 1000))
+      }
+      await (window.api?.resumeBuild
+        ? window.api.resumeBuild(slug, insText, files)
+        : window.api?.send('resume_build', { slug, instruction: insText, files }))
+    } catch (err) {
+      console.error('Failed to resume build:', err)
+    }
+  }, [selectedProject, isGenerating])
+
   // ── Render ───────────────────────────────────────────────────────────
 
   if (viewMode === 'explorer' && explorerProject) {
@@ -436,7 +568,8 @@ export default function App() {
     <div className="app">
       <Sidebar
         projects={projects}
-        activeSlug={selectedSlug}
+        selectedSlug={selectedSlug}
+        generatingSlug={generatingSlug}
         isGenerating={isGenerating}
         onNewProject={handleNewProject}
         onSelectProject={handleSelectProject}
@@ -466,6 +599,8 @@ export default function App() {
           onRenameProject={handleOpenRename}
           onDeleteProject={handleOpenDelete}
           onSelectProject={handleSelectProject}
+          onSendGuidance={handleSendGuidance}
+          onResumeBuild={handleResumeBuild}
         />
       </main>
 

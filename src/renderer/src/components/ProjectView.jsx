@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo, memo } from 'react'
+import React, { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react'
 import villageCover from '../assets/starters/village.jpg'
 import classroomCover from '../assets/starters/classroom.jpg'
 import stationCover from '../assets/starters/station.jpg'
@@ -122,7 +122,75 @@ function cleanLogText(text) {
   return truncate(clean, 65)
 }
 
-function formatActivity(entry) {
+function extractProjectDuration(project) {
+  if (!project) return 0
+  if (typeof project.duration === 'number' && project.duration > 0) {
+    return project.duration
+  }
+  const log = Array.isArray(project.log) ? project.log : []
+  if (log.length > 0) {
+    const elapseds = log.map((e) => typeof e?.elapsed === 'number' ? e.elapsed : null).filter(Boolean)
+    if (elapseds.length > 0) {
+      const sum = elapseds.reduce((a, b) => a + b, 0)
+      if (sum > 0) return sum
+    }
+  }
+  return 0
+}
+
+function formatDuration(totalSeconds) {
+  if (totalSeconds == null || isNaN(totalSeconds)) return '0s'
+  const s = Math.max(0, Math.round(totalSeconds))
+  const days = Math.floor(s / 86400)
+  const hrs = Math.floor((s % 86400) / 3600)
+  const mins = Math.floor((s % 3600) / 60)
+  const secs = s % 60
+  if (days > 0) {
+    return `${days}d ${hrs}h ${mins.toString().padStart(2, '0')}m`
+  }
+  if (hrs > 0) {
+    return `${hrs}h ${mins.toString().padStart(2, '0')}m ${secs.toString().padStart(2, '0')}s`
+  }
+  if (mins > 0) {
+    return `${mins}m ${secs.toString().padStart(2, '0')}s`
+  }
+  return `${secs}s`
+}
+
+function formatContinuationTime(entry, project) {
+  if (typeof entry?.duration === 'number' && entry.duration > 0) {
+    return formatDuration(entry.duration)
+  }
+  if (typeof entry?.elapsed === 'number' && entry.elapsed > 0) {
+    return formatDuration(entry.elapsed)
+  }
+  if (typeof project?.duration === 'number' && project.duration > 0) {
+    return formatDuration(project.duration)
+  }
+  return null
+}
+
+function formatLogTime(elapsed) {
+  if (elapsed == null || isNaN(elapsed)) return null
+  const num = parseFloat(elapsed)
+  if (isNaN(num) || num <= 0) return null
+  if (num < 1.0) {
+    return `${Math.round(num * 10) / 10}s`
+  }
+  return formatDuration(num)
+}
+
+function formatActivity(entry, project) {
+  if (entry.type === 'continuation') {
+    const timeLabel = formatContinuationTime(entry, project)
+    return {
+      label: timeLabel ? `Continuing from ${timeLabel}` : 'Continuing Session',
+      detail: cleanLogText(entry.text || entry.instruction || '')
+    }
+  }
+  if (entry.type === 'user_guidance') {
+    return { label: 'User Instruction', detail: cleanLogText(entry.text) }
+  }
   if (entry.type === 'thought') {
     const clean = cleanLogText(entry.text)
     return { label: 'Thinking', detail: clean || 'Analyzing next step' }
@@ -416,8 +484,8 @@ function MediaLightboxModal({ media, onClose }) {
 }
 
 
-const LogRow = memo(function LogRow({ entry, idx, onOpenImage, projectPath }) {
-  const { label, detail } = formatActivity(entry)
+const LogRow = memo(function LogRow({ entry, idx, onOpenImage, projectPath, project }) {
+  const { label, detail } = formatActivity(entry, project)
   const isRunning = entry.status === 'running'
   const isFailed = entry.status === 'failed' || !!entry.error
   const images = entry.images || (entry.preview ? [entry.preview] : [])
@@ -433,6 +501,16 @@ const LogRow = memo(function LogRow({ entry, idx, onOpenImage, projectPath }) {
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="log-node-icon error">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        ) : entry.type === 'continuation' ? (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="log-node-icon continuation">
+            <polyline points="9 10 4 15 9 20" />
+            <path d="M20 4v7a4 4 0 0 1-4 4H4" />
+          </svg>
+        ) : entry.type === 'user_guidance' ? (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="log-node-icon user_guidance">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
           </svg>
         ) : (
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`log-node-icon ${entry.type || 'done'}`}>
@@ -483,14 +561,14 @@ const LogRow = memo(function LogRow({ entry, idx, onOpenImage, projectPath }) {
         )}
       </div>
 
-      {entry.elapsed != null && (
-        <span className="log-time">{entry.elapsed}s</span>
+      {formatLogTime(entry.elapsed) && (
+        <span className="log-time">{formatLogTime(entry.elapsed)}</span>
       )}
     </div>
   )
 })
 
-const ActivityLog = memo(function ActivityLog({ entries, endRef, onOpenImage, projectPath }) {
+const ActivityLog = memo(function ActivityLog({ entries, endRef, onOpenImage, projectPath, project }) {
   if (!entries || entries.length === 0) return null
 
   return (
@@ -503,6 +581,7 @@ const ActivityLog = memo(function ActivityLog({ entries, endRef, onOpenImage, pr
             idx={idx}
             onOpenImage={onOpenImage}
             projectPath={projectPath}
+            project={project}
           />
         ))}
         {endRef && <div ref={endRef} />}
@@ -518,7 +597,7 @@ const LiveTimer = memo(function LiveTimer({ startTime, isGenerating }) {
   })
 
   useEffect(() => {
-    if (!isGenerating || !startTime) {
+    if (!startTime) {
       setElapsed(0)
       return
     }
@@ -526,68 +605,13 @@ const LiveTimer = memo(function LiveTimer({ startTime, isGenerating }) {
       setElapsed(Math.max(0, Math.floor((Date.now() - startTime) / 1000)))
     }
     update()
+    if (!isGenerating) return
     const interval = setInterval(update, 1000)
     return () => clearInterval(interval)
   }, [startTime, isGenerating])
 
   return <span className="tuple-timer">{formatDuration(elapsed)}</span>
 })
-
-function formatDuration(totalSeconds) {
-  if (totalSeconds == null || isNaN(totalSeconds)) return '0s'
-  const s = Math.max(0, Math.round(totalSeconds))
-  const days = Math.floor(s / 86400)
-  const hrs = Math.floor((s % 86400) / 3600)
-  const mins = Math.floor((s % 3600) / 60)
-  const secs = s % 60
-  if (days > 0) {
-    return `${days}d ${hrs}h ${mins.toString().padStart(2, '0')}m`
-  }
-  if (hrs > 0) {
-    return `${hrs}h ${mins.toString().padStart(2, '0')}m ${secs.toString().padStart(2, '0')}s`
-  }
-  if (mins > 0) {
-    return `${mins}m ${secs.toString().padStart(2, '0')}s`
-  }
-  return `${secs}s`
-}
-
-
-// Projects generated before the logging fix persisted a separate 'tool_call' and
-// 'tool_result' entry for every tool, so each tool rendered twice and the log
-// count was roughly double. Fold the results back into their calls so older logs
-// read the same as new ones (which store one 'tool' entry per call).
-function normalizeSavedLog(log) {
-  const out = []
-  for (const entry of log) {
-    if (entry.type === 'deliberation') continue
-
-    if (entry.type === 'tool_result') {
-      let merged = false
-      for (let i = out.length - 1; i >= 0; i--) {
-        if (out[i].name === entry.name && out[i].elapsed == null) {
-          out[i].elapsed = entry.elapsed
-          out[i].status = entry.error ? 'failed' : 'done'
-          if (entry.images && entry.images.length > 0) {
-            out[i].images = entry.images
-          }
-          merged = true
-          break
-        }
-      }
-      if (merged) continue
-    }
-    // Copy so the fold above never mutates the object we were handed.
-    // Ensure all saved entries have a definitive completed status.
-    out.push({
-      ...entry,
-      type: entry.type === 'tool_call' ? 'tool' : entry.type,
-      status: entry.error ? 'failed' : 'done',
-      images: entry.images || (entry.preview ? [entry.preview] : []),
-    })
-  }
-  return out
-}
 
 
 // ── Main Component ─────────────────────────────────────────────────────
@@ -614,21 +638,61 @@ export default function ProjectView({
   onRenameProject,
   onDeleteProject,
   onSelectProject,
+  onSendGuidance,
+  onResumeBuild,
+  onNewProject,
 }) {
   const [promptText, setPromptText] = useState('')
   const [attachments, setAttachments] = useState([])
-  const [logExpanded, setLogExpanded] = useState(false)
+  const [logExpanded, setLogExpanded] = useState(true)
   const [lightboxMedia, setLightboxMedia] = useState(null)
+  const [continuationInput, setContinuationInput] = useState('')
+  const [liveSteeringText, setLiveSteeringText] = useState('')
+  const [continueText, setContinueText] = useState('')
+  const [pendingInstruction, setPendingInstruction] = useState(null)
   const inputRef = useRef(null)
   const fileInputRef = useRef(null)
   const logEndRef = useRef(null)
+  const containerRef = useRef(null)
+  const [showScrollBottom, setShowScrollBottom] = useState(false)
+  const userScrolledUpRef = useRef(false)
 
-  // Saved activity log, with legacy double entries folded together. Computed
-  // here (not below) because the states further down return early.
-  const savedLog = useMemo(
-    () => normalizeSavedLog(selectedProject?.log || []),
-    [selectedProject]
-  )
+  const handleScroll = useCallback(() => {
+    const el = containerRef.current
+    if (!el) return
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    const isAway = distanceFromBottom > 160
+    setShowScrollBottom(isAway)
+    userScrolledUpRef.current = isAway
+  }, [])
+
+  const scrollToBottom = useCallback(() => {
+    const el = containerRef.current
+    if (!el) return
+    userScrolledUpRef.current = false
+    setShowScrollBottom(false)
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+  }, [])
+
+  // Reset scroll status when switching projects
+  useEffect(() => {
+    userScrolledUpRef.current = false
+    setShowScrollBottom(false)
+  }, [selectedSlug])
+
+  // Clear pending instruction when it arrives in liveLog or when generation ends
+  useEffect(() => {
+    if (!isGenerating) {
+      setPendingInstruction(null)
+      return
+    }
+    if (pendingInstruction && liveLog.some((e) => e.type === 'user_guidance' && e.text === pendingInstruction)) {
+      setPendingInstruction(null)
+    }
+  }, [liveLog, isGenerating, pendingInstruction])
+
+  // Clean activity log directly from project data
+  const savedLog = selectedProject?.log || []
 
   // Auto-resize textarea
   useEffect(() => {
@@ -638,9 +702,9 @@ export default function ProjectView({
     }
   }, [promptText])
 
-  // Auto-scroll live log
+  // Auto-scroll live log unless the user intentionally scrolled up to read earlier logs
   useEffect(() => {
-    if (logEndRef.current && isGenerating) {
+    if (logEndRef.current && isGenerating && !userScrolledUpRef.current) {
       logEndRef.current.scrollIntoView({ behavior: 'smooth' })
     }
   }, [liveLog, isGenerating])
@@ -956,10 +1020,11 @@ export default function ProjectView({
   if (isGenerating && (!generatingSlug || selectedSlug === generatingSlug)) {
     const latest = liveLog.length > 0 ? liveLog[liveLog.length - 1] : null
     const latestFormatted = latest ? formatActivity(latest) : null
+    const pendingStepNote = latestFormatted?.label ? `Next after ${latestFormatted.label}` : 'Next after current step'
     const currentProjectPath = liveProjectPath || selectedProject?.path
 
     return (
-      <div className="project-view chat-layout">
+      <div className="project-view chat-layout" ref={containerRef} onScroll={handleScroll}>
         <header className="chat-sticky-header">
           <div className="chat-header-inner">
             <PromptDisplay
@@ -1038,10 +1103,74 @@ export default function ProjectView({
                 endRef={logEndRef}
                 onOpenImage={(img) => setLightboxMedia({ src: img, type: 'image' })}
                 projectPath={currentProjectPath}
+                project={selectedProject}
               />
             )}
           </div>
         </div>
+
+        <footer className="chat-bottom-dock">
+          {showScrollBottom && (
+            <button
+              type="button"
+              className="scroll-bottom-fab"
+              onClick={scrollToBottom}
+              title="Scroll to bottom"
+              aria-label="Scroll to bottom"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+          )}
+          {pendingInstruction && (
+            <div className="dock-pending-instruction">
+              <span className="pending-label">Pending Instruction:</span>
+              <span className="pending-text">"{pendingInstruction}"</span>
+              <span className="pending-note">{pendingStepNote}</span>
+            </div>
+          )}
+          <div className="chat-dock-inner">
+            <input
+              type="text"
+              className="chat-dock-input"
+              placeholder={isCancelling ? "Generation is stopping..." : "Give instructions while generating..."}
+              value={liveSteeringText}
+              disabled={isCancelling}
+              onChange={(e) => setLiveSteeringText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  if (liveSteeringText.trim() && !isCancelling) {
+                    const text = liveSteeringText.trim()
+                    onSendGuidance?.(text)
+                    setLiveSteeringText('')
+                    setPendingInstruction(text)
+                  }
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="chat-dock-send-btn"
+              disabled={!liveSteeringText.trim() || isCancelling}
+              onClick={() => {
+                if (liveSteeringText.trim() && !isCancelling) {
+                  const text = liveSteeringText.trim()
+                  onSendGuidance?.(text)
+                  setLiveSteeringText('')
+                  setPendingInstruction(text)
+                }
+              }}
+              title="Send guidance"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="12" y1="19" x2="12" y2="5" />
+                <polyline points="5 12 12 5 19 12" />
+              </svg>
+            </button>
+          </div>
+        </footer>
 
         <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
       </div>
@@ -1062,21 +1191,23 @@ export default function ProjectView({
   const hasGlb = Boolean(project?.has_glb || (isLiveSelected && liveGlbPath))
   const glbPath = (hasGlb && project?.glb_path) || (isLiveSelected ? liveGlbPath : null)
 
+  const resolvedStatus = (!isGenerating && status === 'generating') ? 'interrupted' : status
   const statusText = {
-    complete: '✓ Generated',
-    cancelled: '■ Stopped',
-    error: '✕ Incomplete',
-    failed: '✕ Incomplete',
-  }[status] || status
+    complete: 'Complete',
+    stopped: 'Stopped',
+    cancelled: 'Stopped',
+    interrupted: 'Interrupted',
+    generating: 'Interrupted',
+    error: 'Incomplete',
+    failed: 'Incomplete',
+  }[resolvedStatus] || resolvedStatus
 
   // Calculate duration
-  let duration = ''
-  if (project?.created && project?.completed) {
-    duration = formatDuration(project.completed - project.created)
-  }
+  const durationSec = extractProjectDuration(project)
+  const duration = durationSec > 0 ? formatDuration(durationSec) : ''
 
   return (
-    <div className="project-view chat-layout">
+    <div className="project-view chat-layout" ref={containerRef} onScroll={handleScroll}>
       {isGenerating && generatingSlug && selectedSlug !== generatingSlug && (
         <div
           className="background-generating-banner"
@@ -1130,7 +1261,7 @@ export default function ProjectView({
 
               <div className="project-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
                 <div className="status-tuple">
-                  <span className={`tuple-badge ${status}`}>{statusText}</span>
+                  <span className={`tuple-badge ${resolvedStatus}`}>{statusText}</span>
                   {log.length > 0 && (
                     <span className="tuple-item">{log.length} logs</span>
                   )}
@@ -1200,18 +1331,75 @@ export default function ProjectView({
                   entries={log}
                   onOpenImage={(img) => setLightboxMedia({ src: img, type: 'image' })}
                   projectPath={project?.path || selectedProject?.path}
+                  project={project || selectedProject}
                 />
               )}
 
               {!hasBlend && !hasGlb && status !== 'generating' && (
                 <div className="no-env-message">
-                  {status === 'cancelled'
+                  {status === 'cancelled' || status === 'stopped'
                     ? 'Generation was stopped before a 3D scene was saved.'
                     : 'Environment generation failed — no 3D output was produced.'}
                 </div>
               )}
             </div>
           </div>
+
+          <footer className="chat-bottom-dock">
+            {showScrollBottom && (
+              <button
+                type="button"
+                className="scroll-bottom-fab"
+                onClick={scrollToBottom}
+                title="Scroll to bottom"
+                aria-label="Scroll to bottom"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+            )}
+            <div className={`chat-dock-inner${isGenerating ? ' is-disabled' : ''}`}>
+              <input
+                type="text"
+                className="chat-dock-input"
+                disabled={isGenerating}
+                placeholder={
+                  isGenerating
+                    ? "Generation in progress on another project..."
+                    : status === 'interrupted' || status === 'stopped' || status === 'cancelled'
+                    ? "Resume generation, add details, or make changes..."
+                    : "Add or change anything in this scene..."
+                }
+                value={continueText}
+                onChange={(e) => setContinueText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    if (isGenerating || !continueText.trim()) return
+                    onResumeBuild?.(project.slug, continueText)
+                    setContinueText('')
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="chat-dock-continue-btn"
+                disabled={isGenerating || !continueText.trim()}
+                onClick={() => {
+                  if (isGenerating || !continueText.trim()) return
+                  onResumeBuild?.(project.slug, continueText)
+                  setContinueText('')
+                }}
+                title={isGenerating ? "Generation is currently running in background" : "Continue building scene"}
+              >
+                <span>Continue</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </button>
+            </div>
+          </footer>
         </>
       )}
 

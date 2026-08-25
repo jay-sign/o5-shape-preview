@@ -99,21 +99,47 @@ def clean_log(text: str, *, limit: int = 4000) -> str:
 
 
 import threading
+import time
 
 _ACTIVE_PROCS: set[subprocess.Popen] = set()
 _PROCS_LOCK = threading.Lock()
+_CANCEL_EVENT = threading.Event()
+
+
+def set_cancelled() -> None:
+    """Flag global cancellation for all active runner loops."""
+    _CANCEL_EVENT.set()
+
+
+def reset_cancelled() -> None:
+    """Reset cancellation state for a new build."""
+    _CANCEL_EVENT.clear()
+
+
+def is_cancelled() -> bool:
+    """Check if cancellation has been requested."""
+    return _CANCEL_EVENT.is_set()
 
 
 def kill_active_processes() -> int:
-    """Immediately terminate any active Blender/bpy subprocesses."""
+    """Immediately terminate any active Blender/bpy subprocesses and flag cancellation."""
+    set_cancelled()
     killed = 0
     with _PROCS_LOCK:
         for proc in list(_ACTIVE_PROCS):
             try:
-                proc.kill()
+                if sys.platform == "win32":
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                                   capture_output=True, timeout=2)
+                else:
+                    proc.kill()
                 killed += 1
             except Exception:
-                pass
+                try:
+                    proc.kill()
+                    killed += 1
+                except Exception:
+                    pass
         _ACTIVE_PROCS.clear()
     return killed
 
@@ -157,6 +183,17 @@ def run_bpy(
         ``data`` is whatever the child last passed to :func:`emit`, and
         ``artifacts`` lists files that appeared in ``artifact_dir``.
     """
+    if is_cancelled():
+        return {
+            "ok": False,
+            "returncode": -1,
+            "data": None,
+            "stdout": "",
+            "stderr": "Build was stopped by user",
+            "artifacts": [],
+            "error": "Build was stopped by user",
+        }
+
     python = Path(python)
     if not python.exists():
         return {
@@ -212,17 +249,51 @@ def run_bpy(
         with _PROCS_LOCK:
             _ACTIVE_PROCS.add(proc)
 
-        stdout, stderr = proc.communicate(timeout=timeout)
+        # Responsive polling loop: check cancellation every 200ms
+        deadline = time.time() + timeout
+        poll_interval = 0.2
+        stdout, stderr = "", ""
+        while True:
+            if is_cancelled():
+                try:
+                    if sys.platform == "win32":
+                        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                                       capture_output=True, timeout=1)
+                    proc.kill()
+                except Exception:
+                    pass
+                return {
+                    "ok": False,
+                    "returncode": -1,
+                    "data": None,
+                    "stdout": "",
+                    "stderr": "Build was stopped by user",
+                    "artifacts": [],
+                    "error": "Build was stopped by user",
+                }
+
+            try:
+                stdout, stderr = proc.communicate(timeout=poll_interval)
+                break
+            except subprocess.TimeoutExpired:
+                if time.time() > deadline:
+                    try:
+                        proc.kill()
+                        stdout, stderr = proc.communicate(timeout=2)
+                    except Exception:
+                        stdout, stderr = "", ""
+                    return {
+                        "ok": False,
+                        "returncode": -9,
+                        "data": None,
+                        "stdout": stdout,
+                        "stderr": "Execution timed out",
+                        "artifacts": [],
+                        "error": f"Execution timed out after {timeout}s",
+                    }
+
         code = proc.returncode
         timed_out = False
-    except subprocess.TimeoutExpired:
-        if proc:
-            try:
-                proc.kill()
-                stdout, stderr = proc.communicate()
-            except Exception:
-                stdout, stderr = "", ""
-        code, timed_out = -9, True
     except Exception as exc:
         if proc:
             try:

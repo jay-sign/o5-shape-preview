@@ -268,10 +268,23 @@ class JsonReporter(Reporter):
         self._last_flush = time.time()
         self._blend_emitted = False
         self.project_slug: str | None = None
+        self.env = None
+        self._base_duration = 0.0
 
     def bind(self, env):
+        self.env = env
         self.project_dir = env.project_dir
         self.project_slug = getattr(env, 'project_slug', None)
+        self._base_duration = float(getattr(env, '_base_duration', 0.0) or 0.0)
+        if getattr(env, 'resume', False) and self.project_dir:
+            try:
+                p_data = self.store.read(self.project_dir) or {}
+                past_log = p_data.get('log') or []
+                if past_log and isinstance(past_log, list):
+                    with self._lock:
+                        self._entries = [dict(e) for e in past_log]
+            except Exception as exc:
+                log(f"Warning: could not restore past log entries on resume: {exc}")
 
     # -- Model output -------------------------------------------------------
 
@@ -389,6 +402,21 @@ class JsonReporter(Reporter):
         """
         log(f"Phase: {phase}" + (f" ({note})" if note else ""))
 
+    def user_guidance(self, message: str):
+        self._add({'type': 'user_guidance', 'text': message, 'time': time.time()})
+        self._emit('user_guidance', {'message': message, 'time': time.time()})
+
+    def continuation_started(self, instruction: str, duration: float | None = None):
+        base_dur = duration if duration is not None else getattr(self.env, '_base_duration', self._base_duration)
+        entry = {'type': 'continuation', 'text': instruction, 'time': time.time()}
+        if base_dur and base_dur > 0:
+            entry['duration'] = float(base_dur)
+        self._add(entry)
+        emit_payload = {'instruction': instruction, 'time': time.time()}
+        if base_dur and base_dur > 0:
+            emit_payload['duration'] = float(base_dur)
+        self._emit('continuation', emit_payload)
+
     def warning(self, message):
         log(f"Warning: {message}")
         self._add({'type': 'warning', 'text': message, 'time': time.time()})
@@ -469,6 +497,9 @@ class Server:
             'set_data_dir':    self._set_data_dir,
             'build':           self._build,
             'cancel':          self._cancel,
+            'send_guidance':   self._send_guidance,
+            'resume_build':    self._resume_build,
+            'continue_build':  self._resume_build,
             'get_project':     self._get_project,
             'list_projects':   self._list_projects,
             'delete_project':  self._delete_project,
@@ -610,11 +641,15 @@ class Server:
                     except Exception:
                         rel_files.append(str(f).replace('\\', '/'))
 
+                env._start_time = time.time()
+                env._base_duration = 0.0
+
                 self.store.write(env.project_dir, {
                     'prompt': prompt,
                     'slug': env.project_slug,
                     'status': 'generating',
-                    'created': time.time(),
+                    'created': env._start_time,
+                    'duration': 0.0,
                     'files': rel_files,
                     'log': [],
                 })
@@ -637,6 +672,123 @@ class Server:
                     self._finalize(req_id, env, 'cancelled')
                 else:
                     log(f"Build failed: {exc}")
+                    traceback.print_exc(file=sys.stderr)
+                    self._finalize(req_id, env, 'error', error=exc)
+            finally:
+                self.current_env = None
+
+        self.build_thread = threading.Thread(target=run, daemon=True)
+        self.build_thread.start()
+
+    def _send_guidance(self, req_id, params):
+        """Inject user guidance/directives into the currently active build loop."""
+        message = params.get('message', '').strip()
+        files = self._resolve_files(params.get('files'))
+        if not message:
+            emit({'id': req_id, 'error': 'Empty guidance message'})
+            return
+
+        env = self.current_env
+        if env is not None:
+            log(f"Injected user guidance: {message}")
+            env.inject_guidance(message, files=files)
+            emit({'id': req_id, 'result': 'ok'})
+        else:
+            emit({'id': req_id, 'error': 'No active generation running'})
+
+    def _resume_build(self, req_id, params):
+        """Resume / continue generation on an existing project scene."""
+        slug = params.get('slug', '').strip()
+        instruction = params.get('instruction', '').strip()
+        model = params.get('model')
+        files = self._resolve_files(params.get('files'))
+
+        if not slug:
+            emit({'id': req_id, 'error': 'No slug provided'})
+            return
+
+        p_dir = self.store.dir_for(slug)
+        if not p_dir.is_dir():
+            emit({'id': req_id, 'error': f'Project not found: {slug}'})
+            return
+
+        if self.build_thread is not None and self.build_thread.is_alive():
+            emit({'id': req_id, 'error': 'A build is already running'})
+            return
+
+        p_data = self.store.read(p_dir) or {}
+        original_prompt = p_data.get('prompt', slug.split('__')[0].replace('_', ' '))
+        p_created = float(p_data.get('created') or 0.0)
+        p_completed = float(p_data.get('completed') or 0.0)
+
+        # Determine existing active generation duration
+        prev_duration = 0.0
+        if 'duration' in p_data and p_data['duration'] is not None:
+            try:
+                prev_duration = float(p_data['duration'])
+            except (ValueError, TypeError):
+                prev_duration = 0.0
+
+        if prev_duration <= 0.0:
+            log_entries = p_data.get('log') or []
+            times = [float(e['time']) for e in log_entries if isinstance(e, dict) and e.get('time')]
+            if len(times) >= 2:
+                delta = max(times) - min(times)
+                if 0 < delta < 14400:
+                    prev_duration = delta
+            elif len(times) == 1 and p_created and (0 < times[0] - p_created < 14400):
+                prev_duration = times[0] - p_created
+
+            if prev_duration <= 0.0:
+                elapseds = [float(e['elapsed']) for e in log_entries if isinstance(e, dict) and e.get('elapsed') is not None]
+                if elapseds:
+                    prev_duration = sum(elapseds)
+
+            if prev_duration <= 0.0 and p_created and p_completed:
+                diff = p_completed - p_created
+                if 0 < diff < 14400:
+                    prev_duration = diff
+
+        def run():
+            env = None
+            try:
+                env = Environment(
+                    original_prompt,
+                    files=files,
+                    projects_dir=self.store.projects_dir,
+                    root_dir=ROOT_DIR,
+                    model=model,
+                    reporter=JsonReporter(req_id, self.store),
+                    resume=True,
+                    instruction=instruction,
+                    project_slug_override=slug,
+                )
+                self.current_env = env
+                env._start_time = time.time()
+                env._base_duration = prev_duration
+
+                self.store.update(env.project_dir, status='generating')
+
+                emit({'id': req_id, 'event': 'build_started',
+                      'data': {'slug': env.project_slug,
+                               'project_dir': str(env.project_dir),
+                               'resumed': True,
+                               'created': p_created,
+                               'duration': prev_duration}})
+
+                env.build()
+
+                self._finalize(req_id, env, 'complete')
+
+            except AgentCancelled as exc:
+                log(f"Continuation cancelled: {exc}")
+                self._finalize(req_id, env, 'cancelled')
+            except Exception as exc:
+                if env and getattr(env, "_cancelled", False):
+                    log(f"Continuation cancelled during execution: {exc}")
+                    self._finalize(req_id, env, 'cancelled')
+                else:
+                    log(f"Continuation failed: {exc}")
                     traceback.print_exc(file=sys.stderr)
                     self._finalize(req_id, env, 'error', error=exc)
             finally:
@@ -690,7 +842,11 @@ class Server:
             log(f"Recovered: Scene exists, downgrading error to warning ({error})")
             error = None
 
-        fields = {'status': status, 'completed': time.time()}
+        session_duration = max(0.0, time.time() - getattr(env, '_start_time', time.time()))
+        base_duration = float(getattr(env, '_base_duration', 0.0) or 0.0)
+        total_duration = base_duration + session_duration
+
+        fields = {'status': status, 'completed': time.time(), 'duration': total_duration}
         if scene_path:
             fields['scene_path'] = scene_path
         if blend_path:
@@ -714,6 +870,7 @@ class Server:
             'scene_path': scene_path,
             'blend_path': blend_path,
             'glb_path': glb_path,
+            'duration': total_duration,
         }
         if warnings:
             data['warnings'] = warnings
@@ -724,15 +881,14 @@ class Server:
 
     def _cancel(self, req_id, _params):
         """
-        Ask the running build to stop.
-
-        current_env is left in place on purpose — the build thread clears it in
-        its own finally block, and until then the project list needs it to know
-        this project is still winding down rather than stalled.
-
-        Takes effect between tool calls: a Blender subprocess already running
-        finishes first.
+        Ask the running build to stop. Immediately kills active subprocesses and aborts agent loops.
         """
+        try:
+            from shape_tools.runner import kill_active_processes
+            kill_active_processes()
+        except Exception:
+            pass
+
         env = self.current_env
         if env is None:
             emit({'id': req_id, 'result': 'idle'})

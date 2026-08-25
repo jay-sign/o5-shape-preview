@@ -20,8 +20,8 @@
   --text:          #f4f4f6;
   --text-secondary:#a1a1aa;
   --text-muted:    #71717a;
-  --green:         #4ade80;
-  --red:           #f87171;
+  --green:         #22c55e;
+  --red:           #ef4444;
   --radius:        12px;
   --font:          'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --mono:          'SF Mono', 'Cascadia Code', 'Consolas', 'Liberation Mono', monospace;
@@ -197,7 +197,7 @@ body {
 
 .project-status-tag.error,
 .project-status-tag.failed {
-  color: var(--text-muted);
+  color: var(--red);
 }
 
 .sidebar-spinner {
@@ -1082,8 +1082,8 @@ body {
 
 .stop-btn:hover:not(:disabled) {
   color: var(--red);
-  border-color: rgba(248, 113, 113, 0.35);
-  background: rgba(248, 113, 113, 0.1);
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.1);
 }
 
 .stop-btn:disabled {
@@ -1161,7 +1161,7 @@ body {
 
 .project-menu-item.danger:hover {
   color: var(--red);
-  background: rgba(248, 113, 113, 0.1);
+  background: rgba(239, 68, 68, 0.1);
 }
 
 /* Modals (Rename & Confirm Delete) */
@@ -1260,9 +1260,9 @@ body {
 }
 
 .modal-btn.danger {
-  background: rgba(248, 113, 113, 0.15);
+  background: rgba(239, 68, 68, 0.15);
   color: var(--red);
-  border-color: rgba(248, 113, 113, 0.3);
+  border-color: rgba(239, 68, 68, 0.3);
   font-weight: 600;
 }
 
@@ -1301,8 +1301,8 @@ body {
 
 .project-notice.error {
   color: var(--red);
-  border-color: rgba(248, 113, 113, 0.25);
-  background: rgba(248, 113, 113, 0.08);
+  border-color: rgba(239, 68, 68, 0.25);
+  background: rgba(239, 68, 68, 0.08);
 }
 
 
@@ -1405,16 +1405,24 @@ body {
 
 .log-node-icon.done,
 .log-node-icon.tool {
-  color: #4ade80;
+  color: #22c55e;
 }
 
 .log-node-icon.deliberation {
   color: #818cf8;
 }
 
+.log-node-icon.continuation {
+  color: #22c55e;
+}
+
+.log-node-icon.user_guidance {
+  color: #a5b4fc;
+}
+
 .log-node-icon.design,
 .log-node-icon.design_step {
-  color: #4ade80;
+  color: #22c55e;
 }
 
 .log-node-icon.thought {
@@ -1462,6 +1470,16 @@ body {
   color: #c7d2fe;
 }
 
+.log-row.continuation .log-label {
+  color: #86efac;
+  font-weight: 550;
+}
+
+.log-row.user_guidance .log-label {
+  color: #c7d2fe;
+  font-weight: 550;
+}
+
 .log-row.design_step .log-label {
   color: #bbf7d0;
 }
@@ -1494,6 +1512,35 @@ body {
 .log-row.thought .log-detail {
   font-family: var(--font);
   color: var(--text-secondary);
+}
+
+.log-row.continuation .log-detail {
+  font-family: var(--font);
+  color: #f4f4f5;
+  font-weight: 450;
+}
+
+.log-row.user_guidance .log-detail {
+  font-family: var(--font);
+  color: #f1f5f9;
+  font-weight: 450;
+}
+
+.log-row.continuation {
+  background: rgba(34, 197, 94, 0.04);
+  margin: 4px 0 2px;
+}
+
+.log-row.continuation:hover {
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.log-row.user_guidance {
+  background: rgba(99, 102, 241, 0.04);
+}
+
+.log-row.user_guidance:hover {
+  background: rgba(99, 102, 241, 0.09);
 }
 
 /* ── Inline Image Previews & Thumbnails ─────────────────────── */
@@ -2031,6 +2078,278 @@ body {
   .chat-timeline-area {
     padding: 12px 24px 56px;
   }
+  .chat-bottom-dock {
+    padding: 10px 16px 12px;
+  }
+}
+
+/* ── Status Tuple Badges (Flat & Minimal) ────────────────────────── */
+
+.status-tuple .tuple-badge.complete {
+  color: #22c55e;
+}
+
+.status-tuple .tuple-badge.stopped,
+.status-tuple .tuple-badge.cancelled {
+  color: var(--text-secondary);
+}
+
+.status-tuple .tuple-badge.interrupted {
+  color: #fbbf24;
+}
+
+.status-tuple .tuple-badge.error,
+.status-tuple .tuple-badge.failed {
+  color: var(--text-muted);
+}
+
+/* ── Pending Instruction Indicator on Floating Input Bar ─────────── */
+
+.dock-pending-instruction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 820px;
+  margin: 0 auto 10px;
+  background: rgba(20, 20, 26, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  padding: 6px 18px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  animation: slideUp 180ms ease;
+  pointer-events: auto;
+}
+
+@keyframes slideUp {
+  0% { transform: translateY(6px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.pending-label {
+  color: #a5b4fc;
+  font-weight: 550;
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+}
+
+.pending-text {
+  color: #f4f4f5;
+  font-size: 12px;
+  max-width: 380px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 450;
+}
+
+.pending-note {
+  color: #94a3b8;
+  font-size: 11.5px;
+  margin-left: auto;
+  flex-shrink: 0;
+  font-weight: 450;
+  font-family: var(--font);
+}
+
+/* ── Minimalist Scroll to Bottom Floating Action Button ────────── */
+
+.scroll-bottom-fab {
+  pointer-events: auto;
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(20, 20, 26, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #a1a1aa;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  transition: all 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: scrollFabFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 50;
+  outline: none;
+}
+
+.scroll-bottom-fab:hover {
+  background: rgba(30, 30, 40, 0.98);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  transform: translateX(-50%) translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.scroll-bottom-fab:active {
+  transform: translateX(-50%) translateY(0);
+}
+
+@keyframes scrollFabFadeIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* ── Chat Bottom Dock (Sleek Curvy Pill Capsule) ─────────────────── */
+
+.chat-bottom-dock {
+  position: sticky;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(9, 9, 11, 0.75) 25%, #09090b 100%);
+  padding: 14px 32px 22px;
+  z-index: 40;
+  width: 100%;
+  pointer-events: none;
+}
+
+.chat-dock-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 820px;
+  margin: 0 auto;
+  width: 100%;
+  background: rgba(22, 22, 27, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  padding: 5px 6px 5px 20px;
+  box-shadow: 0 12px 36px -4px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: auto;
+}
+
+.chat-dock-inner:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.chat-dock-inner:focus-within {
+  border-color: rgba(99, 102, 241, 0.45);
+  box-shadow: 0 14px 42px -4px rgba(0, 0, 0, 0.75), 0 0 18px -2px rgba(99, 102, 241, 0.25);
+  background: rgba(26, 26, 32, 0.94);
+}
+
+.chat-dock-inner.is-disabled {
+  opacity: 0.5;
+  border-color: rgba(255, 255, 255, 0.08);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.chat-dock-inner.is-disabled:hover {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.chat-dock-inner.is-disabled .chat-dock-input {
+  cursor: not-allowed;
+}
+
+.chat-dock-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  padding: 7px 4px;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-family: var(--font);
+  outline: none;
+  letter-spacing: -0.01em;
+}
+
+.chat-dock-input::placeholder {
+  color: #71717a;
+  font-weight: 400;
+}
+
+/* Circular Send icon button (matches main prompt bar) */
+.chat-dock-send-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #09090b;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 120ms ease;
+  box-shadow: 0 2px 8px rgba(255, 255, 255, 0.15);
+}
+
+.chat-dock-send-btn:hover:not(:disabled) {
+  background: #ffffff;
+  color: #09090b;
+  opacity: 0.9;
+  transform: scale(1.05);
+}
+
+.chat-dock-send-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.chat-dock-send-btn:disabled {
+  opacity: 0.22;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Pill Continue action button */
+.chat-dock-continue-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: var(--font);
+  background: #ffffff;
+  color: #09090b;
+  border: 1px solid #ffffff;
+  cursor: pointer;
+  transition: all 120ms ease;
+  flex-shrink: 0;
+  user-select: none;
+  box-shadow: 0 2px 10px rgba(255, 255, 255, 0.15);
+}
+
+.chat-dock-continue-btn:hover:not(:disabled) {
+  background: #ffffff;
+  color: #09090b;
+  opacity: 0.92;
+  box-shadow: 0 4px 14px rgba(255, 255, 255, 0.25);
+  transform: translateY(-1px);
+}
+
+.chat-dock-continue-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.chat-dock-continue-btn:disabled {
+  opacity: 0.22;
+  cursor: not-allowed;
+  transform: none;
 }
 
 

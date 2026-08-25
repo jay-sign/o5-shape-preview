@@ -66,8 +66,169 @@ class ProjectStore:
         return self.projects_dir / slug
 
     def ensure_dirs(self):
-        """Create base_dir/projects if missing. Called after set_data_dir."""
+        """Create base_dir/projects if missing and migrate all projects to modern schema."""
         self.projects_dir.mkdir(parents=True, exist_ok=True)
+        self.migrate_all()
+
+    def normalize_log(self, log: list) -> list:
+        """Merge legacy tool_call/tool_result pairs into clean single tool entries."""
+        if not isinstance(log, list):
+            return []
+        out = []
+        call_map = {}
+        for entry in log:
+            if not isinstance(entry, dict):
+                continue
+            etype = entry.get('type')
+            if etype == 'deliberation':
+                continue
+            if etype == 'tool_result':
+                call_id = entry.get('call_id') or entry.get('callId')
+                if call_id and call_id in call_map:
+                    target = call_map[call_id]
+                    target['elapsed'] = entry.get('elapsed', target.get('elapsed', 0.0))
+                    if entry.get('error'):
+                        target['error'] = entry['error']
+                        target['status'] = 'failed'
+                    elif entry.get('result'):
+                        target['result'] = entry['result']
+                        target['status'] = 'done'
+                    if entry.get('images'):
+                        target['images'] = entry['images']
+                    if entry.get('preview'):
+                        target['preview'] = entry['preview']
+                    continue
+            if etype == 'tool_call':
+                normalized = {
+                    'type': 'tool',
+                    'call_id': entry.get('call_id') or entry.get('callId') or f"c_{len(out)}",
+                    'name': entry.get('name', 'tool'),
+                    'args': entry.get('args', {}),
+                    'time': entry.get('time'),
+                    'elapsed': entry.get('elapsed', 0.0),
+                    'status': entry.get('status', 'done')
+                }
+                call_map[normalized['call_id']] = normalized
+                out.append(normalized)
+                continue
+            if etype == 'tool':
+                call_id = entry.get('call_id') or entry.get('callId') or f"c_{len(out)}"
+                entry['call_id'] = call_id
+                call_map[call_id] = entry
+                out.append(entry)
+                continue
+            out.append(entry)
+        return out
+
+    def migrate_project(self, project_dir: Path) -> dict:
+        """Ensure a project folder has a valid, modern project.json with active duration."""
+        slug = project_dir.name
+        data = self.read(project_dir) or {}
+        blends = list(project_dir.glob('*.blend'))
+        glbs = list(project_dir.glob('*.glb'))
+        has_scene = bool(blends or glbs)
+        blend_path = str(blends[0]) if blends else None
+        glb_path = str(glbs[0]) if glbs else None
+
+        prompt = data.get('prompt') or slug.split('__')[0].replace('_', ' ')
+        created = data.get('created')
+        if not created or not isinstance(created, (int, float)):
+            try:
+                created = project_dir.stat().st_ctime
+            except Exception:
+                created = project_dir.stat().st_mtime
+
+        raw_status = data.get('status', 'complete' if has_scene else 'interrupted')
+        if raw_status == 'generating':
+            status = 'interrupted'
+        elif raw_status in ('cancelled', 'stopped'):
+            status = 'stopped'
+        elif raw_status in ('error', 'failed'):
+            status = 'failed'
+        elif raw_status == 'complete':
+            status = 'complete' if has_scene else 'failed'
+        else:
+            status = raw_status
+
+        raw_log = data.get('log') or []
+        norm_log = self.normalize_log(raw_log)
+
+        # Stamp cumulative duration on continuation turns and calculate active generation duration
+        cum_dur = 0.0
+        current_sess = []
+        for e in norm_log:
+            if isinstance(e, dict):
+                if e.get('type') == 'continuation':
+                    if current_sess:
+                        stimes = [float(x['time']) for x in current_sess if isinstance(x, dict) and x.get('time') is not None]
+                        selaps = [float(x['elapsed']) for x in current_sess if isinstance(x, dict) and x.get('elapsed') is not None and x.get('elapsed') > 0]
+                        sdur = (max(stimes) - min(stimes)) if len(stimes) >= 2 and (0 < max(stimes) - min(stimes) < 7200) else (sum(selaps) if selaps else 0.0)
+                        cum_dur += sdur
+                        current_sess = []
+                    if ('duration' not in e or not e.get('duration')) and cum_dur > 0:
+                        e['duration'] = round(cum_dur, 2)
+                else:
+                    current_sess.append(e)
+
+        if current_sess:
+            stimes = [float(x['time']) for x in current_sess if isinstance(x, dict) and x.get('time') is not None]
+            selaps = [float(x['elapsed']) for x in current_sess if isinstance(x, dict) and x.get('elapsed') is not None and x.get('elapsed') > 0]
+            sdur = (max(stimes) - min(stimes)) if len(stimes) >= 2 and (0 < max(stimes) - min(stimes) < 7200) else (sum(selaps) if selaps else 0.0)
+            cum_dur += sdur
+
+        duration = data.get('duration')
+        if not isinstance(duration, (int, float)) or duration <= 0 or duration > 14400 or (cum_dur > 0 and abs(duration - cum_dur) > 300):
+            duration = round(float(cum_dur or 0.0), 2)
+        else:
+            duration = round(float(duration or 0.0), 2)
+
+        completed = data.get('completed')
+        if not completed or not isinstance(completed, (int, float)):
+            if status in ('complete', 'stopped'):
+                completed = created + duration
+
+        migrated_data = {
+            'prompt': prompt,
+            'slug': slug,
+            'status': status,
+            'created': created,
+            'completed': completed,
+            'duration': duration,
+            'files': data.get('files') or [],
+            'has_blend': bool(blend_path),
+            'blend_path': blend_path,
+            'has_glb': bool(glb_path),
+            'glb_path': glb_path,
+            'log': norm_log,
+            'warnings': data.get('warnings') or []
+        }
+        if data.get('error'):
+            migrated_data['error'] = data['error']
+
+        self.write(project_dir, migrated_data)
+        return migrated_data
+
+    def migrate_all(self, active_slug: str | None = None):
+        """Scan all project folders on disk and migrate them into the modern schema."""
+        if not self.projects_dir.exists():
+            return
+        for p in self.projects_dir.iterdir():
+            if p.is_dir() and not p.name.startswith('.'):
+                if active_slug and p.name == active_slug:
+                    continue
+                try:
+                    data = self.read(p)
+                    if not data or 'duration' not in data:
+                        self.migrate_project(p)
+                    elif data.get('status') == 'generating':
+                        data['status'] = 'interrupted'
+                        self.write(p, data)
+                except Exception:
+                    pass
+
+    def reconcile_stale_generations(self, active_slug: str | None = None):
+        """Clean up any leftover 'generating' status from crashes / restarts on disk."""
+        self.migrate_all(active_slug=active_slug)
 
     def scene_for(self, project_dir: Path) -> Path | None:
         """The exported scene in a project folder, preferring .blend over .glb."""
@@ -157,43 +318,22 @@ class ProjectStore:
     def derive_status(raw_status: str, has_scene: bool, is_active: bool) -> str:
         """
         Reconcile a recorded status against what is actually on disk.
-
-        Same rule the build finalizer uses: if a scene exists, the build produced
-        a usable result, whatever the record says.
-
-        A live build is trusted as-is (its status is being written right now), and
-        "cancelled" is trusted as a deliberate user action rather than a failure.
         """
         if is_active:
             return raw_status
-        if raw_status == "cancelled":
-            return raw_status
-        if raw_status in ("generating", "error", "failed", "unknown"):
-            return "complete" if has_scene else "failed"
-        if raw_status == "complete" and not has_scene:
+        if raw_status == "generating":
+            return "interrupted"
+        if raw_status in ("cancelled", "stopped"):
+            return "stopped"
+        if raw_status in ("error", "failed"):
             return "failed"
+        if raw_status == "complete":
+            return "complete" if has_scene else "failed"
         return raw_status
 
     # ─────────────────────────────────────────────────────────────────────
     # Records handed to the UI
     # ─────────────────────────────────────────────────────────────────────
-
-    def _legacy_record(self, project_dir: Path, has_scene: bool) -> dict:
-        """
-        Synthesize a record for a folder with no project.json.
-
-        Projects created before project.json existed (and any folder whose file
-        got corrupted) still show up in the sidebar with a title recovered from
-        the folder name. This is the single place that guess is made.
-        """
-        slug = project_dir.name
-        return {
-            "slug": slug,
-            "prompt": slug.split("__")[0].replace("_", " "),
-            "status": "complete" if has_scene else "failed",
-            "created": project_dir.stat().st_mtime,
-            "log": [],
-        }
 
     def load(self, slug: str, *, active_slug: str | None = None) -> dict | None:
         """
@@ -211,21 +351,18 @@ class ProjectStore:
 
         data = self.read(project_dir)
         if not data:
-            data = self._legacy_record(project_dir, has_scene)
-        else:
-            raw_status = data.get("status", "unknown")
-            data["status"] = self.derive_status(raw_status, has_scene, is_active)
+            data = self.migrate_project(project_dir)
 
-            if (raw_status in ("error", "failed") and data["status"] == "complete"
-                    and data.get("error")):
-                # A crash after a successful export. The scene is usable, so
-                # demote the recorded error to a warning instead of showing the
-                # whole project as failed.
-                data.setdefault("warnings", []).append(
-                    f"Build raised after producing output: {data.pop('error')}")
+        raw_status = data.get("status", "unknown")
+        data["status"] = self.derive_status(raw_status, has_scene, is_active)
+        if raw_status == "generating" and not is_active:
+            self.update(project_dir, status="interrupted")
 
-        # Scene location always comes from disk, never from the record — the
-        # recorded path is wrong the moment the data dir moves.
+        if (raw_status in ("error", "failed") and data["status"] == "complete"
+                and data.get("error")):
+            data.setdefault("warnings", []).append(
+                f"Build raised after producing output: {data.pop('error')}")
+
         blend_file = self.blend_for(project_dir)
         glb_file = self.glb_for(project_dir)
         data["scene_path"] = str(scene) if has_scene else None
@@ -245,25 +382,23 @@ class ProjectStore:
         glb_file = self.glb_for(project_dir)
 
         data = self.read(project_dir)
-        if data:
-            status = self.derive_status(
-                data.get("status", "unknown"), has_scene, is_active)
-            prompt = data.get("prompt", "")
-            created = data.get("created", project_dir.stat().st_mtime)
-            log_count = len(data.get("log", []))
-        else:
-            legacy = self._legacy_record(project_dir, has_scene)
-            status = legacy["status"]
-            prompt = legacy["prompt"]
-            created = legacy["created"]
-            log_count = 0
+        if not data:
+            data = self.migrate_project(project_dir)
+
+        raw_status = data.get("status", "unknown")
+        status = self.derive_status(raw_status, has_scene, is_active)
+        prompt = data.get("prompt", "")
+        created = data.get("created") or 0.0
+        log_count = len(data.get("log", []))
+        duration = data.get("duration", 0.0)
 
         return {
             "slug": project_dir.name,
             "path": str(project_dir),
             "prompt": prompt,
             "status": status,
-            "created": created,
+            "created": float(created),
+            "duration": float(duration or 0.0),
             "log_count": log_count,
             "has_scene": has_scene,
             "scene_path": str(scene) if has_scene else None,
@@ -274,17 +409,26 @@ class ProjectStore:
         }
 
     def list_summaries(self, *, active_slug: str | None = None) -> list[dict]:
-        """Every project, newest folder first. Empty if the directory is missing."""
+        """Every project, newest first (active generating project pinned at top)."""
         if not self.projects_dir.exists():
             return []
 
-        folders = sorted(
-            (p for p in self.projects_dir.iterdir()
-             if p.is_dir() and not p.name.startswith(".")),
-            key=lambda p: p.stat().st_mtime,
-            reverse=True,
-        )
-        return [self.summary(p, active_slug=active_slug) for p in folders]
+        summaries = []
+        for p in self.projects_dir.iterdir():
+            if p.is_dir() and not p.name.startswith("."):
+                try:
+                    summaries.append(self.summary(p, active_slug=active_slug))
+                except Exception as exc:
+                    self._on_error(f"Failed to summarize {p}: {exc}")
+
+        # Active generating project first, then newest created to oldest
+        def sort_key(item: dict):
+            is_active = bool(active_slug and item.get("slug") == active_slug and item.get("status") == "generating")
+            created = float(item.get("created") or 0.0)
+            return (1 if is_active else 0, created)
+
+        summaries.sort(key=sort_key, reverse=True)
+        return summaries
 
     # ─────────────────────────────────────────────────────────────────────
     # Mutations

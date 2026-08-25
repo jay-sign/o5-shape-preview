@@ -119,6 +119,12 @@ class Reporter:
         """
 
     # -- Other --
+    def user_guidance(self, message: str):
+        """A live human-in-the-loop directive arrived during generation."""
+
+    def continuation_started(self, instruction: str, duration: float | None = None):
+        """A project continuation/resumption phase was started with a user instruction."""
+
     def warning(self, message: str):
         """Something went wrong but the build continues."""
 
@@ -134,6 +140,7 @@ GREEN = "\033[32m"
 YELLOW = "\033[33m"
 RED = "\033[91m"
 CYAN = "\033[36m"
+MAGENTA = "\033[35m"
 BOLD = "\033[1m"
 OFF = "\033[0m"
 
@@ -161,6 +168,13 @@ class ConsoleReporter(Reporter):
 
     def stream_error(self, message):
         print(f"\n{RED}[Error] {message}{OFF}", file=sys.stderr, flush=True)
+
+    def user_guidance(self, message):
+        print(f"\n{MAGENTA}{BOLD}[User Directive]{OFF} {message}", file=sys.stderr, flush=True)
+
+    def continuation_started(self, instruction, duration=None):
+        dur_str = f" (resuming from {duration:.1f}s)" if duration else ""
+        print(f"\n{GREEN}{BOLD}[Continuation]{OFF} {instruction}{dur_str}", file=sys.stderr, flush=True)
 
     def design_step(self, kind: str, attempt: int, total: int, ok: bool, *,
                     seconds: float = 0.0, data: dict | None = None, error: str = ""):

@@ -27,14 +27,16 @@ Where the other pieces live:
     reasoning_tools/    cognitive workspace for the designer
 """
 
-from ai import Agent, StreamingResponse, AgentCancelled
+import json
+import queue
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from ai import Agent, StreamingResponse, AgentCancelled, ToolResponse
 from ai.tools import edit_tools, search_tools, web_tools, shell_tools
 from ai.tools.vision_tools import view_image
 from ai.tools.shell_tools import set_sandbox as set_shell_sandbox
-from dataclasses import dataclass, field
-from pathlib import Path
-import json
-import time
 
 from shape_naming import project_slug, working_dir
 from shape_reporting import Reporter, ConsoleReporter
@@ -72,9 +74,9 @@ class BuildConfig:
     # -- Sub-agent iterations --
     design_iterations: int = 5      # how many iterations each design_* sub-agent gets
 
-    # -- Guard rails --
-    max_tool_iterations: int = 120
-    max_build_seconds: int = 5400   # 90 min for the whole build
+    # -- Guard rails (0 = unlimited / disabled) --
+    max_tool_iterations: int = 0    # 0 = unlimited tool iterations (stopped by natural convergence/finish)
+    max_build_seconds: int = 0      # 0 = unlimited wall-clock budget
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -126,15 +128,11 @@ class BuildResult:
 
 class Environment:
     """
-    One 3D environment build: one prompt in, one scene.glb out.
+    One 3D environment build: one prompt in, one scene.blend out.
 
     Three phases. A designer deliberates and elevates the user's brief into
     design.md; a coder commissions assets via sub-agent design tools and
     assembles the scene; a reviewer renders, critiques and fixes.
-
-    Not reusable — construct a new Environment per build. Not safe to run two at
-    once in one process: set_shell_sandbox() and working_dir() are both global
-    (server.py enforces one at a time).
     """
 
     def __init__(
@@ -147,16 +145,23 @@ class Environment:
         model: str | None = None,
         reporter: Reporter | None = None,
         config: BuildConfig | None = None,
+        resume: bool = False,
+        instruction: str | None = None,
+        project_slug_override: str | None = None,
+        agent: Agent | None = None,
     ):
         self.config = config or BuildConfig()
         self.prompt = prompt
+        self.resume = resume
+        self.instruction = instruction or ""
         self.files = [Path(f) for f in (files or [])]
         self.reporter = reporter or ConsoleReporter()
+        self.guidance_queue: queue.Queue[tuple[str, list[str]]] = queue.Queue()
 
         self.root_dir = Path(root_dir).resolve() if root_dir else Path(__file__).parent.resolve()
         base = Path(projects_dir) if projects_dir else self.root_dir / "projects"
 
-        self.project_slug = project_slug(prompt)
+        self.project_slug = project_slug_override or project_slug(prompt)
         self.project_dir = base / self.project_slug
         self.project_dir.mkdir(parents=True, exist_ok=True)
 
@@ -179,10 +184,17 @@ class Environment:
                     copied_files.append(src_file)
             self.files = copied_files
 
-        self.agent = Agent(
-            model=model or self.config.model,
-            client_type=self.config.client_type,
-        )
+        if agent is not None:
+            self.agent = agent
+        else:
+            try:
+                self.agent = Agent(
+                    model=model or self.config.model,
+                    client_type=self.config.client_type,
+                )
+            except Exception as e:
+                self.agent = None
+                self.warnings.append(f"Agent initialization deferred: {e}")
 
         self.active: Agent | None = None
         self._agents: list[Agent] = []
@@ -195,23 +207,77 @@ class Environment:
 
         self.reporter.bind(self)
 
+    def inject_guidance(self, message: str, files: list[str | Path] | None = None):
+        """Inject a real-time human directive into the active build loop."""
+        if message and message.strip():
+            clean_files = [str(f) for f in (files or [])]
+            self.guidance_queue.put((message.strip(), clean_files))
+
     # ─────────────────────────────────────────────────────────────────────
     # The workflow
     # ─────────────────────────────────────────────────────────────────────
 
     def build(self) -> BuildResult:
         """
-        Run the full generation workflow: Design → Build → Review.
+        Run the full generation workflow.
+        In normal mode: Design → Build → Review.
+        In resume/continuation mode: Continue → Review.
         """
         self._started_at = time.time()
+        try:
+            from shape_tools.runner import reset_cancelled
+            reset_cancelled()
+        except Exception:
+            pass
         self._prepare()
 
         with working_dir(self.project_dir):
-            self._phase_design()
-            self._phase_generate()
-            self._phase_review()
+            if self.resume:
+                self._phase_continue()
+            else:
+                self._phase_design()
+                self._phase_generate()
+                self._phase_review()
 
         return self._result()
+
+    def _phase_continue(self):
+        """
+        Continuation Phase — loads existing scene.blend and applies user refinements/additions.
+        """
+        self._enter_phase("Continue")
+        agent_tools.reset_review_state()
+        design = self._artifact(self.config.design_file)
+
+        coder = self._spawn(self.config.system_prompt,
+                            search_tools, edit_tools, web_tools, shell_tools,
+                            extra=(view_image,))
+
+        agent_tools.bind(coder, project_dir=self.project_dir,
+                         iterations=self.config.design_iterations,
+                         on_attempt=self.reporter.design_step)
+        coder.tools.include(agent_tools.shape_tools)
+
+        instruction_text = self.instruction.strip() if self.instruction else "Review and continue building the scene to completion."
+        duration = getattr(self, '_base_duration', None)
+        self.reporter.continuation_started(instruction_text, duration=duration)
+
+        prompt = (
+            f"You are continuing development on an existing 3D environment scene: '{self.project_slug}'.\n"
+            f"The existing scene file `{self.config.scene_file}` is present in the working directory.\n\n"
+            f"USER CONTINUATION INSTRUCTION:\n{instruction_text}\n\n"
+            f"Do NOT delete or reset existing collections or objects unless specifically asked. "
+            f"Call `inspect_scene()` or render a `view_image()` / `preview()` to understand what is currently in the scene, "
+            f"then commission any new assets needed with `design_*` tools, apply the requested changes in Blender, "
+            f"and save the updated `{self.config.scene_file}`."
+        )
+
+        build_files = ([design] if design else []) + (self.files or [])
+        self._converse(coder, prompt, phase="Continue",
+                       files=build_files if build_files else None)
+
+        if self.scene_path():
+            self._phase_review()
 
     def _phase_design(self):
         """
@@ -223,7 +289,7 @@ class Environment:
         """
         self._enter_phase("Design")
         designer = self._spawn(self.config.designer_prompt,
-                               search_tools, edit_tools, web_tools, shell_tools)
+                                search_tools, edit_tools, web_tools, shell_tools)
 
         # Bind reasoning tools with experience memory
         bind_reasoning(
@@ -343,7 +409,10 @@ class Environment:
 
     def _consume(self, response: StreamingResponse):
         """Pull a stream to completion, forwarding each chunk to the reporter."""
+        from shape_tools.runner import is_cancelled
         for chunk in response:
+            if self._cancelled or is_cancelled():
+                raise AgentCancelled("Build was stopped by user")
             if chunk.thought_topic:
                 self.reporter.thought(chunk.thought_topic)
             if chunk.text:
@@ -358,17 +427,19 @@ class Environment:
         """
         Run tools and feed the results back until the model asks for no more.
         """
+        from shape_tools.runner import is_cancelled
         iteration = 0
 
         while response.has_tool_calls:
-            if self._cancelled:
-                raise AgentCancelled("Build cancelled")
+            if self._cancelled or is_cancelled():
+                raise AgentCancelled("Build was stopped by user")
 
-            if iteration >= self.config.max_tool_iterations:
-                self.warn(f"{phase}: stopped after {iteration} tool iterations "
-                          f"(limit {self.config.max_tool_iterations}). "
-                          f"Keeping whatever was produced.")
-                break
+            if self.config.max_tool_iterations and self.config.max_tool_iterations > 0:
+                if iteration >= self.config.max_tool_iterations:
+                    self.warn(f"{phase}: stopped after {iteration} tool iterations "
+                              f"(limit {self.config.max_tool_iterations}). "
+                              f"Keeping whatever was produced.")
+                    break
 
             if over_budget := self._over_budget():
                 self.warn(f"{phase}: {over_budget}. Keeping whatever was produced.")
@@ -376,6 +447,28 @@ class Environment:
 
             iteration += 1
             results = self._run_tools(agent.tools, response.tool_calls)
+
+            # Check for live human-in-the-loop steering directives
+            guidance_items = []
+            while not self.guidance_queue.empty():
+                try:
+                    guidance_items.append(self.guidance_queue.get_nowait())
+                except Exception:
+                    break
+
+            if guidance_items:
+                for g_text, g_files in guidance_items:
+                    self.reporter.user_guidance(g_text)
+                    results.append(ToolResponse(
+                        output={
+                            "LIVE_USER_DIRECTIVE": (
+                                f"The user watching your build has sent this instruction: '{g_text}'. "
+                                f"You must immediately prioritize and incorporate this instruction into your next actions."
+                            )
+                        },
+                        files=g_files
+                    ))
+
             response = agent.tools.respond(results, context=response)
             self._consume(response)
 
@@ -387,6 +480,7 @@ class Environment:
 
         Identical calls within a round run once and share the result.
         """
+        from shape_tools.runner import is_cancelled
         call_ids = [self._next_call_id() for _ in calls]
         for call, call_id in zip(calls, call_ids):
             self.reporter.tool_started(call_id, call.name, call.args)
@@ -395,9 +489,9 @@ class Environment:
         results = []
 
         for call, call_id in zip(calls, call_ids):
-            if self._cancelled:
+            if self._cancelled or is_cancelled():
                 self.reporter.flush(force=True)
-                raise AgentCancelled("Build cancelled")
+                raise AgentCancelled("Build was stopped by user")
 
             key = (call.name, json.dumps(call.args, sort_keys=True, default=str))
             if key in seen:
@@ -432,9 +526,10 @@ class Environment:
         """Request cancellation. Safe to call from another thread."""
         self._cancelled = True
 
-        # Immediately kill any running Blender/bpy subprocesses
+        # Immediately kill any running Blender/bpy subprocesses and set global cancel flag
         try:
-            from shape_tools.runner import kill_active_processes
+            from shape_tools.runner import kill_active_processes, set_cancelled
+            set_cancelled()
             kill_active_processes()
         except Exception:
             pass
@@ -518,6 +613,8 @@ class Environment:
 
     def _over_budget(self) -> str | None:
         if self._started_at is None:
+            return None
+        if not self.config.max_build_seconds or self.config.max_build_seconds <= 0:
             return None
         elapsed = time.time() - self._started_at
         if elapsed <= self.config.max_build_seconds:

@@ -224,6 +224,8 @@ class Attempt:
 
 
 def _is_cancelled(agent=None) -> bool:
+    if runner.is_cancelled():
+        return True
     if agent and getattr(agent, "_cancel_event", None) and agent._cancel_event.is_set():
         return True
     b = _BOUND

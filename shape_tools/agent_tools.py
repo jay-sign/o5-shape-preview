@@ -398,8 +398,54 @@ def review_scene(script: str, focus: str = "", looks: int = 3) -> ToolResponse:
     # Attach convergence signal so the coder knows whether to keep iterating
     result["convergence"] = _compute_convergence(result.get("findings", []))
 
-    return _respond(result, every_frame=True)
+@shape_tools
+def inspect_scene(blend_file: str = "scene.blend") -> ToolResponse:
+    """Inspect an existing Blender .blend scene file to see what objects and materials already exist.
+
+    Returns object names, types, vertex counts, materials, collections, and world settings.
+    Call this when continuing, refining, or troubleshooting an existing scene so you build on
+    top of existing geometry without recreating it from scratch.
+
+    Args:
+        blend_file: Path to the .blend file (default: 'scene.blend').
+    """
+    code = f"""
+import bpy
+from pathlib import Path
+from shape_tools.runner import emit
+
+blend_path = Path({blend_file!r})
+if not blend_path.is_file():
+    emit({{"error": f"File not found: {{blend_path}}", "exists": False}})
+else:
+    try:
+        bpy.ops.wm.open_mainfile(filepath=str(blend_path))
+        objects_info = []
+        for obj in bpy.data.objects:
+            mats = [m.name for m in obj.data.materials if m] if hasattr(obj.data, "materials") else []
+            verts = len(obj.data.vertices) if hasattr(obj.data, "vertices") else 0
+            objects_info.append({{"name": obj.name, "type": obj.type, "materials": mats, "verts": verts}})
+        collections = [c.name for c in bpy.data.collections]
+        materials = [m.name for m in bpy.data.materials]
+        world_name = bpy.context.scene.world.name if bpy.context.scene.world else None
+        emit({{
+            "exists": True,
+            "objects_count": len(objects_info),
+            "objects": objects_info[:50],
+            "collections": collections,
+            "materials": materials,
+            "world": world_name,
+        }})
+    except Exception as exc:
+        emit({{"error": str(exc), "exists": True}})
+"""
+    bound = design._binding()
+    cwd = bound.project_dir if bound else Path.cwd()
+    res = design.runner.run_bpy(code, cwd=cwd)
+    output = res.get("data") or {"error": res.get("error", "Failed to inspect scene")}
+    return ToolResponse(output=output)
 
 
-__all__ = ["shape_tools", "bind", "reset_review_state"]
+__all__ = ["shape_tools", "bind", "reset_review_state", "inspect_scene"]
+
 

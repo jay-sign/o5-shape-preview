@@ -17,6 +17,18 @@ contextBridge.exposeInMainWorld('api', {
   send: (method, params) => ipcRenderer.invoke('send-to-backend', method, params),
 
   /**
+   * Send live steering guidance to an active generation.
+   */
+  sendGuidance: (message, files = []) =>
+    ipcRenderer.invoke('send-to-backend', 'send_guidance', { message, files }),
+
+  /**
+   * Resume/continue generation on an existing project.
+   */
+  resumeBuild: (slug, instruction = '', files = []) =>
+    ipcRenderer.invoke('send-to-backend', 'resume_build', { slug, instruction, files }),
+
+  /**
    * Read a binary file from disk (for loading .glb into Three.js).
    * Returns an ArrayBuffer or null on error.
    */
