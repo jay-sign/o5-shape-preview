@@ -1240,13 +1240,27 @@ export default function ProjectView({
       )}
 
       {!project ? (
-        <div className="skeleton-project-container">
-          <div className="skeleton-shimmer skeleton-title" />
-          <div className="skeleton-meta">
-            <div className="skeleton-shimmer skeleton-pill" />
-            <div className="skeleton-shimmer skeleton-pill" style={{ width: '90px' }} />
+        <div className="skeleton-chat-layout">
+          <header className="chat-sticky-header">
+            <div className="chat-header-inner">
+              <div className="skeleton-abstract-prompt">
+                <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '68%', height: '18px' }} />
+                <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '42%', height: '18px', marginTop: '8px' }} />
+              </div>
+              <div className="skeleton-abstract-meta">
+                <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '110px', height: '14px', borderRadius: '4px' }} />
+              </div>
+            </div>
+          </header>
+
+          <div className="chat-timeline-area">
+            <div className="chat-timeline-inner skeleton-abstract-timeline">
+              <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '45%', height: '13px' }} />
+              <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '70%', height: '13px' }} />
+              <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '32%', height: '13px' }} />
+              <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '55%', height: '13px' }} />
+            </div>
           </div>
-          <div className="skeleton-shimmer skeleton-box" />
         </div>
       ) : (
         <>

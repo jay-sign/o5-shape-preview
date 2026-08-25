@@ -1173,37 +1173,56 @@ body {
   right: 0;
   bottom: 0;
   background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   animation: fadeIn 100ms ease;
+  padding: 16px;
+  box-sizing: border-box;
 }
 
 .modal-card {
   background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 24px;
-  width: 420px;
-  max-width: 90vw;
+  padding: 22px 24px;
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7);
+  box-sizing: border-box;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .modal-title {
   font-size: 16px;
   font-weight: 600;
   color: var(--text);
+  margin: 0;
+  flex-shrink: 0;
 }
 
 .modal-desc {
   font-size: 13.5px;
   color: var(--text-secondary);
   line-height: 1.5;
+  margin: 0;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.modal-project-name {
+  color: var(--text);
+  font-weight: 550;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .modal-input {
@@ -1217,6 +1236,7 @@ body {
   font-family: var(--font);
   outline: none;
   transition: border-color 100ms ease;
+  box-sizing: border-box;
 }
 
 .modal-input:focus {
@@ -1226,12 +1246,14 @@ body {
 .modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  flex-shrink: 0;
 }
 
 .modal-btn {
-  padding: 8px 16px;
+  padding: 8px 18px;
   font-size: 13px;
   font-weight: 500;
   font-family: var(--font);
@@ -1241,6 +1263,8 @@ body {
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 100ms ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .modal-btn:hover {
@@ -1750,27 +1774,27 @@ body {
 }
 
 
-/* ── Skeleton Loading ──────────────────────────────────────── */
+/* ── Abstract Minimalist Skeleton Loading ─────────────────── */
 
-.skeleton-project-container {
+.skeleton-chat-layout {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  min-height: 100%;
   width: 100%;
-  max-width: 780px;
-  animation: fadeIn 150ms ease;
+  position: relative;
+  animation: fadeIn 120ms ease;
+  pointer-events: none;
 }
 
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.03) 25%,
-    rgba(255, 255, 255, 0.08) 50%,
-    rgba(255, 255, 255, 0.03) 75%
+    rgba(255, 255, 255, 0.02) 25%,
+    rgba(255, 255, 255, 0.05) 50%,
+    rgba(255, 255, 255, 0.02) 75%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.5s infinite ease-in-out;
-  border-radius: var(--radius);
+  animation: shimmer 1.6s infinite ease-in-out;
 }
 
 @keyframes shimmer {
@@ -1778,31 +1802,28 @@ body {
   100% { background-position: -200% 0; }
 }
 
-.skeleton-line {
-  height: 24px;
-  width: 60%;
-}
-
-.skeleton-title {
-  height: 34px;
-  width: 80%;
-}
-
-.skeleton-meta {
+.skeleton-abstract-prompt {
   display: flex;
-  gap: 12px;
+  flex-direction: column;
+  padding: 4px 0 2px;
 }
 
-.skeleton-pill {
-  height: 28px;
-  width: 110px;
-  border-radius: 20px;
+.skeleton-abstract-line {
+  border-radius: 5px;
 }
 
-.skeleton-box {
-  height: 140px;
-  width: 100%;
-  border-radius: 12px;
+.skeleton-abstract-meta {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+}
+
+.skeleton-abstract-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 0;
+  opacity: 0.75;
 }
 
 

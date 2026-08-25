@@ -69,12 +69,18 @@ export function DeleteConfirmModal({ isOpen, projectName, onConfirm, onClose }) 
 
   if (!isOpen) return null
 
+  const displayTitle = projectName
+    ? projectName.length > 70
+      ? projectName.slice(0, 70).trim() + '…'
+      : projectName
+    : 'this project'
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <h3 className="modal-title">Delete Project?</h3>
         <p className="modal-desc">
-          Are you sure you want to delete <strong style={{ color: 'var(--text)' }}>{projectName || 'this project'}</strong>? All generated 3D files will be permanently removed.
+          Are you sure you want to delete <strong className="modal-project-name" title={projectName}>"{displayTitle}"</strong>? All generated 3D files will be permanently removed.
         </p>
         <div className="modal-actions">
           <button type="button" className="modal-btn" onClick={onClose}>
