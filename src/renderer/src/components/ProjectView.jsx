@@ -654,8 +654,17 @@ export default function ProjectView({
   const fileInputRef = useRef(null)
   const logEndRef = useRef(null)
   const containerRef = useRef(null)
+  const steeringTextareaRef = useRef(null)
+  const continueTextareaRef = useRef(null)
   const [showScrollBottom, setShowScrollBottom] = useState(false)
   const userScrolledUpRef = useRef(false)
+
+  const handleAutoResize = useCallback((e) => {
+    const el = e?.target || e
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
+  }, [])
 
   const handleScroll = useCallback(() => {
     const el = containerRef.current
@@ -1131,13 +1140,17 @@ export default function ProjectView({
             </div>
           )}
           <div className="chat-dock-inner">
-            <input
-              type="text"
+            <textarea
+              ref={steeringTextareaRef}
+              rows={1}
               className="chat-dock-input"
               placeholder={isCancelling ? "Generation is stopping..." : "Give instructions while generating..."}
               value={liveSteeringText}
               disabled={isCancelling}
-              onChange={(e) => setLiveSteeringText(e.target.value)}
+              onChange={(e) => {
+                setLiveSteeringText(e.target.value)
+                handleAutoResize(e)
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault()
@@ -1146,6 +1159,9 @@ export default function ProjectView({
                     onSendGuidance?.(text)
                     setLiveSteeringText('')
                     setPendingInstruction(text)
+                    if (steeringTextareaRef.current) {
+                      steeringTextareaRef.current.style.height = 'auto'
+                    }
                   }
                 }
               }}
@@ -1160,6 +1176,9 @@ export default function ProjectView({
                   onSendGuidance?.(text)
                   setLiveSteeringText('')
                   setPendingInstruction(text)
+                  if (steeringTextareaRef.current) {
+                    steeringTextareaRef.current.style.height = 'auto'
+                  }
                 }
               }}
               title="Send guidance"
@@ -1374,8 +1393,9 @@ export default function ProjectView({
               </button>
             )}
             <div className={`chat-dock-inner${isGenerating ? ' is-disabled' : ''}`}>
-              <input
-                type="text"
+              <textarea
+                ref={continueTextareaRef}
+                rows={1}
                 className="chat-dock-input"
                 disabled={isGenerating}
                 placeholder={
@@ -1386,13 +1406,19 @@ export default function ProjectView({
                     : "Add or change anything in this scene..."
                 }
                 value={continueText}
-                onChange={(e) => setContinueText(e.target.value)}
+                onChange={(e) => {
+                  setContinueText(e.target.value)
+                  handleAutoResize(e)
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault()
                     if (isGenerating || !continueText.trim()) return
-                    onResumeBuild?.(project.slug, continueText)
+                    onResumeBuild?.(project.slug, continueText.trim())
                     setContinueText('')
+                    if (continueTextareaRef.current) {
+                      continueTextareaRef.current.style.height = 'auto'
+                    }
                   }
                 }}
               />
@@ -1402,8 +1428,11 @@ export default function ProjectView({
                 disabled={isGenerating || !continueText.trim()}
                 onClick={() => {
                   if (isGenerating || !continueText.trim()) return
-                  onResumeBuild?.(project.slug, continueText)
+                  onResumeBuild?.(project.slug, continueText.trim())
                   setContinueText('')
+                  if (continueTextareaRef.current) {
+                    continueTextareaRef.current.style.height = 'auto'
+                  }
                 }}
                 title={isGenerating ? "Generation is currently running in background" : "Continue building scene"}
               >
