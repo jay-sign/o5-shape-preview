@@ -543,6 +543,7 @@ CLIENT_CONFIGS = {
 # Backup model mapping for fallback on resource exhaustion
 BACKUP_MODELS = {
     "ANTIGRAVITY": {
+        "gemini-3.8-flash-high": "gemini-3-flash",
         "gemini-3.7-flash-high": "gemini-3-flash",
         "gemini-3.6-flash-high": "gemini-3-flash",
         "gemini-3.1-pro-high": "gemini-3-flash",
@@ -1633,7 +1634,7 @@ class Agent:
         self._prompts_dir = Path(value)
 
     def __init__(self,
-                 model: str = "gemini-3.7-flash-high",
+                 model: str = "gemini-3.8-flash-high",
                  prompts_dir: str = "prompts",
                  client_type: str = "ANTIGRAVITY",
                  primary_account: str | Path | None = None):

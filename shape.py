@@ -56,7 +56,7 @@ class BuildConfig:
     """Tunables for a build. Pass a modified copy to Environment(config=...)."""
 
     # -- Model --
-    model: str = "gemini-3.7-flash-high"
+    model: str = "gemini-3.8-flash-high"
     client_type: str = "ANTIGRAVITY"
 
     # -- Where the system prompts live, relative to root_dir --

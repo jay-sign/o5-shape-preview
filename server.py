@@ -578,6 +578,8 @@ class Server:
 
     def _list_models(self, req_id, _params):
         cloud = [
+            {'id': 'gemini-3.8-flash-high', 'name': 'Gemini 3.8 Flash',
+             'provider': 'google'},
             {'id': 'gemini-3.7-flash-high', 'name': 'Gemini 3.7 Flash',
              'provider': 'google'},
             {'id': 'gemini-3.1-pro-high', 'name': 'Gemini 3.1 Pro',

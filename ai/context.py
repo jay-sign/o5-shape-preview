@@ -26,6 +26,8 @@ if TYPE_CHECKING:
 # =============================================================================
 
 TOKEN_LIMITS = {
+    "gemini-3.8-flash-high": 1_000_000,
+    "gemini-3.7-flash-high": 1_000_000,
     "gemini-3-flash": 1_000_000,
     "gemini-3-pro-high": 1_000_000,
     "gemini-2.5-flash": 1_000_000,

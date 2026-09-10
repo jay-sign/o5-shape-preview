@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import registry
 
-MODEL = "gemini-3.7-flash-high"
+MODEL = "gemini-3.8-flash-high"
 CLIENT = "ANTIGRAVITY"
 
 
