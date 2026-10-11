@@ -72,6 +72,9 @@ export default function App() {
   // Service status (Kill Switch / Maintenance)
   const [serviceStatus, setServiceStatus] = useState(null) // { enabled: boolean, message: string }
 
+  // Sidebar collapsed rail state (toggled via button or Cmd/Ctrl+B)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+
   // ── Backend message handler ──────────────────────────────────────────
 
   useEffect(() => {
@@ -428,6 +431,25 @@ export default function App() {
     setViewMode('project')
   }, [])
 
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Cmd/Ctrl+B to toggle collapsed state of sidebar
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        setSidebarCollapsed((v) => !v)
+      }
+      // Cmd/Ctrl+N to create new project (when not typing in an input/textarea)
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n' && !e.shiftKey) {
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return
+        e.preventDefault()
+        setSidebarCollapsed(false)
+        handleNewProject()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [handleNewProject])
+
   const handleExplore = useCallback((target) => {
     if (!target) return
     if (typeof target === 'object') {
@@ -571,7 +593,13 @@ export default function App() {
         selectedSlug={selectedSlug}
         generatingSlug={generatingSlug}
         isGenerating={isGenerating}
-        onNewProject={handleNewProject}
+        isCollapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+        backendReady={backendReady}
+        onNewProject={() => {
+          setSidebarCollapsed(false)
+          handleNewProject()
+        }}
         onSelectProject={handleSelectProject}
         onRenameProject={handleOpenRename}
         onDeleteProject={handleOpenDelete}
