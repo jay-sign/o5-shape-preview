@@ -126,7 +126,7 @@ body {
   border-radius: 10px;
   background: transparent;
   border: 1px solid transparent;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -135,9 +135,9 @@ body {
 }
 
 .sidebar-rail-btn:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .sidebar-rail-btn.active {
@@ -149,15 +149,15 @@ body {
 .sidebar-rail-btn.new-project-circle {
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.075);
   color: var(--text-secondary);
 }
 
 .sidebar-rail-btn.new-project-circle:hover {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.16);
-  transform: scale(1.05);
+  border-color: rgba(255, 255, 255, 0.15);
+  transform: scale(1.04);
 }
 
 .sidebar-rail-btn.new-project-circle:active {
@@ -248,7 +248,7 @@ body {
   margin-top: 10px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.075);
-  color: var(--text);
+  color: var(--text-secondary);
   padding: 0 16px;
   border-radius: 9999px;
   font-family: var(--font);
@@ -270,13 +270,14 @@ body {
   font-size: 13.5px;
   font-weight: 500;
   letter-spacing: -0.01em;
-  color: var(--text);
+  color: var(--text-secondary);
   transition: color 70ms ease-out;
 }
 
 .sidebar-new-btn:hover {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 

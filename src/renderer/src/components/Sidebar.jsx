@@ -175,14 +175,23 @@ export default function Sidebar({
           {/* Projects View */}
           <button
             type="button"
-            className="sidebar-rail-btn active"
+            className="sidebar-rail-btn"
             onClick={onToggleCollapse}
-            title="Projects"
+            title={selectedSlug ? "Projects (active project open)" : "Projects"}
             aria-label="Open projects list"
           >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M19.5 21a2.5 2.5 0 0 0 2.5-2.5V8.5A2.5 2.5 0 0 0 19.5 6h-7.086a1 1 0 0 1-.707-.293L10.293 4.293A1 1 0 0 0 9.586 4H4.5A2.5 2.5 0 0 0 2 6.5v12A2.5 2.5 0 0 0 4.5 21h15z" />
-            </svg>
+            {selectedSlug ? (
+              // Solid open folder when inside an active project (like macOS)
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+                <path d="M4.5 4h5.086a1 1 0 0 1 .707.293L11.707 5.707A1 1 0 0 0 12.414 6H19.5a2.5 2.5 0 0 1 2.5 2.5V10H2V6.5A2.5 2.5 0 0 1 4.5 4z" fill="currentColor" opacity="0.65" />
+                <path d="M2.5 10h19a1 1 0 0 1 .97 1.24l-2.25 8.5A1.5 1.5 0 0 1 18.76 21H5.24a1.5 1.5 0 0 1-1.46-1.26L1.53 11.24A1 1 0 0 1 2.5 10z" fill="currentColor" />
+              </svg>
+            ) : (
+              // Solid closed folder when unselected
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M19.5 21a2.5 2.5 0 0 0 2.5-2.5V8.5A2.5 2.5 0 0 0 19.5 6h-7.086a1 1 0 0 1-.707-.293L10.293 4.293A1 1 0 0 0 9.586 4H4.5A2.5 2.5 0 0 0 2 6.5v12A2.5 2.5 0 0 0 4.5 21h15z" />
+              </svg>
+            )}
           </button>
         </div>
       </aside>
