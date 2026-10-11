@@ -869,8 +869,7 @@ export default function ProjectView({
             </div>
           )}
 
-          <h1 className="empty-title">o5 Shape</h1>
-          <p className="empty-sub">Describe a 3D environment to generate</p>
+          <h1 className="empty-title">Where should we start?</h1>
 
           {attachments.length > 0 && (
             <div className="attachments-row">
@@ -947,9 +946,10 @@ export default function ProjectView({
               style={{ display: 'none' }}
               onChange={handleFileSelect}
             />
-            <button className="prompt-action-btn" onClick={handleAttach} title="Attach files (or drag & drop / paste)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+            <button className="prompt-action-btn attach-btn" onClick={handleAttach} title="Attach files or reference images (or drag & drop / paste)">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
               </svg>
             </button>
             <textarea
@@ -962,7 +962,7 @@ export default function ProjectView({
                   ? "Starting up..."
                   : isGenerating
                   ? "Generation in progress..."
-                  : "A medieval castle on a floating island with waterfalls..."
+                  : "Ask o5 Shape..."
               }
               value={promptText}
               onChange={(e) => setPromptText(e.target.value)}
@@ -972,7 +972,7 @@ export default function ProjectView({
               rows={1}
             />
             <button
-              className="prompt-action-btn send-btn"
+              className={`prompt-action-btn send-btn ${promptText.trim() ? 'has-text' : ''}`}
               onClick={handleSubmit}
               disabled={!backendReady || !promptText.trim() || isGenerating || (serviceStatus && !serviceStatus.enabled)}
               title={
@@ -988,7 +988,7 @@ export default function ProjectView({
               {!backendReady ? (
                 <div className="generating-spinner" style={{ width: '13px', height: '13px' }} />
               ) : (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="12" y1="19" x2="12" y2="5" />
                   <polyline points="5 12 12 5 19 12" />
                 </svg>
