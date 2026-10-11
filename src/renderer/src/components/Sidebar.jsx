@@ -68,30 +68,28 @@ const ProjectCardItem = memo(function ProjectCardItem({
           <span className="project-title" title={project.prompt || project.slug}>
             {promptPreview}
           </span>
-          {!isActuallyGenerating && (
-            <ProjectMenu
-              project={project}
-              onRename={onRenameProject}
-              onDelete={onDeleteProject}
-            />
-          )}
+          <ProjectMenu
+            project={project}
+            onRename={onRenameProject}
+            onDelete={onDeleteProject}
+          />
         </div>
 
         <div className="project-card-meta">
           {relTime && <span className="project-meta-time">{relTime}</span>}
-          {relTime && (isActuallyGenerating || project.status === 'failed' || project.status === 'error' || project.status === 'interrupted' || project.has_blend || project.has_glb || project.has_scene) && (
+          {relTime && !isActuallyGenerating && (project.status === 'failed' || project.status === 'error' || project.status === 'interrupted' || project.has_blend || project.has_glb || project.has_scene) && (
             <span className="project-meta-sep">•</span>
           )}
 
-          {isActuallyGenerating ? (
-            <span className="project-meta-status generating">Generating…</span>
-          ) : project.status === 'error' || project.status === 'failed' ? (
-            <span className="project-meta-status failed">Failed</span>
-          ) : project.status === 'interrupted' ? (
-            <span className="project-meta-status interrupted">Interrupted</span>
-          ) : (project.has_blend || project.has_glb || project.has_scene) ? (
-            <span className="project-meta-badge project-badge">3D</span>
-          ) : null}
+          {!isActuallyGenerating && (
+            project.status === 'error' || project.status === 'failed' ? (
+              <span className="project-meta-status failed">Failed</span>
+            ) : project.status === 'interrupted' ? (
+              <span className="project-meta-status interrupted">Interrupted</span>
+            ) : (project.has_blend || project.has_glb || project.has_scene) ? (
+              <span className="project-meta-badge project-badge">3D</span>
+            ) : null
+          )}
         </div>
       </div>
     </div>

@@ -446,7 +446,7 @@ body {
   gap: 10px;
   position: relative;
   text-align: left;
-  contain: layout paint style;
+  contain: layout style;
   transition: background-color 50ms ease-out, border-color 50ms ease-out;
 }
 
