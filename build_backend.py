@@ -3,7 +3,7 @@ o5 Shape — Backend Bundle Builder (Complete & Standalone)
 
 Assembles a 100% self-contained, portable backend-bundle/ directory:
 1. Server entry points (server.py, shape.py)
-2. AI framework & tools (ai/, prompts/, knowledge_base/)
+2. AI framework & tools (ai/, prompts/)
 3. True Standalone Python 3.11 Runtime:
    - Base Python EXEs & DLLs (python.exe, python311.dll, etc.)
    - Standard Library (Lib/)
@@ -132,14 +132,6 @@ def generate_prompts_data(bundle_dir: Path):
                 prompts_dict[rel[:-4]] = compressed
 
     docs_dict = {}
-    kb_dir = ROOT / "knowledge_base"
-    if kb_dir.exists():
-        for f in kb_dir.rglob("*.md"):
-            rel = f.relative_to(kb_dir).as_posix()
-            content = f.read_text(encoding="utf-8")
-            compressed = base64.b64encode(zlib.compress(content.encode("utf-8"), 9)).decode("ascii")
-            docs_dict[rel] = compressed
-
     gen_dir = ROOT / "shape_tools" / "generators"
     if gen_dir.exists():
         for f in gen_dir.rglob("*.md"):

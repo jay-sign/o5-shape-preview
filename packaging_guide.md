@@ -54,7 +54,6 @@ Total build time: **~10-15 minutes**
 | `llama_cpp` | ~20 MB | Local LLM inference engine |
 | `ai/` module | ~50 MB | Your AI framework code |
 | `prompts/` | ~0.1 MB | Prompt templates |
-| `knowledge_base/` | ~0.04 MB | Blender docs reference |
 
 ### Excluded Automatically (Saves ~10 GB)
 
