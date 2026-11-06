@@ -1,4 +1,4 @@
-﻿# o5 Shape 🪐
+# o5 Shape 🪐
 
 > **AI-Powered 3D Procedural Generation Studio**  
 > *A prototype desktop application orchestrating multi-agent LLMs and procedural Geometry Nodes in headless Blender to generate production-ready 3D scenes from natural language.*
@@ -121,8 +121,8 @@ o5-shape/
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/jay-sign/o5-shape-speedrun.git
-   cd o5-shape-speedrun
+   git clone https://github.com/jay-sign/o5-shape-preview.git
+   cd o5-shape-preview
    ```
 
 2. **Install Node dependencies**:

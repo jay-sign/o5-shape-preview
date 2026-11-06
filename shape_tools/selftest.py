@@ -1,6 +1,6 @@
 """Build one of everything and prove it.
 
-    cd "experiments/Shape Exp -speedrun"
+    cd "experiments/o5-shape-preview"
     ../../.venv/Scripts/python.exe -m shape_tools.selftest
     ../../.venv/Scripts/python.exe -m shape_tools.selftest --only rock,terrain
     ../../.venv/Scripts/python.exe -m shape_tools.selftest --all      # includes city

@@ -5,7 +5,7 @@ compatibility_date = "2024-04-01"
 [vars]
 SERVICE_ENABLED = "true"
 SERVICE_MESSAGE = "o5 Shape generation service is currently offline for maintenance."
-APP_SECRET_KEY = "o5-shape-speedrun-2026"
+APP_SECRET_KEY = "o5-shape-preview-2026"
 
 [observability]
 enabled = true

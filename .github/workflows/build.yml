@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release Tag (e.g. v0.9.0-speedrun)'
+        description: 'Release Tag (e.g. v0.9.0-preview)'
         required: false
-        default: 'v0.9.0-speedrun'
+        default: 'v0.9.0-preview'
       draft:
         description: 'Publish as Draft'
         required: false
@@ -142,7 +142,7 @@ jobs:
           elif [ -n "${{ inputs.tag_name }}" ]; then
             TAG="${{ inputs.tag_name }}"
           else
-            TAG="v0.9.0-speedrun"
+            TAG="v0.9.0-preview"
           fi
           echo "tag=${TAG}" >> $GITHUB_OUTPUT
           echo "name=o5 Shape ${TAG}" >> $GITHUB_OUTPUT

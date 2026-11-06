@@ -1,0 +1,76 @@
+"""
+Tools: Unified Agent Capabilities Repository.
+=============================================
+
+Central registry for all agent tools:
+  - General capabilities (file, edit, search, shell, python, vision, web)
+  - Specialized capabilities (experiment_design, surrogates)
+  - Context scoping manager (tool_scope)
+"""
+
+from .tool_scope import tool_scope, ToolScope
+from .file_tools import file_tools
+from .code_editor import edit_tools
+from .code_search import search_tools
+from .shell_tools import shell_tools, command_tools
+from .python_tools import python_tools, run_python
+from .vision_tools import vision_tools
+from .web_tools import web_tools
+from .experiment_design import (
+    experiment_design_tools,
+    validate_experiment_design,
+)
+from .execution_tools import execution_tools
+from .surrogates import surrogate_tools
+from .artifacts import (
+    catalog_tools,
+    design_tools,
+    chart_tools,
+    diagram_tools,
+    interactive_tools,
+    visuals_tools,
+    table_tools,
+    deck_tools,
+    story_tools,
+    report_tools,
+    media_tools,
+    qa_tools,
+    artifact_tools,
+    build_toolkit,
+)
+
+__all__ = [
+    # Scoping context
+    "tool_scope",
+    "ToolScope",
+    # General Agent Tools
+    "file_tools",
+    "edit_tools",
+    "search_tools",
+    "shell_tools",
+    "command_tools",
+    "python_tools",
+    "run_python",
+    "vision_tools",
+    "web_tools",
+    # Specialized Domain Tools
+    "experiment_design_tools",
+    "validate_experiment_design",
+    "execution_tools",
+    "surrogate_tools",
+    # Artifact & Presentation Tools
+    "catalog_tools",
+    "design_tools",
+    "chart_tools",
+    "diagram_tools",
+    "interactive_tools",
+    "visuals_tools",
+    "table_tools",
+    "deck_tools",
+    "story_tools",
+    "report_tools",
+    "media_tools",
+    "qa_tools",
+    "artifact_tools",
+    "build_toolkit",
+]

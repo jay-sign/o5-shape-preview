@@ -26,14 +26,14 @@ class ErrorBoundary extends React.Component {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: '#09090b',
-          color: '#f4f4f5',
+          backgroundColor: '#121212',
+          color: '#eceae6',
           fontFamily: 'system-ui, -apple-system, sans-serif',
           padding: '24px',
           textAlign: 'center'
         }}>
           <h2 style={{ fontSize: '18px', fontWeight: 600, marginBottom: '8px' }}>Something went wrong</h2>
-          <p style={{ color: '#a1a1aa', fontSize: '13px', maxWidth: '480px', marginBottom: '20px', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+          <p style={{ color: '#b9b4aa', fontSize: '13px', maxWidth: '480px', marginBottom: '20px', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
             {this.state.error?.message || 'An unexpected rendering error occurred.'}
           </p>
           <button

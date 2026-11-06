@@ -202,6 +202,17 @@ class ToolResponse(BaseModel):
         else:
             response_data = {"result": self.output}
 
+        def _clean_crlf(val):
+            if isinstance(val, str):
+                return val.replace("\r\n", "\n").replace("\r", "\n")
+            if isinstance(val, dict):
+                return {k: _clean_crlf(v) for k, v in val.items()}
+            if isinstance(val, list):
+                return [_clean_crlf(item) for item in val]
+            return val
+
+        response_data = _clean_crlf(response_data)
+
         return {
             "functionResponse": {
                 "name": name,
@@ -441,6 +452,8 @@ class StreamingResponse:
         for c in reversed(self._chunks):
             if c.thought_signature:
                 return c.thought_signature
+            if c.tool_call and c.tool_call.thought_signature:
+                return c.tool_call.thought_signature
         return None
 
     @property
@@ -543,9 +556,6 @@ CLIENT_CONFIGS = {
 # Backup model mapping for fallback on resource exhaustion
 BACKUP_MODELS = {
     "ANTIGRAVITY": {
-        "gemini-3.8-flash-high": "gemini-3-flash",
-        "gemini-3.7-flash-high": "gemini-3-flash",
-        "gemini-3.6-flash-high": "gemini-3-flash",
         "gemini-3.1-pro-high": "gemini-3-flash",
         # gemini-3-flash has no backup
     },
@@ -1281,10 +1291,11 @@ class ToolKit:
                 else:
                     trace.append({"role": "model", "parts": [part]})
             elif sr.has_tool_calls:
+                sig = sr.thought_signature or next((tc.thought_signature for tc in sr.tool_calls if tc.thought_signature), None)
                 model_parts = []
                 for tc in sr.tool_calls:
-                    if not tc.thought_signature and sr.thought_signature:
-                        tc.thought_signature = sr.thought_signature
+                    if not tc.thought_signature and sig:
+                        tc.thought_signature = sig
                     model_parts.append(tc.to_part())
                 _items = sr.codex_reasoning_items if agent_ct == "CODEX" else None
                 if _items:
@@ -1454,13 +1465,8 @@ class AgentSession:
         Returns:
             Response or StreamingResponse
         """
-        # Auto-compress history if it exceeds token limit
-        context = self._agent.context
-        if context.should_compress_history(self.history):
-            self.history = context.compress_history(
-                self.history,
-                agent=self._agent
-            )
+        # Apply the optional turn cap and high-threshold compression before adding a turn.
+        self.history = self._agent.context.prepare_history(self.history, agent=self._agent)
 
         # Build user message parts
         parts = [{"text": prompt}]
@@ -1676,7 +1682,7 @@ class Agent:
         #         "  - CODEX"
         #     )
 
-        self.name: str | None = None # Auto-set by with_context() (e.g. "coder.txt" → "coder"). Used as key in Agent.parallel() results.
+        self.name: str | None = None # Auto-set by with_context() (e.g. "coder.md" / "coder.txt" → "coder"). Used as key in Agent.parallel() results.
         self.model = model
         self.prompts_dir = prompts_dir
 
@@ -1923,87 +1929,24 @@ class Agent:
         # Otherwise assume it's an email
         return self.creds_dir / f"{value}.json"
 
-    def _parse_credentials_from_dict(self, token_data: dict, account_name: str = "") -> Credentials:
-        """Parses an in-memory JSON dict into a Google Credentials object."""
-        expiry_date = token_data.get('expiry_date')
-        expiry = None
-        if expiry_date:
-            try:
-                expiry = datetime.datetime.utcfromtimestamp(expiry_date / 1000.0)
-            except Exception:
-                pass
-
-        creds = Credentials(
-            token=token_data.get('access_token'),
-            refresh_token=token_data.get('refresh_token'),
-            token_uri="https://oauth2.googleapis.com/token",
-            client_id=self.CLIENT_ID,
-            client_secret=self.CLIENT_SECRET,
-            scopes=self.SCOPES,
-            expiry=expiry
-        )
-        creds.project_id = token_data.get('project_id')
-        creds.account_name = account_name or token_data.get('email', 'account')
-        return creds
-
     def _load_all_credentials(self) -> list[Credentials]:
         """
-        Loads credentials from remote Cloudflare Worker gateway (if configured),
-        with fallback to local credentials directory.
+        Scans the credentials directory for JSON files and loads them.
+        Ensures the primary credential (if provided and valid) is at index 0.
         """
         pool = []
 
-        # 1. Try remote Cloudflare Gateway
-        gateway_url = os.environ.get("O5_SHAPE_GATEWAY_URL", "https://o5-shape-gateway.jay-fbe.workers.dev")
-        app_key = os.environ.get("O5_SHAPE_APP_KEY", "o5-shape-speedrun-2026")
-
-        if gateway_url and not os.environ.get("O5_SHAPE_DISABLE_GATEWAY"):
-            try:
-                import urllib.request
-                import urllib.error
-                req = urllib.request.Request(
-                    f"{gateway_url.rstrip('/')}/api/credentials?provider={self.client_type.lower()}",
-                    headers={"X-App-Key": app_key, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) o5-shape-client"}
-                )
-                try:
-                    with urllib.request.urlopen(req, timeout=5) as response:
-                        data = json.loads(response.read().decode('utf-8'))
-                except urllib.error.HTTPError as http_err:
-                    if http_err.code in (401, 403, 503):
-                        try:
-                            err_data = json.loads(http_err.read().decode('utf-8'))
-                            msg = err_data.get("message", "o5 Shape generation service is disabled by administrator.")
-                        except Exception:
-                            msg = "o5 Shape generation service is disabled by administrator."
-                        raise PermissionError(msg)
-                    raise http_err
-
-                if not data.get("enabled", True):
-                    raise PermissionError(data.get("message", "o5 Shape generation service is currently disabled by administrator."))
-
-                for item in data.get("credentials", []):
-                    acc_name = item.get("email") or item.get("_filename", "").replace(".json", "")
-                    c = self._parse_credentials_from_dict(item, account_name=acc_name)
-                    pool.append(c)
-
-                if pool:
-                    return pool
-            except PermissionError:
-                raise
-            except Exception as e:
-                print(f"[Agent] Remote credentials gateway warning: {e}", file=sys.stderr)
-
-        # 2. Local fallback (development mode)
+        # Helper to load a single file
         def load_file(path: Path) -> Credentials | None:
             try:
                 c = self._load_credentials_from_file(path)
-                c.account_name = path.stem
+                c.account_name = path.stem  # Attach filename as account name property
                 return c
             except Exception as e:
                 print(f"[Agent] Failed to load {path.name}: {e}", file=sys.stderr)
                 return None
 
-        # 2a. Load primary first (if specified)
+        # 1. Load primary first (if specified)
         if self._primary_creds_path is not None:
             if not self._primary_creds_path.exists():
                 raise ValueError(
@@ -2014,9 +1957,10 @@ class Agent:
             if creds:
                 pool.append(creds)
 
-        # 2b. Load other local files
+        # 2. Load others
         if self.creds_dir.exists():
             for file_path in self.creds_dir.glob("*.json"):
+                # Skip if it's the primary credential already loaded
                 if self._primary_creds_path and file_path.resolve() == self._primary_creds_path.resolve():
                     continue
                 creds = load_file(file_path)
@@ -2226,69 +2170,24 @@ class Agent:
 
     def _load_codex_credentials(self) -> list:
         """
-        Load Codex credentials from remote gateway or local directory.
+        Load Codex credentials from JSON files in the creds directory.
         Returns list of CodexCredential objects.
         """
         pool = []
-
-        # 1. Try remote Cloudflare Gateway
-        gateway_url = os.environ.get("O5_SHAPE_GATEWAY_URL", "https://o5-shape-gateway.jay-fbe.workers.dev")
-        app_key = os.environ.get("O5_SHAPE_APP_KEY", "o5-shape-speedrun-2026")
-
-        if gateway_url and not os.environ.get("O5_SHAPE_DISABLE_GATEWAY"):
-            try:
-                import urllib.request
-                import urllib.error
-                req = urllib.request.Request(
-                    f"{gateway_url.rstrip('/')}/api/credentials?provider=codex",
-                    headers={"X-App-Key": app_key, "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) o5-shape-client"}
-                )
-                try:
-                    with urllib.request.urlopen(req, timeout=5) as response:
-                        data = json.loads(response.read().decode('utf-8'))
-                except urllib.error.HTTPError as http_err:
-                    if http_err.code in (401, 403, 503):
-                        try:
-                            err_data = json.loads(http_err.read().decode('utf-8'))
-                            msg = err_data.get("message", "o5 Shape generation service is disabled by administrator.")
-                        except Exception:
-                            msg = "o5 Shape generation service is disabled by administrator."
-                        raise PermissionError(msg)
-                    raise http_err
-
-                if not data.get("enabled", True):
-                    raise PermissionError(data.get("message", "o5 Shape generation service is currently disabled by administrator."))
-
-                for item in data.get("credentials", []):
-                    cred = CodexCredential(
-                        access_token=item.get("access_token", ""),
-                        refresh_token=item.get("refresh_token", ""),
-                        email=item.get("email", "account"),
-                        account_id=item.get("account_id", ""),
-                        plan_type=item.get("plan_type", ""),
-                    )
-                    if cred.refresh_token:
-                        pool.append(cred)
-
-                if pool:
-                    return pool
-            except PermissionError:
-                raise
-            except Exception as e:
-                print(f"[Agent] Remote Codex credentials gateway warning: {e}", file=sys.stderr)
-
-        # 2. Local fallback
         if not self.creds_dir.exists():
             return pool
 
+        # Build full sorted list of all JSON files
         all_files = sorted(self.creds_dir.glob("*.json"))
+
+        # Honor primary_account: load the pinned credential first
         primary_path = self._primary_creds_path
         ordered_files = []
         if primary_path and primary_path.exists():
             ordered_files.append(primary_path)
         for fp in all_files:
             if primary_path and fp.resolve() == primary_path.resolve():
-                continue
+                continue  # already added first
             ordered_files.append(fp)
 
         for filepath in ordered_files:
@@ -2520,9 +2419,11 @@ class Agent:
             if isinstance(node, dict):
                 # Remove title
                 node.pop("title", None)
-                # Add additionalProperties: false for object types
+                # Add additionalProperties: false for object types, and ensure all properties are required in strict mode
                 if node.get("type") == "object":
                     node["additionalProperties"] = False
+                    if "properties" in node:
+                        node["required"] = list(dict.fromkeys(node.get("required", []) + list(node["properties"].keys())))
                 # Recurse into children
                 for key, val in list(node.items()):
                     node[key] = clean_for_codex(val)
@@ -3040,23 +2941,15 @@ class Agent:
 
     def with_context(self, context_file: str, **kwargs) -> "Agent":
         """
-        Creates a NEW Agent instance with a specific system prompt loaded from a file or embedded data.
-        Useful for chaining: `agent('coder.txt').ask('help me')`
+        Creates a NEW Agent instance with a specific system prompt loaded from a file (.txt or .md).
+        Useful for chaining: `agent('coder.md').ask('help me')` or `agent('coder.txt').ask('help me')`
         """
-        raw_prompt = None
-        try:
-            from prompts_data import get_prompt
-            raw_prompt = get_prompt(context_file)
-        except ImportError:
-            pass
+        ctx_path = self.prompts_dir / context_file
+        if not ctx_path.exists():
+            raise FileNotFoundError(f"System prompt file not found: {ctx_path}")
 
-        if raw_prompt is None:
-            ctx_path = self.prompts_dir / context_file
-            if not ctx_path.exists():
-                raise FileNotFoundError(f"System prompt file not found: {ctx_path}")
-
-            with open(ctx_path, "r", encoding="utf-8") as f:
-                raw_prompt = f.read()
+        with open(ctx_path, "r", encoding="utf-8") as f:
+            raw_prompt = f.read()
 
         formatted_prompt = self._format_text(raw_prompt, **kwargs)
 
@@ -3064,7 +2957,7 @@ class Agent:
         new_agent = self.copy()
         new_agent.system_prompt = formatted_prompt
 
-        # Auto-name from filename (e.g. "coder.txt" -> "coder")
+        # Auto-name from filename (e.g. "coder.md" / "coder.txt" -> "coder")
         new_agent.name = Path(context_file).stem
 
         return new_agent
@@ -3981,10 +3874,14 @@ class Agent:
                                     candidates = data.get('candidates')
                                     if candidates:
                                         parts = candidates[0].get('content', {}).get('parts', [])
+                                        # Look ahead in candidate parts so thoughtSignature is known for all function calls
+                                        for p in parts:
+                                            if p.get('thoughtSignature'):
+                                                last_thought_sig = p.get('thoughtSignature')
+
                                         first_fc = True
                                         has_fc = False
                                         for part in parts:
-                                            # Track thought signature (on first FC or last text part)
                                             if part.get('thoughtSignature'):
                                                 last_thought_sig = part.get('thoughtSignature')
 
@@ -3997,7 +3894,7 @@ class Agent:
                                                     "content": {
                                                         "name": fc_data.get('name', ''),
                                                         "args": fc_data.get('args', {}),
-                                                        "thought_signature": thought_sig if first_fc else None
+                                                        "thought_signature": thought_sig
                                                     }
                                                 }
                                                 first_fc = False
@@ -4411,7 +4308,12 @@ class Agent:
                 # This is necessary for tools.respond() to work correctly
                 def on_stream_complete(sr: StreamingResponse):
                     if sr.has_tool_calls:
-                        model_parts = [tc.to_part() for tc in sr.tool_calls]
+                        sig = sr.thought_signature or next((tc.thought_signature for tc in sr.tool_calls if tc.thought_signature), None)
+                        model_parts = []
+                        for tc in sr.tool_calls:
+                            if not tc.thought_signature and sig:
+                                tc.thought_signature = sig
+                            model_parts.append(tc.to_part())
                         # For Codex: prepend reasoning items for trace replay
                         _items = sr.codex_reasoning_items if self.client_type == "CODEX" else None
                         if _items:
@@ -4572,7 +4474,7 @@ class Agent:
             agent("Hello", stream=True) -> Returns StreamingResponse
             agent("Hello", auto_execute=True) -> Auto-execute tools
             agent(["A", "B"]) -> Returns Dict[str, Response]
-            agent("coder.txt", lang="python")("Write code") -> Context Loading
+            agent("coder.md", lang="python")("Write code") -> Context Loading (.md or .txt)
         """
         if arg is None:
             return self.ask
@@ -4581,8 +4483,8 @@ class Agent:
         if isinstance(arg, list):
             return self.batch(arg, files=files)
 
-        # If arg ends in .txt, treat as context file loading
-        if isinstance(arg, str) and arg.endswith(".txt"):
+        # If arg ends in .txt or .md, treat as context file loading
+        if isinstance(arg, str) and arg.endswith((".txt", ".md")):
             return self.with_context(arg, **kwargs)
 
         # Default: treat as prompt
@@ -4837,10 +4739,8 @@ class Agent:
 
         headers = {'Authorization': f'Bearer {creds.token}', 'Content-Type': 'application/json'}
         if self.client_type == 'ANTIGRAVITY':
-            headers["User-Agent"] = "antigravity/1.15.8 windows/amd64"
-            if self.model == 'gemini-3-flash':
-                headers["User-Agent"] = "Antigravity"
-
+            headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Antigravity/9.9.9 Chrome/138.0.7204.235 Electron/37.3.1 Safari/537.36"
+            
         try:
             if creds.expired:
                 self._ensure_active_token(creds)

@@ -19,6 +19,15 @@ Reporter. Do not subclass Environment.
 
 import json
 import sys
+from pathlib import Path
+
+try:
+    from utils.json_utils import safe_json_dumps
+except ImportError:
+    _cur_dir = str(Path(__file__).parent.resolve())
+    if _cur_dir not in sys.path:
+        sys.path.insert(0, _cur_dir)
+    from utils.json_utils import safe_json_dumps
 
 
 # ── Value formatting ───────────────────────────────────────────────────────
@@ -53,7 +62,7 @@ def format_result(result, val_max: int = 120) -> str:
                 clean = value.strip().replace("\n", " ")
                 shown = f'"{clean[:val_max]}..."' if len(clean) > val_max else f'"{clean}"'
             else:
-                shown = json.dumps(value, ensure_ascii=False, default=str)
+                shown = safe_json_dumps(value)
             parts.append(f"{key}: {shown}")
         return "{" + ",  ".join(parts) + "}"
 

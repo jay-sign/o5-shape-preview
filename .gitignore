@@ -16,10 +16,15 @@ __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
 
 # User Projects / Generated Data
 projects/
 Shape Speedrun CLI/
+Shape Preview CLI/
 
 # IDE & Editor metadata
 .idea/
@@ -42,3 +47,6 @@ server/credentials/
 server/src/credentials_data.json
 server/.wrangler/
 server/node_modules/
+/sandbox
+/ai/.credentials
+/checkpoints

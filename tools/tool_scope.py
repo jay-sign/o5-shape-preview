@@ -1,0 +1,247 @@
+"""Internal project and experiment binding for agent-facing tools.
+
+Tools resolve paths against the active project and route application data
+(jobs, backups) into companion AppData trees.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from contextvars import ContextVar
+from pathlib import Path
+import threading
+from typing import Any
+
+
+class ToolScope:
+    """Resolve one tool invocation's visible and app-data locations."""
+
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._default_root: Path = Path.cwd().resolve()
+        self._default_jobs_dir: Path | None = None
+        self._default_backups_dir: Path | None = None
+        self._default_temp_dir: Path | None = None
+        self._default_plan_path: Path | None = None
+        self._default_project: Any = None
+        self._default_experiment: Any = None
+        self._default_world: Any = None
+
+        self._bound_root: ContextVar[Path | None] = ContextVar("bound_tool_root", default=None)
+        self._bound_jobs_dir: ContextVar[Path | None] = ContextVar("bound_tool_jobs_dir", default=None)
+        self._bound_backups_dir: ContextVar[Path | None] = ContextVar("bound_tool_backups_dir", default=None)
+        self._bound_temp_dir: ContextVar[Path | None] = ContextVar("bound_tool_temp_dir", default=None)
+        self._bound_plan_path: ContextVar[Path | None] = ContextVar("bound_tool_plan_path", default=None)
+
+    @property
+    def root(self) -> Path:
+        bound_root = self._bound_root.get()
+        if bound_root is not None:
+            return bound_root
+        with self._lock:
+            return self._default_root
+
+    @property
+    def jobs_dir(self) -> Path | None:
+        """The active experiment's command-job directory, when bound."""
+        bound = self._bound_jobs_dir.get()
+        if bound is not None:
+            return bound
+        with self._lock:
+            return self._default_jobs_dir
+
+    @property
+    def backups_dir(self) -> Path | None:
+        """The active experiment's editor-backup directory, when bound."""
+        bound = self._bound_backups_dir.get()
+        if bound is not None:
+            return bound
+        with self._lock:
+            return self._default_backups_dir
+
+    @property
+    def temp_dir(self) -> Path | None:
+        """The active experiment's disposable temp directory in AppData, when bound."""
+        bound = self._bound_temp_dir.get()
+        if bound is not None:
+            return bound
+        with self._lock:
+            return self._default_temp_dir
+
+    @property
+    def active_plan_path(self) -> Path:
+        """The active experiment's plan path (experiment.md)."""
+        bound = self._bound_plan_path.get()
+        if bound is not None:
+            return bound
+        with self._lock:
+            if self._default_plan_path is not None:
+                return self._default_plan_path
+            return self.root / "experiment.md"
+
+    @property
+    def active_project(self) -> Any:
+        with self._lock:
+            return self._default_project
+
+    @property
+    def active_experiment(self) -> Any:
+        with self._lock:
+            return self._default_experiment
+
+    @property
+    def active_world(self) -> Any:
+        with self._lock:
+            return self._default_world
+
+    def get_context(self) -> dict[str, Any]:
+        """Return the current context dictionary."""
+        with self._lock:
+            return {
+                "project": self._default_project,
+                "experiment": self._default_experiment,
+                "world": self._default_world,
+                "root": self.root,
+            }
+
+    def set_context(
+        self,
+        project: Any = None,
+        experiment: Any = None,
+        world: Any = None,
+        *,
+        root: str | Path | None = None,
+        jobs_dir: str | Path | None = None,
+        backups_dir: str | Path | None = None,
+        temp_dir: str | Path | None = None,
+        plan_path: str | Path | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """Set the active project and experiment context across all tools."""
+        with self._lock:
+            if world is not None:
+                self._default_world = world
+            if project is not None:
+                self._default_project = project
+                if hasattr(project, "dir"):
+                    self._default_root = Path(project.dir).resolve()
+                elif isinstance(project, (str, Path)):
+                    self._default_root = Path(project).resolve()
+
+                if hasattr(project, "app_data") and hasattr(project.app_data, "resolve"):
+                    self._default_jobs_dir = project.app_data.resolve("jobs")
+                    self._default_backups_dir = project.app_data.resolve("backups")
+
+            if experiment is not None:
+                self._default_experiment = experiment
+                if hasattr(experiment, "jobs_dir"):
+                    self._default_jobs_dir = Path(experiment.jobs_dir).resolve()
+                if hasattr(experiment, "backups_dir"):
+                    self._default_backups_dir = Path(experiment.backups_dir).resolve()
+                if hasattr(experiment, "temp_dir"):
+                    self._default_temp_dir = Path(experiment.temp_dir).resolve()
+                if hasattr(experiment, "design_path"):
+                    self._default_plan_path = Path(experiment.design_path).resolve()
+
+            if root is not None:
+                self._default_root = Path(root).resolve()
+            if jobs_dir is not None:
+                self._default_jobs_dir = Path(jobs_dir).resolve()
+            if backups_dir is not None:
+                self._default_backups_dir = Path(backups_dir).resolve()
+            if temp_dir is not None:
+                self._default_temp_dir = Path(temp_dir).resolve()
+            if plan_path is not None:
+                self._default_plan_path = Path(plan_path).resolve()
+
+            # Also update ContextVars for current thread
+            self._bound_root.set(self._default_root)
+            self._bound_jobs_dir.set(self._default_jobs_dir)
+            self._bound_backups_dir.set(self._default_backups_dir)
+            self._bound_temp_dir.set(self._default_temp_dir)
+            self._bound_plan_path.set(self._default_plan_path)
+
+    def resolve(self, path: str | Path = ".", *, must_exist: bool = False, temp: bool = False) -> Path:
+        """Resolve a visible-project or disposable temp path without allowing escape.
+
+        If temp=True or the path starts with 'temp/' or 'scratch/', it resolves inside
+        the active experiment's AppData temp directory.
+        """
+        p_str = str(path).replace("\\", "/")
+        is_temp_target = temp or p_str in ("temp", "scratch") or p_str.startswith(("temp/", "scratch/"))
+
+        if is_temp_target:
+            base = self.temp_dir
+            if base is None:
+                base = self.root / ".temp"
+            base.mkdir(parents=True, exist_ok=True)
+            rel = (
+                p_str[p_str.index("/") + 1:]
+                if "/" in p_str
+                else ("." if p_str in ("temp", "scratch") else p_str)
+            )
+            candidate = Path(rel).expanduser()
+            resolved = candidate.resolve() if candidate.is_absolute() else (base / candidate).resolve()
+            try:
+                resolved.relative_to(base)
+            except ValueError as exc:
+                raise ValueError(f"path escapes the temp directory: {path}") from exc
+            if must_exist and not resolved.exists():
+                raise ValueError(f"temp path does not exist: {path}")
+            return resolved
+
+        root = self.root
+        candidate = Path(path).expanduser()
+        resolved = candidate.resolve() if candidate.is_absolute() else (root / candidate).resolve()
+        try:
+            resolved.relative_to(root)
+        except ValueError as exc:
+            raise ValueError(f"path escapes the project: {path}") from exc
+
+        # Seamless inspection fallback: if looking for an existing file not in root, check temp_dir
+        if must_exist and not resolved.exists() and self.temp_dir:
+            temp_candidate = (self.temp_dir / candidate).resolve()
+            if temp_candidate.exists():
+                return temp_candidate
+
+        if must_exist and not resolved.exists():
+            raise ValueError(f"path does not exist: {path}")
+        return resolved
+
+    @contextmanager
+    def bind(
+        self,
+        root: str | Path,
+        *,
+        jobs_dir: str | Path | None = None,
+        backups_dir: str | Path | None = None,
+        temp_dir: str | Path | None = None,
+        plan_path: str | Path | None = None,
+    ):
+        """Temporarily bind one tool call to a project and experiment paths."""
+        resolved_root = Path(root).expanduser().resolve()
+        if not resolved_root.is_dir():
+            raise ValueError(f"project root must be an existing directory: {resolved_root}")
+        root_token = self._bound_root.set(resolved_root)
+        jobs_token = self._bound_jobs_dir.set(
+            Path(jobs_dir).expanduser().resolve() if jobs_dir is not None else None
+        )
+        backups_token = self._bound_backups_dir.set(
+            Path(backups_dir).expanduser().resolve() if backups_dir is not None else None
+        )
+        temp_token = self._bound_temp_dir.set(
+            Path(temp_dir).expanduser().resolve() if temp_dir is not None else None
+        )
+        plan_token = self._bound_plan_path.set(
+            Path(plan_path).expanduser().resolve() if plan_path is not None else None
+        )
+        try:
+            yield
+        finally:
+            self._bound_plan_path.reset(plan_token)
+            self._bound_temp_dir.reset(temp_token)
+            self._bound_backups_dir.reset(backups_token)
+            self._bound_jobs_dir.reset(jobs_token)
+            self._bound_root.reset(root_token)
+
+
+tool_scope = ToolScope()

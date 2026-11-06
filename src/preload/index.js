@@ -28,6 +28,13 @@ contextBridge.exposeInMainWorld('api', {
   resumeBuild: (slug, instruction = '', files = []) =>
     ipcRenderer.invoke('send-to-backend', 'resume_build', { slug, instruction, files }),
 
+  createProject: (name, path) => ipcRenderer.invoke('send-to-backend', 'create_project', { name, path }),
+  openProject: (path, name) => ipcRenderer.invoke('send-to-backend', 'open_project', { path, name }),
+  listChats: (project) => ipcRenderer.invoke('send-to-backend', 'list_chats', { project }),
+  newChat: (project, prompt) => ipcRenderer.invoke('send-to-backend', 'new_chat', { project, prompt }),
+  getChat: (project, chatId) => ipcRenderer.invoke('send-to-backend', 'get_chat', { project, chat_id: chatId }),
+  deleteChat: (project, chatId) => ipcRenderer.invoke('send-to-backend', 'delete_chat', { project, chat_id: chatId }),
+
   /**
    * Read a binary file from disk (for loading .glb into Three.js).
    * Returns an ArrayBuffer or null on error.
@@ -38,6 +45,11 @@ contextBridge.exposeInMainWorld('api', {
    * Open a folder in the system file explorer.
    */
   openFolder: (folderPath) => ipcRenderer.invoke('open-folder', folderPath),
+
+  /**
+   * Select a project folder from the system file picker dialog.
+   */
+  selectDirectory: () => ipcRenderer.invoke('select-directory'),
 
   /**
    * Open a file (e.g. .blend) with the system default application.

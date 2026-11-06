@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import Sidebar from './components/Sidebar'
 import ProjectView from './components/ProjectView'
 import SceneViewer from './components/SceneViewer'
@@ -7,8 +7,9 @@ import { RenameModal, DeleteConfirmModal } from './components/Modals'
 
 function extractProjectDuration(project) {
   if (!project) return 0
-  if (typeof project.duration === 'number' && project.duration > 0) {
-    return project.duration
+  const parsedDur = typeof project.duration === 'number' ? project.duration : parseFloat(project.duration)
+  if (typeof parsedDur === 'number' && !isNaN(parsedDur) && parsedDur > 0) {
+    return parsedDur
   }
   const log = Array.isArray(project.log) ? project.log : []
   if (log.length > 0) {
@@ -40,11 +41,14 @@ export default function App() {
   const [projects, setProjects] = useState([])
   const [backendReady, setBackendReady] = useState(false)
 
-  // Current project state
-  const [selectedSlug, setSelectedSlug] = useState(null)
-  const [selectedProject, setSelectedProject] = useState(null) // full project data from get_project
+  // Target project (the 3D world to prompt on) & inspected chat state
+  const [targetProjectSlug, setTargetProjectSlug] = useState(null)
+  const [activeChatId, setActiveChatId] = useState(null)
+  const [openChat, setOpenChat] = useState(null) // loaded chat data when inspecting a run
+  const [loadingChatId, setLoadingChatId] = useState(null) // experiment ID currently loading
   const [isGenerating, setIsGenerating] = useState(false)
   const [generatingSlug, setGeneratingSlug] = useState(null)
+  const [generatingChatId, setGeneratingChatId] = useState(null)
   const [generatingStartTime, setGeneratingStartTime] = useState(null)
   const [liveLog, setLiveLog] = useState([])         // live activity during generation
   const [liveText, setLiveText] = useState('')        // live AI text during generation
@@ -55,10 +59,27 @@ export default function App() {
   const [liveBlendPath, setLiveBlendPath] = useState(null)
   const [isCancelling, setIsCancelling] = useState(false)
 
+  // Derived target project object
+  const targetProject = useMemo(() => {
+    return projects.find((p) => p.slug === targetProjectSlug) || null
+  }, [projects, targetProjectSlug])
+
   // The backend message handler is installed once, so it can't read state
   // directly — livePrompt would be frozen at its initial '' and every new
   // sidebar entry would have a blank title until the next list_projects.
   const livePromptRef = useRef('')
+  const initialProjectSelectedRef = useRef(false)
+  const targetProjectSlugRef = useRef(null)
+  const activeChatIdRef = useRef(null)
+  const openChatRef = useRef(null)
+  const generatingSlugRef = useRef(null)
+  const generatingChatIdRef = useRef(null)
+
+  useEffect(() => { targetProjectSlugRef.current = targetProjectSlug }, [targetProjectSlug])
+  useEffect(() => { activeChatIdRef.current = activeChatId }, [activeChatId])
+  useEffect(() => { openChatRef.current = openChat }, [openChat])
+  useEffect(() => { generatingSlugRef.current = generatingSlug }, [generatingSlug])
+  useEffect(() => { generatingChatIdRef.current = generatingChatId }, [generatingChatId])
 
   // Viewer / Explorer
   const [viewMode, setViewMode] = useState('project') // 'project' | 'viewer' | 'explorer'
@@ -113,14 +134,106 @@ export default function App() {
         return
       }
 
-      // Handle results from get_project / list_projects
+      // Handle results from get_project / list_projects / list_chats / get_chat / new_chat / list_experiments / get_experiment
+      if ('error' in msg) {
+        setLoadingChatId(null)
+      }
+
       if ('result' in msg) {
         if (Array.isArray(msg.result)) {
           setProjects(msg.result)
           setBackendReady(true)
           clearInterval(startupInterval)
+          if (!initialProjectSelectedRef.current) {
+            initialProjectSelectedRef.current = true
+            if (msg.result.length > 0) {
+              const latestProj = msg.result[0]
+              if (latestProj?.slug) {
+                setTargetProjectSlug(latestProj.slug)
+                targetProjectSlugRef.current = latestProj.slug
+                const projExps = latestProj.experiments || latestProj.chats || []
+                if (projExps.length > 0 && (projExps[0]?.experiment_id || projExps[0]?.chat_id)) {
+                  const latestExp = projExps[0]
+                  const expId = latestExp.experiment_id || latestExp.chat_id
+                  setActiveChatId(expId)
+                  activeChatIdRef.current = expId
+                  setLoadingChatId(expId)
+                  window.api.send('get_chat', { project: latestProj.slug, experiment_id: expId, chat_id: expId })
+                } else {
+                  window.api.send('list_chats', { project: latestProj.slug })
+                }
+              }
+            }
+          }
+        } else if (msg.result?.type === 'open_project') {
+          const proj = msg.result.project || msg.result.data || msg.result
+          const slug = msg.result.slug || proj?.slug
+          if (slug) {
+            setTargetProjectSlug(slug)
+          }
+          setActiveChatId(null)
+          setOpenChat(null)
+          setLoadingChatId(null)
+          setViewMode('project')
+          if (proj?.slug) {
+            setProjects((prev) => {
+              const exists = prev.some((p) => p.slug === proj.slug)
+              if (exists) {
+                return prev.map((p) => (p.slug === proj.slug ? { ...p, ...proj } : p))
+              }
+              return [proj, ...prev]
+            })
+          }
         } else if (msg.result?.type === 'project') {
-          setSelectedProject(msg.result.data)
+          setOpenChat(msg.result.data)
+          setLoadingChatId(null)
+          setProjects((prev) =>
+            prev.map((p) => (p.slug === msg.result.data?.slug ? { ...p, ...msg.result.data } : p))
+          )
+        } else if (msg.result?.type === 'chat' || msg.result?.type === 'experiment') {
+          const chatData = msg.result.data || msg.result.experiment || msg.result.chat
+          if (chatData?.project_slug) {
+            setTargetProjectSlug(chatData.project_slug)
+          } else if (chatData?.slug) {
+            setTargetProjectSlug(chatData.slug)
+          }
+          const expId = chatData?.experiment_id || chatData?.chat_id
+          if (expId) {
+            setActiveChatId(expId)
+          }
+          setOpenChat(chatData)
+          setLoadingChatId(null)
+        } else if (msg.result?.type === 'chats' || msg.result?.type === 'experiments') {
+          const expList = msg.result.data || msg.result.experiments || msg.result.chats || []
+          setProjects((prev) =>
+            prev.map((p) =>
+              p.slug === msg.result.project
+                ? {
+                    ...p,
+                    experiments: expList,
+                    chats: expList,
+                    experiment_count: expList.length,
+                    chat_count: expList.length,
+                  }
+                : p
+            )
+          )
+          if (expList.length > 0 && targetProjectSlugRef.current === msg.result.project && !openChatRef.current && !activeChatIdRef.current) {
+            const latest = expList[0]
+            const expId = latest?.experiment_id || latest?.chat_id
+            if (expId) {
+              setActiveChatId(expId)
+              activeChatIdRef.current = expId
+              setLoadingChatId(expId)
+              window.api.send('get_chat', { project: msg.result.project, experiment_id: expId, chat_id: expId })
+            }
+          }
+        } else if (msg.result?.type === 'new_chat' || msg.result?.type === 'new_experiment') {
+          setTargetProjectSlug(msg.result.project)
+          const newId = msg.result.experiment_id || msg.result.chat_id
+          setActiveChatId(newId)
+          setOpenChat(null)
+          setLoadingChatId(null)
         }
         return
       }
@@ -128,19 +241,27 @@ export default function App() {
       switch (msg.event) {
         case 'build_started': {
           const slug = msg.data?.slug || null
+          const experimentId = msg.data?.experiment_id || msg.data?.chat_id || null
           const projectDir = msg.data?.project_dir || null
           const isResumed = !!msg.data?.resumed
+          const promptText = msg.data?.prompt || livePromptRef.current || ''
+          const nowTs = Date.now() / 1000
+
           setIsGenerating(true)
           setGeneratingSlug(slug)
+          setGeneratingChatId(experimentId)
+          generatingSlugRef.current = slug
+          generatingChatIdRef.current = experimentId
           setIsCancelling(false)
+          setLoadingChatId(null)
           if (!isResumed) {
             setLiveLog([])
             setLiveText('')
-            setGeneratingStartTime((prev) => prev || Date.now())
+            setGeneratingStartTime(Date.now())
           } else {
             const prevElapsed = (typeof msg.data?.duration === 'number' && msg.data.duration > 0)
               ? msg.data.duration
-              : extractProjectDuration(selectedProject)
+              : extractProjectDuration(openChatRef.current)
             setGeneratingStartTime((prev) => {
               if (prevElapsed > 0) return Date.now() - (prevElapsed * 1000)
               return prev || Date.now()
@@ -149,18 +270,55 @@ export default function App() {
           setLiveProjectPath(projectDir)
           setLiveGlbPath(null)
           setLiveBlendPath(null)
-          setSelectedSlug(slug)
-          setSelectedProject(null)
-          // Add to sidebar immediately with valid created timestamp
           if (slug) {
-            const nowTs = Date.now() / 1000
+            setTargetProjectSlug(slug)
+            targetProjectSlugRef.current = slug
+          }
+          if (experimentId) {
+            setActiveChatId(experimentId)
+            activeChatIdRef.current = experimentId
+          }
+          if (!isResumed) {
+            setOpenChat(null)
+            openChatRef.current = null
+          }
+
+          // Add to sidebar immediately with valid created timestamp and true user prompt
+          if (slug) {
+            const expEntry = experimentId ? {
+              id: experimentId,
+              experiment_id: experimentId,
+              chat_id: experimentId,
+              prompt: promptText,
+              created: nowTs,
+              status: 'generating'
+            } : null
+
             setProjects((prev) => {
-              if (prev.some((p) => p.slug === slug)) {
-                return prev.map((p) => (p.slug === slug ? { ...p, status: 'generating', created: p.created || nowTs } : p))
+              const exists = prev.find((p) => p.slug === slug)
+              if (exists) {
+                const currentExps = exists.experiments || exists.chats || []
+                const filtered = currentExps.filter((e) => (e.experiment_id || e.chat_id || e.id) !== experimentId)
+                const updatedExps = expEntry ? [expEntry, ...filtered] : currentExps
+                return prev.map((p) => (p.slug === slug ? {
+                  ...p,
+                  status: 'generating',
+                  experiments: updatedExps,
+                  chats: updatedExps,
+                  experiment_count: updatedExps.length,
+                  chat_count: updatedExps.length,
+                  created: p.created || nowTs
+                } : p))
               }
+              const newExps = expEntry ? [expEntry] : []
               return [{
                 slug,
-                prompt: livePromptRef.current,
+                name: msg.data?.name || promptText,
+                experiments: newExps,
+                chats: newExps,
+                experiment_count: newExps.length,
+                chat_count: newExps.length,
+                prompt: promptText,
                 status: 'generating',
                 created: nowTs,
                 has_glb: false,
@@ -173,6 +331,31 @@ export default function App() {
           break
         }
 
+        case 'ask_question':
+          setLiveLog((prev) => [
+            ...prev,
+            {
+              id: msg.data?.id || nextLogId(),
+              type: 'ask',
+              question: msg.data?.question || msg.data?.prompt || '',
+              prompt: msg.data?.prompt || msg.data?.question || '',
+              options: msg.data?.options || [],
+              status: 'waiting_input',
+              time: msg.data?.time || Date.now() / 1000,
+            },
+          ])
+          break
+
+        case 'question_answered': {
+          const { id, answer } = msg.data || {}
+          setLiveLog((prev) =>
+            prev.map((item) =>
+              item.id === id ? { ...item, status: 'answered', answer } : item
+            )
+          )
+          break
+        }
+
         case 'user_guidance':
           setLiveLog((prev) => [
             ...prev,
@@ -180,6 +363,7 @@ export default function App() {
               id: nextLogId(),
               type: 'user_guidance',
               text: msg.data?.message || '',
+              files: msg.data?.files || [],
               time: msg.data?.time || Date.now() / 1000,
             },
           ])
@@ -188,10 +372,11 @@ export default function App() {
         case 'continuation':
           setLiveLog((prev) => {
             const txt = msg.data?.instruction || ''
+            const files = msg.data?.files || []
             const duration = msg.data?.duration
             const time = msg.data?.time || Date.now() / 1000
             if (prev.length > 0 && prev[prev.length - 1].type === 'continuation' && prev[prev.length - 1].text === txt) {
-              return prev.map((e, idx) => (idx === prev.length - 1 ? { ...e, duration: duration || e.duration } : e))
+              return prev.map((e, idx) => (idx === prev.length - 1 ? { ...e, duration: duration || e.duration, files: files.length ? files : e.files } : e))
             }
             return [
               ...prev,
@@ -199,6 +384,7 @@ export default function App() {
                 id: nextLogId(),
                 type: 'continuation',
                 text: txt,
+                files,
                 time,
                 duration,
               },
@@ -220,6 +406,34 @@ export default function App() {
 
         case 'deliberation_step':
           // Internal deliberation steps hidden from UI
+          break
+
+        case 'phase_started':
+          setLiveLog((prev) => [
+            ...prev,
+            {
+              id: nextLogId(),
+              type: 'phase',
+              phase: msg.data?.phase,
+              text: msg.data?.note ? `${msg.data.phase}: ${msg.data.note}` : msg.data?.phase,
+              time: Date.now() / 1000,
+            },
+          ])
+          break
+
+        case 'review_updated':
+          if (msg.data?.review) {
+            setOpenChat((prev) => (prev ? { ...prev, review: msg.data.review } : prev))
+            setLiveLog((prev) => [
+              ...prev,
+              {
+                id: nextLogId(),
+                type: 'review',
+                review: msg.data.review,
+                time: msg.data?.time || Date.now() / 1000,
+              },
+            ])
+          }
           break
 
         case 'design_step':
@@ -261,6 +475,7 @@ export default function App() {
               type: 'tool',
               name: msg.data.name,
               args: msg.data.args,
+              input: msg.data.input || '',
               status: 'running',
               images: [],
               time: msg.data?.time || Date.now() / 1000,
@@ -291,8 +506,10 @@ export default function App() {
             const next = prev.slice()
             next[idx] = {
               ...next[idx],
-              status: msg.data.error ? 'failed' : 'done',
+              status: msg.data.error ? 'failed' : msg.data.skipped ? 'skipped' : 'done',
               elapsed: msg.data.elapsed,
+              preview: msg.data.preview ?? next[idx].preview ?? '',
+              result_detail: msg.data.result_detail ?? next[idx].result_detail ?? '',
               error: msg.data.error || null,
               skipped: !!msg.data.skipped,
               images: msg.data.images || next[idx].images || [],
@@ -323,27 +540,36 @@ export default function App() {
           ])
           break
 
-        case 'complete':
+        case 'complete': {
           setIsGenerating(false)
           setIsCancelling(false)
           setGeneratingSlug(null)
+          setGeneratingChatId(null)
           setLiveGlbPath(msg.data?.glb_path || null)
           if (msg.data?.blend_path) {
             setLiveBlendPath(msg.data.blend_path)
           }
           // Resolve any remaining running log entries to done
           setLiveLog((prev) => prev.map((e) => e.status === 'running' ? { ...e, status: 'done' } : e))
-          // Refresh projects list and load the completed project
+          // Refresh projects list and load the completed experiment
           window.api.send('list_projects', {})
-          if (msg.data?.slug) {
-            window.api.send('get_project', { slug: msg.data.slug })
+          const slug = msg.data?.slug
+          const chatId = msg.data?.experiment_id || msg.data?.chat_id
+          if (slug && chatId) {
+            setTargetProjectSlug(slug)
+            setActiveChatId(chatId)
+            window.api.send('get_chat', { project: slug, experiment_id: chatId, chat_id: chatId })
+          } else if (slug) {
+            window.api.send('get_project', { slug })
           }
           break
+        }
 
-        case 'cancelled':
+        case 'cancelled': {
           setIsGenerating(false)
           setIsCancelling(false)
           setGeneratingSlug(null)
+          setGeneratingChatId(null)
           setLiveGlbPath(msg.data?.glb_path || null)
           if (msg.data?.blend_path) {
             setLiveBlendPath(msg.data.blend_path)
@@ -353,19 +579,27 @@ export default function App() {
             { id: nextLogId(), type: 'warning', text: 'Generation stopped' },
           ])
           window.api.send('list_projects', {})
-          if (msg.data?.slug) {
-            window.api.send('get_project', { slug: msg.data.slug })
+          const slug = msg.data?.slug || generatingSlugRef.current || targetProjectSlug
+          const chatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current || activeChatId
+          if (slug && chatId) {
+            setTargetProjectSlug(slug)
+            setActiveChatId(chatId)
+            window.api.send('get_chat', { project: slug, experiment_id: chatId, chat_id: chatId })
+          } else if (slug) {
+            window.api.send('get_project', { slug })
           }
           break
+        }
 
         case 'service_status':
           setServiceStatus(msg.data)
           break
 
-        case 'error':
+        case 'error': {
           setIsGenerating(false)
           setIsCancelling(false)
           setGeneratingSlug(null)
+          setLoadingChatId(null)
           if (msg.data?.message && (msg.data.message.includes('disabled') || msg.data.message.includes('offline') || msg.data.message.includes('maintenance'))) {
             setServiceStatus({ enabled: false, message: msg.data.message })
           }
@@ -377,7 +611,15 @@ export default function App() {
             { id: nextLogId(), type: 'error', text: msg.data?.message || 'Unknown error' },
           ])
           window.api.send('list_projects', {})
+          const slug = msg.data?.slug || generatingSlugRef.current || targetProjectSlug
+          const chatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current || activeChatId
+          if (slug && chatId) {
+            setTargetProjectSlug(slug)
+            setActiveChatId(chatId)
+            window.api.send('get_chat', { project: slug, experiment_id: chatId, chat_id: chatId })
+          }
           break
+        }
       }
     })
 
@@ -391,10 +633,11 @@ export default function App() {
 
   const handleGenerate = useCallback(async (prompt, attachments = []) => {
     if (!prompt.trim() || isGenerating || !backendReady || !window.api) return
-    // Clear previous project selection and save prompt
     const trimmed = prompt.trim()
     const files = (attachments || []).map((a) => a?.path).filter(Boolean)
-    setSelectedProject(null)
+
+    setOpenChat(null)
+    setLoadingChatId(null)
     setLiveLog([])
     setLiveText('')
     setLivePrompt(trimmed)
@@ -402,8 +645,9 @@ export default function App() {
     setGeneratingStartTime(Date.now())
     livePromptRef.current = trimmed
     setLiveGlbPath(null)
-    await window.api.send('build', { prompt: trimmed, files })
-  }, [isGenerating, backendReady])
+    const effectiveSlug = targetProjectSlug || openChat?.slug || openChat?.project_slug || undefined
+    await window.api.send('build', { prompt: trimmed, files, project: effectiveSlug })
+  }, [isGenerating, backendReady, targetProjectSlug])
 
   const handleCancel = useCallback(async () => {
     if (!isGenerating || !window.api) return
@@ -411,24 +655,133 @@ export default function App() {
     await window.api.send('cancel', {})
   }, [isGenerating])
 
-  const handleSelectProject = useCallback((project) => {
+  // Open a specific experiment from the sidebar
+  const handleOpenChat = useCallback((chat, explicitProjectSlug) => {
+    if (!chat) return
+    const projectSlug = explicitProjectSlug || chat.project_slug || chat.projectSlug || chat.slug || targetProjectSlug
+    if (projectSlug) {
+      setTargetProjectSlug(projectSlug)
+    }
+    const expId = typeof chat === 'string' ? chat : (chat.experiment_id || chat.chat_id || chat.id)
+    if (expId) {
+      setActiveChatId(expId)
+      setLoadingChatId(expId)
+    }
+    if (typeof chat === 'object' && (chat.log || chat.prompt || chat.artifacts)) {
+      setOpenChat(chat)
+    }
+    setViewMode('project')
+
+    if (projectSlug && expId) {
+      if (window.api?.getChat) {
+        window.api.getChat(projectSlug, expId)
+      } else {
+        window.api?.send('get_chat', { project: projectSlug, experiment_id: expId, chat_id: expId })
+      }
+    }
+  }, [targetProjectSlug])
+
+  // Select a project from the sidebar (opens project and its latest experiment)
+  const handleOpenProject = useCallback((project) => {
     if (!project) return
     const slug = typeof project === 'string' ? project : project.slug
-    setSelectedSlug(slug)
+    setTargetProjectSlug(slug)
+    targetProjectSlugRef.current = slug
     setViewMode('project')
 
-    if (slug === generatingSlug) {
-      setSelectedProject(null)
+    const projObj = typeof project === 'object' ? project : projects.find((p) => p.slug === slug)
+    const exps = projObj?.experiments || projObj?.chats || []
+    const latestExp = exps[0]
+    const latestId = latestExp?.experiment_id || latestExp?.chat_id || latestExp?.id
+    if (latestId) {
+      handleOpenChat(latestExp, slug)
     } else {
-      setSelectedProject(null) // clear while loading
-      window.api.send('get_project', { slug })
+      setActiveChatId(null)
+      activeChatIdRef.current = null
+      setOpenChat(null)
+      setLoadingChatId(null)
     }
-  }, [generatingSlug])
 
-  const handleNewProject = useCallback(() => {
-    setSelectedSlug(null)
-    setSelectedProject(null)
+    if (slug) {
+      if (window.api?.listChats) {
+        window.api.listChats(slug)
+      } else {
+        window.api?.send('list_chats', { project: slug })
+      }
+    }
+  }, [projects, handleOpenChat])
+
+  // Set target project in the prompt bar pill (without opening chat)
+  const handleSetTargetProject = useCallback((project) => {
+    if (!project) {
+      setTargetProjectSlug(null)
+      setActiveChatId(null)
+      setOpenChat(null)
+      setLoadingChatId(null)
+      return
+    }
+    const slug = typeof project === 'string' ? project : project.slug
+    setTargetProjectSlug(slug)
+    setActiveChatId(null)
+    setOpenChat(null)
+    setLoadingChatId(null)
+  }, [])
+
+  // Close open chat and return to prompt bar
+  const handleCloseChat = useCallback(() => {
+    setOpenChat(null)
+    setActiveChatId(null)
+    setLoadingChatId(null)
     setViewMode('project')
+  }, [])
+
+  // Start a new chat targeting an existing project
+  const handleStartNewChat = useCallback((projectSlug) => {
+    const slug = projectSlug || targetProjectSlug
+    if (slug) setTargetProjectSlug(slug)
+    setActiveChatId(null)
+    setOpenChat(null)
+    setLoadingChatId(null)
+    setViewMode('project')
+  }, [targetProjectSlug])
+
+  // Return to clean home screen without popping file browser
+  const handleReturnHome = useCallback(() => {
+    setSidebarCollapsed(false)
+    setTargetProjectSlug(null)
+    setActiveChatId(null)
+    setOpenChat(null)
+    setLoadingChatId(null)
+    setViewMode('project')
+  }, [])
+
+  // Select a folder on device to make that project dir
+  const handleStartNewProject = useCallback(async () => {
+    try {
+      if (window.api?.selectDirectory) {
+        const folderPath = await window.api.selectDirectory()
+        if (!folderPath) {
+          // User cancelled selection
+          return
+        }
+
+        // Open/register this folder as the project directory
+        if (window.api?.openProject) {
+          await window.api.openProject(folderPath)
+        } else {
+          await window.api?.send('open_project', { path: folderPath })
+        }
+      } else {
+        // Fallback if directory dialog is unavailable
+        setTargetProjectSlug(null)
+        setActiveChatId(null)
+        setOpenChat(null)
+        setLoadingChatId(null)
+        setViewMode('project')
+      }
+    } catch (err) {
+      console.error('Failed to select project directory:', err)
+    }
   }, [])
 
   useEffect(() => {
@@ -438,46 +791,57 @@ export default function App() {
         e.preventDefault()
         setSidebarCollapsed((v) => !v)
       }
-      // Cmd/Ctrl+N to create new project (when not typing in an input/textarea)
+      // Cmd/Ctrl+N to return to home screen to create new project (when not typing in an input/textarea)
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n' && !e.shiftKey) {
         if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return
         e.preventDefault()
         setSidebarCollapsed(false)
-        handleNewProject()
+        handleReturnHome()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handleNewProject])
+  }, [handleReturnHome])
 
   const handleExplore = useCallback((target) => {
     if (!target) return
     if (typeof target === 'object') {
-      if (target.has_blend || target.blend_path) {
-        setExplorerProject(target)
+      const resolvedSlug = target.slug || target.project_slug || targetProjectSlug
+      const normalized = {
+        ...target,
+        slug: resolvedSlug,
+        project_slug: resolvedSlug,
+        blend_path: target.blend_path || openChat?.blend_path || liveBlendPath || null,
+        glb_path: target.glb_path || openChat?.glb_path || liveGlbPath || null,
+        prompt: target.prompt || target.title || openChat?.prompt || '',
+      }
+      if (normalized.blend_path || normalized.has_blend) {
+        setExplorerProject(normalized)
         setViewMode('explorer')
-      } else if (target.glb_path) {
-        setViewerGlbPath(target.glb_path)
+      } else if (normalized.glb_path) {
+        setViewerGlbPath(normalized.glb_path)
         setViewMode('viewer')
       } else {
-        setExplorerProject(target)
+        setExplorerProject(normalized)
         setViewMode('explorer')
       }
     } else if (typeof target === 'string') {
       if (target.endsWith('.blend')) {
-        setExplorerProject(selectedProject || { slug: selectedSlug, blend_path: target })
+        const p = openChat || targetProject || { slug: targetProjectSlug, project_slug: targetProjectSlug }
+        setExplorerProject({ ...p, slug: p.slug || p.project_slug || targetProjectSlug, project_slug: p.project_slug || p.slug || targetProjectSlug, blend_path: target })
         setViewMode('explorer')
       } else {
         setViewerGlbPath(target)
         setViewMode('viewer')
       }
     }
-  }, [selectedProject, selectedSlug])
+  }, [openChat, targetProject, targetProjectSlug, liveBlendPath, liveGlbPath])
 
   const handleBackFromViewer = useCallback(() => {
     setViewMode('project')
     setExplorerProject(null)
     setViewerGlbPath(null)
+    window.api?.send('stop_explorer', {})
   }, [])
 
   // ── Project Rename & Delete Modal Triggers ───────────────────────────
@@ -498,7 +862,7 @@ export default function App() {
     setProjects((prev) =>
       prev.map((p) => (p.slug === slug ? { ...p, prompt: trimmed } : p))
     )
-    setSelectedProject((prev) => (prev && prev.slug === slug ? { ...prev, prompt: trimmed } : prev))
+    setOpenChat((prev) => (prev && prev.slug === slug ? { ...prev, prompt: trimmed } : prev))
 
     await window.api?.send('rename_project', { slug, prompt: trimmed })
     window.api?.send('list_projects', {})
@@ -515,9 +879,11 @@ export default function App() {
     const slug = deleteTarget.slug
     setDeleteTarget(null)
 
-    if (selectedSlug === slug) {
-      setSelectedSlug(null)
-      setSelectedProject(null)
+    if (targetProjectSlug === slug) {
+      setTargetProjectSlug(null)
+      setActiveChatId(null)
+      setOpenChat(null)
+      setLoadingChatId(null)
       setLiveLog([])
       setLiveText('')
       setLiveGlbPath(null)
@@ -526,7 +892,7 @@ export default function App() {
     setProjects((prev) => prev.filter((p) => p.slug !== slug))
     await window.api?.send('delete_project', { slug })
     window.api?.send('list_projects', {})
-  }, [deleteTarget, selectedSlug])
+  }, [deleteTarget, targetProjectSlug])
 
   // ── Live Steering & Resumption Handlers ──────────────────────────────
 
@@ -540,41 +906,64 @@ export default function App() {
     }
   }, [isGenerating])
 
+  const handleCancelGuidance = useCallback(async (message) => {
+    if (!message) return
+    try {
+      await (window.api?.cancelGuidance ? window.api.cancelGuidance(message) : window.api?.send('cancel_guidance', { message }))
+    } catch (err) {
+      console.error('Failed to cancel guidance:', err)
+    }
+  }, [])
+
   const handleResumeBuild = useCallback(async (slug, instruction = '', files = []) => {
     if (!slug || isGenerating) return
     const insText = instruction.trim()
+    if (!insText && (!files || files.length === 0)) return
+
+    const chatId = activeChatId || openChat?.experiment_id || openChat?.chat_id || undefined
+    const filePaths = (files || []).map((f) => (typeof f === 'string' ? f : f?.path)).filter(Boolean)
     try {
-      if (selectedProject && selectedProject.slug === slug && Array.isArray(selectedProject.log)) {
-        const initialLog = selectedProject.log.map((entry, idx) => ({
+      if (openChat && (openChat.slug === slug || openChat.project_slug === slug) && Array.isArray(openChat.log)) {
+        const initialLog = openChat.log.map((entry, idx) => ({
           ...entry,
           id: entry.id || `prev-${idx}`,
         }))
-        const prevElapsed = extractProjectDuration(selectedProject)
+        const prevElapsed = extractProjectDuration(openChat)
         if (insText) {
           initialLog.push({
             id: nextLogId(),
             type: 'continuation',
             text: insText,
+            files: filePaths,
             time: Date.now() / 1000,
             duration: prevElapsed > 0 ? prevElapsed : undefined,
           })
         }
         setLiveLog(initialLog)
-        setLiveText(selectedProject.text || '')
-        livePromptRef.current = selectedProject.prompt || slug
-        setLivePrompt(selectedProject.prompt || slug)
-        setLiveFiles(selectedProject.files || [])
+        setLiveText(openChat.text || '')
+        livePromptRef.current = openChat.prompt || slug
+        setLivePrompt(openChat.prompt || slug)
+        setLiveFiles(openChat.files || [])
 
         // Carry forward previous generation time so live timer continues smoothly
         setGeneratingStartTime(Date.now() - (prevElapsed * 1000))
       }
-      await (window.api?.resumeBuild
-        ? window.api.resumeBuild(slug, insText, files)
-        : window.api?.send('resume_build', { slug, instruction: insText, files }))
+      await window.api?.send('resume_build', { slug, experiment_id: chatId, chat_id: chatId, instruction: insText, files: filePaths })
     } catch (err) {
       console.error('Failed to resume build:', err)
     }
-  }, [selectedProject, isGenerating])
+  }, [openChat, activeChatId, isGenerating])
+
+  const handleDeleteChat = useCallback(async (projectSlug, chatId) => {
+    if (!projectSlug || !chatId || !window.api) return
+    if (activeChatId === chatId && targetProjectSlug === projectSlug) {
+      setActiveChatId(null)
+      setOpenChat(null)
+      setLoadingChatId(null)
+    }
+    await (window.api.deleteChat ? window.api.deleteChat(projectSlug, chatId) : window.api.send('delete_chat', { project: projectSlug, experiment_id: chatId, chat_id: chatId }))
+    window.api.send('list_projects', {})
+  }, [activeChatId, targetProjectSlug])
 
   // ── Render ───────────────────────────────────────────────────────────
 
@@ -590,25 +979,44 @@ export default function App() {
     <div className="app">
       <Sidebar
         projects={projects}
-        selectedSlug={selectedSlug}
+        targetProjectSlug={targetProjectSlug}
+        activeProjectSlug={targetProjectSlug}
+        activeChatId={activeChatId}
+        loadingChatId={loadingChatId}
         generatingSlug={generatingSlug}
+        generatingChatId={generatingChatId}
         isGenerating={isGenerating}
         isCollapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
         backendReady={backendReady}
         onNewProject={() => {
           setSidebarCollapsed(false)
-          handleNewProject()
+          handleReturnHome()
         }}
-        onSelectProject={handleSelectProject}
+        onStartNewProject={handleReturnHome}
+        onSelectProject={handleOpenProject}
+        onOpenProject={handleOpenProject}
+        onSelectChat={handleOpenChat}
+        onOpenChat={handleOpenChat}
+        onNewChat={handleStartNewChat}
+        onStartNewChat={handleStartNewChat}
         onRenameProject={handleOpenRename}
         onDeleteProject={handleOpenDelete}
+        onDeleteChat={handleDeleteChat}
       />
       <main className="main">
         <ProjectView
-          selectedProject={selectedProject}
-          selectedSlug={selectedSlug}
+          projects={projects}
+          openChat={openChat}
+          selectedProject={openChat}
+          targetProject={targetProject}
+          activeProject={targetProject}
+          targetProjectSlug={targetProjectSlug}
+          activeProjectSlug={targetProjectSlug}
+          activeChatId={activeChatId}
+          loadingChatId={loadingChatId}
           generatingSlug={generatingSlug}
+          generatingChatId={generatingChatId}
           generatingStartTime={generatingStartTime}
           isGenerating={isGenerating}
           isCancelling={isCancelling}
@@ -626,8 +1034,17 @@ export default function App() {
           onExplore={handleExplore}
           onRenameProject={handleOpenRename}
           onDeleteProject={handleOpenDelete}
-          onSelectProject={handleSelectProject}
+          onOpenProject={handleOpenProject}
+          onSelectProject={handleOpenProject}
+          onSetTargetProject={handleSetTargetProject}
+          onSelectProjectContext={handleSetTargetProject}
+          onCloseChat={handleCloseChat}
+          onBack={handleCloseChat}
+          onStartNewProject={handleStartNewProject}
+          onNewProject={handleStartNewProject}
+          onSelectFolder={handleStartNewProject}
           onSendGuidance={handleSendGuidance}
+          onCancelGuidance={handleCancelGuidance}
           onResumeBuild={handleResumeBuild}
         />
       </main>

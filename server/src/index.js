@@ -1,4 +1,4 @@
-﻿import credentialsData from './credentials_data.json';
+import credentialsData from './credentials_data.json';
 
 export default {
   async fetch(request, env, ctx) {
@@ -16,7 +16,7 @@ export default {
 
     const serviceEnabled = (env.SERVICE_ENABLED ?? 'true').toString().toLowerCase() === 'true';
     const serviceMessage = env.SERVICE_MESSAGE || 'o5 Shape generation service is currently disabled by administrator.';
-    const appSecretKey = env.APP_SECRET_KEY || 'o5-shape-speedrun-2026';
+    const appSecretKey = env.APP_SECRET_KEY || 'o5-shape-preview-2026';
 
     // 1. Health / Status check
     if (url.pathname === '/' || url.pathname === '/health') {

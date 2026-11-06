@@ -16,127 +16,263 @@ function formatRelativeTime(timestamp) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
-const ProjectCardItem = memo(function ProjectCardItem({
-  project,
+// ── Experiment row inside an expanded project ─────────────────────────
+
+const ExperimentItem = memo(function ExperimentItem({
+  experiment,
+  projectSlug,
   isSelected,
   isActuallyGenerating,
-  onSelectProject,
-  onRenameProject,
-  onDeleteProject,
+  isLoadingThisExperiment,
+  onSelectExperiment,
+  onDeleteExperiment,
 }) {
-  const promptPreview = project.prompt
-    ? project.prompt.length > 55 ? project.prompt.slice(0, 55) + '…' : project.prompt
-    : project.slug.split('__')[0].replace(/_/g, ' ')
-  const relTime = formatRelativeTime(project.created)
+  const expId = experiment.experiment_id || experiment.chat_id || experiment.id
+  const title = experiment.prompt
+    ? experiment.prompt.length > 45 ? experiment.prompt.slice(0, 45) + '…' : experiment.prompt
+    : expId || 'Untitled'
+  const relTime = formatRelativeTime(experiment.created)
 
   return (
     <div
-      className={`project-card project-item${isSelected ? ' active' : ''}${isActuallyGenerating ? ' generating' : ''}`}
-      onClick={() => onSelectProject(project)}
+      className={`chat-row${isSelected ? ' active' : ''}${isActuallyGenerating ? ' generating' : ''}${isLoadingThisExperiment ? ' loading' : ''}`}
+      onClick={() => {
+        const enrichedExp = {
+          ...experiment,
+          experiment_id: expId,
+          chat_id: expId,
+          project_slug: projectSlug || experiment.project_slug || experiment.slug,
+          slug: projectSlug || experiment.project_slug || experiment.slug,
+        }
+        onSelectExperiment(enrichedExp, projectSlug)
+      }}
     >
-      <div className="project-card-icon-wrap">
-        {isActuallyGenerating ? (
-          <div className="sidebar-spinner" title="Generating..." />
-        ) : isSelected ? (
-          // Solid open folder when active/selected (inside this project)
-          <svg
-            className="project-folder-svg"
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-          >
-            <path d="M4.5 4h5.086a1 1 0 0 1 .707.293L11.707 5.707A1 1 0 0 0 12.414 6H19.5a2.5 2.5 0 0 1 2.5 2.5V10H2V6.5A2.5 2.5 0 0 1 4.5 4z" fill="currentColor" opacity="0.65" />
-            <path d="M2.5 10h19a1 1 0 0 1 .97 1.24l-2.25 8.5A1.5 1.5 0 0 1 18.76 21H5.24a1.5 1.5 0 0 1-1.46-1.26L1.53 11.24A1 1 0 0 1 2.5 10z" fill="currentColor" />
+      {isActuallyGenerating ? (
+        <div className="sidebar-spinner" title="Generating..." />
+      ) : isLoadingThisExperiment ? (
+        <div className="sidebar-spinner" title="Loading..." />
+      ) : (
+        <svg className="chat-row-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10 2v7.31L4.15 19.34A2 2 0 0 0 5.86 22h12.28a2 2 0 0 0 1.71-2.66L14 9.32V2" />
+          <path d="M8.5 2h7" />
+          <path d="M7 16h10" />
+        </svg>
+      )}
+      <span className="chat-row-title" title={experiment.prompt || expId}>{title}</span>
+      {relTime && <span className="chat-row-time">{relTime}</span>}
+      {onDeleteExperiment && (
+        <button
+          type="button"
+          className="chat-row-delete"
+          onClick={(e) => {
+            e.stopPropagation()
+            onDeleteExperiment(projectSlug || experiment.project_slug || experiment.slug, expId)
+          }}
+          title="Delete experiment"
+        >
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
-        ) : (
-          // Solid closed folder when unselected
-          <svg
-            className="project-folder-svg"
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-          >
-            <path d="M19.5 21a2.5 2.5 0 0 0 2.5-2.5V8.5A2.5 2.5 0 0 0 19.5 6h-7.086a1 1 0 0 1-.707-.293L10.293 4.293A1 1 0 0 0 9.586 4H4.5A2.5 2.5 0 0 0 2 6.5v12A2.5 2.5 0 0 0 4.5 21h15z" />
-          </svg>
-        )}
-      </div>
-
-      <div className="project-card-content">
-        <div className="project-card-header">
-          <span className="project-title" title={project.prompt || project.slug}>
-            {promptPreview}
-          </span>
-          <ProjectMenu
-            project={project}
-            onRename={onRenameProject}
-            onDelete={onDeleteProject}
-          />
-        </div>
-
-        <div className="project-card-meta">
-          {relTime && <span className="project-meta-time">{relTime}</span>}
-          {relTime && !isActuallyGenerating && (project.status === 'failed' || project.status === 'error' || project.status === 'interrupted' || project.has_blend || project.has_glb || project.has_scene) && (
-            <span className="project-meta-sep">•</span>
-          )}
-
-          {!isActuallyGenerating && (
-            project.status === 'error' || project.status === 'failed' ? (
-              <span className="project-meta-status failed">Failed</span>
-            ) : project.status === 'interrupted' ? (
-              <span className="project-meta-status interrupted">Interrupted</span>
-            ) : (project.has_blend || project.has_glb || project.has_scene) ? (
-              <span className="project-meta-badge project-badge">3D</span>
-            ) : null
-          )}
-        </div>
-      </div>
+        </button>
+      )}
     </div>
   )
 })
 
+// ── Expandable project group ──────────────────────────────────────────
+
+const ProjectGroup = memo(function ProjectGroup({
+  project,
+  isActiveProject,
+  isExpanded,
+  onToggleExpand,
+  generatingSlug,
+  generatingChatId,
+  isGenerating,
+  activeChatId,
+  loadingChatId,
+  onSelectProject,
+  onSelectChat,
+  onRenameProject,
+  onDeleteProject,
+  onNewChat,
+  onDeleteChat,
+}) {
+  const name = project.name || project.prompt || project.slug?.split('__')[0].replace(/_/g, ' ') || 'Untitled'
+  const displayName = name.length > 40 ? name.slice(0, 40) + '…' : name
+  const experiments = project.experiments || project.chats || []
+  const count = project.experiment_count ?? project.chat_count ?? experiments.length
+  const hasGeneratingChat = isGenerating && isActiveProject
+  const newItemLabel = 'New experiment'
+
+  return (
+    <div className={`project-group${isActiveProject ? ' active' : ''}`}>
+      {/* Project header row */}
+      <div
+        className={`project-group-header${isActiveProject ? ' active' : ''}`}
+        onClick={() => {
+          onToggleExpand(project.slug)
+          onSelectProject(project)
+        }}
+      >
+        <button
+          type="button"
+          className="project-group-chevron"
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleExpand(project.slug)
+          }}
+          aria-label={isExpanded ? 'Collapse' : 'Expand'}
+        >
+          <svg
+            width="10" height="10" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+            style={{ transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 120ms ease' }}
+          >
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+
+        {hasGeneratingChat ? (
+          <div className="sidebar-spinner" title="Generating..." />
+        ) : isActiveProject ? (
+          <svg className="project-folder-svg" width="14" height="14" viewBox="0 0 24 24" fill="none">
+            <path d="M4.5 4h5.086a1 1 0 0 1 .707.293L11.707 5.707A1 1 0 0 0 12.414 6H19.5a2.5 2.5 0 0 1 2.5 2.5V10H2V6.5A2.5 2.5 0 0 1 4.5 4z" fill="currentColor" opacity="0.65" />
+            <path d="M2.5 10h19a1 1 0 0 1 .97 1.24l-2.25 8.5A1.5 1.5 0 0 1 18.76 21H5.24a1.5 1.5 0 0 1-1.46-1.26L1.53 11.24A1 1 0 0 1 2.5 10z" fill="currentColor" />
+          </svg>
+        ) : (
+          <svg className="project-folder-svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19.5 21a2.5 2.5 0 0 0 2.5-2.5V8.5A2.5 2.5 0 0 0 19.5 6h-7.086a1 1 0 0 1-.707-.293L10.293 4.293A1 1 0 0 0 9.586 4H4.5A2.5 2.5 0 0 0 2 6.5v12A2.5 2.5 0 0 0 4.5 21h15z" />
+          </svg>
+        )}
+
+        <span className="project-group-name" title={name}>{displayName}</span>
+
+        {count > 0 && !isExpanded && (
+          <span className="project-group-count">{count}</span>
+        )}
+
+        <ProjectMenu
+          project={project}
+          onRename={onRenameProject}
+          onDelete={onDeleteProject}
+        />
+      </div>
+
+      {/* Expanded experiment list */}
+      {isExpanded && (
+        <div className="project-group-chats">
+          {experiments.map((exp) => {
+            const expId = exp.experiment_id || exp.chat_id || exp.id
+            const isSelectedExp = isActiveProject && (activeChatId === expId || activeChatId === exp.chat_id)
+            const isExpGenerating = isGenerating && isActiveProject && (generatingChatId === expId || generatingChatId === exp.chat_id)
+            const isExpLoading = Boolean(loadingChatId && (loadingChatId === expId || loadingChatId === exp.chat_id))
+            return (
+              <ExperimentItem
+                key={expId}
+                experiment={exp}
+                projectSlug={project.slug}
+                isSelected={isSelectedExp}
+                isActuallyGenerating={isExpGenerating}
+                isLoadingThisExperiment={isExpLoading}
+                onSelectExperiment={(c, pSlug) => (onSelectChat || onSelectExperiment)(c, pSlug || project.slug)}
+                onDeleteExperiment={onDeleteChat || onDeleteExperiment}
+              />
+            )
+          })}
+          <button
+            type="button"
+            className="new-chat-btn"
+            onClick={(e) => {
+              e.stopPropagation()
+              onNewChat(project.slug)
+            }}
+            title="New experiment in this project"
+          >
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>New experiment</span>
+          </button>
+        </div>
+      )}
+    </div>
+  )
+})
+
+
 export default function Sidebar({
   projects,
-  selectedSlug,
+  targetProjectSlug,
+  activeProjectSlug, // fallback
+  activeChatId,
+  loadingChatId,
   generatingSlug,
+  generatingChatId,
   isGenerating,
   isCollapsed = false,
   onToggleCollapse,
   backendReady = true,
-  onNewProject,
-  onSelectProject,
+  onStartNewProject,
+  onNewProject, // fallback
+  onOpenProject,
+  onSelectProject, // fallback
+  onOpenChat,
+  onSelectChat, // fallback
+  onStartNewChat,
+  onNewChat, // fallback
   onRenameProject,
   onDeleteProject,
+  onDeleteChat,
 }) {
+  const currentTargetSlug = targetProjectSlug || activeProjectSlug || null
+  const handleStartNew = onStartNewProject || onNewProject
+  const handleOpenProj = onOpenProject || onSelectProject
+  const handleOpenCh = onOpenChat || onSelectChat
+  const handleStartChat = onStartNewChat || onNewChat
   const [showSearch, setShowSearch] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [expandedSlugs, setExpandedSlugs] = useState(new Set())
+
+  // Auto-expand active project
+  const effectiveExpanded = useMemo(() => {
+    const set = new Set(expandedSlugs)
+    if (currentTargetSlug) set.add(currentTargetSlug)
+    return set
+  }, [expandedSlugs, currentTargetSlug])
+
+  const toggleExpand = (slug) => {
+    setExpandedSlugs((prev) => {
+      const next = new Set(prev)
+      if (next.has(slug)) next.delete(slug)
+      else next.add(slug)
+      return next
+    })
+  }
 
   const sortedProjects = useMemo(() => {
     return [...projects].sort((a, b) => {
-      // 1. Pinned active generating project check
-      const aIsGenerating = Boolean(isGenerating && (a.slug === generatingSlug || (!generatingSlug && a.status === 'generating')))
-      const bIsGenerating = Boolean(isGenerating && (b.slug === generatingSlug || (!generatingSlug && b.status === 'generating')))
-      if (aIsGenerating !== bIsGenerating) return bIsGenerating ? 1 : -1
-
-      // 2. Otherwise newest created to oldest
-      const aTime = Number(a.created || 0)
-      const bTime = Number(b.created || 0)
+      const aTime = Number(a.latest_chat_time || a.created || 0)
+      const bTime = Number(b.latest_chat_time || b.created || 0)
       return bTime - aTime
     })
-  }, [projects, isGenerating, generatingSlug])
+  }, [projects])
 
   const filteredProjects = useMemo(() => {
     if (!showSearch || !searchQuery.trim()) return sortedProjects
     const q = searchQuery.toLowerCase().trim()
     return sortedProjects.filter((p) => {
-      const promptMatch = p.prompt && p.prompt.toLowerCase().includes(q)
+      const nameMatch = (p.name || p.prompt || '').toLowerCase().includes(q)
       const slugMatch = p.slug && p.slug.toLowerCase().includes(q)
-      return promptMatch || slugMatch
+      const exps = p.experiments || p.chats || []
+      const expMatch = exps.some((c) => c.prompt && c.prompt.toLowerCase().includes(q))
+      return nameMatch || slugMatch || expMatch
     })
   }, [sortedProjects, searchQuery, showSearch])
 
-  // ── 1. Collapsed State: Sleek 56px Icon Rail ────────────────────────
+  // ── Collapsed Rail ──────────────────────────────────────────────────
   if (isCollapsed) {
     return (
       <aside className="sidebar is-collapsed" aria-label="Collapsed Navigation">
@@ -156,11 +292,10 @@ export default function Sidebar({
 
           <div className="sidebar-rail-divider" />
 
-          {/* Prominent Circular Quick New Project */}
           <button
             type="button"
             className="sidebar-rail-btn new-project-circle"
-            onClick={onNewProject}
+            onClick={handleStartNew}
             title="New Project"
             aria-label="Create new project"
           >
@@ -170,22 +305,21 @@ export default function Sidebar({
             </svg>
           </button>
 
-          {/* Projects View */}
           <button
             type="button"
             className="sidebar-rail-btn"
             onClick={onToggleCollapse}
-            title={selectedSlug ? "Projects (active project open)" : "Projects"}
+            title={!backendReady ? 'Loading projects...' : 'Projects'}
             aria-label="Open projects list"
           >
-            {selectedSlug ? (
-              // Solid open folder when inside an active project (like macOS)
+            {!backendReady ? (
+              <div className="generating-spinner" style={{ width: '14px', height: '14px', borderWidth: '1.5px' }} />
+            ) : activeProjectSlug ? (
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
                 <path d="M4.5 4h5.086a1 1 0 0 1 .707.293L11.707 5.707A1 1 0 0 0 12.414 6H19.5a2.5 2.5 0 0 1 2.5 2.5V10H2V6.5A2.5 2.5 0 0 1 4.5 4z" fill="currentColor" opacity="0.65" />
                 <path d="M2.5 10h19a1 1 0 0 1 .97 1.24l-2.25 8.5A1.5 1.5 0 0 1 18.76 21H5.24a1.5 1.5 0 0 1-1.46-1.26L1.53 11.24A1 1 0 0 1 2.5 10z" fill="currentColor" />
               </svg>
             ) : (
-              // Solid closed folder when unselected
               <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M19.5 21a2.5 2.5 0 0 0 2.5-2.5V8.5A2.5 2.5 0 0 0 19.5 6h-7.086a1 1 0 0 1-.707-.293L10.293 4.293A1 1 0 0 0 9.586 4H4.5A2.5 2.5 0 0 0 2 6.5v12A2.5 2.5 0 0 0 4.5 21h15z" />
               </svg>
@@ -196,16 +330,15 @@ export default function Sidebar({
     )
   }
 
-  // ── 2. Expanded State: Full, Comfortable Workspace Sidebar ──────────
+  // ── Expanded Sidebar ────────────────────────────────────────────────
   return (
     <aside className="sidebar is-expanded">
-      {/* ── Header ────────────────────────────────────────────── */}
+      {/* Header */}
       <div className="sidebar-header">
         <div className="sidebar-brand-row">
           <div className="sidebar-brand">
             <span className="sidebar-app-name">o5 Shape</span>
           </div>
-
           <div className="sidebar-header-actions">
             <button
               type="button"
@@ -224,7 +357,6 @@ export default function Sidebar({
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
             </button>
-
             <button
               type="button"
               className="sidebar-icon-btn"
@@ -240,23 +372,17 @@ export default function Sidebar({
           </div>
         </div>
 
-        {/* ── Comfy Curvy New Project Pill ────────────────────────── */}
+        {/* New Project button */}
         <button
           type="button"
           className="sidebar-new-btn"
-          onClick={onNewProject}
+          onClick={handleStartNew}
           title="Create new project"
         >
           <svg
             className="sidebar-new-btn-icon"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            width="18" height="18" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"
           >
             <line x1="12" y1="4.5" x2="12" y2="19.5" />
             <line x1="4.5" y1="12" x2="19.5" y2="12" />
@@ -264,7 +390,7 @@ export default function Sidebar({
           <span className="sidebar-new-btn-title">New project</span>
         </button>
 
-        {/* ── Toggleable Search / Filter Bar (Only open when requested) ── */}
+        {/* Search */}
         {showSearch && (
           <div className="sidebar-search-wrap">
             <svg className="sidebar-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -289,11 +415,8 @@ export default function Sidebar({
               type="button"
               className="sidebar-search-clear"
               onClick={() => {
-                if (searchQuery) {
-                  setSearchQuery('')
-                } else {
-                  setShowSearch(false)
-                }
+                if (searchQuery) setSearchQuery('')
+                else setShowSearch(false)
               }}
               title="Close search"
               aria-label="Close search"
@@ -307,16 +430,35 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* ── Section Title ─────────────────────────────────────── */}
+      {/* Section label */}
       <div className="sidebar-section-header">
         <span className="sidebar-section-label">
-          {showSearch && searchQuery ? 'Search Results' : 'Recent'}
+          {showSearch && searchQuery ? 'Search Results' : 'Projects'}
         </span>
       </div>
 
-      {/* ── Projects List ─────────────────────────────────────── */}
+      {/* Projects list */}
       <div className="sidebar-projects">
-        {filteredProjects.length === 0 ? (
+        {!backendReady ? (
+          <div className="sidebar-loading-state" aria-busy="true" aria-label="Loading projects">
+            <div className="sidebar-loading-banner">
+              <div className="generating-spinner" style={{ width: '12px', height: '12px', borderWidth: '1.5px' }} />
+              <span className="sidebar-loading-text">Loading projects...</span>
+            </div>
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="sidebar-skeleton-group">
+                <div className="sidebar-skeleton-header">
+                  <div className="sidebar-skeleton-icon skeleton-shimmer" />
+                  <div
+                    className="sidebar-skeleton-line skeleton-shimmer"
+                    style={{ width: i === 1 ? '65%' : i === 2 ? '80%' : i === 3 ? '52%' : '72%' }}
+                  />
+                  <div className="sidebar-skeleton-badge skeleton-shimmer" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filteredProjects.length === 0 ? (
           <div className="sidebar-empty">
             <div className="sidebar-empty-icon-wrap">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" opacity="0.8">
@@ -327,26 +469,30 @@ export default function Sidebar({
               {searchQuery ? 'No matching projects' : 'No projects yet'}
             </div>
             <div className="sidebar-empty-sub">
-              {searchQuery ? 'Try a different keyword' : 'Create your first 3D world'}
+              {searchQuery ? 'Try a different keyword' : 'Create your first project'}
             </div>
           </div>
         ) : (
-          filteredProjects.map((p) => {
-            const isSelected = selectedSlug === p.slug
-            const isActuallyGenerating = Boolean(isGenerating && (p.slug === generatingSlug || (!generatingSlug && p.status === 'generating')))
-
-            return (
-              <ProjectCardItem
-                key={p.slug}
-                project={p}
-                isSelected={isSelected}
-                isActuallyGenerating={isActuallyGenerating}
-                onSelectProject={onSelectProject}
-                onRenameProject={onRenameProject}
-                onDeleteProject={onDeleteProject}
-              />
-            )
-          })
+          filteredProjects.map((p) => (
+            <ProjectGroup
+              key={p.slug}
+              project={p}
+              isActiveProject={currentTargetSlug === p.slug}
+              isExpanded={effectiveExpanded.has(p.slug)}
+              onToggleExpand={toggleExpand}
+              generatingSlug={generatingSlug}
+              generatingChatId={generatingChatId}
+              isGenerating={isGenerating}
+              activeChatId={activeChatId}
+              loadingChatId={loadingChatId}
+              onSelectProject={handleOpenProj}
+              onSelectChat={handleOpenCh}
+              onRenameProject={onRenameProject}
+              onDeleteProject={onDeleteProject}
+              onNewChat={handleStartChat}
+              onDeleteChat={onDeleteChat}
+            />
+          ))
         )}
       </div>
     </aside>

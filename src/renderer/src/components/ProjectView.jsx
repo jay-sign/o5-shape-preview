@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback, memo } from 'react'
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, memo } from 'react'
+import ExperimentPage from './o5/ExperimentPage'
 import villageCover from '../assets/starters/village.jpg'
 import classroomCover from '../assets/starters/classroom.jpg'
 import stationCover from '../assets/starters/station.jpg'
@@ -6,35 +7,35 @@ import hillsideTownCover from '../assets/starters/hillside_town.jpg'
 
 const STARTER_PROMPTS = [
   {
-    id: 'village',
-    label: 'European village',
-    name: 'Quiet European village.jpg',
+    id: 'egg_drop',
+    label: 'Egg drop structure',
+    name: 'Egg drop structure.jpg',
     filename: 'village.jpg',
-    prompt: 'A small European village in early summer, old stone houses, crooked streets, flower boxes, and tall grass growing freely between everything, cozy hand-painted anime style.',
+    prompt: "What's the cheapest way to drop an egg from two stories without breaking it? Simulate the impact dynamics and rank candidate designs.",
     image: villageCover,
   },
   {
-    id: 'classroom',
-    label: 'Warm classroom',
-    name: 'Warm school classroom.jpg',
+    id: 'earthquake',
+    label: 'Seismic resistance',
+    name: 'Seismic tower building.jpg',
     filename: 'classroom.jpg',
-    prompt: 'A warm school classroom on a quiet afternoon, wooden desks, bookshelves, student drawings on the walls, scattered school supplies, and gentle sunlight streaming through the windows.',
+    prompt: 'Which tower or building design survives this earthquake best? Run structural simulations and recommend the winner.',
     image: classroomCover,
   },
   {
-    id: 'station',
-    label: 'Countryside station',
-    name: 'Old countryside train station.jpg',
+    id: 'flood_barrier',
+    label: 'Flood mitigation',
+    name: 'Flood barrier defense.jpg',
     filename: 'station.jpg',
-    prompt: 'A tiny countryside train station surrounded by wild grass and flowers, an old wooden platform, rusty signs, bicycles, and distant rolling hills, nostalgic anime style.',
+    prompt: 'Design and test barrier layouts to protect this settlement from an incoming flood surge.',
     image: stationCover,
   },
   {
-    id: 'hillside_town',
-    label: 'Rainy hillside town',
-    name: 'Rainy hillside town.jpg',
+    id: 'terrain_rl',
+    label: 'Rugged terrain RL',
+    name: 'Terrain locomotion agent.jpg',
     filename: 'hillside_town.jpg',
-    prompt: 'A little hillside town after rain, narrow stone streets, warm windows, flower-covered balconies, wet rooftops, and misty green hills in the distance, cozy hand-painted anime style.',
+    prompt: 'Train an agent to navigate this rugged terrain with these selection criteria. Optimize locomotion stability.',
     image: hillsideTownCover,
   },
 ]
@@ -99,6 +100,20 @@ const TOOL_LABELS = {
   deliberate: 'Deliberating',
   predict_outcome: 'Predicting Outcome',
   record_outcome: 'Recording Outcome',
+  // experiment & simulation tools
+  create_experiment_design: 'Designing Experiment Contract',
+  update_experiment_design: 'Updating Experiment Contract',
+  read_experiment_design: 'Reading Experiment Contract',
+  run_simulation: 'Running Physics Simulation',
+  evaluate_policy: 'Evaluating Simulation Policy',
+  train_surrogate: 'Training Surrogate Model',
+  predict_surrogate: 'Predicting with Surrogate',
+  record_artifact: 'Publishing Deliverable',
+  publish_video: 'Rendering Rollout Video',
+  log_telemetry: 'Logging Telemetry Data',
+  verify_gates: 'Verifying Gate Acceptance',
+  audit_deliverables: 'Auditing Deliverables',
+  ask_user: 'Requesting User Input',
 }
 
 const PROCESS_TOOLS = new Set([
@@ -124,16 +139,29 @@ function cleanLogText(text) {
 
 function extractProjectDuration(project) {
   if (!project) return 0
-  if (typeof project.duration === 'number' && project.duration > 0) {
-    return project.duration
+  const parsedDur = typeof project.duration === 'number' ? project.duration : parseFloat(project.duration)
+  if (typeof parsedDur === 'number' && !isNaN(parsedDur) && parsedDur > 0) {
+    return parsedDur
   }
   const log = Array.isArray(project.log) ? project.log : []
   if (log.length > 0) {
+    const times = log.map((e) => typeof e?.time === 'number' ? e.time : null).filter(Boolean)
+    if (times.length >= 2) {
+      const delta = Math.max(...times) - Math.min(...times)
+      if (delta > 0 && delta < 14400) return delta
+    } else if (times.length === 1 && typeof project.created === 'number') {
+      const delta = times[0] - project.created
+      if (delta > 0 && delta < 14400) return delta
+    }
     const elapseds = log.map((e) => typeof e?.elapsed === 'number' ? e.elapsed : null).filter(Boolean)
     if (elapseds.length > 0) {
       const sum = elapseds.reduce((a, b) => a + b, 0)
       if (sum > 0) return sum
     }
+  }
+  if (typeof project.created === 'number' && typeof project.completed === 'number') {
+    const delta = project.completed - project.created
+    if (delta > 0 && delta < 14400) return delta
   }
   return 0
 }
@@ -198,6 +226,12 @@ function formatActivity(entry, project) {
   if (entry.type === 'design_step') {
     return { label: entry.label || 'Designing', detail: cleanLogText(entry.text) }
   }
+  if (entry.type === 'phase') {
+    return { label: entry.phase || 'Stage', detail: cleanLogText(entry.note || entry.text || '') }
+  }
+  if (entry.type === 'review') {
+    return { label: 'Review Audit', detail: cleanLogText(entry.text || '') }
+  }
   if (entry.type === 'error') {
     return { label: 'Error', detail: cleanLogText(entry.text) }
   }
@@ -211,20 +245,20 @@ function formatActivity(entry, project) {
   const command = args.command || ''
   const label = TOOL_LABELS[name] || titleCase(name) || 'Working'
 
-  // Shape design tools — show description / focus
+  // Shape design tools — show short focus
   if (name.startsWith('design_') || name === 'review_scene') {
     const desc = cleanLogText(args.description || args.focus || args.script || '')
-    return { label, detail: truncate(desc, 60) }
+    return { label, detail: truncate(desc, 24) }
   }
-  // Reasoning tools — show goal
+  // Reasoning tools — show clean label
   if (name === 'deliberate') {
-    return { label: 'Deep Deliberation', detail: truncate(cleanLogText(args.goal || ''), 60) }
+    return { label: 'Deep Deliberation', detail: '' }
   }
   if (name === 'predict_outcome') {
-    return { label: 'Predicting Outcome', detail: truncate(cleanLogText(args.action || args.goal || ''), 60) }
+    return { label: 'Predicting Outcome', detail: '' }
   }
   if (name === 'record_outcome') {
-    return { label: 'Recording Experience', detail: truncate(cleanLogText(args.actual_outcome || ''), 60) }
+    return { label: 'Recording Experience', detail: '' }
   }
   // Generator reference tools — show kind
   if (name === 'generator_reference') {
@@ -234,10 +268,10 @@ function formatActivity(entry, project) {
   if (name === 'run_command' || name === 'run_background') {
     const script = command.match(/([\w.\-]+\.py)/i)
     if (script) return { label: 'Running Script', detail: script[1] }
-    return { label, detail: truncate(command, 40) }
+    return { label, detail: truncate(command, 24) }
   }
   if (name === 'view_image') {
-    return { label: 'Inspecting Render', detail: fileName || truncate(args.image_path || '', 40) }
+    return { label: 'Inspecting Render', detail: fileName || truncate(args.image_path || '', 24) }
   }
   if (name === 'search_code') {
     return { label, detail: args.query || fileName }
@@ -613,13 +647,137 @@ const LiveTimer = memo(function LiveTimer({ startTime, isGenerating }) {
   return <span className="tuple-timer">{formatDuration(elapsed)}</span>
 })
 
+const ExperimentWorkbench = memo(function ExperimentWorkbench({ project, onOpenMedia }) {
+  const [activeTab, setActiveTab] = useState('deliverables')
+
+  const contract = project?.contract
+  const review = project?.review
+  const answer = project?.answer
+  const artifacts = project?.artifacts_list || []
+
+  if (!contract && !review && !answer && artifacts.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="experiment-workbench">
+      <div className="workbench-tabs">
+        <button
+          type="button"
+          className={`workbench-tab ${activeTab === 'deliverables' ? 'active' : ''}`}
+          onClick={() => setActiveTab('deliverables')}
+        >
+          Deliverables ({artifacts.length})
+        </button>
+        {contract && (
+          <button
+            type="button"
+            className={`workbench-tab ${activeTab === 'contract' ? 'active' : ''}`}
+            onClick={() => setActiveTab('contract')}
+          >
+            Contract
+          </button>
+        )}
+        {review && (
+          <button
+            type="button"
+            className={`workbench-tab ${activeTab === 'review' ? 'active' : ''}`}
+            onClick={() => setActiveTab('review')}
+          >
+            Review Audit
+          </button>
+        )}
+      </div>
+
+      <div className="workbench-tab-content">
+        {activeTab === 'deliverables' && (
+          <div className="workbench-deliverables-view">
+            {answer && (
+              <div className="workbench-answer-card">
+                <div className="answer-card-header">
+                  <span className="answer-badge">Final Answer</span>
+                  <span className="answer-status">{answer.status || 'Verified'}</span>
+                </div>
+                <div className="answer-card-body">
+                  <pre className="answer-json-view">{JSON.stringify(answer, null, 2)}</pre>
+                </div>
+              </div>
+            )}
+
+            {artifacts.length > 0 ? (
+              <div className="workbench-artifacts-grid">
+                {artifacts.map((art, idx) => {
+                  const isImg = isImageFile(art.name)
+                  const isVid = isVideoFile(art.name)
+                  const mediaSrc = resolveMediaSrc(art.path)
+
+                  return (
+                    <div
+                      key={idx}
+                      className="workbench-artifact-card"
+                      onClick={() => (isImg || isVid) && onOpenMedia?.({ src: mediaSrc, type: isVid ? 'video' : 'image', name: art.name })}
+                      title={art.name}
+                    >
+                      {isImg ? (
+                        <div className="artifact-media-wrap">
+                          <img src={mediaSrc} alt={art.name} loading="lazy" />
+                        </div>
+                      ) : isVid ? (
+                        <div className="artifact-media-wrap video-wrap">
+                          <video src={mediaSrc} preload="metadata" muted />
+                          <div className="video-play-icon">▶</div>
+                        </div>
+                      ) : (
+                        <div className="artifact-file-wrap">
+                          <span className="artifact-ext">{art.ext ? art.ext.replace('.', '').toUpperCase() : 'FILE'}</span>
+                        </div>
+                      )}
+                      <div className="artifact-card-footer">
+                        <span className="artifact-name" title={art.name}>{art.name}</span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="workbench-empty-note" style={{ color: 'var(--text-muted)', fontSize: '13px' }}>
+                No deliverables recorded for this experiment.
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'contract' && (
+          <div className="workbench-markdown-view">
+            <pre className="markdown-plain-view">{contract}</pre>
+          </div>
+        )}
+
+        {activeTab === 'review' && (
+          <div className="workbench-markdown-view">
+            <pre className="markdown-plain-view">{review}</pre>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+})
+
 
 // ── Main Component ─────────────────────────────────────────────────────
 
 export default function ProjectView({
-  selectedProject,
-  selectedSlug,
+  projects = [],
+  openChat,
+  selectedProject, // fallback
+  targetProject,
+  activeProject, // fallback
+  targetProjectSlug,
+  activeProjectSlug, // fallback
+  activeChatId,
+  loadingChatId,
   generatingSlug,
+  generatingChatId,
   generatingStartTime,
   isGenerating,
   isCancelling,
@@ -637,57 +795,49 @@ export default function ProjectView({
   onExplore,
   onRenameProject,
   onDeleteProject,
-  onSelectProject,
+  onOpenProject,
+  onSelectProject, // fallback
+  onSetTargetProject,
+  onSelectProjectContext, // fallback
+  onCloseChat,
+  onBack, // fallback
+  onStartNewProject,
+  onNewProject, // fallback
+  onSelectFolder,
   onSendGuidance,
+  onCancelGuidance,
   onResumeBuild,
-  onNewProject,
 }) {
+  // Unified intuitive variables
+  const currentChat = openChat || selectedProject || null
+  const currentTarget = targetProject || activeProject || null
+  const currentTargetSlug = targetProjectSlug || activeProjectSlug || (isGenerating ? generatingSlug : null)
+  const targetProjectName = currentTarget?.name || currentTarget?.prompt || (currentTargetSlug ? currentTargetSlug.split('__')[0].replace(/_/g, ' ') : '')
+
+  const handleSetTarget = onSetTargetProject || onSelectProjectContext
+  const handleOpenProj = onOpenProject || onSelectProject
+  const handleStartNew = onSelectFolder || onStartNewProject || onNewProject
+  const handleClose = onCloseChat || onBack || onStartNewProject || onNewProject
+
+  const [projectDropdownOpen, setProjectDropdownOpen] = useState(false)
+  const projectDropdownRef = useRef(null)
+
+  useEffect(() => {
+    if (!projectDropdownOpen) return
+    const handleClickOutside = (e) => {
+      if (projectDropdownRef.current && !projectDropdownRef.current.contains(e.target)) {
+        setProjectDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [projectDropdownOpen])
   const [promptText, setPromptText] = useState('')
   const [attachments, setAttachments] = useState([])
-  const [logExpanded, setLogExpanded] = useState(true)
   const [lightboxMedia, setLightboxMedia] = useState(null)
-  const [continuationInput, setContinuationInput] = useState('')
-  const [liveSteeringText, setLiveSteeringText] = useState('')
-  const [continueText, setContinueText] = useState('')
   const [pendingInstruction, setPendingInstruction] = useState(null)
   const inputRef = useRef(null)
   const fileInputRef = useRef(null)
-  const logEndRef = useRef(null)
-  const containerRef = useRef(null)
-  const steeringTextareaRef = useRef(null)
-  const continueTextareaRef = useRef(null)
-  const [showScrollBottom, setShowScrollBottom] = useState(false)
-  const userScrolledUpRef = useRef(false)
-
-  const handleAutoResize = useCallback((e) => {
-    const el = e?.target || e
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`
-  }, [])
-
-  const handleScroll = useCallback(() => {
-    const el = containerRef.current
-    if (!el) return
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
-    const isAway = distanceFromBottom > 160
-    setShowScrollBottom(isAway)
-    userScrolledUpRef.current = isAway
-  }, [])
-
-  const scrollToBottom = useCallback(() => {
-    const el = containerRef.current
-    if (!el) return
-    userScrolledUpRef.current = false
-    setShowScrollBottom(false)
-    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
-  }, [])
-
-  // Reset scroll status when switching projects
-  useEffect(() => {
-    userScrolledUpRef.current = false
-    setShowScrollBottom(false)
-  }, [selectedSlug])
 
   // Clear pending instruction when it arrives in liveLog or when generation ends
   useEffect(() => {
@@ -701,22 +851,37 @@ export default function ProjectView({
   }, [liveLog, isGenerating, pendingInstruction])
 
   // Clean activity log directly from project data
-  const savedLog = selectedProject?.log || []
+  const savedLog = currentChat?.log || []
 
-  // Auto-resize textarea
-  useEffect(() => {
+  // Synchronous and robust auto-resize for prompt textarea
+  const adjustTextareaHeight = useCallback((el) => {
+    if (!el) return
+    el.style.height = 'auto'
+    const scrollHeight = el.scrollHeight
+    const maxHeight = 180
+    if (scrollHeight <= maxHeight) {
+      el.style.height = `${scrollHeight}px`
+      el.style.overflowY = 'hidden'
+    } else {
+      el.style.height = `${maxHeight}px`
+      el.style.overflowY = 'auto'
+    }
+  }, [])
+
+  useLayoutEffect(() => {
     if (inputRef.current) {
-      inputRef.current.style.height = 'auto'
-      inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 200) + 'px'
+      adjustTextareaHeight(inputRef.current)
     }
-  }, [promptText])
+  }, [promptText, adjustTextareaHeight])
 
-  // Auto-scroll live log unless the user intentionally scrolled up to read earlier logs
   useEffect(() => {
-    if (logEndRef.current && isGenerating && !userScrolledUpRef.current) {
-      logEndRef.current.scrollIntoView({ behavior: 'smooth' })
-    }
-  }, [liveLog, isGenerating])
+    if (!inputRef.current) return
+    const ro = new ResizeObserver(() => {
+      adjustTextareaHeight(inputRef.current)
+    })
+    ro.observe(inputRef.current)
+    return () => ro.disconnect()
+  }, [adjustTextareaHeight])
 
   const handleSubmit = () => {
     if (promptText.trim() && !isGenerating) {
@@ -821,39 +986,52 @@ export default function ProjectView({
       previewUrl: starter.image,
       type: 'image'
     }])
-    if (inputRef.current) {
-      inputRef.current.focus()
-      setTimeout(() => {
-        if (inputRef.current) {
-          inputRef.current.style.height = 'auto'
-          inputRef.current.style.height = Math.min(inputRef.current.scrollHeight, 200) + 'px'
-        }
-      }, 0)
-    }
+    requestAnimationFrame(() => {
+      if (inputRef.current) {
+        inputRef.current.focus()
+        adjustTextareaHeight(inputRef.current)
+      }
+    })
   }
 
-  // ── STATE 1: Empty / New Project ──────────────────────────────────
+  // ── STATE 0: Experiment Loading (Minimalist circle) ───────────────
 
-  if (!selectedSlug) {
+  const isLoadingExperiment = Boolean(
+    !currentChat && (loadingChatId || (activeChatId && !isGenerating))
+  )
+
+  if (isLoadingExperiment) {
+    return (
+      <div className="project-view experiment-loading-view">
+        <div className="minimal-spinner" />
+      </div>
+    )
+  }
+
+  // ── STATE 1: Home / New Prompt ────────────────────────────────────
+
+  const isViewingDifferentProject = Boolean(isGenerating && generatingSlug && targetProjectSlug && targetProjectSlug !== generatingSlug)
+
+  if (!currentChat && (!isGenerating || isViewingDifferentProject)) {
     return (
       <div className="project-view empty-state">
         <div className="empty-content">
           {isGenerating && generatingSlug && (
             <div
               className="background-generating-banner"
-              onClick={() => onSelectProject?.({ slug: generatingSlug })}
+              onClick={() => handleOpenProj?.({ slug: generatingSlug })}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '12px',
                 padding: '10px 16px',
                 marginBottom: '20px',
-                background: 'rgba(99, 102, 241, 0.12)',
-                border: '1px solid rgba(99, 102, 241, 0.3)',
+                background: 'rgba(255, 255, 255, 0.05)',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
                 borderRadius: '8px',
                 cursor: 'pointer',
                 fontSize: '13px',
-                color: '#e0e7ff',
+                color: '#eceae6',
                 width: '100%',
                 maxWidth: '680px',
               }}
@@ -863,7 +1041,7 @@ export default function ProjectView({
               <span>
                 Generation running in background for <strong>"{livePrompt ? (livePrompt.length > 40 ? livePrompt.slice(0, 40) + '…' : livePrompt) : 'project'}"</strong>
               </span>
-              <span style={{ marginLeft: 'auto', color: '#818cf8', fontWeight: 500 }}>
+              <span style={{ marginLeft: 'auto', color: '#b9b4aa', fontWeight: 500 }}>
                 View Live Progress →
               </span>
             </div>
@@ -932,6 +1110,109 @@ export default function ProjectView({
             </div>
           )}
 
+          <div className="input-project-bar input-context-bar" ref={projectDropdownRef}>
+            <button
+              type="button"
+              className={`input-project-pill input-context-pill project-selector-pill ${projectDropdownOpen ? 'active' : ''}`}
+              onClick={() => setProjectDropdownOpen((v) => !v)}
+              title="Switch or create project"
+            >
+              <svg className="context-pill-icon" width="13" height="13" viewBox="0 0 24 24" fill="none">
+                <path d="M4.5 4h5.086a1 1 0 0 1 .707.293L11.707 5.707A1 1 0 0 0 12.414 6H19.5a2.5 2.5 0 0 1 2.5 2.5V10H2V6.5A2.5 2.5 0 0 1 4.5 4z" fill="currentColor" opacity="0.75" />
+                <path d="M2.5 10h19a1 1 0 0 1 .97 1.24l-2.25 8.5A1.5 1.5 0 0 1 18.76 21H5.24a1.5 1.5 0 0 1-1.46-1.26L1.53 11.24A1 1 0 0 1 2.5 10z" fill="currentColor" />
+              </svg>
+              <span className="context-pill-text">
+                {targetProjectName || 'New project'}
+              </span>
+              <svg className="context-pill-chevron" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+
+            <div className="input-project-pill input-context-pill static-pill">
+              <svg className="context-pill-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                <line x1="2" y1="20" x2="22" y2="20" />
+              </svg>
+              <span className="context-pill-text">Local</span>
+            </div>
+
+            {(currentTarget?.has_blend || currentTarget?.has_scene) && (
+              <button
+                type="button"
+                className="input-project-pill input-context-pill explore-world-pill"
+                onClick={() => onExplore({ ...currentTarget, slug: currentTarget?.slug || currentTargetSlug, project_slug: currentTarget?.project_slug || currentTargetSlug, blend_path: currentTarget?.blend_path || currentTarget?.chats?.[0]?.blend_path || null, glb_path: currentTarget?.glb_path || currentTarget?.chats?.[0]?.glb_path || (currentTarget?.scene_path?.endsWith('.glb') ? currentTarget.scene_path : null) })}
+                title="Explore this 3D world"
+              >
+                <svg className="context-pill-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4.5 4.5l15 6.5-6.3 2.2L11 19.5z" />
+                </svg>
+                <span>Explore World</span>
+              </button>
+            )}
+
+            {projectDropdownOpen && (
+              <div className="project-dropdown-menu">
+                <div className="project-dropdown-header">Projects</div>
+                <div className="project-dropdown-list">
+                  {!backendReady ? (
+                    <div className="project-dropdown-loading">
+                      <div className="generating-spinner" style={{ width: '12px', height: '12px', borderWidth: '1.5px' }} />
+                      <span>Loading projects...</span>
+                    </div>
+                  ) : (!projects || projects.length === 0) ? (
+                    <div className="project-dropdown-empty">No projects yet</div>
+                  ) : (
+                    projects.map((p) => {
+                      const isCur = p.slug === currentTargetSlug
+                      const pName = p.name || p.prompt || p.slug
+                      return (
+                        <div
+                          key={p.slug}
+                          className={`project-dropdown-item ${isCur ? 'selected' : ''}`}
+                          onClick={() => {
+                            if (handleSetTarget) {
+                              handleSetTarget(p)
+                            } else {
+                              handleOpenProj(p)
+                            }
+                            setProjectDropdownOpen(false)
+                          }}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" opacity="0.7">
+                            <path d="M19.5 21a2.5 2.5 0 0 0 2.5-2.5V8.5A2.5 2.5 0 0 0 19.5 6h-7.086a1 1 0 0 1-.707-.293L10.293 4.293A1 1 0 0 0 9.586 4H4.5A2.5 2.5 0 0 0 2 6.5v12A2.5 2.5 0 0 0 4.5 21h15z" />
+                          </svg>
+                          <span className="dropdown-item-title" title={pName}>{pName}</span>
+                          {isCur && (
+                            <svg className="dropdown-check" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          )}
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+                <div className="project-dropdown-divider" />
+                <button
+                  type="button"
+                  className="project-dropdown-action"
+                  onClick={() => {
+                    setProjectDropdownOpen(false)
+                    handleStartNew?.()
+                  }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                    <line x1="12" y1="11" x2="12" y2="17" />
+                    <line x1="9" y1="14" x2="15" y2="14" />
+                  </svg>
+                  <span>Select folder for new project...</span>
+                </button>
+              </div>
+            )}
+          </div>
+
           <div
             className={`prompt-input-box ${isDragging ? 'is-dragging' : ''} ${serviceStatus && !serviceStatus.enabled ? 'service-disabled' : ''}`}
             onDragOver={handleDragOver}
@@ -965,9 +1246,17 @@ export default function ProjectView({
                   : "Ask o5 Shape..."
               }
               value={promptText}
-              onChange={(e) => setPromptText(e.target.value)}
+              onChange={(e) => {
+                setPromptText(e.target.value)
+                adjustTextareaHeight(e.target)
+              }}
               onKeyDown={handleKeyDown}
-              onPaste={handlePaste}
+              onPaste={(e) => {
+                handlePaste(e)
+                setTimeout(() => {
+                  if (inputRef.current) adjustTextareaHeight(inputRef.current)
+                }, 0)
+              }}
               disabled={!backendReady || isGenerating || (serviceStatus && !serviceStatus.enabled)}
               rows={1}
             />
@@ -1024,429 +1313,111 @@ export default function ProjectView({
     )
   }
 
-  // ── STATE 2: Generating Active Project ─────────────────────────────
+  // ── STATE 2: Active experiment ─────────────────────────────────────
 
-  if (isGenerating && (!generatingSlug || selectedSlug === generatingSlug)) {
-    const latest = liveLog.length > 0 ? liveLog[liveLog.length - 1] : null
-    const latestFormatted = latest ? formatActivity(latest) : null
-    const pendingStepNote = latestFormatted?.label ? `Next after ${latestFormatted.label}` : 'Next after current step'
-    const currentProjectPath = liveProjectPath || selectedProject?.path
+  if (isGenerating && (!generatingSlug || !targetProjectSlug || currentTargetSlug === generatingSlug)) {
+    const isResumedRun = Boolean(
+      currentChat &&
+      generatingChatId &&
+      (currentChat.experiment_id === generatingChatId || currentChat.chat_id === generatingChatId)
+    )
+    const activeExpProject = isResumedRun ? currentChat : null
+    const currentProjectPath = liveProjectPath || activeExpProject?.path
+    const currentProjectName = currentTarget?.name || activeProject?.name || activeExpProject?.name || currentTargetSlug?.split('__')[0].replace(/_/g, ' ') || 'Project'
 
     return (
-      <div className="project-view chat-layout" ref={containerRef} onScroll={handleScroll}>
-        <header className="chat-sticky-header">
-          <div className="chat-header-inner">
-            <PromptDisplay
-              prompt={livePrompt || '...'}
-              files={liveFiles && liveFiles.length > 0 ? liveFiles : attachments}
-              projectPath={currentProjectPath}
-              onOpenMedia={setLightboxMedia}
-            />
-
-            <div className="generating-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <div className="status-tuple">
-                <div className="generating-spinner" />
-                <span className="tuple-label">
-                  {isCancelling ? 'Stopping' : latestFormatted ? latestFormatted.label : 'Generating'}
-                </span>
-                {!isCancelling && latestFormatted?.detail && (
-                  <span
-                    className={`tuple-detail${latest.type === 'tool' ? '' : ' prose'}`}
-                    title={latestFormatted.detail}
-                  >
-                    {latestFormatted.detail}
-                  </span>
-                )}
-                <LiveTimer startTime={generatingStartTime} isGenerating={isGenerating} />
-                <button
-                  className="stop-btn"
-                  onClick={onCancel}
-                  disabled={isCancelling}
-                  title="Stop generation"
-                >
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
-                    <rect x="5" y="5" width="14" height="14" rx="2" />
-                  </svg>
-                  {isCancelling ? 'Stopping…' : 'Stop'}
-                </button>
-              </div>
-
-              {(liveBlendPath || liveGlbPath) && (
-                <button
-                  className="explore-btn"
-                  onClick={() => onExplore({ slug: generatingSlug || selectedSlug, blend_path: liveBlendPath, glb_path: liveGlbPath, prompt: livePrompt })}
-                  title="Walk through the live environment with real-time rendering on demand"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="5 3 19 12 5 21 5 3" />
-                  </svg>
-                  Explore Environment
-                </button>
-              )}
-            </div>
-          </div>
-
-          {liveLog.length > 0 && (
-            <div className="chat-pinned-pill-bar">
-              <div className="chat-pinned-pill-inner">
-                <button
-                  className={`log-toggle-pill ${logExpanded ? 'expanded' : ''}`}
-                  onClick={() => setLogExpanded(!logExpanded)}
-                  title={logExpanded ? 'Hide activity log' : 'Show activity log'}
-                >
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="log-toggle-chevron">
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                  <span>{logExpanded ? 'Hide Activity' : `${liveLog.length} ${liveLog.length === 1 ? 'Activity' : 'Activities'}`}</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </header>
-
-        <div className="chat-timeline-area">
-          <div className="chat-timeline-inner">
-            {logExpanded && (
-              <ActivityLog
-                entries={liveLog}
-                endRef={logEndRef}
-                onOpenImage={(img) => setLightboxMedia({ src: img, type: 'image' })}
-                projectPath={currentProjectPath}
-                project={selectedProject}
-              />
-            )}
-          </div>
-        </div>
-
-        <footer className="chat-bottom-dock">
-          {showScrollBottom && (
-            <button
-              type="button"
-              className="scroll-bottom-fab"
-              onClick={scrollToBottom}
-              title="Scroll to bottom"
-              aria-label="Scroll to bottom"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
-          )}
-          {pendingInstruction && (
-            <div className="dock-pending-instruction">
-              <span className="pending-label">Pending Instruction:</span>
-              <span className="pending-text">"{pendingInstruction}"</span>
-              <span className="pending-note">{pendingStepNote}</span>
-            </div>
-          )}
-          <div className="chat-dock-inner">
-            <textarea
-              ref={steeringTextareaRef}
-              rows={1}
-              className="chat-dock-input"
-              placeholder={isCancelling ? "Generation is stopping..." : "Give instructions while generating..."}
-              value={liveSteeringText}
-              disabled={isCancelling}
-              onChange={(e) => {
-                setLiveSteeringText(e.target.value)
-                handleAutoResize(e)
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault()
-                  if (liveSteeringText.trim() && !isCancelling) {
-                    const text = liveSteeringText.trim()
-                    onSendGuidance?.(text)
-                    setLiveSteeringText('')
-                    setPendingInstruction(text)
-                    if (steeringTextareaRef.current) {
-                      steeringTextareaRef.current.style.height = 'auto'
-                    }
-                  }
-                }
-              }}
-            />
-            <button
-              type="button"
-              className="chat-dock-send-btn"
-              disabled={!liveSteeringText.trim() || isCancelling}
-              onClick={() => {
-                if (liveSteeringText.trim() && !isCancelling) {
-                  const text = liveSteeringText.trim()
-                  onSendGuidance?.(text)
-                  setLiveSteeringText('')
-                  setPendingInstruction(text)
-                  if (steeringTextareaRef.current) {
-                    steeringTextareaRef.current.style.height = 'auto'
-                  }
-                }
-              }}
-              title="Send guidance"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="12" y1="19" x2="12" y2="5" />
-                <polyline points="5 12 12 5 19 12" />
-              </svg>
-            </button>
-          </div>
-        </footer>
-
+      <>
+        <ExperimentPage
+          mode="running"
+          project={activeExpProject}
+          projectName={currentProjectName}
+          prompt={livePrompt || activeExpProject?.prompt || activeExpProject?.title || ''}
+          files={liveFiles?.length ? liveFiles : (activeExpProject?.files || [])}
+          projectPath={currentProjectPath}
+          status="generating"
+          duration={extractProjectDuration(activeExpProject) > 0 ? formatDuration(extractProjectDuration(activeExpProject)) : ''}
+          isCancelling={isCancelling}
+          liveLog={liveLog}
+          savedLog={isResumedRun ? savedLog : []}
+          liveText={liveText}
+          generatingStartTime={generatingStartTime}
+          formatActivity={formatActivity}
+          resolveMediaSrc={resolveMediaSrc}
+          hasBlend={Boolean(liveBlendPath || activeExpProject?.has_blend)}
+          blendPath={liveBlendPath || activeExpProject?.blend_path || null}
+          hasGlb={Boolean(liveGlbPath || activeExpProject?.has_glb)}
+          glbPath={liveGlbPath || activeExpProject?.glb_path || null}
+          onBack={handleClose}
+          onCancel={onCancel}
+          onExplore={(target) => onExplore(target && typeof target === 'object' ? target : {
+            slug: generatingSlug || currentTargetSlug,
+            project_slug: generatingSlug || currentTargetSlug,
+            blend_path: target || liveBlendPath,
+            glb_path: target || liveGlbPath,
+            prompt: livePrompt,
+          })}
+          onOpenMedia={setLightboxMedia}
+          onSendGuidance={onSendGuidance}
+          onCancelGuidance={onCancelGuidance}
+          onResumeBuild={onResumeBuild}
+          onGenerate={onGenerate}
+          pendingInstruction={pendingInstruction}
+          setPendingInstruction={setPendingInstruction}
+        />
         <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
-      </div>
+      </>
     )
   }
-
-  // ── STATE 3: Completed / Saved Project ────────────────────────────
-
-  const project = selectedProject
+  const project = currentChat
   const prompt = project?.prompt || ''
   const log = savedLog
   const status = project?.status || 'unknown'
   const errorMessage = project?.error || ''
 
-  const isLiveSelected = selectedSlug === generatingSlug
+  const isLiveSelected = currentTargetSlug === generatingSlug
   const hasBlend = Boolean(project?.has_blend || (isLiveSelected && liveBlendPath))
   const blendPath = (hasBlend && project?.blend_path) || (isLiveSelected ? liveBlendPath : null)
   const hasGlb = Boolean(project?.has_glb || (isLiveSelected && liveGlbPath))
   const glbPath = (hasGlb && project?.glb_path) || (isLiveSelected ? liveGlbPath : null)
 
   const resolvedStatus = (!isGenerating && status === 'generating') ? 'interrupted' : status
-  const statusText = {
-    complete: 'Complete',
-    stopped: 'Stopped',
-    cancelled: 'Stopped',
-    interrupted: 'Interrupted',
-    generating: 'Interrupted',
-    error: 'Incomplete',
-    failed: 'Incomplete',
-  }[resolvedStatus] || resolvedStatus
 
   // Calculate duration
   const durationSec = extractProjectDuration(project)
   const duration = durationSec > 0 ? formatDuration(durationSec) : ''
 
   return (
-    <div className="project-view chat-layout" ref={containerRef} onScroll={handleScroll}>
-      {isGenerating && generatingSlug && selectedSlug !== generatingSlug && (
-        <div
-          className="background-generating-banner"
-          onClick={() => onSelectProject?.({ slug: generatingSlug })}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            padding: '10px 16px',
-            margin: '16px auto 0',
-            maxWidth: '1040px',
-            width: 'calc(100% - 104px)',
-            background: 'rgba(99, 102, 241, 0.12)',
-            border: '1px solid rgba(99, 102, 241, 0.3)',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            fontSize: '13px',
-            color: '#e0e7ff',
-          }}
-          title="Click to view live generation progress"
-        >
-          <div className="generating-spinner" style={{ width: '12px', height: '12px' }} />
-          <span>
-            Generation running in background for <strong>"{livePrompt ? (livePrompt.length > 50 ? livePrompt.slice(0, 50) + '…' : livePrompt) : 'project'}"</strong>
-          </span>
-          <span style={{ marginLeft: 'auto', color: '#818cf8', fontWeight: 500 }}>
-            View Live Progress →
-          </span>
-        </div>
-      )}
-
-      {!project ? (
-        <div className="skeleton-chat-layout">
-          <header className="chat-sticky-header">
-            <div className="chat-header-inner">
-              <div className="skeleton-abstract-prompt">
-                <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '68%', height: '18px' }} />
-                <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '42%', height: '18px', marginTop: '8px' }} />
-              </div>
-              <div className="skeleton-abstract-meta">
-                <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '110px', height: '14px', borderRadius: '4px' }} />
-              </div>
-            </div>
-          </header>
-
-          <div className="chat-timeline-area">
-            <div className="chat-timeline-inner skeleton-abstract-timeline">
-              <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '45%', height: '13px' }} />
-              <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '70%', height: '13px' }} />
-              <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '32%', height: '13px' }} />
-              <div className="skeleton-shimmer skeleton-abstract-line" style={{ width: '55%', height: '13px' }} />
-            </div>
-          </div>
-        </div>
-      ) : (
-        <>
-          <header className="chat-sticky-header">
-            <div className="chat-header-inner">
-              <PromptDisplay
-                prompt={prompt}
-                files={project?.files || []}
-                projectPath={project?.path}
-                onOpenMedia={setLightboxMedia}
-              />
-
-              <div className="project-meta" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-                <div className="status-tuple">
-                  <span className={`tuple-badge ${resolvedStatus}`}>{statusText}</span>
-                  {log.length > 0 && (
-                    <span className="tuple-item">{log.length} logs</span>
-                  )}
-                  {duration && (
-                    <span className="tuple-item">{duration}</span>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginLeft: 'auto' }}>
-                  {hasBlend && blendPath && (
-                    <button
-                      className="explore-btn"
-                      onClick={() => onExplore(project || { slug: selectedSlug, blend_path: blendPath, prompt })}
-                      title="Walk through the live environment with real-time rendering on demand"
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polygon points="5 3 19 12 5 21 5 3" />
-                      </svg>
-                      Explore Environment
-                    </button>
-                  )}
-
-                  {!hasBlend && hasGlb && glbPath && (
-                    <button
-                      className="explore-btn"
-                      onClick={() => onExplore(glbPath)}
-                      title="Explore 3D WebGL preview"
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polygon points="5 3 19 12 5 21 5 3" />
-                      </svg>
-                      Explore 3D Preview
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {log.length > 0 && (
-              <div className="chat-pinned-pill-bar">
-                <div className="chat-pinned-pill-inner">
-                  <button
-                    className={`log-toggle-pill ${logExpanded ? 'expanded' : ''}`}
-                    onClick={() => setLogExpanded(!logExpanded)}
-                    title={logExpanded ? 'Hide activity log' : 'Show activity log'}
-                  >
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="log-toggle-chevron">
-                      <polyline points="6 9 12 15 18 9" />
-                    </svg>
-                    <span>{logExpanded ? 'Hide Activity' : `Activity Log (${log.length})`}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </header>
-
-          <div className="chat-timeline-area">
-            <div className="chat-timeline-inner">
-              {errorMessage && (
-                <div className="project-notices">
-                  <div className="project-notice error">{errorMessage}</div>
-                </div>
-              )}
-
-              {logExpanded && log.length > 0 && (
-                <ActivityLog
-                  entries={log}
-                  onOpenImage={(img) => setLightboxMedia({ src: img, type: 'image' })}
-                  projectPath={project?.path || selectedProject?.path}
-                  project={project || selectedProject}
-                />
-              )}
-
-              {!hasBlend && !hasGlb && status !== 'generating' && (
-                <div className="no-env-message">
-                  {status === 'cancelled' || status === 'stopped'
-                    ? 'Generation was stopped before a 3D scene was saved.'
-                    : 'Environment generation failed — no 3D output was produced.'}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <footer className="chat-bottom-dock">
-            {showScrollBottom && (
-              <button
-                type="button"
-                className="scroll-bottom-fab"
-                onClick={scrollToBottom}
-                title="Scroll to bottom"
-                aria-label="Scroll to bottom"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </button>
-            )}
-            <div className={`chat-dock-inner${isGenerating ? ' is-disabled' : ''}`}>
-              <textarea
-                ref={continueTextareaRef}
-                rows={1}
-                className="chat-dock-input"
-                disabled={isGenerating}
-                placeholder={
-                  isGenerating
-                    ? "Generation in progress on another project..."
-                    : status === 'interrupted' || status === 'stopped' || status === 'cancelled'
-                    ? "Resume generation, add details, or make changes..."
-                    : "Add or change anything in this scene..."
-                }
-                value={continueText}
-                onChange={(e) => {
-                  setContinueText(e.target.value)
-                  handleAutoResize(e)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    if (isGenerating || !continueText.trim()) return
-                    onResumeBuild?.(project.slug, continueText.trim())
-                    setContinueText('')
-                    if (continueTextareaRef.current) {
-                      continueTextareaRef.current.style.height = 'auto'
-                    }
-                  }
-                }}
-              />
-              <button
-                type="button"
-                className="chat-dock-continue-btn"
-                disabled={isGenerating || !continueText.trim()}
-                onClick={() => {
-                  if (isGenerating || !continueText.trim()) return
-                  onResumeBuild?.(project.slug, continueText.trim())
-                  setContinueText('')
-                  if (continueTextareaRef.current) {
-                    continueTextareaRef.current.style.height = 'auto'
-                  }
-                }}
-                title={isGenerating ? "Generation is currently running in background" : "Continue building scene"}
-              >
-                <span>Continue</span>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
-              </button>
-            </div>
-          </footer>
-        </>
-      )}
-
+    <>
+      <ExperimentPage
+        mode="completed"
+        project={project}
+        projectName={currentTarget?.name || activeProject?.name || project?.name || currentTargetSlug?.split('__')[0].replace(/_/g, ' ') || 'Project'}
+        prompt={prompt}
+        files={project?.files || []}
+        projectPath={project?.path}
+        status={resolvedStatus}
+        errorMessage={errorMessage}
+        liveLog={liveLog}
+        savedLog={log}
+        duration={duration}
+        formatActivity={formatActivity}
+        resolveMediaSrc={resolveMediaSrc}
+        hasBlend={hasBlend}
+        blendPath={blendPath}
+        hasGlb={hasGlb}
+        glbPath={glbPath}
+        backgroundGeneration={Boolean(isGenerating && generatingSlug && currentTargetSlug !== generatingSlug)}
+        backgroundPrompt={livePrompt}
+        onBack={handleClose}
+        onOpenBackgroundRun={() => handleOpenProj?.({ slug: generatingSlug })}
+        onExplore={onExplore}
+        onOpenMedia={setLightboxMedia}
+        onSendGuidance={onSendGuidance}
+        onCancelGuidance={onCancelGuidance}
+        onResumeBuild={onResumeBuild}
+        onGenerate={onGenerate}
+      />
       <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
-    </div>
+    </>
   )
 }

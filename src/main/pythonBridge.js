@@ -30,6 +30,16 @@ export class PythonBridge extends EventEmitter {
         process.platform === 'win32'
           ? join(root, '.venv', 'Scripts', 'python.exe')
           : join(root, '.venv', 'bin', 'python')
+
+      if (!existsSync(command)) {
+        const parentCandidate =
+          process.platform === 'win32'
+            ? join(root, '..', '..', '.venv', 'Scripts', 'python.exe')
+            : join(root, '..', '..', '.venv', 'bin', 'python')
+        if (existsSync(parentCandidate)) {
+          command = parentCandidate
+        }
+      }
       args = [join(root, 'server.py')]
       cwd = root
     } else {
@@ -94,7 +104,19 @@ export class PythonBridge extends EventEmitter {
         if (!trimmed) continue
         try {
           this.emit('message', JSON.parse(trimmed))
-        } catch {
+        } catch (err) {
+          // Check if this looks like a JSON message that failed due to non-standard tokens (e.g. unquoted NaN)
+          if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+            try {
+              const healed = trimmed.replace(/(?<=[:\[,\s])(?:NaN|Infinity|-Infinity)(?=[,\}\]\s])/g, 'null')
+              const parsed = JSON.parse(healed)
+              console.warn('[PythonBridge] Self-healed invalid non-standard tokens in JSON line:', err.message)
+              this.emit('message', parsed)
+              continue
+            } catch (healErr) {
+              console.error('[PythonBridge] Malformed JSON message from backend:', healErr.message, trimmed.slice(0, 200))
+            }
+          }
           // Not valid JSON — stray print() output, ignore
         }
       }

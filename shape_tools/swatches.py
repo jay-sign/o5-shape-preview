@@ -1,6 +1,6 @@
 """Render every named surface onto a sphere so you can look at them.
 
-    cd "experiments/Shape Exp -speedrun"
+    cd "experiments/o5-shape-preview"
     ../../.venv/Scripts/python.exe -m shape_tools.swatches
     ../../.venv/Scripts/python.exe -m shape_tools.swatches --glb-safe
 

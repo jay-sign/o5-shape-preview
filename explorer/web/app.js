@@ -28,6 +28,21 @@
 
 import { Controls } from "./controls.js";
 
+function safeGetStorage(key, fallback) {
+  try {
+    return localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function safeSetStorage(key, val) {
+  try {
+    localStorage.setItem(key, val);
+  } catch {}
+}
+
+
 const CANVAS_WIDTHS = [480, 640, 960, 1280, 1920];
 
 const LOADING_MESSAGES = [
@@ -108,8 +123,8 @@ class Explorer {
       loaderMessage: document.getElementById("loader-message"),
     };
     this.captureConfig = {
-      res: localStorage.getItem("shape_capture_res") || "2k",
-      quality: localStorage.getItem("shape_capture_quality") || "max",
+      res: safeGetStorage("shape_capture_res", "2k"),
+      quality: safeGetStorage("shape_capture_quality", "max"),
     };
     this._capturing = false;
     this._captureAbort = null;
@@ -383,7 +398,7 @@ class Explorer {
         chip.onclick = (e) => {
           e.stopPropagation();
           this.captureConfig.res = chip.dataset.res;
-          localStorage.setItem("shape_capture_res", chip.dataset.res);
+          safeSetStorage("shape_capture_res", chip.dataset.res);
           updateUI();
         };
       });
@@ -395,7 +410,7 @@ class Explorer {
         chip.onclick = (e) => {
           e.stopPropagation();
           this.captureConfig.quality = chip.dataset.quality;
-          localStorage.setItem("shape_capture_quality", chip.dataset.quality);
+          safeSetStorage("shape_capture_quality", chip.dataset.quality);
           updateUI();
         };
       });
@@ -605,6 +620,9 @@ class Explorer {
     this.ctx.imageSmoothingEnabled = meta.scale >= 100;
     this.ctx.drawImage(bitmap, 0, 0, width, height);
     this.canvas.classList.toggle("coarse", meta.scale < 100);
+    try {
+      window.parent.postMessage({ type: "shape_explorer_frame_ready" }, "*");
+    } catch {}
   }
 
   label(meta) {

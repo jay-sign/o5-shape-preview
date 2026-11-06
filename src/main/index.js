@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, Menu, protocol, net } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, Menu, protocol, net, dialog } from 'electron'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
 import { readFile } from 'fs/promises'
@@ -18,6 +18,7 @@ protocol.registerSchemesAsPrivileged([
       supportFetchAPI: true,
       corsEnabled: true,
       bypassCSP: true,
+      stream: true,
     },
   },
 ])
@@ -28,7 +29,9 @@ let mainWindow
 let bridge
 
 // Internal data directory for projects
-const dataDir = join(app.getPath('userData'), 'o5-shape-data')
+const dataDir = isDev
+  ? join(__dirname, '../..')
+  : join(app.getPath('userData'), 'o5-shape-data')
 
 function createWindow() {
   Menu.setApplicationMenu(null)
@@ -39,19 +42,38 @@ function createWindow() {
     minWidth: 800,
     minHeight: 600,
     icon: join(__dirname, '../../resources/icon.ico'),
-    backgroundColor: '#0a0a0b',
+    backgroundColor: '#121212',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      webSecurity: false,
+      allowRunningInsecureContent: true,
     },
   })
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show()
     mainWindow.focus()
+  })
+
+  // Keyboard shortcut to toggle DevTools (F12 or Ctrl+Shift+I) or Reload (F5 or Ctrl+R)
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
+      mainWindow.webContents.toggleDevTools()
+      event.preventDefault()
+    }
+    if (input.key === 'F5' || (input.control && input.key.toLowerCase() === 'r')) {
+      mainWindow.webContents.reload()
+      event.preventDefault()
+    }
+  })
+
+  // Forward renderer console logs to Electron terminal
+  mainWindow.webContents.on('console-message', (_e, level, message, line, sourceId) => {
+    console.log(`[Renderer] ${message} (${sourceId}:${line})`)
   })
 
   // Dev → Vite dev server, Prod → built HTML
@@ -71,6 +93,27 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // Catch all child webContents (such as explorer iframes)
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('console-message', (_e, level, message, line, sourceId) => {
+      console.log(`[Child WebContents ${contents.id}] ${message} (${sourceId}:${line})`)
+    })
+    contents.on('did-fail-load', (_e, errorCode, errorDescription, validatedURL) => {
+      console.error(`[Child WebContents ${contents.id} FAIL LOAD] ${validatedURL}: ${errorDescription} (${errorCode})`)
+      if (
+        validatedURL &&
+        (validatedURL.includes('127.0.0.1') || validatedURL.includes('localhost')) &&
+        [-15, -102, -101, -105].includes(errorCode)
+      ) {
+        setTimeout(() => {
+          if (!contents.isDestroyed()) {
+            console.log(`[Child WebContents ${contents.id}] Retrying connection to ${validatedURL}...`)
+            contents.loadURL(validatedURL).catch(() => {})
+          }
+        }, 400)
+      }
+    })
+  })
   // Handle media:// requests for local preview images, videos & assets
   protocol.handle('media', async (request) => {
     try {
@@ -82,9 +125,22 @@ app.whenReady().then(() => {
         filePath = filePath.slice(1)
       }
       if (!existsSync(filePath)) {
-        return new Response('File not found', { status: 404 })
+        // Also check if the asset is inside an artifacts/ or references/ subdirectory
+        const dir = join(filePath, '..')
+        const base = filePath.split(/[\\/]/).pop()
+        const candArtifacts = join(dir, 'artifacts', base)
+        const candReferences = join(dir, 'references', base)
+        if (existsSync(candArtifacts)) {
+          filePath = candArtifacts
+        } else if (existsSync(candReferences)) {
+          filePath = candReferences
+        } else {
+          return new Response('File not found', { status: 404 })
+        }
       }
-      return await net.fetch(pathToFileURL(filePath).toString()).catch(() => {
+      return await net.fetch(pathToFileURL(filePath).toString(), {
+        headers: request.headers
+      }).catch(() => {
         return new Response('File not found', { status: 404 })
       })
     } catch {
@@ -148,6 +204,18 @@ app.whenReady().then(() => {
   // Open an external URL in the user's default browser
   ipcMain.handle('open-url', (_event, url) => {
     if (url) shell.openExternal(url)
+  })
+
+  // Select a directory from system file picker
+  ipcMain.handle('select-directory', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      properties: ['openDirectory', 'createDirectory'],
+      title: 'Select Project Folder',
+    })
+    if (!result.canceled && result.filePaths && result.filePaths.length > 0) {
+      return result.filePaths[0]
+    }
+    return null
   })
 
   // Get absolute disk path for starter template reference images

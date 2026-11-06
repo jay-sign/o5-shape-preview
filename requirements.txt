@@ -7,6 +7,25 @@ pydantic>=2.0
 requests>=2.31
 aiohttp>=3.9
 
+# Physics & Simulation
+mujoco>=3.16.0
+glfw>=2.11.0
+PyOpenGL>=3.1.10
+
+# 3D Geometry, Collision & Meshing
+trimesh>=5.1.0
+coacd>=1.0.14
+
+# Telemetry, Data & Analytics
+numpy>=1.26.4,<2.0
+scipy>=1.17.0
+pandas>=3.0.0,<3.1.0
+scikit-learn>=1.9.0
+
+# Media & Video Export
+imageio>=2.38.0
+imageio-ffmpeg>=0.6.0
+
 # Code analysis (tree-sitter grammars)
 tree-sitter>=0.21
 tree-sitter-python
@@ -33,8 +52,7 @@ rich>=13.0
 flask>=3.0
 werkzeug>=3.0
 
-# 3D Math & Serializers
-numpy>=1.24
+# Serializers
 pyyaml>=6.0
 
 # Auth & crypto

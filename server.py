@@ -72,10 +72,13 @@ for sp_candidate in [
     if sp_candidate.exists() and str(sp_candidate) not in sys.path:
         sys.path.insert(0, str(sp_candidate))
 
-from shape import Environment
+from world import World
+from project import Project
 from shape_reporting import Reporter, format_arg, format_result
 from project_store import ProjectStore
 from ai import AgentCancelled
+from shape_naming import derive_world_name, extract_world_name_from_design
+from utils.json_utils import safe_json_dumps
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -88,14 +91,14 @@ def emit(obj: dict):
     """Write one JSON object to stdout. Thread-safe and never raises."""
     with _stdout_lock:
         try:
-            line = json.dumps(obj, default=str, ensure_ascii=False)
+            line = safe_json_dumps(obj, default=str, ensure_ascii=False)
             _REAL_STDOUT.write(line + '\n')
             _REAL_STDOUT.flush()
         except Exception:
             # Almost always an un-encodable character; retry with escapes rather
             # than dropping the event.
             try:
-                line = json.dumps(obj, default=str, ensure_ascii=True)
+                line = safe_json_dumps(obj, default=str, ensure_ascii=True)
                 _REAL_STDOUT.write(line + '\n')
                 _REAL_STDOUT.flush()
             except Exception as exc:
@@ -119,6 +122,22 @@ def log(msg: str):
 # ═══════════════════════════════════════════════════════════════════════════
 # JsonReporter — build progress as JSON events + a saved activity log
 # ═══════════════════════════════════════════════════════════════════════════
+
+def _activity_detail(value, max_chars: int = 32000) -> str:
+    """Serialize one expanded tool input/result without letting a log explode."""
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        text = value
+    else:
+        try:
+            text = json.dumps(value, ensure_ascii=False, indent=2, default=str)
+        except Exception:
+            text = repr(value)
+    if len(text) > max_chars:
+        text = text[:max_chars] + "\n… [detail shortened]"
+    return text
+
 
 class JsonReporter(Reporter):
     """
@@ -262,7 +281,10 @@ class JsonReporter(Reporter):
 
         self._entries: list[dict] = []
         self._index: dict[str, dict] = {}      # call_id -> its entry
+        self._experiment_entries: list[dict] | None = None
+        self._experiment_index: dict[str, dict] = {}
         self._raw_args_map: dict[str, dict] = {}
+        self._experiment_log_path: Path | None = None
         self._lock = threading.Lock()
         self._pending = 0
         self._last_flush = time.time()
@@ -270,6 +292,7 @@ class JsonReporter(Reporter):
         self.project_slug: str | None = None
         self.env = None
         self._base_duration = 0.0
+        self._accumulated_text: list[str] = []
 
     def bind(self, env):
         self.env = env
@@ -286,6 +309,45 @@ class JsonReporter(Reporter):
             except Exception as exc:
                 log(f"Warning: could not restore past log entries on resume: {exc}")
 
+    def bind_experiment(self, experiment):
+        """Scope the activity stream to the experiment that is currently running."""
+        self._experiment_log_path = Path(experiment.dir) / "activity.json"
+        try:
+            previous = None
+            if self._experiment_log_path.is_file():
+                loaded = json.loads(self._experiment_log_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, list):
+                    previous = [dict(entry) for entry in loaded if isinstance(entry, dict)]
+            else:
+                legacy_path = Path(experiment.dir) / "chat.json"
+                if legacy_path.is_file():
+                    legacy = json.loads(legacy_path.read_text(encoding="utf-8"))
+                    if isinstance(legacy.get("log"), list):
+                        previous = [dict(entry) for entry in legacy["log"] if isinstance(entry, dict)]
+        except Exception as exc:
+            log(f"Warning: could not restore experiment activity log: {exc}")
+            previous = None
+
+        with self._lock:
+            if previous is not None:
+                self._experiment_entries = previous
+            elif getattr(self.env, "resume", False):
+                # A legacy project log is aggregate data, so don't mislabel it
+                # as activity for this experiment when no scoped log exists.
+                self._experiment_entries = []
+            else:
+                # A fresh run can have useful world-generation events before
+                # World creates and binds its Experiment object.
+                self._experiment_entries = list(self._entries)
+            self._experiment_index = {
+                entry.get("call_id"): entry for entry in self._experiment_entries
+                if entry.get("call_id")
+            }
+
+        # Persist early events too, including any world-generation work that
+        # happened before the experiment folder was created.
+        self._persist_experiment_activity()
+
     # -- Model output -------------------------------------------------------
 
     def thought(self, topic):
@@ -293,9 +355,14 @@ class JsonReporter(Reporter):
         self._emit('thought', {'topic': topic})
 
     def text(self, chunk):
-        # Not logged: the full prose is the model's final answer, which the UI
-        # renders live. Persisting every fragment would bloat project.json.
+        if chunk:
+            with self._lock:
+                self._accumulated_text.append(str(chunk))
         self._emit('text', {'content': chunk})
+
+    def get_accumulated_text(self) -> str:
+        with self._lock:
+            return ''.join(self._accumulated_text)
 
     def text_done(self):
         self._emit('text_done', {})
@@ -343,9 +410,13 @@ class JsonReporter(Reporter):
     def tool_started(self, call_id, name, args):
         self._raw_args_map[call_id] = dict(args)
         preview = {key: format_arg(value) for key, value in args.items()}
+        input_detail = _activity_detail(args)
+        started_at = time.time()
         self._add({'type': 'tool', 'call_id': call_id, 'name': name,
-                   'args': preview, 'time': time.time()}, call_id=call_id)
-        self._emit('tool_call', {'call_id': call_id, 'name': name, 'args': preview})
+                   'args': preview, 'input': input_detail,
+                   'status': 'running', 'time': started_at}, call_id=call_id)
+        self._emit('tool_call', {'call_id': call_id, 'name': name, 'args': preview,
+                                 'input': input_detail, 'time': started_at})
 
     def tool_finished(self, call_id, name, *, elapsed=None, result=None,
                       error=None, skipped=False):
@@ -353,14 +424,23 @@ class JsonReporter(Reporter):
         images = _extract_images_from_tool(name, raw_args, result, self.project_dir, call_id=call_id)
 
         if skipped:
-            self._update(call_id, elapsed=0.0, skipped=True)
+            self._update(call_id, elapsed=0.0, skipped=True, status='skipped')
             self._emit('tool_result',
                        {'call_id': call_id, 'name': name, 'skipped': True})
             return
 
         took = round(elapsed, 2) if elapsed is not None else None
+        result_preview = format_result(result) if result is not None else ''
+        if len(result_preview) > 4000:
+            result_preview = result_preview[:4000] + '…'
+        result_detail = _activity_detail(getattr(result, 'output', result))
 
-        fields = {'elapsed': took}
+        fields = {
+            'elapsed': took,
+            'status': 'failed' if error else 'done',
+            'preview': result_preview,
+            'result_detail': result_detail,
+        }
         if error:
             fields['error'] = error
         if images:
@@ -371,7 +451,8 @@ class JsonReporter(Reporter):
             'call_id': call_id,
             'name': name,
             'elapsed': took,
-            'preview': format_result(result),
+            'preview': result_preview,
+            'result_detail': result_detail,
             'error': error,
         }
         if images:
@@ -393,26 +474,49 @@ class JsonReporter(Reporter):
     # -- Other --------------------------------------------------------------
 
     def phase_started(self, phase, note=""):
-        """
-        Stage boundaries go to the log file only, never to the UI.
-
-        Deliberate: the app shows what the model is *doing*, not which internal
-        stage it is in, and a persisted 'phase' entry would render as a row in the
-        saved activity log. Keep it out of both the event stream and project.json.
-        """
         log(f"Phase: {phase}" + (f" ({note})" if note else ""))
+        self._add({'type': 'phase', 'phase': phase, 'note': note, 'time': time.time()})
+        self._emit('phase_started', {'phase': phase, 'note': note})
 
-    def user_guidance(self, message: str):
-        self._add({'type': 'user_guidance', 'text': message, 'time': time.time()})
-        self._emit('user_guidance', {'message': message, 'time': time.time()})
+    def review_updated(self, review_data: dict):
+        self._add({'type': 'review', 'review': review_data, 'time': time.time()})
+        self._emit('review_updated', {'review': review_data})
 
-    def continuation_started(self, instruction: str, duration: float | None = None):
+    def user_guidance(self, message: str, files: list[str] | None = None):
+        entry = {'type': 'user_guidance', 'text': message, 'time': time.time()}
+        if files:
+            entry['files'] = files
+        self._add(entry)
+        self._emit('user_guidance', {'message': message, 'files': files or [], 'time': time.time()})
+
+    def ask_question(self, q_data: dict):
+        log(f"Waiting for user input: {q_data.get('question') or q_data.get('prompt')}")
+        entry = {
+            'type': 'ask',
+            'id': q_data.get('id'),
+            'question': q_data.get('question') or q_data.get('prompt'),
+            'prompt': q_data.get('prompt') or q_data.get('question'),
+            'options': q_data.get('options') or [],
+            'status': 'waiting_input',
+            'time': q_data.get('time') or time.time(),
+        }
+        self._add(entry, call_id=q_data.get('id'))
+        self._emit('ask_question', q_data)
+
+    def question_answered(self, q_id: str, answer: str):
+        log(f"User answered question {q_id}: {answer}")
+        self._update(q_id, status='answered', answer=answer)
+        self._emit('question_answered', {'id': q_id, 'answer': answer})
+
+    def continuation_started(self, instruction: str, duration: float | None = None, files: list[str] | None = None):
         base_dur = duration if duration is not None else getattr(self.env, '_base_duration', self._base_duration)
         entry = {'type': 'continuation', 'text': instruction, 'time': time.time()}
+        if files:
+            entry['files'] = files
         if base_dur and base_dur > 0:
             entry['duration'] = float(base_dur)
         self._add(entry)
-        emit_payload = {'instruction': instruction, 'time': time.time()}
+        emit_payload = {'instruction': instruction, 'files': files or [], 'time': time.time()}
         if base_dur and base_dur > 0:
             emit_payload['duration'] = float(base_dur)
         self._emit('continuation', emit_payload)
@@ -430,19 +534,43 @@ class JsonReporter(Reporter):
     def _add(self, entry: dict, call_id: str | None = None):
         with self._lock:
             self._entries.append(entry)
+            if self._experiment_entries is not None:
+                self._experiment_entries.append(entry)
             if call_id:
                 self._index[call_id] = entry
+                if self._experiment_entries is not None:
+                    self._experiment_index[call_id] = entry
             self._pending += 1
         self.flush()
 
     def _update(self, call_id: str, **fields):
         with self._lock:
-            entry = self._index.get(call_id)
-            if entry is None:
+            entries = []
+            for entry in (self._index.get(call_id), self._experiment_index.get(call_id)):
+                if entry is not None and all(entry is not existing for existing in entries):
+                    entries.append(entry)
+            if not entries:
                 return
-            entry.update(fields)
+            for entry in entries:
+                entry.update(fields)
             self._pending += 1
         self.flush()
+
+    def _persist_experiment_activity(self, snapshot=None):
+        if not self._experiment_log_path:
+            return
+        if snapshot is None:
+            with self._lock:
+                if self._experiment_entries is None:
+                    return
+                snapshot = [dict(entry) for entry in self._experiment_entries]
+        try:
+            self._experiment_log_path.parent.mkdir(parents=True, exist_ok=True)
+            temp_path = self._experiment_log_path.with_name(self._experiment_log_path.name + ".tmp")
+            temp_path.write_text(safe_json_dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+            temp_path.replace(self._experiment_log_path)
+        except Exception as exc:
+            log(f"Failed to persist experiment activity log: {exc}")
 
     def flush(self, force: bool = False):
         """Write the buffered log into project.json if it's time (or forced)."""
@@ -453,7 +581,17 @@ class JsonReporter(Reporter):
                               time.time() - self._last_flush < self.FLUSH_INTERVAL):
                 return
             # Copy inside the lock; the build thread keeps mutating entries.
-            snapshot = [dict(entry) for entry in self._entries]
+            project_activity_snapshot = [dict(entry) for entry in self._entries]
+            experiment_activity_snapshot = (
+                [dict(entry) for entry in self._experiment_entries]
+                if self._experiment_entries is not None else None
+            )
+            # Keep the project-wide log compact; full expanded tool details are
+            # stored only in the experiment-scoped activity file.
+            snapshot = [
+                {key: value for key, value in entry.items() if key not in ('input', 'result_detail')}
+                for entry in project_activity_snapshot
+            ]
             self._pending = 0
             self._last_flush = time.time()
 
@@ -461,6 +599,9 @@ class JsonReporter(Reporter):
             self.store.update(self.project_dir, log=snapshot)
         except Exception as exc:
             log(f"Failed to persist activity log: {exc}")
+
+        if self._experiment_log_path and experiment_activity_snapshot is not None:
+            self._persist_experiment_activity(experiment_activity_snapshot)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -479,7 +620,7 @@ class Server:
     def __init__(self):
         # Defaults to the app root; Electron switches it via set_data_dir.
         self.store = ProjectStore(ROOT_DIR, on_error=log)
-        self.current_env: Environment | None = None
+        self.current_env: Any | None = None
         self.build_thread: threading.Thread | None = None
         self.explorer_mgr = ExplorerManager()
 
@@ -498,12 +639,23 @@ class Server:
             'build':           self._build,
             'cancel':          self._cancel,
             'send_guidance':   self._send_guidance,
+            'cancel_guidance': self._cancel_guidance,
             'resume_build':    self._resume_build,
             'continue_build':  self._resume_build,
             'get_project':     self._get_project,
             'list_projects':   self._list_projects,
             'delete_project':  self._delete_project,
             'rename_project':  self._rename_project,
+            'create_project':  self._create_project,
+            'open_project':    self._open_project,
+            'list_chats':      self._list_chats,
+            'list_experiments': self._list_chats,
+            'new_chat':        self._new_chat,
+            'new_experiment':  self._new_chat,
+            'get_chat':        self._get_chat,
+            'get_experiment':  self._get_chat,
+            'delete_chat':     self._delete_chat,
+            'delete_experiment': self._delete_chat,
             'list_models':     self._list_models,
             'local_ask':       self._local_ask,
             'start_explorer':  self._start_explorer,
@@ -528,7 +680,9 @@ class Server:
     def active_slug(self) -> str | None:
         """Slug of the build in progress, if any. Read by the store for status."""
         env = self.current_env
-        return env.project_slug if env is not None else None
+        if env is None:
+            return None
+        return getattr(env, 'project_slug', None) or getattr(getattr(env, 'project', None), 'slug', None) or getattr(env, 'slug', None)
 
     # ─────────────────────────────────────────────────────────────────────
     # Basics
@@ -573,7 +727,7 @@ class Server:
         emit({'id': req_id, 'result': 'ok'})
 
         # The renderer expects the project list to arrive without asking.
-        self._list_projects(req_id, {})
+        self._list_projects(0, {})
         self._check_service_status()
 
     def _list_models(self, req_id, _params):
@@ -607,15 +761,14 @@ class Server:
     def _build(self, req_id, params):
         prompt = params.get('prompt', '').strip()
         model = params.get('model')
+        project_param = params.get('project', '').strip()
         files = self._resolve_files(params.get('files'))
 
         if not prompt:
             emit({'id': req_id, 'error': 'Empty prompt'})
             return
 
-        # One build at a time: set_shell_sandbox() and os.chdir() are both
-        # process-global, so concurrent builds would write into each other's
-        # project directories.
+        # One build at a time
         if self.build_thread is not None and self.build_thread.is_alive():
             emit({'id': req_id, 'error': 'A build is already running'})
             return
@@ -624,60 +777,75 @@ class Server:
             log(f"Attachments: {files}")
 
         def run():
-            env = None      # must exist before the try — the handlers below read it
+            runner = None
             try:
-                env = Environment(
-                    prompt,
-                    files=files,
-                    projects_dir=self.store.projects_dir,
-                    root_dir=ROOT_DIR,
-                    model=model,
-                    reporter=JsonReporter(req_id, self.store),
-                )
-                self.current_env = env
+                # Resolve world (project)
+                if project_param and self.store.dir_for(project_param).is_dir():
+                    project_slug = project_param
+                    proj_data = self.store.read(self.store.dir_for(project_slug), filename="project.json") or {}
+                    world_name = proj_data.get("name") or derive_world_name(proj_data.get("prompt") or project_slug)
+                    self.store.update(self.store.dir_for(project_slug), filename="project.json", status="generating")
+                else:
+                    world_name = derive_world_name(prompt)
+                    proj = self.store.create_project(world_name, prompt=prompt)
+                    project_slug = proj['slug']
 
-                rel_files = []
-                for f in getattr(env, 'files', []):
-                    try:
-                        rel_files.append(str(Path(f).relative_to(env.project_dir)).replace('\\', '/'))
-                    except Exception:
-                        rel_files.append(str(f).replace('\\', '/'))
+                project_dir = self.store.dir_for(project_slug)
+                reporter = JsonReporter(req_id, self.store)
+                reporter.project_dir = project_dir
+                reporter.project_slug = project_slug
 
-                env._start_time = time.time()
-                env._base_duration = 0.0
+                world = World(project_dir, reporter=reporter)
+                world._start_time = time.time()
+                runner = world
+                self.current_env = world
+                reporter.bind(world)
 
-                self.store.write(env.project_dir, {
-                    'prompt': prompt,
-                    'slug': env.project_slug,
-                    'status': 'generating',
-                    'created': env._start_time,
-                    'duration': 0.0,
-                    'files': rel_files,
-                    'log': [],
-                })
+                # Check if this is an experiment prompt
+                is_exp = world.is_experiment_prompt(prompt)
+                experiment = None
+                experiment_id = None
+
+                if is_exp:
+                    # Allocate experiment_id and persist experiment.json immediately at t=0
+                    from project import _new_experiment_id
+                    experiment_id = _new_experiment_id()
+                    self.store.create_experiment(project_slug, prompt=prompt, experiment_id=experiment_id)
+                    experiment = world.project.experiment(experiment_id)
+                    reporter.bind_experiment(experiment)
 
                 emit({'id': req_id, 'event': 'build_started',
-                      'data': {'slug': env.project_slug,
-                               'project_dir': str(env.project_dir),
-                               'files': rel_files}})
+                      'data': {'slug': project_slug,
+                               'name': world_name,
+                               'experiment_id': experiment_id,
+                               'chat_id': experiment_id,  # backward-compat alias
+                               'prompt': prompt,
+                               'project_dir': str(project_dir),
+                               'files': files}})
 
-                env.build()     # the whole workflow — see shape.py
+                # Route between simulation experiment and pure 3D world environment generation
+                if is_exp:
+                    experiment = world.experiment(prompt, references=files, experiment_id=experiment_id)
+                else:
+                    world.generate(prompt)
+                    experiment = None
 
-                self._finalize(req_id, env, 'complete')
+                self._finalize(req_id, world, 'complete', experiment=experiment)
 
             except AgentCancelled as exc:
                 log(f"Build cancelled: {exc}")
-                self._finalize(req_id, env, 'cancelled')
+                self._finalize(req_id, runner, 'cancelled', experiment=experiment or getattr(runner, '_active_experiment', None))
             except Exception as exc:
-                if env and getattr(env, "_cancelled", False):
+                if runner and getattr(runner, "_cancelled", False):
                     log(f"Build cancelled during execution: {exc}")
-                    self._finalize(req_id, env, 'cancelled')
+                    self._finalize(req_id, runner, 'cancelled', experiment=experiment or getattr(runner, '_active_experiment', None))
                 else:
                     log(f"Build failed: {exc}")
                     traceback.print_exc(file=sys.stderr)
-                    self._finalize(req_id, env, 'error', error=exc)
+                    self._finalize(req_id, runner, 'error', error=exc, experiment=experiment or getattr(runner, '_active_experiment', None))
             finally:
                 self.current_env = None
+                self._list_projects(0, {})
 
         self.build_thread = threading.Thread(target=run, daemon=True)
         self.build_thread.start()
@@ -693,14 +861,26 @@ class Server:
         env = self.current_env
         if env is not None:
             log(f"Injected user guidance: {message}")
-            env.inject_guidance(message, files=files)
+            if hasattr(env, 'inject_guidance'):
+                env.inject_guidance(message, files=files)
             emit({'id': req_id, 'result': 'ok'})
         else:
             emit({'id': req_id, 'error': 'No active generation running'})
 
+    def _cancel_guidance(self, req_id, params):
+        """Cancel a pending user guidance directive before it is consumed."""
+        message = params.get('message', '').strip()
+        env = self.current_env
+        if env is not None and hasattr(env, 'cancel_guidance'):
+            env.cancel_guidance(message)
+            emit({'id': req_id, 'result': 'ok'})
+        else:
+            emit({'id': req_id, 'result': 'no_op'})
+
     def _resume_build(self, req_id, params):
         """Resume / continue generation on an existing project scene."""
         slug = params.get('slug', '').strip()
+        experiment_id = (params.get('experiment_id') or params.get('chat_id', '')).strip()
         instruction = params.get('instruction', '').strip()
         model = params.get('model')
         files = self._resolve_files(params.get('files'))
@@ -718,109 +898,134 @@ class Server:
             emit({'id': req_id, 'error': 'A build is already running'})
             return
 
-        p_data = self.store.read(p_dir) or {}
-        original_prompt = p_data.get('prompt', slug.split('__')[0].replace('_', ' '))
-        p_created = float(p_data.get('created') or 0.0)
-        p_completed = float(p_data.get('completed') or 0.0)
-
-        # Determine existing active generation duration
-        prev_duration = 0.0
-        if 'duration' in p_data and p_data['duration'] is not None:
-            try:
-                prev_duration = float(p_data['duration'])
-            except (ValueError, TypeError):
-                prev_duration = 0.0
-
-        if prev_duration <= 0.0:
-            log_entries = p_data.get('log') or []
-            times = [float(e['time']) for e in log_entries if isinstance(e, dict) and e.get('time')]
-            if len(times) >= 2:
-                delta = max(times) - min(times)
-                if 0 < delta < 14400:
-                    prev_duration = delta
-            elif len(times) == 1 and p_created and (0 < times[0] - p_created < 14400):
-                prev_duration = times[0] - p_created
-
-            if prev_duration <= 0.0:
-                elapseds = [float(e['elapsed']) for e in log_entries if isinstance(e, dict) and e.get('elapsed') is not None]
-                if elapseds:
-                    prev_duration = sum(elapseds)
-
-            if prev_duration <= 0.0 and p_created and p_completed:
-                diff = p_completed - p_created
-                if 0 < diff < 14400:
-                    prev_duration = diff
-
         def run():
-            env = None
+            runner = None
+            experiment = None
             try:
-                env = Environment(
-                    original_prompt,
-                    files=files,
-                    projects_dir=self.store.projects_dir,
-                    root_dir=ROOT_DIR,
-                    model=model,
-                    reporter=JsonReporter(req_id, self.store),
-                    resume=True,
-                    instruction=instruction,
-                    project_slug_override=slug,
-                )
-                self.current_env = env
-                env._start_time = time.time()
-                env._base_duration = prev_duration
+                reporter = JsonReporter(req_id, self.store)
+                reporter.project_dir = p_dir
+                reporter.project_slug = slug
 
-                self.store.update(env.project_dir, status='generating')
+                world = World(p_dir, reporter=reporter)
+                world._start_time = time.time()
+                runner = world
+                self.current_env = world
+
+                if instruction:
+                    reporter.continuation_started(instruction, files=files)
+
+                proj_data = self.store.read(p_dir, filename='project.json') or {}
+                world_name = proj_data.get('name') or derive_world_name(proj_data.get('prompt') or slug)
 
                 emit({'id': req_id, 'event': 'build_started',
-                      'data': {'slug': env.project_slug,
-                               'project_dir': str(env.project_dir),
-                               'resumed': True,
-                               'created': p_created,
-                               'duration': prev_duration}})
+                      'data': {'slug': slug,
+                               'name': world_name,
+                               'experiment_id': experiment_id,
+                               'chat_id': experiment_id,
+                               'project_dir': str(p_dir),
+                               'resumed': True}})
 
-                env.build()
+                target_exp = experiment_id if (experiment_id and (experiment_id.startswith("exp_") or experiment_id != "001")) else None
+                experiment = world.resume(target_exp, instruction=instruction if instruction else None)
 
-                self._finalize(req_id, env, 'complete')
+                self._finalize(req_id, world, 'complete', experiment=experiment)
 
             except AgentCancelled as exc:
                 log(f"Continuation cancelled: {exc}")
-                self._finalize(req_id, env, 'cancelled')
+                self._finalize(req_id, runner, 'cancelled', experiment=experiment or getattr(runner, '_active_experiment', None))
             except Exception as exc:
-                if env and getattr(env, "_cancelled", False):
+                if runner and getattr(runner, "_cancelled", False):
                     log(f"Continuation cancelled during execution: {exc}")
-                    self._finalize(req_id, env, 'cancelled')
+                    self._finalize(req_id, runner, 'cancelled', experiment=experiment or getattr(runner, '_active_experiment', None))
                 else:
                     log(f"Continuation failed: {exc}")
                     traceback.print_exc(file=sys.stderr)
-                    self._finalize(req_id, env, 'error', error=exc)
+                    self._finalize(req_id, runner, 'error', error=exc, experiment=experiment or getattr(runner, '_active_experiment', None))
             finally:
                 self.current_env = None
+                self._list_projects(0, {})
 
         self.build_thread = threading.Thread(target=run, daemon=True)
         self.build_thread.start()
 
-    def _finalize(self, req_id, env, status: str, error: BaseException | None = None):
+    def _finalize(self, req_id, env, status: str, experiment: Any = None, error: BaseException | None = None):
         """
         Persist the terminal state and emit the matching terminal event.
-
-        Deliberately defensive. This used to live inline in the except handler and
-        referenced a possibly-unbound `env`, so a failure during setup raised a
-        second exception *inside* the handler, killed the build thread before any
-        'error' event went out, and left the project stuck on 'generating' forever.
-
-        It also never throws away finished work: if a scene was exported, a late
-        crash becomes a warning on an otherwise complete project.
         """
         if env is None:
-            # Setup itself failed; there is no project directory to update.
             emit({'id': req_id, 'event': 'error',
                   'data': {'message': str(error) if error else status}})
             return
 
-        try:
-            env.reporter.flush(force=True)
-        except Exception as exc:
-            log(f"Failed to flush activity log: {exc}")
+        reporter = getattr(env, 'reporter', None)
+        if reporter and hasattr(reporter, 'flush'):
+            try:
+                reporter.flush(force=True)
+            except Exception as exc:
+                log(f"Failed to flush activity log: {exc}")
+
+        if isinstance(env, World):
+            project_dir = env.project.dir
+            slug = project_dir.name
+            has_scene = env.has_world
+            world_xml = env.world_xml_path if has_scene else None
+            blend_file = self.store.blend_for(project_dir)
+            glb_file = self.store.glb_for(project_dir)
+            scene_path = str(world_xml) if world_xml else (str(blend_file) if blend_file else None)
+
+            if experiment is None and getattr(env, '_active_experiment', None) is not None:
+                experiment = env._active_experiment
+
+            exp_id = experiment.id if experiment else None
+            artifacts = []
+            if experiment and experiment.artifacts_dir.is_dir():
+                artifacts = [f.name for f in experiment.artifacts_dir.iterdir() if f.is_file()]
+
+            session_duration = max(0.0, time.time() - getattr(env, '_start_time', time.time()))
+            base_duration = float(getattr(env, '_base_duration', 0.0) or 0.0)
+            total_duration = round(base_duration + session_duration, 2)
+
+            event = status if status in ('complete', 'cancelled') else 'error'
+            data = {
+                'slug': slug,
+                'chat_id': exp_id,
+                'experiment_id': exp_id,
+                'project_dir': str(project_dir),
+                'has_scene': has_scene,
+                'scene_path': scene_path,
+                'blend_path': str(blend_file) if blend_file else None,
+                'glb_path': str(glb_file) if glb_file else None,
+                'artifacts': artifacts,
+                'duration': total_duration,
+            }
+            if error is not None:
+                data['message'] = str(error)
+
+            fields = {'status': status, 'completed': time.time(), 'duration': total_duration}
+            reporter = getattr(env, 'reporter', None)
+            if reporter and hasattr(reporter, 'get_accumulated_text'):
+                acc_text = reporter.get_accumulated_text()
+                if acc_text:
+                    fields['text'] = acc_text
+                    fields['answer'] = {'summary': acc_text}
+            if scene_path:
+                fields['scene_path'] = scene_path
+            if blend_file:
+                fields['blend_path'] = str(blend_file)
+            if glb_file:
+                fields['glb_path'] = str(glb_file)
+            if error is not None:
+                fields['error'] = str(error)
+            try:
+                self.store.update(project_dir, **fields)
+                if experiment and hasattr(experiment, 'dir') and Path(experiment.dir).is_dir():
+                    self.store.update(Path(experiment.dir), filename="experiment.json", **fields)
+                    self.store.update(Path(experiment.dir), filename="chat.json", **fields)
+            except Exception as exc:
+                log(f"Failed to update project metadata: {exc}")
+
+            emit({'id': req_id, 'event': event, 'data': data})
+            return
 
         try:
             scene = env.scene_path()
@@ -837,8 +1042,6 @@ class Server:
         warnings = list(getattr(env, 'warnings', []))
 
         if status == 'error' and (blend_path or glb_path):
-            # The save/export worked and something blew up afterwards (a stray
-            # encoding error, a failed cleanup). Keep the scene.
             status = 'complete'
             warnings.append(f"Build raised after producing output: {error}")
             log(f"Recovered: Scene exists, downgrading error to warning ({error})")
@@ -849,6 +1052,12 @@ class Server:
         total_duration = base_duration + session_duration
 
         fields = {'status': status, 'completed': time.time(), 'duration': total_duration}
+        reporter = getattr(env, 'reporter', None)
+        if reporter and hasattr(reporter, 'get_accumulated_text'):
+            acc_text = reporter.get_accumulated_text()
+            if acc_text:
+                fields['text'] = acc_text
+                fields['answer'] = {'summary': acc_text}
         if scene_path:
             fields['scene_path'] = scene_path
         if blend_path:
@@ -860,14 +1069,27 @@ class Server:
         if warnings:
             fields['warnings'] = warnings
 
+        parent_slug = getattr(env, 'parent_slug', getattr(env, 'project_slug', None))
+        exp_id = getattr(env, 'experiment_id', getattr(env, 'chat_id', None))
+
         try:
             self.store.update(env.project_dir, **fields)
+            exp_dir = getattr(getattr(env, 'experiment', None), 'dir', None)
+            if not exp_dir and parent_slug and exp_id:
+                cand = self.store.dir_for(parent_slug) / "experiments" / exp_id
+                if cand.is_dir():
+                    exp_dir = cand
+            if exp_dir and Path(exp_dir).is_dir():
+                self.store.update(Path(exp_dir), filename="experiment.json", **fields)
+                self.store.update(Path(exp_dir), filename="chat.json", **fields)
         except Exception as exc:
             log(f"Failed to persist final status: {exc}")
 
         event = status if status in ('complete', 'cancelled') else 'error'
         data = {
-            'slug': env.project_slug,
+            'slug': parent_slug,
+            'experiment_id': exp_id,
+            'chat_id': exp_id,
             'project_dir': str(env.project_dir),
             'scene_path': scene_path,
             'blend_path': blend_path,
@@ -883,22 +1105,31 @@ class Server:
 
     def _cancel(self, req_id, _params):
         """
-        Ask the running build to stop. Immediately kills active subprocesses and aborts agent loops.
+        Ask the running simulation to stop. Immediately kills active subprocesses and aborts agent loops.
         """
         try:
             from shape_tools.runner import kill_active_processes
             kill_active_processes()
         except Exception:
             pass
+        try:
+            from tools.shell_tools import kill_all_jobs
+            kill_all_jobs()
+        except Exception:
+            pass
 
-        env = self.current_env
-        if env is None:
+        runner = self.current_env
+        if runner is None:
             emit({'id': req_id, 'result': 'idle'})
             return
 
-        log(f"Cancelling build: {env.project_slug}")
+        slug = getattr(runner, 'project_slug', None) or getattr(getattr(runner, 'project', None), 'name', 'current')
+        log(f"Cancelling simulation: {slug}")
         try:
-            env.cancel()
+            if hasattr(runner, '_answer_event'):
+                runner._answer_event.set()
+            if hasattr(runner, 'cancel'):
+                runner.cancel()
         except Exception as exc:
             log(f"Cancel request failed: {exc}")
 
@@ -957,7 +1188,7 @@ class Server:
         else:
             emit({'id': req_id, 'error': f'Project not found: {slug}'})
 
-        self._list_projects(req_id, {})
+        self._list_projects(0, {})
 
     def _rename_project(self, req_id, params):
         slug = params.get('slug', '')
@@ -972,7 +1203,78 @@ class Server:
         else:
             emit({'id': req_id, 'error': f'Project not found: {slug}'})
 
-        self._list_projects(req_id, {})
+        self._list_projects(0, {})
+
+    def _create_project(self, req_id, params):
+        path = params.get('path', '')
+        if path:
+            return self._open_project(req_id, params)
+        name = params.get('name', 'New Project')
+        result = self.store.create_project(name)
+        emit({'id': req_id, 'result': {'type': 'open_project', 'project': result, 'slug': result.get('slug')}})
+        self._list_projects(0, {})  # refresh sidebar
+
+    def _open_project(self, req_id, params):
+        target_path = params.get('path', '')
+        name = params.get('name', '')
+        if not target_path:
+            emit({'id': req_id, 'error': 'No path provided'})
+            return
+        p_dir = Path(target_path).resolve()
+        try:
+            p_dir.mkdir(parents=True, exist_ok=True)
+        except Exception as exc:
+            emit({'id': req_id, 'error': f'Failed to access directory: {exc}'})
+            return
+
+        proj_name = name or p_dir.name.replace('_', ' ')
+        try:
+            from project import Project
+            Project(p_dir, name=proj_name)
+        except Exception as exc:
+            log(f"Project init note: {exc}")
+
+        entry = self.store.register_project(p_dir, name=proj_name)
+        summary = self.store.summary(p_dir)
+        emit({'id': req_id, 'result': {'type': 'open_project', 'project': summary, 'entry': entry, 'slug': summary.get('slug') or entry.get('slug')}})
+        self._list_projects(0, {})
+
+    def _list_chats(self, req_id, params):
+        project = params.get('project', '')
+        experiments = self.store.list_experiment_summaries(project)
+        emit({'id': req_id, 'result': {'type': 'experiments', 'project': project, 'data': experiments, 'experiments': experiments, 'chats': experiments}})
+
+    def _new_chat(self, req_id, params):
+        project = params.get('project', '')
+        prompt = params.get('prompt', '')
+        exp_id = self.store.create_experiment(project, prompt=prompt)
+        emit({'id': req_id, 'result': {'type': 'new_experiment', 'project': project, 'experiment_id': exp_id, 'chat_id': exp_id}})
+
+    def _get_chat(self, req_id, params):
+        project = params.get('project', '')
+        exp_id = params.get('experiment_id') or params.get('chat_id', '')
+        data = None
+        if project:
+            data = self.store.load_experiment(project, exp_id)
+        if not data and exp_id:
+            for p in self.store.list_summaries():
+                p_slug = p.get('slug')
+                if p_slug and p_slug != project:
+                    candidate = self.store.load_experiment(p_slug, exp_id)
+                    if candidate:
+                        data = candidate
+                        break
+        if data:
+            emit({'id': req_id, 'result': {'type': 'experiment', 'data': data, 'chat': data, 'experiment': data}})
+        else:
+            emit({'id': req_id, 'error': f'Experiment {exp_id} not found in {project}'})
+
+    def _delete_chat(self, req_id, params):
+        project = params.get('project', '')
+        exp_id = params.get('experiment_id') or params.get('chat_id', '')
+        ok = self.store.delete_experiment(project, exp_id)
+        emit({'id': req_id, 'result': 'ok' if ok else 'not_found'})
+        self._list_projects(0, {})
 
     # ─────────────────────────────────────────────────────────────────────
     # Local models
@@ -1005,33 +1307,67 @@ class Server:
     # ─────────────────────────────────────────────────────────────────────
 
     def _start_explorer(self, req_id, params):
-        slug = params.get('slug', '')
+        slug = params.get('slug') or params.get('project_slug') or ''
+        explicit_blend = params.get('blend_path')
+
+        # If an explicit absolute blend path was passed, resolve directory from it if needed
+        blend_path = None
+        if explicit_blend:
+            candidate_bp = Path(explicit_blend)
+            if candidate_bp.is_file():
+                blend_path = candidate_bp
+
+        p_dir = None
+        if slug:
+            candidate_dir = self.store.dir_for(slug)
+            if candidate_dir.is_dir():
+                p_dir = candidate_dir
+
+        if not p_dir and blend_path:
+            p_dir = blend_path.parent
+            if not slug:
+                slug = p_dir.name
+
         if not slug:
-            emit({'id': req_id, 'error': 'No slug provided'})
+            emit({'id': req_id, 'error': 'No slug provided', 'slug': ''})
             return
 
-        p_dir = self.store.dir_for(slug)
-        if not p_dir.is_dir():
-            emit({'id': req_id, 'error': f'Project directory not found: {slug}'})
+        if not p_dir or not p_dir.is_dir():
+            emit({'id': req_id, 'error': f'Project directory not found: {slug}', 'slug': slug})
             return
 
-        blend_path = self.store.blend_for(slug)
         if not blend_path:
-            candidate = p_dir / "scene.blend"
-            if candidate.exists():
-                blend_path = candidate
+            if explicit_blend and (p_dir / explicit_blend).is_file():
+                blend_path = p_dir / explicit_blend
             else:
-                emit({'id': req_id, 'error': f'No scene.blend file found in project {slug}'})
-                return
+                blend_path = self.store.blend_for(slug) or self.store.blend_for(p_dir)
+
+        if not blend_path:
+            for candidate in [
+                p_dir / "scene.blend",
+                p_dir / "source" / "world.blend",
+                p_dir / "source" / "scene.blend",
+            ]:
+                if candidate.exists():
+                    blend_path = candidate
+                    break
+
+        if not blend_path or not blend_path.exists():
+            world_xml = p_dir / "world.xml"
+            if world_xml.exists():
+                emit({'id': req_id, 'error': f'Project {slug} uses MuJoCo world.xml. Direct 3D explorer requires a .blend file or MJCF interactive viewer.', 'slug': slug})
+            else:
+                emit({'id': req_id, 'error': f'No .blend or world.xml file found in project {slug}', 'slug': slug})
+            return
 
         def run():
             try:
                 res = self.explorer_mgr.start(p_dir, Path(blend_path), slug)
-                emit({'id': req_id, 'result': res})
+                emit({'id': req_id, 'result': res, 'slug': slug})
             except Exception as exc:
                 log(f"Failed to start explorer: {exc}")
                 traceback.print_exc(file=sys.stderr)
-                emit({'id': req_id, 'error': str(exc)})
+                emit({'id': req_id, 'error': str(exc), 'slug': slug})
 
         threading.Thread(target=run, daemon=True).start()
 
@@ -1080,14 +1416,15 @@ class Server:
 import socket
 
 def _free_port(preferred: int = 8765) -> int:
-    """Return preferred if available, otherwise an ephemeral port."""
-    with socket.socket() as probe:
+    """Return preferred if available and bindable, otherwise an ephemeral port."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         try:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(("127.0.0.1", preferred))
             return preferred
         except OSError:
             pass
-    with socket.socket() as probe:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
 
@@ -1105,12 +1442,32 @@ class ExplorerManager:
 
     def start(self, project_dir: Path, blend_path: Path, slug: str, preferred_port: int = 8765) -> dict:
         with self._lock:
+            # Re-use existing live explorer session if already running for the exact same project
+            if self.slug == slug and self.server is not None and self.port is not None:
+                try:
+                    with socket.create_connection(("127.0.0.1", self.port), timeout=0.2):
+                        log(f"Explorer already running for {slug} at http://127.0.0.1:{self.port}/")
+                        return {
+                            "ok": True,
+                            "url": f"http://127.0.0.1:{self.port}/",
+                            "port": self.port,
+                            "slug": slug,
+                        }
+                except OSError:
+                    pass
+
             self._stop_unlocked()
 
             if not blend_path.exists():
                 raise FileNotFoundError(f"No .blend file found at {blend_path}")
 
             from werkzeug.serving import make_server
+            import importlib
+            import explorer.server
+            try:
+                importlib.reload(explorer.server)
+            except Exception:
+                pass
             from explorer.server import create_app
 
             port = _free_port(preferred_port)
@@ -1120,6 +1477,20 @@ class ExplorerManager:
             srv = make_server("127.0.0.1", port, app, threaded=True)
             t = threading.Thread(target=srv.serve_forever, daemon=True)
             t.start()
+
+            # Ensure socket is actively accepting connections before returning to caller
+            import time
+            accepted = False
+            for _ in range(30):
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=0.1):
+                        accepted = True
+                        break
+                except OSError:
+                    time.sleep(0.05)
+
+            if not accepted:
+                log(f"Warning: Explorer HTTP server on port {port} did not accept test connection within 1.5s")
 
             self.server = srv
             self.session = session
@@ -1141,6 +1512,10 @@ class ExplorerManager:
                 self.server.shutdown()
             except Exception as exc:
                 log(f"Error shutting down explorer HTTP server: {exc}")
+            try:
+                self.server.server_close()
+            except Exception:
+                pass
             self.server = None
 
         if self.session:
@@ -1150,6 +1525,11 @@ class ExplorerManager:
                 log(f"Error shutting down explorer Blender session: {exc}")
             self.session = None
 
+        if self.thread and self.thread.is_alive():
+            try:
+                self.thread.join(timeout=1.0)
+            except Exception:
+                pass
         self.thread = None
         self.port = None
         self.slug = None

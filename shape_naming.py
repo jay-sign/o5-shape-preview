@@ -138,6 +138,98 @@ def project_slug(prompt: str) -> str:
     return f"{slug}__{uuid.uuid4().hex[:6]}"
 
 
+def extract_world_name_from_design(design_text: str) -> str | None:
+    """
+    Extract the clean world / environment title from a design.md file.
+    Examples:
+        # Environment Design Specification: "L'Osteria della Luce" -> L'Osteria della Luce
+        # Comprehensive Design Plan: Stylized Anime European Town -> Stylized Anime European Town
+    """
+    if not design_text or not isinstance(design_text, str):
+        return None
+    for line in design_text.splitlines():
+        line = line.strip()
+        if line.startswith("# "):
+            title = line[2:].strip()
+            # Check for quoted names
+            m = re.search(r'["\']([^"\']{3,50})["\']', title)
+            if m:
+                return m.group(1).strip()
+            # Strip standard document prefixes
+            for prefix in [
+                "Comprehensive Design Plan:",
+                "Environment Design Specification:",
+                "Environment Design Plan:",
+                "3D Environment Design:",
+                "Design Plan:",
+                "Design Specification:",
+                "Concept Design:",
+            ]:
+                if title.lower().startswith(prefix.lower()):
+                    title = title[len(prefix):].strip()
+            if " - " in title:
+                title = title.split(" - ")[0].strip()
+            if len(title) > 42:
+                title = title[:42].rsplit(' ', 1)[0].strip()
+            if len(title) >= 3:
+                return title
+    return None
+
+
+def derive_world_name(prompt: str) -> str:
+    """
+    Derive an initial world/project identity from a user's prompt.
+    Strips conversational preambles (e.g. 'can you test what happens when...',
+    'what's the cheapest way to...', 'create a...') and extracts the core entity/action.
+    """
+    if not prompt:
+        return "Untitled World"
+
+    clean = prompt.strip()
+    prefixes = [
+        r"^(?:please\s+)?(?:can|could|would)\s+(?:we|you)?\s*(?:please\s+)?(?:test|check|simulate|see|find\s+out|analyze)\s+(?:what\s+happens\s+when\s+)?",
+        r"^(?:what(?:\'s|\s+is)\s+the\s+(?:best|cheapest|fastest|most\s+effective|easiest|safest)\s+way\s+to\s+)",
+        r"^(?:which\s+(?:one\s+of\s+these\s+|design\s+|tower\s+|structure\s+)?(?:survives|works|is\s+best)\s+)",
+        r"^(?:please\s+)?(?:can|could|would)\s+(?:we|you)?\s*(?:please\s+)?(?:create|make|build|generate|design|render|construct|craft)\s+(?:a|an|the)?\s*",
+        r"^(?:please\s+)?(?:create|make|build|generate|design|render|construct|craft)\s+(?:a|an|the)?\s*",
+        r"^(?:let\'?s\s+)?(?:create|make|build|generate|design|test|simulate)\s+(?:a|an|the)?\s*",
+        r"^(?:how\s+(?:would|can|could|to)\s+)?(?:a|an|the)?\s*",
+        r"^(?:a|an|the)\s+",
+    ]
+    for pattern in prefixes:
+        clean = re.sub(pattern, "", clean, flags=re.IGNORECASE).strip()
+
+    # Split first sentence or clause
+    first_clause = re.split(r"[,;.\n?]", clean)[0].strip()
+
+    # Drop temporal / situational clauses (e.g. "in a quiet afternoon")
+    cleaned_clause = re.sub(r'\s+(?:in|during|at|on)\s+(?:early|late|mid|warm|cold|quiet)?\s*(?:summer|winter|spring|autumn|fall|afternoon|morning|night|evening|dawn|dusk)\b.*$', '', first_clause, flags=re.IGNORECASE).strip()
+
+    # Filter out filler stop words
+    stop_words = {
+        'what', 'when', 'how', 'which', 'who', 'why', 'where',
+        'is', 'are', 'was', 'were', 'be', 'been', 'being',
+        'has', 'have', 'had', 'do', 'does', 'did',
+        'can', 'could', 'would', 'should', 'will',
+        'happens', 'without', 'with', 'from', 'into', 'onto', 'on', 'in', 'at',
+        'a', 'an', 'the', 'of', 'to', 'for', 'by', 'as',
+        'these', 'this', 'that', 'those', 'it', 'its',
+        'way', 'ways', 'best', 'cheapest', 'fastest',
+    }
+    words = [w for w in cleaned_clause.split() if w.lower() not in stop_words and len(w) > 1]
+    if words:
+        name = " ".join(words[:4]).title()
+        if len(name) > 36:
+            name = name[:36].rsplit(" ", 1)[0].strip()
+        if len(name) >= 3:
+            return name
+
+    slug = project_slug(prompt)
+    base = slug.split("__")[0].replace("_", " ").title()
+    return base or "New World"
+
+
+
 @contextmanager
 def working_dir(path: Path):
     """

@@ -80,7 +80,7 @@ export function DeleteConfirmModal({ isOpen, projectName, onConfirm, onClose }) 
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <h3 className="modal-title">Delete Project?</h3>
         <p className="modal-desc">
-          Are you sure you want to delete <strong className="modal-project-name" title={projectName}>"{displayTitle}"</strong>? All generated 3D files will be permanently removed.
+          Are you sure you want to delete <strong className="modal-project-name" title={projectName}>"{displayTitle}"</strong>? All project files will be permanently removed.
         </p>
         <div className="modal-actions">
           <button type="button" className="modal-btn" onClick={onClose}>
@@ -94,3 +94,4 @@ export function DeleteConfirmModal({ isOpen, projectName, onConfirm, onClose }) 
     </div>
   )
 }
+
