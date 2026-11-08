@@ -93,14 +93,18 @@ export class PythonBridge extends EventEmitter {
       },
     })
 
-    // Parse stdout line-by-line as JSON-RPC messages
+    // Parse stdout line-by-line as JSON-RPC messages with high-performance Buffer chunking
+    let parts = []
     this.process.stdout.on('data', (chunk) => {
-      this.buffer += chunk.toString()
-      const lines = this.buffer.split('\n')
-      this.buffer = lines.pop() // keep incomplete trailing line
+      let start = 0
+      let idx
+      while ((idx = chunk.indexOf(10, start)) !== -1) {
+        parts.push(chunk.subarray(start, idx))
+        const lineBuf = Buffer.concat(parts)
+        parts = []
+        start = idx + 1
 
-      for (const line of lines) {
-        const trimmed = line.trim()
+        const trimmed = lineBuf.toString('utf8').trim()
         if (!trimmed) continue
         try {
           this.emit('message', JSON.parse(trimmed))
@@ -119,6 +123,9 @@ export class PythonBridge extends EventEmitter {
           }
           // Not valid JSON — stray print() output, ignore
         }
+      }
+      if (start < chunk.length) {
+        parts.push(chunk.subarray(start))
       }
     })
 

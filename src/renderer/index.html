@@ -6,10 +6,160 @@
     <title>o5 Shape</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Geist:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Geist:wght@300;400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #121212;
+        --fg: #ececec;
+      }
+
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+
+      html, body {
+        width: 100%;
+        height: 100%;
+        background: var(--bg);
+        color: var(--fg);
+        overflow: hidden;
+      }
+
+      /* ── Clean, Minimalist Centered Loader Screen (Loader Only) ── */
+      #splash {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        background: var(--bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 999999;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-app-region: drag;
+        transition: opacity 520ms cubic-bezier(0.16, 1, 0.3, 1),
+                    filter 520ms cubic-bezier(0.16, 1, 0.3, 1),
+                    transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+        transform-origin: center center;
+        will-change: opacity, filter, transform;
+      }
+
+      .loader-spinner {
+        width: 24px;
+        height: 24px;
+        position: relative;
+        will-change: transform;
+        transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1),
+                    opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
+                    filter 320ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Subtle circular track */
+      .loader-spinner::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.08);
+        box-sizing: border-box;
+      }
+
+      /* Silky GPU-composited conic gradient arc (zero CPU repaint, zero clipping, zero lag) */
+      .loader-spinner::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        box-sizing: border-box;
+        background: conic-gradient(
+          from 0deg,
+          transparent 0deg,
+          transparent 90deg,
+          rgba(255, 255, 255, 0.04) 180deg,
+          rgba(255, 255, 255, 0.92) 360deg
+        );
+        -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+        mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+        animation: loader-spin 0.85s linear infinite;
+        will-change: transform;
+      }
+
+      @keyframes loader-spin {
+        to { transform: rotate(360deg); }
+      }
+
+      /* ── Seamless Cinematic Exit Animation ── */
+      #splash.leaving {
+        opacity: 0;
+        filter: blur(14px);
+        transform: scale(1.04);
+        pointer-events: none;
+      }
+
+      #splash.leaving .loader-spinner {
+        opacity: 0;
+        transform: scale(0.85);
+        filter: blur(5px);
+      }
+
+      /* ── Main App Entrance Transition (Floats in from soft focus) ── */
+      #root {
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        transform: scale(0.992) translateY(5px);
+        filter: blur(4px);
+        transition: opacity 560ms cubic-bezier(0.16, 1, 0.3, 1),
+                    transform 560ms cubic-bezier(0.16, 1, 0.3, 1),
+                    filter 560ms cubic-bezier(0.16, 1, 0.3, 1);
+        will-change: opacity, transform, filter;
+      }
+
+      body.app-ready #root {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+        filter: blur(0);
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-label="Loading">
+      <div class="loader-spinner"></div>
+    </div>
     <div id="root"></div>
+
+    <script>
+      (() => {
+        let finished = false;
+        window.finishLoading = () => new Promise(resolve => {
+          if (finished) return resolve();
+          finished = true;
+          document.body.classList.add('app-ready');
+          const splash = document.getElementById('splash');
+          if (splash) splash.classList.add('leaving');
+
+          setTimeout(() => {
+            if (splash) splash.remove();
+            // Clear transform and filter so fixed overlays, menus, and 3D scenes stay pixel-perfect
+            const root = document.getElementById('root');
+            if (root) {
+              root.style.transform = 'none';
+              root.style.filter = 'none';
+            }
+            resolve();
+          }, 560);
+        });
+
+        const splash = document.getElementById('splash');
+        if (splash) {
+          splash.addEventListener('click', () => {
+            if (window.__appReady) {
+              window.finishLoading();
+            }
+          });
+        }
+      })();
+    </script>
     <script type="module" src="./src/main.jsx"></script>
   </body>
 </html>

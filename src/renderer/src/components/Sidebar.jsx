@@ -60,7 +60,7 @@ const ExperimentItem = memo(function ExperimentItem({
       )}
       <span className="chat-row-title" title={experiment.prompt || expId}>{title}</span>
       {relTime && <span className="chat-row-time">{relTime}</span>}
-      {onDeleteExperiment && (
+      {onDeleteExperiment && !isActuallyGenerating && (
         <button
           type="button"
           className="chat-row-delete"
@@ -103,7 +103,7 @@ const ProjectGroup = memo(function ProjectGroup({
   const displayName = name.length > 40 ? name.slice(0, 40) + '…' : name
   const experiments = project.experiments || project.chats || []
   const count = project.experiment_count ?? project.chat_count ?? experiments.length
-  const hasGeneratingChat = isGenerating && isActiveProject
+  const hasGeneratingChat = isGenerating && generatingSlug === project.slug
   const newItemLabel = 'New experiment'
 
   return (
@@ -166,7 +166,7 @@ const ProjectGroup = memo(function ProjectGroup({
           {experiments.map((exp) => {
             const expId = exp.experiment_id || exp.chat_id || exp.id
             const isSelectedExp = isActiveProject && (activeChatId === expId || activeChatId === exp.chat_id)
-            const isExpGenerating = isGenerating && isActiveProject && (generatingChatId === expId || generatingChatId === exp.chat_id)
+            const isExpGenerating = isGenerating && generatingSlug === project.slug && (generatingChatId === expId || generatingChatId === exp.chat_id)
             const isExpLoading = Boolean(loadingChatId && (loadingChatId === expId || loadingChatId === exp.chat_id))
             return (
               <ExperimentItem
@@ -205,6 +205,7 @@ const ProjectGroup = memo(function ProjectGroup({
 
 export default function Sidebar({
   projects,
+  projectsLoaded = false,
   targetProjectSlug,
   activeProjectSlug, // fallback
   activeChatId,
@@ -228,6 +229,8 @@ export default function Sidebar({
   onDeleteChat,
 }) {
   const currentTargetSlug = targetProjectSlug || activeProjectSlug || null
+  const hasProjects = Array.isArray(projects) && projects.length > 0
+  const isLoading = !projectsLoaded && !hasProjects
   const handleStartNew = onStartNewProject || onNewProject
   const handleOpenProj = onOpenProject || onSelectProject
   const handleOpenCh = onOpenChat || onSelectChat
@@ -309,11 +312,11 @@ export default function Sidebar({
             type="button"
             className="sidebar-rail-btn"
             onClick={onToggleCollapse}
-            title={!backendReady ? 'Loading projects...' : 'Projects'}
+            title={isLoading ? 'Loading projects...' : 'Projects'}
             aria-label="Open projects list"
           >
-            {!backendReady ? (
-              <div className="generating-spinner" style={{ width: '14px', height: '14px', borderWidth: '1.5px' }} />
+            {isLoading ? (
+              <div className="sidebar-rail-spinner" />
             ) : activeProjectSlug ? (
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
                 <path d="M4.5 4h5.086a1 1 0 0 1 .707.293L11.707 5.707A1 1 0 0 0 12.414 6H19.5a2.5 2.5 0 0 1 2.5 2.5V10H2V6.5A2.5 2.5 0 0 1 4.5 4z" fill="currentColor" opacity="0.65" />
@@ -439,24 +442,10 @@ export default function Sidebar({
 
       {/* Projects list */}
       <div className="sidebar-projects">
-        {!backendReady ? (
-          <div className="sidebar-loading-state" aria-busy="true" aria-label="Loading projects">
-            <div className="sidebar-loading-banner">
-              <div className="generating-spinner" style={{ width: '12px', height: '12px', borderWidth: '1.5px' }} />
-              <span className="sidebar-loading-text">Loading projects...</span>
-            </div>
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="sidebar-skeleton-group">
-                <div className="sidebar-skeleton-header">
-                  <div className="sidebar-skeleton-icon skeleton-shimmer" />
-                  <div
-                    className="sidebar-skeleton-line skeleton-shimmer"
-                    style={{ width: i === 1 ? '65%' : i === 2 ? '80%' : i === 3 ? '52%' : '72%' }}
-                  />
-                  <div className="sidebar-skeleton-badge skeleton-shimmer" />
-                </div>
-              </div>
-            ))}
+        {isLoading ? (
+          <div className="sidebar-loading-centered" aria-busy="true" aria-label="Loading projects">
+            <div className="sidebar-loading-spinner" />
+            <span className="sidebar-loading-label">Loading projects…</span>
           </div>
         ) : filteredProjects.length === 0 ? (
           <div className="sidebar-empty">

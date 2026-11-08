@@ -72,11 +72,11 @@ for sp_candidate in [
     if sp_candidate.exists() and str(sp_candidate) not in sys.path:
         sys.path.insert(0, str(sp_candidate))
 
-from world import World
+# Deferred imports: world and ai import heavy physics/ML engines (which take 7-8s to initialize).
+# Importing them on-demand inside build/resume makes server startup instantaneous (~0.15s).
 from project import Project
 from shape_reporting import Reporter, format_arg, format_result
 from project_store import ProjectStore
-from ai import AgentCancelled
 from shape_naming import derive_world_name, extract_world_name_from_design
 from utils.json_utils import safe_json_dumps
 
@@ -624,6 +624,15 @@ class Server:
         self.build_thread: threading.Thread | None = None
         self.explorer_mgr = ExplorerManager()
 
+        # Warm up heavy simulation modules in background so user builds start immediately
+        def _warmup():
+            try:
+                from world import World
+                from ai import AgentCancelled
+            except Exception:
+                pass
+        threading.Thread(target=_warmup, daemon=True).start()
+
     # ─────────────────────────────────────────────────────────────────────
     # Dispatch
     # ─────────────────────────────────────────────────────────────────────
@@ -765,18 +774,23 @@ class Server:
         files = self._resolve_files(params.get('files'))
 
         if not prompt:
-            emit({'id': req_id, 'error': 'Empty prompt'})
+            emit({'id': req_id, 'event': 'error', 'data': {'message': 'Empty prompt'}, 'error': 'Empty prompt'})
             return
 
         # One build at a time
         if self.build_thread is not None and self.build_thread.is_alive():
-            emit({'id': req_id, 'error': 'A build is already running'})
-            return
+            if self.current_env is None or getattr(self.current_env, '_cancelled', False):
+                self.build_thread.join(timeout=2.0)
+            if self.build_thread.is_alive():
+                emit({'id': req_id, 'event': 'error', 'data': {'message': 'A build is already running'}, 'error': 'A build is already running'})
+                return
 
         if files:
             log(f"Attachments: {files}")
 
         def run():
+            from world import World
+            from ai import AgentCancelled
             runner = None
             try:
                 # Resolve world (project)
@@ -802,7 +816,19 @@ class Server:
                 reporter.bind(world)
 
                 # Check if this is an experiment prompt
-                is_exp = world.is_experiment_prompt(prompt)
+                # If targeted inside an existing project, it is ALWAYS an experiment unless explicitly requesting a pure new environment
+                if project_param and self.store.dir_for(project_param).is_dir():
+                    p_lower = (prompt or '').lower().strip()
+                    explicit_world_regen = any(p_lower.startswith(pref) for pref in (
+                        'create scene', 'create world', 'create environment',
+                        'new scene', 'new world', 'new environment',
+                        'generate scene', 'generate world', 'generate environment',
+                        'replace scene', 'replace world', 'rebuild scene', 'rebuild world'
+                    ))
+                    is_exp = not explicit_world_regen
+                else:
+                    is_exp = world.is_experiment_prompt(prompt)
+
                 experiment = None
                 experiment_id = None
 
@@ -814,6 +840,11 @@ class Server:
                     experiment = world.project.experiment(experiment_id)
                     reporter.bind_experiment(experiment)
 
+                has_scene = world.has_world
+                world_xml = world.world_xml_path if has_scene else None
+                blend_file = self.store.blend_for(project_dir)
+                glb_file = self.store.glb_for(project_dir)
+
                 emit({'id': req_id, 'event': 'build_started',
                       'data': {'slug': project_slug,
                                'name': world_name,
@@ -821,6 +852,12 @@ class Server:
                                'chat_id': experiment_id,  # backward-compat alias
                                'prompt': prompt,
                                'project_dir': str(project_dir),
+                               'has_scene': has_scene,
+                               'scene_path': str(world_xml) if world_xml else None,
+                               'has_blend': blend_file is not None,
+                               'blend_path': str(blend_file) if blend_file else None,
+                               'has_glb': glb_file is not None,
+                               'glb_path': str(glb_file) if glb_file else None,
                                'files': files}})
 
                 # Route between simulation experiment and pure 3D world environment generation
@@ -886,19 +923,24 @@ class Server:
         files = self._resolve_files(params.get('files'))
 
         if not slug:
-            emit({'id': req_id, 'error': 'No slug provided'})
+            emit({'id': req_id, 'event': 'error', 'data': {'message': 'No slug provided'}, 'error': 'No slug provided'})
             return
 
         p_dir = self.store.dir_for(slug)
         if not p_dir.is_dir():
-            emit({'id': req_id, 'error': f'Project not found: {slug}'})
+            emit({'id': req_id, 'event': 'error', 'data': {'message': f'Project not found: {slug}'}, 'error': f'Project not found: {slug}'})
             return
 
         if self.build_thread is not None and self.build_thread.is_alive():
-            emit({'id': req_id, 'error': 'A build is already running'})
-            return
+            if self.current_env is None or getattr(self.current_env, '_cancelled', False):
+                self.build_thread.join(timeout=2.0)
+            if self.build_thread.is_alive():
+                emit({'id': req_id, 'event': 'error', 'data': {'message': 'A build is already running'}, 'error': 'A build is already running'})
+                return
 
         def run():
+            from world import World
+            from ai import AgentCancelled
             runner = None
             experiment = None
             try:
@@ -964,6 +1006,7 @@ class Server:
             except Exception as exc:
                 log(f"Failed to flush activity log: {exc}")
 
+        from world import World
         if isinstance(env, World):
             project_dir = env.project.dir
             slug = project_dir.name
@@ -1014,6 +1057,9 @@ class Server:
                 fields['blend_path'] = str(blend_file)
             if glb_file:
                 fields['glb_path'] = str(glb_file)
+            fields['has_scene'] = bool(has_scene)
+            fields['has_blend'] = bool(blend_file is not None)
+            fields['has_glb'] = bool(glb_file is not None)
             if error is not None:
                 fields['error'] = str(error)
             try:
@@ -1265,7 +1311,7 @@ class Server:
                         data = candidate
                         break
         if data:
-            emit({'id': req_id, 'result': {'type': 'experiment', 'data': data, 'chat': data, 'experiment': data}})
+            emit({'id': req_id, 'result': {'type': 'experiment', 'data': data}})
         else:
             emit({'id': req_id, 'error': f'Experiment {exp_id} not found in {project}'})
 

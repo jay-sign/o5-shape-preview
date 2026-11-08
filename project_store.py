@@ -152,7 +152,7 @@ class ProjectStore:
         try:
             reg = self._load_registry()
             for item in reg.get("projects", []):
-                if item.get("slug") == slug:
+                if item.get("slug") == slug or Path(item.get("path", "")).name == slug:
                     p = Path(item.get("path", ""))
                     if p.is_dir():
                         return p
@@ -245,6 +245,38 @@ class ProjectStore:
                 continue
             out.append(entry)
         return out
+
+    def _sanitize_log_images(self, log_entries: list, save_dir: Path) -> tuple[list, bool]:
+        """Convert any giant base64 data URIs into real on-disk PNGs to prevent IPC freezes."""
+        import base64
+        if not isinstance(log_entries, list):
+            return log_entries, False
+        modified = False
+        target_dir = save_dir / "artifacts"
+        for idx, entry in enumerate(log_entries):
+            if not isinstance(entry, dict):
+                continue
+            imgs = entry.get('images')
+            if isinstance(imgs, list) and any(isinstance(x, str) and x.startswith('data:image') for x in imgs):
+                target_dir.mkdir(parents=True, exist_ok=True)
+                new_imgs = []
+                for i, img in enumerate(imgs):
+                    if isinstance(img, str) and img.startswith('data:image'):
+                        try:
+                            header, b64_data = img.split(',', 1)
+                            ext = 'jpg' if ('image/jpeg' in header or 'image/jpg' in header) else 'png'
+                            fname = f"capture_{entry.get('call_id', idx)}_{i}.{ext}"
+                            fpath = target_dir / fname
+                            if not fpath.exists():
+                                fpath.write_bytes(base64.b64decode(b64_data))
+                            new_imgs.append(str(fpath.resolve()))
+                            modified = True
+                        except Exception:
+                            new_imgs.append(img)
+                    else:
+                        new_imgs.append(img)
+                entry['images'] = new_imgs
+        return log_entries, modified
 
     def migrate_project(self, project_dir: Path | str) -> dict:
         """
@@ -831,9 +863,18 @@ class ProjectStore:
                 pass
         log_count = experiments[0].get("log_count", 0) if experiments else 0
 
+        world_xml = p_dir / "world.xml"
+        has_world_xml = world_xml.is_file()
+        has_world = bool(has_world_xml or has_scene or blend_file is not None)
+        world_name = name or derive_world_name(data.get("prompt") or slug)
+        world_path = str(world_xml) if has_world_xml else (str(scene) if has_scene else (str(blend_file) if blend_file else None))
+
         return {
             "slug": slug,
             "name": name,
+            "world_name": world_name,
+            "has_world": has_world,
+            "world_path": world_path,
             "prompt": data.get("prompt") or name,
             "path": str(p_dir),
             "status": status,
@@ -1326,10 +1367,22 @@ class ProjectStore:
                 except Exception:
                     pass
 
+        world_name = None
+        if (project_dir / "project.json").is_file():
+            try:
+                p_data = safe_json_loads((project_dir / "project.json").read_text(encoding="utf-8", errors="replace"))
+                if isinstance(p_data, dict):
+                    world_name = p_data.get("name") or derive_world_name(p_data.get("prompt") or project_slug)
+            except Exception:
+                pass
+        if not world_name:
+            world_name = derive_world_name(project_slug)
+
         world_xml = project_dir / "world.xml"
         has_scene = world_xml.is_file()
         blend_file = self.blend_for(project_dir)
         glb_file = self.glb_for(project_dir)
+        has_world = has_scene or (blend_file is not None)
 
         return {
             "slug": project_slug,
@@ -1338,6 +1391,9 @@ class ProjectStore:
             "project_slug": project_slug,
             "prompt": prompt,
             "title": title,
+            "world_name": world_name,
+            "has_world": has_world,
+            "world_path": str(world_xml) if has_scene else (str(blend_file) if blend_file else None),
             "status": status,
             "created": created,
             "completed": completed,
@@ -1487,6 +1543,12 @@ class ProjectStore:
                             pass
                     if isinstance(activity_data, list):
                         log_entries = self.normalize_log(activity_data)
+                        log_entries, mod = self._sanitize_log_images(log_entries, exp_dir)
+                        if mod:
+                            try:
+                                activity_path.write_text(safe_json_dumps(log_entries, indent=2), encoding="utf-8")
+                            except Exception:
+                                pass
                 except Exception as exc:
                     self._on_error(f"Failed to read experiment activity log {activity_path}: {exc}")
 
@@ -1499,6 +1561,13 @@ class ProjectStore:
                         cdata = safe_json_loads(chat_json_cand.read_text(encoding="utf-8", errors="replace"))
                         if cdata and cdata.get("log"):
                             log_entries = self.normalize_log(cdata["log"])
+                            log_entries, mod = self._sanitize_log_images(log_entries, chat_json_cand.parent)
+                            if mod:
+                                try:
+                                    cdata["log"] = log_entries
+                                    chat_json_cand.write_text(safe_json_dumps(cdata, indent=2), encoding="utf-8")
+                                except Exception:
+                                    pass
                     except Exception:
                         pass
                 if len(log_entries) < 2 and (exp_dir / "chat.json").is_file():
@@ -1506,6 +1575,13 @@ class ProjectStore:
                         cdata = safe_json_loads((exp_dir / "chat.json").read_text(encoding="utf-8", errors="replace"))
                         if cdata and cdata.get("log"):
                             log_entries = self.normalize_log(cdata["log"])
+                            log_entries, mod = self._sanitize_log_images(log_entries, chat_json_cand.parent)
+                            if mod:
+                                try:
+                                    cdata["log"] = log_entries
+                                    chat_json_cand.write_text(safe_json_dumps(cdata, indent=2), encoding="utf-8")
+                                except Exception:
+                                    pass
                     except Exception:
                         pass
                 if len(log_entries) < 2 and (project_dir / "project.json").is_file():
@@ -1645,6 +1721,15 @@ class ProjectStore:
         if "answer" not in data or not data["answer"]:
             if data.get("text"):
                 data["answer"] = {"summary": data["text"]}
+
+        if data.get("log"):
+            data["log"] = self.normalize_log(data["log"])
+            data["log"], mod = self._sanitize_log_images(data["log"], chat_dir)
+            if mod:
+                try:
+                    (chat_dir / "chat.json").write_text(safe_json_dumps(data, indent=2), encoding="utf-8")
+                except Exception:
+                    pass
 
         return sanitize_for_json(data)
 

@@ -320,6 +320,7 @@ class World:
     @classmethod
     def is_experiment_prompt(cls, prompt: str) -> bool:
         """Determines whether a user prompt is asking for a simulation experiment or a pure 3D world."""
+        import re
         p = (prompt or '').lower().strip()
         sim_keywords = [
             'experiment', 'simulate', 'simulation', 'test', 'drop', 'egg', 'fall',
@@ -328,19 +329,30 @@ class World:
             'survive', 'survival', 'optimize', 'optimization', 'telemetry',
             'rl', 'reinforcement learning', 'agentic', 'outbreak', 'infection',
             'collision', 'impact', 'aerodynamic', 'drag', 'physics', 'load',
-            'structural integrity', 'trajectory', 'velocity', 'stress test'
+            'structural integrity', 'trajectory', 'velocity', 'stress test',
+            'eval', 'evaluate', 'evaluation', 'measure', 'analysis', 'analyze',
+            'benchmark', 'force', 'energy', 'spring', 'mass', 'weight', 'speed',
+            'acceleration', 'friction', 'gravity', 'pressure', 'vibration',
+            'oscillation', 'deflection', 'strain', 'stress', 'study', 'investigate',
         ]
         world_keywords = [
             'scene', 'environment', 'world', 'landscape', 'cabin', 'castle',
             'room', 'house', 'building', 'terrain', 'city', 'forest', 'tree',
             'mountain', 'island', 'alley', 'garden', 'street', 'village'
         ]
-        if any(w in p for w in sim_keywords):
+
+        def has_word(words, text):
+            return any(re.search(r'\b' + re.escape(w) + r'\b', text) for w in words)
+
+        if has_word(sim_keywords, p):
             return True
         if any(p.startswith(prefix) for prefix in ('create ', 'make ', 'generate ', 'design ', 'build ')):
-            if any(w in p for w in world_keywords):
+            if has_word(world_keywords, p):
                 return False
+            return True
         if any(w in p for w in ('how ', 'what ', 'why ', 'which ', '?', 'find ', 'compare ')):
+            return True
+        if not has_word(world_keywords, p):
             return True
         return False
 
@@ -393,9 +405,13 @@ class World:
 
         copied_references: list[Path] = []
         for reference in references:
+            if not reference:
+                continue
             source = Path(reference).expanduser().resolve()
             if not source.is_file():
-                raise FileNotFoundError(f"reference file not found: {source}")
+                if self.reporter and hasattr(self.reporter, "log_warning"):
+                    self.reporter.log_warning(f"Reference file not found: {source}")
+                continue
 
             destination = experiment.references_dir / source.name
             suffix = 2

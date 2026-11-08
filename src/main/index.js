@@ -158,11 +158,16 @@ app.whenReady().then(() => {
   // Forward every backend message to the renderer and track lifecycle
   bridge.on('message', (msg) => {
     if (msg.event === 'ready') {
-      isBackendReady = true
       bridge.send('set_data_dir', { path: dataDir })
+      // Hold ready notification to renderer until set_data_dir has initialized projects
+      return
     }
     if (msg.result && Array.isArray(msg.result)) {
       cachedProjects = msg.result
+      if (!isBackendReady) {
+        isBackendReady = true
+        mainWindow?.webContents.send('backend-message', { event: 'ready', projects: cachedProjects })
+      }
     }
     mainWindow?.webContents.send('backend-message', msg)
   })

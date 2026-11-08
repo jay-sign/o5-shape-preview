@@ -370,6 +370,7 @@ body {
   padding: 14px 16px 6px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
 }
 
 .sidebar-section-label {
@@ -433,75 +434,106 @@ body {
   line-height: 1.4;
 }
 
-/* ── Sidebar Loading Skeleton ────────────────────────────── */
+/* ── Sidebar Loading Centered Indicator ──────────────────── */
 
-.sidebar-loading-state {
+.sidebar-loading-centered {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 4px 2px;
-}
-
-.sidebar-loading-banner {
-  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  margin-bottom: 2px;
+  justify-content: center;
+  padding: 44px 16px;
+  gap: 12px;
+  user-select: none;
+  animation: sidebarFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.sidebar-loading-text {
+@keyframes sidebarFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sidebar-loading-spinner {
+  width: 18px;
+  height: 18px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.sidebar-loading-spinner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
+}
+
+.sidebar-loading-spinner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 90deg,
+    rgba(255, 255, 255, 0.06) 180deg,
+    rgba(255, 255, 255, 0.88) 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+  animation: sidebar-spin 0.85s linear infinite;
+}
+
+.sidebar-loading-label {
   font-size: 11.5px;
   font-weight: 450;
   color: var(--text-muted, #848076);
   letter-spacing: -0.01em;
 }
 
-.sidebar-skeleton-group {
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.015);
-}
-
-.sidebar-skeleton-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-}
-
-.sidebar-skeleton-icon {
+.sidebar-rail-spinner {
   width: 14px;
   height: 14px;
-  border-radius: 3px;
-  flex-shrink: 0;
+  position: relative;
 }
 
-.sidebar-skeleton-line {
-  height: 10px;
-  border-radius: 4px;
-  flex-shrink: 0;
+.sidebar-rail-spinner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
 }
 
-.sidebar-skeleton-badge {
-  width: 18px;
-  height: 13px;
-  border-radius: 9999px;
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
-.sidebar-skeleton-icon.skeleton-shimmer,
-.sidebar-skeleton-line.skeleton-shimmer,
-.sidebar-skeleton-badge.skeleton-shimmer {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.035) 25%,
-    rgba(255, 255, 255, 0.08) 50%,
-    rgba(255, 255, 255, 0.035) 75%
+.sidebar-rail-spinner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 90deg,
+    rgba(255, 255, 255, 0.06) 180deg,
+    rgba(255, 255, 255, 0.88) 360deg
   );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite ease-in-out;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+  animation: sidebar-spin 0.85s linear infinite;
+}
+
+@keyframes sidebar-spin {
+  to { transform: rotate(360deg); }
 }
 
 .project-dropdown-loading {
@@ -751,15 +783,60 @@ body {
   height: 100%;
   min-height: 280px;
   flex: 1;
+  background: var(--bg, #121212);
+  animation: exp-loader-fade-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes exp-loader-fade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .minimal-spinner {
   width: 24px;
   height: 24px;
-  border: 2px solid rgba(255, 255, 255, 0.12);
-  border-top-color: rgba(255, 255, 255, 0.7);
+  position: relative;
+  will-change: transform;
+}
+
+.minimal-spinner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
-  animation: spin 0.75s linear infinite;
+  border: 2px solid rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
+}
+
+.minimal-spinner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 90deg,
+    rgba(255, 255, 255, 0.04) 180deg,
+    rgba(255, 255, 255, 0.92) 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: minimal-spin 0.85s linear infinite;
+  will-change: transform;
+}
+
+@keyframes minimal-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ── Pinned Sticky Chat Header (Left-anchored like normal apps) ─────── */

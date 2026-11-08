@@ -39,6 +39,7 @@ const nextLogId = () => `l${++logSeq}`
 
 export default function App() {
   const [projects, setProjects] = useState([])
+  const [projectsLoaded, setProjectsLoaded] = useState(false)
   const [backendReady, setBackendReady] = useState(false)
 
   // Target project (the 3D world to prompt on) & inspected chat state
@@ -68,6 +69,36 @@ export default function App() {
   // directly — livePrompt would be frozen at its initial '' and every new
   // sidebar entry would have a blank title until the next list_projects.
   const livePromptRef = useRef('')
+  const liveFilesRef = useRef([])
+  const appMountTimeRef = useRef(Date.now())
+
+  // Transition away from splash loading screen once backend is ready AND projects are loaded
+  useEffect(() => {
+    if (backendReady && (projectsLoaded || projects.length > 0)) {
+      window.__appReady = true
+      const elapsed = Date.now() - appMountTimeRef.current
+      const minSplashTime = 550 // Snappy, clean, minimalist display
+      const delay = Math.max(0, minSplashTime - elapsed)
+      const timer = setTimeout(() => {
+        if (typeof window.finishLoading === 'function') {
+          window.finishLoading()
+        }
+      }, delay)
+      return () => clearTimeout(timer)
+    }
+  }, [backendReady, projectsLoaded, projects.length])
+
+  // Failsafe: dismiss splash after 15s max even if backend connection was delayed
+  useEffect(() => {
+    const failsafe = setTimeout(() => {
+      window.__appReady = true
+      setBackendReady(true)
+      if (typeof window.finishLoading === 'function') {
+        window.finishLoading()
+      }
+    }, 15000)
+    return () => clearTimeout(failsafe)
+  }, [])
   const initialProjectSelectedRef = useRef(false)
   const targetProjectSlugRef = useRef(null)
   const activeChatIdRef = useRef(null)
@@ -107,6 +138,7 @@ export default function App() {
         setBackendReady(true)
         if (status.projects && Array.isArray(status.projects)) {
           setProjects(status.projects)
+          if (status.projects.length > 0) setProjectsLoaded(true)
         }
         window.api.send('list_projects', {})
       }
@@ -119,6 +151,7 @@ export default function App() {
           setBackendReady(true)
           if (status.projects && Array.isArray(status.projects)) {
             setProjects((prev) => prev.length === 0 ? status.projects : prev)
+            if (status.projects.length > 0) setProjectsLoaded(true)
           }
           window.api.send('list_projects', {})
           clearInterval(startupInterval)
@@ -129,41 +162,37 @@ export default function App() {
     const cleanup = window.api.onBackendMessage((msg) => {
       if (msg.event === 'ready') {
         setBackendReady(true)
+        if (msg.projects && Array.isArray(msg.projects)) {
+          setProjects(msg.projects)
+          setProjectsLoaded(true)
+        }
         window.api.send('list_projects', {})
         clearInterval(startupInterval)
         return
       }
 
       // Handle results from get_project / list_projects / list_chats / get_chat / new_chat / list_experiments / get_experiment
-      if ('error' in msg) {
+      if ('error' in msg && !msg.event) {
         setLoadingChatId(null)
+        setIsGenerating(false)
+        setIsCancelling(false)
+        setGeneratingSlug(null)
       }
 
       if ('result' in msg) {
         if (Array.isArray(msg.result)) {
           setProjects(msg.result)
+          setProjectsLoaded(true)
           setBackendReady(true)
           clearInterval(startupInterval)
           if (!initialProjectSelectedRef.current) {
             initialProjectSelectedRef.current = true
-            if (msg.result.length > 0) {
-              const latestProj = msg.result[0]
-              if (latestProj?.slug) {
-                setTargetProjectSlug(latestProj.slug)
-                targetProjectSlugRef.current = latestProj.slug
-                const projExps = latestProj.experiments || latestProj.chats || []
-                if (projExps.length > 0 && (projExps[0]?.experiment_id || projExps[0]?.chat_id)) {
-                  const latestExp = projExps[0]
-                  const expId = latestExp.experiment_id || latestExp.chat_id
-                  setActiveChatId(expId)
-                  activeChatIdRef.current = expId
-                  setLoadingChatId(expId)
-                  window.api.send('get_chat', { project: latestProj.slug, experiment_id: expId, chat_id: expId })
-                } else {
-                  window.api.send('list_chats', { project: latestProj.slug })
-                }
-              }
-            }
+            // Land on clean home screen ("Where should we start?") on app startup; do not auto-open a past chat
+            setActiveChatId(null)
+            activeChatIdRef.current = null
+            setOpenChat(null)
+            openChatRef.current = null
+            setLoadingChatId(null)
           }
         } else if (msg.result?.type === 'open_project') {
           const proj = msg.result.project || msg.result.data || msg.result
@@ -185,11 +214,13 @@ export default function App() {
             })
           }
         } else if (msg.result?.type === 'project') {
-          setOpenChat(msg.result.data)
+          const projData = msg.result.data
           setLoadingChatId(null)
-          setProjects((prev) =>
-            prev.map((p) => (p.slug === msg.result.data?.slug ? { ...p, ...msg.result.data } : p))
-          )
+          if (projData?.slug) {
+            setProjects((prev) =>
+              prev.map((p) => (p.slug === projData.slug ? { ...p, ...projData } : p))
+            )
+          }
         } else if (msg.result?.type === 'chat' || msg.result?.type === 'experiment') {
           const chatData = msg.result.data || msg.result.experiment || msg.result.chat
           if (chatData?.project_slug) {
@@ -218,16 +249,6 @@ export default function App() {
                 : p
             )
           )
-          if (expList.length > 0 && targetProjectSlugRef.current === msg.result.project && !openChatRef.current && !activeChatIdRef.current) {
-            const latest = expList[0]
-            const expId = latest?.experiment_id || latest?.chat_id
-            if (expId) {
-              setActiveChatId(expId)
-              activeChatIdRef.current = expId
-              setLoadingChatId(expId)
-              window.api.send('get_chat', { project: msg.result.project, experiment_id: expId, chat_id: expId })
-            }
-          }
         } else if (msg.result?.type === 'new_chat' || msg.result?.type === 'new_experiment') {
           setTargetProjectSlug(msg.result.project)
           const newId = msg.result.experiment_id || msg.result.chat_id
@@ -255,9 +276,7 @@ export default function App() {
           setIsCancelling(false)
           setLoadingChatId(null)
           if (!isResumed) {
-            setLiveLog([])
-            setLiveText('')
-            setGeneratingStartTime(Date.now())
+            setGeneratingStartTime((prev) => prev || Date.now())
           } else {
             const prevElapsed = (typeof msg.data?.duration === 'number' && msg.data.duration > 0)
               ? msg.data.duration
@@ -268,8 +287,8 @@ export default function App() {
             })
           }
           setLiveProjectPath(projectDir)
-          setLiveGlbPath(null)
-          setLiveBlendPath(null)
+          if (msg.data?.glb_path) setLiveGlbPath(msg.data.glb_path)
+          if (msg.data?.blend_path) setLiveBlendPath(msg.data.blend_path)
           if (slug) {
             setTargetProjectSlug(slug)
             targetProjectSlugRef.current = slug
@@ -541,10 +560,20 @@ export default function App() {
           break
 
         case 'complete': {
+          const finishedSlug = msg.data?.slug || generatingSlugRef.current
+          const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current
+          const isWatchingRun = Boolean(
+            targetProjectSlugRef.current === finishedSlug &&
+            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current) &&
+            !openChatRef.current
+          )
+
           setIsGenerating(false)
           setIsCancelling(false)
           setGeneratingSlug(null)
           setGeneratingChatId(null)
+          generatingSlugRef.current = null
+          generatingChatIdRef.current = null
           setLiveGlbPath(msg.data?.glb_path || null)
           if (msg.data?.blend_path) {
             setLiveBlendPath(msg.data.blend_path)
@@ -553,23 +582,54 @@ export default function App() {
           setLiveLog((prev) => prev.map((e) => e.status === 'running' ? { ...e, status: 'done' } : e))
           // Refresh projects list and load the completed experiment
           window.api.send('list_projects', {})
-          const slug = msg.data?.slug
-          const chatId = msg.data?.experiment_id || msg.data?.chat_id
-          if (slug && chatId) {
-            setTargetProjectSlug(slug)
-            setActiveChatId(chatId)
-            window.api.send('get_chat', { project: slug, experiment_id: chatId, chat_id: chatId })
-          } else if (slug) {
-            window.api.send('get_project', { slug })
+
+          if (isWatchingRun && finishedSlug && finishedChatId) {
+            setTargetProjectSlug(finishedSlug)
+            targetProjectSlugRef.current = finishedSlug
+            setActiveChatId(finishedChatId)
+            activeChatIdRef.current = finishedChatId
+            // Seamless transition: populate openChat immediately with completed run data
+            // to avoid flashing to the minimal loading spinner
+            setOpenChat((prev) => ({
+              id: finishedChatId,
+              experiment_id: finishedChatId,
+              chat_id: finishedChatId,
+              slug: finishedSlug,
+              project_slug: finishedSlug,
+              prompt: livePromptRef.current || prev?.prompt || '',
+              files: liveFilesRef.current || prev?.files || [],
+              status: 'complete',
+              duration: msg.data?.duration,
+              artifacts: msg.data?.artifacts || prev?.artifacts || [],
+              blend_path: msg.data?.blend_path || null,
+              glb_path: msg.data?.glb_path || null,
+              has_blend: Boolean(msg.data?.blend_path),
+              has_glb: Boolean(msg.data?.glb_path),
+              log: (prev?.log && prev.log.length > 0) ? prev.log : [],
+              ...(prev || {})
+            }))
+            window.api.send('get_chat', { project: finishedSlug, experiment_id: finishedChatId, chat_id: finishedChatId })
+          } else if (isWatchingRun && finishedSlug) {
+            window.api.send('get_project', { slug: finishedSlug })
           }
           break
         }
 
         case 'cancelled': {
+          const finishedSlug = msg.data?.slug || generatingSlugRef.current || targetProjectSlug
+          const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current
+          const isWatchingRun = Boolean(
+            targetProjectSlugRef.current === finishedSlug &&
+            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current) &&
+            !openChatRef.current
+          )
+
           setIsGenerating(false)
           setIsCancelling(false)
           setGeneratingSlug(null)
           setGeneratingChatId(null)
+          generatingSlugRef.current = null
+          generatingChatIdRef.current = null
           setLiveGlbPath(msg.data?.glb_path || null)
           if (msg.data?.blend_path) {
             setLiveBlendPath(msg.data.blend_path)
@@ -579,14 +639,15 @@ export default function App() {
             { id: nextLogId(), type: 'warning', text: 'Generation stopped' },
           ])
           window.api.send('list_projects', {})
-          const slug = msg.data?.slug || generatingSlugRef.current || targetProjectSlug
-          const chatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current || activeChatId
-          if (slug && chatId) {
-            setTargetProjectSlug(slug)
-            setActiveChatId(chatId)
-            window.api.send('get_chat', { project: slug, experiment_id: chatId, chat_id: chatId })
-          } else if (slug) {
-            window.api.send('get_project', { slug })
+
+          if (isWatchingRun && finishedSlug && finishedChatId) {
+            setTargetProjectSlug(finishedSlug)
+            targetProjectSlugRef.current = finishedSlug
+            setActiveChatId(finishedChatId)
+            activeChatIdRef.current = finishedChatId
+            window.api.send('get_chat', { project: finishedSlug, experiment_id: finishedChatId, chat_id: finishedChatId })
+          } else if (isWatchingRun && finishedSlug) {
+            window.api.send('get_project', { slug: finishedSlug })
           }
           break
         }
@@ -596,9 +657,20 @@ export default function App() {
           break
 
         case 'error': {
+          const finishedSlug = msg.data?.slug || generatingSlugRef.current || targetProjectSlug
+          const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current
+          const isWatchingRun = Boolean(
+            targetProjectSlugRef.current === finishedSlug &&
+            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current) &&
+            !openChatRef.current
+          )
+
           setIsGenerating(false)
           setIsCancelling(false)
           setGeneratingSlug(null)
+          setGeneratingChatId(null)
+          generatingSlugRef.current = null
+          generatingChatIdRef.current = null
           setLoadingChatId(null)
           if (msg.data?.message && (msg.data.message.includes('disabled') || msg.data.message.includes('offline') || msg.data.message.includes('maintenance'))) {
             setServiceStatus({ enabled: false, message: msg.data.message })
@@ -606,17 +678,37 @@ export default function App() {
           if (msg.data?.blend_path) {
             setLiveBlendPath(msg.data.blend_path)
           }
+          const errorMsg = msg.data?.message || 'Build failed'
           setLiveLog((prev) => [
             ...prev,
-            { id: nextLogId(), type: 'error', text: msg.data?.message || 'Unknown error' },
+            { id: nextLogId(), type: 'error', text: errorMsg },
           ])
           window.api.send('list_projects', {})
-          const slug = msg.data?.slug || generatingSlugRef.current || targetProjectSlug
-          const chatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current || activeChatId
-          if (slug && chatId) {
-            setTargetProjectSlug(slug)
-            setActiveChatId(chatId)
-            window.api.send('get_chat', { project: slug, experiment_id: chatId, chat_id: chatId })
+
+          if (isWatchingRun && finishedSlug && finishedChatId) {
+            setTargetProjectSlug(finishedSlug)
+            targetProjectSlugRef.current = finishedSlug
+            setActiveChatId(finishedChatId)
+            activeChatIdRef.current = finishedChatId
+            window.api.send('get_chat', { project: finishedSlug, experiment_id: finishedChatId, chat_id: finishedChatId })
+          } else if (isWatchingRun) {
+            // Keep error visible on screen so user knows what went wrong rather than being dumped to empty state
+            setOpenChat({
+              id: finishedChatId || 'err_' + Date.now(),
+              experiment_id: finishedChatId,
+              chat_id: finishedChatId,
+              slug: finishedSlug,
+              project_slug: finishedSlug,
+              name: 'Build failed',
+              prompt: livePromptRef.current || 'Build failed',
+              status: 'error',
+              error: errorMsg,
+              created: Date.now() / 1000,
+              artifacts: [],
+              has_blend: false,
+              has_glb: false,
+              log: [],
+            })
           }
           break
         }
@@ -631,23 +723,48 @@ export default function App() {
 
   // ── Actions ──────────────────────────────────────────────────────────
 
-  const handleGenerate = useCallback(async (prompt, attachments = []) => {
+  const handleGenerate = useCallback(async (prompt, attachments = [], explicitProjectSlug) => {
     if (!prompt.trim() || isGenerating || !backendReady || !window.api) return
     const trimmed = prompt.trim()
     const files = (attachments || []).map((a) => a?.path).filter(Boolean)
 
+    const effectiveSlug = explicitProjectSlug || targetProjectSlug || openChatRef.current?.slug || openChatRef.current?.project_slug || undefined
+    const existingProj = effectiveSlug ? projects.find((p) => p.slug === effectiveSlug) : null
+
+    // 1. Optimistic transition: Immediately switch view to ExperimentPage in running mode
     setOpenChat(null)
+    openChatRef.current = null
     setLoadingChatId(null)
     setLiveLog([])
     setLiveText('')
     setLivePrompt(trimmed)
     setLiveFiles(attachments || [])
-    setGeneratingStartTime(Date.now())
     livePromptRef.current = trimmed
-    setLiveGlbPath(null)
-    const effectiveSlug = targetProjectSlug || openChat?.slug || openChat?.project_slug || undefined
-    await window.api.send('build', { prompt: trimmed, files, project: effectiveSlug })
-  }, [isGenerating, backendReady, targetProjectSlug])
+    liveFilesRef.current = attachments || []
+    setGeneratingStartTime(Date.now())
+    setLiveGlbPath(existingProj?.glb_path || null)
+    setLiveBlendPath(existingProj?.blend_path || null)
+    setLiveProjectPath(existingProj?.path || null)
+    setIsGenerating(true)
+    setIsCancelling(false)
+    setGeneratingSlug(effectiveSlug || null)
+    generatingSlugRef.current = effectiveSlug || null
+    setGeneratingChatId(null)
+    generatingChatIdRef.current = null
+    if (effectiveSlug) {
+      setTargetProjectSlug(effectiveSlug)
+      targetProjectSlugRef.current = effectiveSlug
+    }
+    setViewMode('project')
+
+    try {
+      await window.api.send('build', { prompt: trimmed, files, project: effectiveSlug })
+    } catch (err) {
+      console.error('[handleGenerate] Failed to dispatch build:', err)
+      setIsGenerating(false)
+      setGeneratingSlug(null)
+    }
+  }, [isGenerating, backendReady, targetProjectSlug, projects])
 
   const handleCancel = useCallback(async () => {
     if (!isGenerating || !window.api) return
@@ -661,14 +778,41 @@ export default function App() {
     const projectSlug = explicitProjectSlug || chat.project_slug || chat.projectSlug || chat.slug || targetProjectSlug
     if (projectSlug) {
       setTargetProjectSlug(projectSlug)
+      targetProjectSlugRef.current = projectSlug
     }
     const expId = typeof chat === 'string' ? chat : (chat.experiment_id || chat.chat_id || chat.id)
     if (expId) {
       setActiveChatId(expId)
-      setLoadingChatId(expId)
+      activeChatIdRef.current = expId
     }
-    if (typeof chat === 'object' && (chat.log || chat.prompt || chat.artifacts)) {
+
+    // Check if user is clicking the currently generating experiment
+    const isThisActiveGeneratingExp = Boolean(
+      isGenerating &&
+      generatingSlug &&
+      projectSlug === generatingSlug &&
+      (expId === generatingChatId || expId === generatingChatIdRef.current)
+    )
+
+    if (isThisActiveGeneratingExp) {
+      // Return directly to the live running generation view without fetching partial on-disk log
+      setOpenChat(null)
+      openChatRef.current = null
+      setLoadingChatId(null)
+      setViewMode('project')
+      return
+    }
+
+    setLoadingChatId(expId)
+    // If chat already has the full loaded log in memory, use it directly.
+    // Otherwise clear openChat so the main view displays the centered loader until get_chat returns.
+    if (typeof chat === 'object' && Array.isArray(chat.log) && chat.log.length > 0) {
       setOpenChat(chat)
+      openChatRef.current = chat
+      setLoadingChatId(null)
+    } else {
+      setOpenChat(null)
+      openChatRef.current = null
     }
     setViewMode('project')
 
@@ -679,7 +823,7 @@ export default function App() {
         window.api?.send('get_chat', { project: projectSlug, experiment_id: expId, chat_id: expId })
       }
     }
-  }, [targetProjectSlug])
+  }, [targetProjectSlug, isGenerating, generatingSlug, generatingChatId])
 
   // Select a project from the sidebar (opens project and its latest experiment)
   const handleOpenProject = useCallback((project) => {
@@ -956,14 +1100,34 @@ export default function App() {
 
   const handleDeleteChat = useCallback(async (projectSlug, chatId) => {
     if (!projectSlug || !chatId || !window.api) return
+    if (isGenerating && projectSlug === generatingSlug && (chatId === generatingChatId || chatId === generatingChatIdRef.current)) {
+      console.warn('[handleDeleteChat] Cannot delete an experiment while it is generating.')
+      return
+    }
     if (activeChatId === chatId && targetProjectSlug === projectSlug) {
       setActiveChatId(null)
+      activeChatIdRef.current = null
       setOpenChat(null)
+      openChatRef.current = null
       setLoadingChatId(null)
     }
     await (window.api.deleteChat ? window.api.deleteChat(projectSlug, chatId) : window.api.send('delete_chat', { project: projectSlug, experiment_id: chatId, chat_id: chatId }))
     window.api.send('list_projects', {})
-  }, [activeChatId, targetProjectSlug])
+  }, [activeChatId, targetProjectSlug, isGenerating, generatingSlug, generatingChatId])
+
+  const handleOpenBackgroundRun = useCallback(() => {
+    if (!isGenerating || !generatingSlugRef.current) return
+    const genSlug = generatingSlugRef.current
+    const genChatId = generatingChatIdRef.current
+    setTargetProjectSlug(genSlug)
+    targetProjectSlugRef.current = genSlug
+    setActiveChatId(genChatId)
+    activeChatIdRef.current = genChatId
+    setOpenChat(null)
+    openChatRef.current = null
+    setLoadingChatId(null)
+    setViewMode('project')
+  }, [isGenerating])
 
   // ── Render ───────────────────────────────────────────────────────────
 
@@ -979,6 +1143,7 @@ export default function App() {
     <div className="app">
       <Sidebar
         projects={projects}
+        projectsLoaded={projectsLoaded}
         targetProjectSlug={targetProjectSlug}
         activeProjectSlug={targetProjectSlug}
         activeChatId={activeChatId}
@@ -1046,6 +1211,7 @@ export default function App() {
           onSendGuidance={handleSendGuidance}
           onCancelGuidance={handleCancelGuidance}
           onResumeBuild={handleResumeBuild}
+          onOpenBackgroundRun={handleOpenBackgroundRun}
         />
       </main>
 

@@ -46,6 +46,70 @@ export function formatDuration(totalSeconds) {
 
 const formatSeconds = formatDigitalTimer
 
+export const STEP_CATEGORY_VOCABULARY = {
+  read: ['read', 'file', 'files'],
+  write: ['wrote', 'file', 'files'],
+  sim: ['tested', 'candidate', 'candidates'],
+  run: ['ran', 'command', 'commands'],
+  make: ['made', 'artifact', 'artifacts'],
+  check: ['checked', 'result', 'results'],
+  cloud: ['sent', 'job to the cloud', 'jobs to the cloud'],
+  tool: ['used', 'tool', 'tools'],
+}
+
+const STEP_TOOL_NAMES = {
+  'book:info': 'derive_world_prompt',
+  'cube:plus': 'generate_world',
+  'code:edit': 'build_mjcf',
+  'cube:check': 'validate_world',
+  'file:arrow': 'blend_to_mujoco',
+  'cloud:up': 'submit_cloud_job',
+  'cloud:check': 'poll_cloud_job',
+  'term:play': 'run_command',
+  'cube:down': 'export_model',
+  'cube:play': 'run_evaluations',
+}
+
+export function getStepCategory(key) {
+  const t = STEP_TOOL_NAMES[key] || key || ''
+  if (/^run_evaluations|evaluate_candidate|drop_test|simulation/.test(t)) return 'sim'
+  if (/cloud/.test(t)) return 'cloud'
+  if (/^(view_|read_|attach|fetch_|scrape|get_|list_|describe|inspect|search_|find_|derive_)/.test(t)) return 'read'
+  if (/^(write_|append|replace_|insert|delete|rename|copy|move|create_|save)/.test(t)) return 'write'
+  if (/^(run_|start_|wait_|predict|fit_|screen|acquire|solve|benchmark)/.test(t)) return 'run'
+  if (/^(make_|build_|generate_|export_)/.test(t)) return 'make'
+  if (/validate|check_|review|verify_gates|audit/.test(t)) return 'check'
+  return 'tool'
+}
+
+export function getGroupSummary(steps) {
+  if (!steps || !steps.length) return 'Activity steps'
+  const counts = {}
+  const order = []
+  steps.forEach((s) => {
+    const rawKey = s.tool || s.name || ''
+    const c = getStepCategory(rawKey)
+    if (!counts[c]) {
+      counts[c] = 0
+      order.push(c)
+    }
+    counts[c]++
+  })
+
+  order.sort((a, b) => counts[b] - counts[a])
+  const parts = order.slice(0, 2).map((c) => {
+    const [verb, sing, plur] = STEP_CATEGORY_VOCABULARY[c] || ['used', 'tool', 'tools']
+    return `${verb} ${counts[c]} ${counts[c] > 1 ? plur : sing}`
+  })
+
+  let text = parts.join(', ')
+  if (order.length > 2) {
+    const rem = steps.length - (counts[order[0]] + counts[order[1]])
+    if (rem > 0) text += ` and ${rem} more`
+  }
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : 'Activity steps'
+}
+
 export function getArtifactKind(name = '') {
   const info = getArtifactInfo(name)
   if (info.type === 'image') return 'p'
@@ -67,6 +131,20 @@ export const TYPE_NAMES = {
 
 export function getArtifactInfo(name = '') {
   const ext = String(name || '').split('.').pop()?.toLowerCase() || ''
+
+  // MuJoCo World Stage Deliverable
+  if (name === 'world.xml' || (ext === 'xml' && name.includes('world'))) {
+    return {
+      category: 'media',
+      type: 'world',
+      label: 'World Stage',
+      extLabel: 'XML',
+      color: '#9db89f',
+      accentBg: 'rgba(157, 184, 159, 0.12)',
+      borderAccent: 'rgba(157, 184, 159, 0.28)',
+      isVisual: true,
+    }
+  }
 
   // Visual / Media
   if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp'].includes(ext)) {
@@ -419,6 +497,25 @@ function MediaThumb({ info, art, src }) {
     )
   }
 
+  if (info.type === 'world') {
+    return (
+      <div style={{ width: '100%', height: '100%', background: '#0e0e0e', display: 'grid', placeItems: 'center' }}>
+        <svg viewBox="0 0 76 48" style={{ width: '100%', height: '100%', display: 'block' }} aria-hidden="true">
+          <g stroke="#4b4943" strokeWidth="1.2" fill="none">
+            <line x1="16" y1="36" x2="60" y2="36" />
+            <line x1="26" y1="36" x2="26" y2="16" />
+            <line x1="50" y1="36" x2="50" y2="16" />
+            <line x1="26" y1="16" x2="50" y2="16" />
+            <line x1="26" y1="26" x2="50" y2="26" />
+          </g>
+          <g stroke="#9db89f" strokeWidth="1.4" fill="none">
+            <rect x="23" y="14" width="30" height="2" />
+          </g>
+        </svg>
+      </div>
+    )
+  }
+
   if (info.type === '3d') {
     return (
       <div style={{ width: '100%', height: '100%', background: '#0e0e0e', display: 'grid', placeItems: 'center' }}>
@@ -454,11 +551,13 @@ function findArtifactPath(value, depth = 0) {
   const pathKeys = ['artifact_path', 'output_path', 'file_path', 'video_path', 'saved_path', 'path', 'filename']
   for (const key of pathKeys) {
     const p = value[key]
-    if (typeof p === 'string' && p.trim()) return p
+    if (typeof p === 'string' && p.length < 500 && p.trim()) return p
   }
   for (const nested of Object.values(value)) {
-    const p = findArtifactPath(nested, depth + 1)
-    if (p) return p
+    if (typeof nested === 'object' && nested !== null) {
+      const p = findArtifactPath(nested, depth + 1)
+      if (p) return p
+    }
   }
   return ''
 }
@@ -623,6 +722,15 @@ export default function ExperimentPage({
   const [queuedMessages, setQueuedMessages] = useState([])
   const [answeredQuestions, setAnsweredQuestions] = useState({})
   const [workTraceUserOpen, setWorkTraceUserOpen] = useState(null)
+  const [openGroups, setOpenGroups] = useState({})
+  const [isLocallyStopped, setIsLocallyStopped] = useState(false)
+
+  const toggleGroup = useCallback((id) => {
+    setOpenGroups((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }))
+  }, [])
 
   // Panel Resizing State (v18)
   const [panelListWidth, setPanelListWidth] = useState(() => {
@@ -767,8 +875,10 @@ export default function ExperimentPage({
     setQueuedMessages([])
     setAnsweredQuestions({})
     setWorkTraceUserOpen(null)
+    setOpenGroups({})
     setInstruction('')
     setAttachedFiles([])
+    setIsLocallyStopped(false)
   }, [expKey])
 
   // Auto-dequeue queued messages once they appear in the log (or when generation finishes)
@@ -967,6 +1077,12 @@ export default function ExperimentPage({
       }
 
       if (selectedArtifact && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        const ext = String(selectedArtifact.name || '').split('.').pop()?.toLowerCase() || ''
+        const isDeck = ['pptx', 'ppt', 'deck'].includes(ext)
+        if (isDeck) {
+          // Slide deck navigation takes precedence; let DeckArtifactViewer handle slide advancement
+          return
+        }
         const curIdx = artifacts.findIndex((a) => a.name === selectedArtifact.name)
         if (curIdx !== -1 && artifacts.length > 1) {
           e.preventDefault()
@@ -1043,119 +1159,22 @@ export default function ExperimentPage({
   const toolSteps = steps
   const visibleSteps = steps
 
-  // Group conversation into turns: each turn begins with a user message (initial prompt, user guidance, or continuation)
-  // followed by the tool steps that ran during that turn.
-  const turns = useMemo(() => {
-    const result = []
-    let currentSteps = []
-    let currentTurnId = 'turn-0'
-    let currentPrompt = prompt || ''
-    let currentFiles = Array.isArray(files) ? files : []
 
-    const entries = logEntries || []
-    for (const entry of entries) {
-      if (entry.type === 'user_guidance' || entry.type === 'continuation') {
-        result.push({
-          id: currentTurnId,
-          isInitial: result.length === 0,
-          text: currentPrompt,
-          files: currentFiles,
-          steps: currentSteps,
-        })
-        currentTurnId = entry.id || `turn-${result.length}`
-        currentPrompt = entry.text || entry.message || ''
-        currentFiles = entry.files || []
-        currentSteps = []
-      } else {
-        const t = entry.name || entry.tool || entry.type
-        if (
-          t !== 'ask' &&
-          t !== 'ask_user' &&
-          t !== 'ask_question' &&
-          entry.type !== 'phase'
-        ) {
-          const rawTool = entry.name || entry.tool || (entry.type === 'thought' ? 'thought' : 'run_command')
-          const formatted = formatActivity ? formatActivity(entry, project) : null
-          const label = formatted?.label || entry.text || entry.message || rawTool.replace(/_/g, ' ')
-          let detail = formatted != null ? (formatted.detail || '') : (entry.status === 'failed' ? 'failed' : '')
-          if (typeof detail === 'string' && (detail.length > 24 || detail.includes('\n'))) {
-            detail = ''
-          }
-          const elapsed = entry.elapsed != null ? (typeof entry.elapsed === 'number' ? `${entry.elapsed.toFixed(1)}s` : `${entry.elapsed}s`) : null
-          if (elapsed && !detail) {
-            detail = elapsed
-          } else if (elapsed && detail && !detail.includes('s')) {
-            detail = `${detail} (${elapsed})`
-          }
-          if (typeof detail === 'string' && detail.length > 24) {
-            detail = detail.slice(0, 24)
-          }
-          const isError = entry.status === 'failed' || entry.error || false
-          const isJob = entry.isJob || entry.progress != null || ['fit_surrogate', 'make_video_from_images'].includes(rawTool)
-          const progress = entry.progress != null ? entry.progress : isJob ? (entry.status === 'running' ? 65 : entry.status === 'done' ? 100 : null) : null
-
-          currentSteps.push({
-            isPhase: false,
-            tool: rawTool,
-            label,
-            detail,
-            isError,
-            isJob,
-            progress,
-            id: entry.id || `step-${currentSteps.length}`,
-            isLatest: false,
-          })
-        }
-      }
-    }
-
-    result.push({
-      id: currentTurnId,
-      isInitial: result.length === 0,
-      text: currentPrompt,
-      files: currentFiles,
-      steps: currentSteps,
-    })
-
-    return result
-  }, [logEntries, prompt, files, formatActivity, project])
-
-  // Partition turns into settled steps and active in-flight step (v17)
-  const { settledTurns, activeStep } = useMemo(() => {
-    if (!turns.length) return { settledTurns: [], activeStep: null }
-    if (!isRunning) return { settledTurns: turns, activeStep: null }
-
-    const lastTurn = turns[turns.length - 1]
-    if (!lastTurn || !lastTurn.steps.length) {
-      return { settledTurns: turns, activeStep: null }
-    }
-
-    const lastStep = lastTurn.steps[lastTurn.steps.length - 1]
-    const settledLastTurn = {
-      ...lastTurn,
-      steps: lastTurn.steps.slice(0, -1),
-    }
-    const settledTurns = [...turns.slice(0, -1), settledLastTurn]
-    return { settledTurns, activeStep: lastStep }
-  }, [turns, isRunning])
-
-  const settledSteps = useMemo(() => {
-    return settledTurns.flatMap((t) => t.steps)
-  }, [settledTurns])
 
   // World Lifecycle (v19)
   const hasWorld = Boolean(
     project?.has_world ||
+    project?.has_scene ||
     project?.world_path ||
+    project?.scene_path ||
     hasBlend ||
     hasGlb ||
     artifacts.some((a) => a.name === 'world.xml' || a.name.endsWith('.blend'))
   )
-  const worldName =
-    project?.world_name ||
-    (hasWorld
-      ? (project?.blend_path ? 'Blender World' : 'Two-story concrete tower')
-      : 'No world yet')
+  const worldName = hasWorld
+    ? (project?.world_name ||
+       (project?.blend_path || blendPath ? '3D Simulation World' : (projectName && projectName !== 'Project' ? projectName : (project?.name || 'Simulation World'))))
+    : 'No world yet'
 
   // Deduplicated References for right panel (v20)
   const allRefs = useMemo(() => {
@@ -1470,6 +1489,368 @@ export default function ExperimentPage({
     }
   }
 
+  // Active in-flight step for #now (v17 live slot)
+  const activeStep = useMemo(() => {
+    if (!isRunning || isLocallyStopped) return null
+    const rawStepEntries = (logEntries || []).filter((e) => {
+      const t = e.name || e.tool || e.type
+      return (
+        t !== 'ask' &&
+        t !== 'ask_user' &&
+        t !== 'ask_question' &&
+        e.type !== 'phase' &&
+        e.type !== 'user_guidance' &&
+        e.type !== 'continuation'
+      )
+    })
+    if (!rawStepEntries.length) return null
+    const lastRaw = rawStepEntries[rawStepEntries.length - 1]
+    const rawTool = lastRaw.name || lastRaw.tool || (lastRaw.type === 'thought' ? 'thought' : 'run_command')
+    const formatted = formatActivity ? formatActivity(lastRaw, project) : null
+    const label = formatted?.label || lastRaw.text || lastRaw.message || rawTool.replace(/_/g, ' ')
+    let detail = formatted != null ? (formatted.detail || '') : (lastRaw.status === 'failed' ? 'failed' : '')
+    if (typeof detail === 'string' && (detail.length > 24 || detail.includes('\n'))) {
+      detail = ''
+    }
+    const elapsed = lastRaw.elapsed != null ? (typeof lastRaw.elapsed === 'number' ? `${lastRaw.elapsed.toFixed(1)}s` : `${lastRaw.elapsed}s`) : null
+    if (elapsed && !detail) {
+      detail = elapsed
+    } else if (elapsed && detail && !detail.includes('s')) {
+      detail = `${detail} (${elapsed})`
+    }
+    if (typeof detail === 'string' && detail.length > 24) {
+      detail = detail.slice(0, 24)
+    }
+    const isError = lastRaw.status === 'failed' || lastRaw.error || false
+    const isJob = lastRaw.isJob || lastRaw.progress != null || ['fit_surrogate', 'make_video_from_images'].includes(rawTool)
+    const progress = lastRaw.progress != null ? lastRaw.progress : isJob ? (lastRaw.status === 'running' ? 65 : lastRaw.status === 'done' ? 100 : null) : null
+
+    return {
+      isPhase: false,
+      tool: rawTool,
+      label,
+      detail,
+      isError,
+      isJob,
+      progress,
+      id: lastRaw.id || 'active-step',
+      isLatest: true,
+    }
+  }, [logEntries, isRunning, isLocallyStopped, formatActivity, project])
+
+  // Chronological Stream Compiler (matching true o5 Shape v3 interleaved stream architecture)
+  const streamBlocks = useMemo(() => {
+    const blocks = []
+    let currentStepBuffer = []
+    let groupCounter = 0
+
+    const flushGroup = () => {
+      if (currentStepBuffer.length > 0) {
+        blocks.push({
+          type: 'activity_group',
+          id: `grp-${groupCounter++}`,
+          steps: [...currentStepBuffer],
+        })
+        currentStepBuffer = []
+      }
+    }
+
+    // 1. Initial User Prompt speech bubble
+    if (prompt) {
+      blocks.push({
+        type: 'user_bubble',
+        id: 'turn-user-0',
+        text: prompt,
+        files: Array.isArray(files) ? files : [],
+      })
+    }
+
+    const emittedMedia = new Set()
+    const emittedQuestions = new Set()
+    let introEmitted = false
+    let reviewEmitted = false
+    let worldEmitted = false
+
+    const rawStepEntries = (logEntries || []).filter((e) => {
+      const t = e.name || e.tool || e.type
+      return (
+        t !== 'ask' &&
+        t !== 'ask_user' &&
+        t !== 'ask_question' &&
+        e.type !== 'phase' &&
+        e.type !== 'user_guidance' &&
+        e.type !== 'continuation'
+      )
+    })
+
+    const lastStepEntry = (isRunning && !isLocallyStopped && rawStepEntries.length > 0) ? rawStepEntries[rawStepEntries.length - 1] : null
+    const entriesToProcess = lastStepEntry ? (logEntries || []).filter((e) => e !== lastStepEntry) : (logEntries || [])
+
+    const formatEntryToStep = (entry, idx) => {
+      const rawTool = entry.name || entry.tool || (entry.type === 'thought' ? 'thought' : 'run_command')
+      const formatted = formatActivity ? formatActivity(entry, project) : null
+      const label = formatted?.label || entry.text || entry.message || rawTool.replace(/_/g, ' ')
+      let detail = formatted != null ? (formatted.detail || '') : (entry.status === 'failed' ? 'failed' : '')
+      if (typeof detail === 'string' && (detail.length > 24 || detail.includes('\n'))) {
+        detail = ''
+      }
+      const elapsed = entry.elapsed != null ? (typeof entry.elapsed === 'number' ? `${entry.elapsed.toFixed(1)}s` : `${entry.elapsed}s`) : null
+      if (elapsed && !detail) {
+        detail = elapsed
+      } else if (elapsed && detail && !detail.includes('s')) {
+        detail = `${detail} (${elapsed})`
+      }
+      if (typeof detail === 'string' && detail.length > 24) {
+        detail = detail.slice(0, 24)
+      }
+      const isError = entry.status === 'failed' || entry.error || false
+      const isJob = entry.isJob || entry.progress != null || ['fit_surrogate', 'make_video_from_images'].includes(rawTool)
+      const progress = entry.progress != null ? entry.progress : isJob ? (entry.status === 'running' ? 65 : entry.status === 'done' ? 100 : null) : null
+
+      return {
+        isPhase: false,
+        tool: rawTool,
+        label,
+        detail,
+        isError,
+        isJob,
+        progress,
+        id: entry.id || `step-${idx}`,
+      }
+    }
+
+    for (let i = 0; i < entriesToProcess.length; i++) {
+      const entry = entriesToProcess[i]
+      const t = entry.name || entry.tool || entry.type
+
+      // User guidance / continuation turn
+      if (entry.type === 'user_guidance' || entry.type === 'continuation') {
+        flushGroup()
+        blocks.push({
+          type: 'user_bubble',
+          id: entry.id || `user-guidance-${i}`,
+          text: entry.text || entry.message || '',
+          files: entry.files || [],
+        })
+        continue
+      }
+
+      // Settled Question card (.askd)
+      if (
+        t === 'ask' ||
+        t === 'ask_user' ||
+        t === 'ask_question' ||
+        entry.type === 'ask' ||
+        entry.status === 'waiting_input'
+      ) {
+        const qId = entry.id || entry.call_id || `q-${i}`
+        const qText = entry.question || entry.prompt || entry.args?.prompt || entry.args?.question || entry.text || 'Question'
+        const ans = answeredQuestions[qId]?.answer || entry.answer || (entry.status === 'done' ? (entry.preview || entry.result) : null)
+
+        if (ans) {
+          flushGroup()
+          emittedQuestions.add(qId)
+          blocks.push({
+            type: 'answered_question',
+            id: `askd-${qId}`,
+            question: qText,
+            answer: ans,
+          })
+        }
+        continue
+      }
+
+      if (entry.type === 'phase') continue
+
+      // World Ready Card
+      if (!worldEmitted && hasWorld && (project?.world_description || project?.world_prompt)) {
+        flushGroup()
+        blocks.push({
+          type: 'world_card',
+          id: 'world-ready-card',
+        })
+        worldEmitted = true
+      }
+
+      // Editorial Intro and KPI Brief Bar after initial setup steps
+      if (!introEmitted && (introText || briefMetrics.length > 0)) {
+        if (currentStepBuffer.length >= 2 || (i > 0 && (entriesToProcess[i - 1].type === 'ask' || entriesToProcess[i - 1].name === 'ask_question'))) {
+          flushGroup()
+          blocks.push({
+            type: 'editorial_intro',
+            id: 'editorial-intro',
+            text: introText,
+            briefMetrics,
+          })
+          introEmitted = true
+        }
+      }
+
+      const stepItem = formatEntryToStep(entry, i)
+      currentStepBuffer.push(stepItem)
+
+      // Visual Artifact Producer (Charts, Videos, 3D models)
+      const rawTool = stepItem.tool.toLowerCase()
+      const isVisualProducer =
+        rawTool.includes('chart') ||
+        rawTool.includes('plot') ||
+        rawTool.includes('video') ||
+        rawTool.includes('model') ||
+        rawTool === 'cube:down' ||
+        rawTool === 'export_model' ||
+        rawTool === 'make_line_chart' ||
+        rawTool === 'make_video_from_images' ||
+        rawTool === 'render_hero'
+
+      if (isVisualProducer) {
+        let matchedArt = inStreamMedia.find((art) => {
+          if (emittedMedia.has(art.name)) return false
+          const kind = getArtifactKind(art.name)
+          if (rawTool.includes('video') && kind === 'v') return true
+          if ((rawTool.includes('chart') || rawTool.includes('plot')) && kind === 'p') return true
+          if ((rawTool.includes('model') || rawTool.includes('cube:down')) && kind === 'm') return true
+          return false
+        })
+        if (!matchedArt) {
+          matchedArt = inStreamMedia.find((art) => !emittedMedia.has(art.name))
+        }
+
+        if (matchedArt) {
+          emittedMedia.add(matchedArt.name)
+          flushGroup()
+          blocks.push({
+            type: 'in_stream_figure',
+            id: `fig-${matchedArt.name}`,
+            artifact: matchedArt,
+          })
+        }
+      }
+
+      // Review Audit Card
+      const isReviewStep =
+        rawTool.includes('validate') ||
+        rawTool.includes('check_numbers') ||
+        rawTool.includes('audit') ||
+        rawTool.includes('review')
+      if (isReviewStep && reviewState && !reviewEmitted) {
+        flushGroup()
+        blocks.push({
+          type: 'review_audit',
+          id: 'review-audit',
+          audit: reviewState,
+        })
+        reviewEmitted = true
+      }
+    }
+
+    flushGroup()
+
+    if (!worldEmitted && hasWorld && (project?.world_description || project?.world_prompt)) {
+      blocks.push({
+        type: 'world_card',
+        id: 'world-ready-card',
+      })
+      worldEmitted = true
+    }
+
+    if (!introEmitted && (introText || briefMetrics.length > 0)) {
+      blocks.push({
+        type: 'editorial_intro',
+        id: 'editorial-intro',
+        text: introText,
+        briefMetrics,
+      })
+      introEmitted = true
+    }
+
+    // Distribute any remaining un-emitted visual media
+    inStreamMedia.forEach((art) => {
+      if (!emittedMedia.has(art.name)) {
+        emittedMedia.add(art.name)
+        blocks.push({
+          type: 'in_stream_figure',
+          id: `fig-${art.name}`,
+          artifact: art,
+        })
+      }
+    })
+
+    if (reviewState && !reviewEmitted) {
+      blocks.push({
+        type: 'review_audit',
+        id: 'review-audit',
+        audit: reviewState,
+      })
+      reviewEmitted = true
+    }
+
+    // Include settled active question if answered
+    if (activeQuestion && (answeredQuestions[activeQuestion.id] || activeQuestion.answer)) {
+      if (!emittedQuestions.has(activeQuestion.id)) {
+        emittedQuestions.add(activeQuestion.id)
+        blocks.push({
+          type: 'answered_question',
+          id: `askd-${activeQuestion.id}`,
+          question: activeQuestion.text,
+          answer: answeredQuestions[activeQuestion.id]?.answer || activeQuestion.answer,
+        })
+      }
+    }
+
+    // Terminal Stream Blocks: Stopped message vs Completed narrative & deliverables
+    const isStoppedOrCancelled = status === 'interrupted' || status === 'cancelled' || isCancelling || isLocallyStopped
+    const isCompleted = !isRunning && !isStoppedOrCancelled && (status === 'done' || status === 'completed' || status === 'success' || mode === 'completed')
+
+    if (isStoppedOrCancelled) {
+      blocks.push({
+        type: 'stop_message',
+        id: 'stopped-msg',
+        text: 'Stopped. Everything produced so far is kept.',
+      })
+    } else if (isCompleted) {
+      const narrative = answerText || liveText || (typeof project?.text === 'string' ? project.text : '')
+      if (narrative) {
+        blocks.push({
+          type: 'answer_narrative',
+          id: 'answer-narrative',
+          text: narrative,
+        })
+      }
+      if (fileDeliverables.length > 0 || suggestions.length > 0) {
+        blocks.push({
+          type: 'tight_deliverables',
+          id: 'tight-deliverables',
+          files: fileDeliverables,
+          suggestions,
+        })
+      }
+    }
+
+    return blocks
+  }, [
+    prompt,
+    files,
+    logEntries,
+    introText,
+    briefMetrics,
+    inStreamMedia,
+    reviewState,
+    activeQuestion,
+    answeredQuestions,
+    status,
+    isCancelling,
+    isRunning,
+    isLocallyStopped,
+    mode,
+    answerText,
+    liveText,
+    project,
+    hasWorld,
+    fileDeliverables,
+    suggestions,
+    formatActivity,
+  ])
+
   // File Attachment Handlers
   const handleFileChange = (e) => {
     const chosen = Array.from(e.target.files || [])
@@ -1508,11 +1889,11 @@ export default function ExperimentPage({
       setQueuedMessages((prev) => [...prev, { id: Date.now(), text, files: filesToSend }])
       onSendGuidance?.(text, filesToSend)
     } else {
-      const slug = project?.slug || project?.project_slug
-      if (slug && onResumeBuild) {
+      const slug = project?.slug || project?.project_slug || projectName
+      if (onGenerate) {
+        onGenerate(text, filesToSend, slug)
+      } else if (slug && onResumeBuild) {
         onResumeBuild(slug, text, filesToSend)
-      } else if (onGenerate) {
-        onGenerate(text, filesToSend)
       }
     }
     setInstruction('')
@@ -1522,6 +1903,7 @@ export default function ExperimentPage({
 
   const handleActionButtonClick = () => {
     if (isStopMode) {
+      setIsLocallyStopped(true)
       if (!isCancelling && onCancel) {
         onCancel()
       }
@@ -1539,9 +1921,47 @@ export default function ExperimentPage({
     }
   }
 
+  // Global keyboard shortcuts matching v3 lines 1019-1025
+  useEffect(() => {
+    const handleGlobalKeyDown = (e) => {
+      const tag = e.target?.tagName
+      if (e.key === 'Escape') {
+        setIsComputeMenuOpen(false)
+        if (selectedArtifact) {
+          setSelectedArtifact(null)
+          setPanelMode('normal')
+          if (isNarrowScreen()) setIsMobilePanelOpen(false)
+        }
+        return
+      }
+      if (tag === 'TEXTAREA' || tag === 'INPUT') return
+
+      if (e.key === '/') {
+        e.preventDefault()
+        inputRef.current?.focus()
+        return
+      }
+
+      if (activeQuestion && !answeredQuestions[activeQuestion.id] && /^[1-9]$/.test(e.key)) {
+        const idx = parseInt(e.key, 10) - 1
+        const opts = activeQuestion.options || []
+        if (opts[idx]) {
+          e.preventDefault()
+          const optText = typeof opts[idx] === 'string' ? opts[idx] : opts[idx].title || opts[idx].text || opts[idx].t
+          handleAnswerQuestion(activeQuestion.id, activeQuestion.text, optText)
+        }
+        return
+      }
+    }
+    window.addEventListener('keydown', handleGlobalKeyDown)
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown)
+  }, [selectedArtifact, activeQuestion, answeredQuestions, handleAnswerQuestion])
+
   const isNarrowScreen = () => typeof window !== 'undefined' && window.innerWidth <= 700
 
-  const highlightArtifactInPanel = (artifact) => {
+  const [highlightedArtifactName, setHighlightedArtifactName] = useState(null)
+
+  const highlightArtifactInPanel = (artifact, mode = 'view') => {
     setArtifactsOpen(true)
     try {
       localStorage.setItem('o5_panel_open', 'true')
@@ -1549,8 +1969,30 @@ export default function ExperimentPage({
     if (isNarrowScreen()) {
       setIsMobilePanelOpen(true)
     }
-    setSelectedArtifact(artifact)
-    setPanelMode('wide')
+
+    const artName = typeof artifact === 'string' ? artifact : artifact?.name || ''
+
+    if (mode === 'list') {
+      setSelectedArtifact(null)
+      setPanelMode('normal')
+      setHighlightedArtifactName(artName)
+
+      setTimeout(() => {
+        try {
+          const el = document.querySelector(`.pl [data-id="${CSS.escape(artName)}"]`)
+          if (el) {
+            el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+          }
+        } catch (_) {}
+      }, 50)
+
+      setTimeout(() => {
+        setHighlightedArtifactName((curr) => (curr === artName ? null : curr))
+      }, 1600)
+    } else {
+      setSelectedArtifact(artifact)
+      setPanelMode('wide')
+    }
   }
 
   const experimentTitle = String(project?.title || prompt || 'Experiment').trim()
@@ -1575,17 +2017,28 @@ export default function ExperimentPage({
         <section className="left">
           {/* Top Header */}
           <header>
-            <nav className="path" aria-label="Location">
+            <nav className="path" aria-label="Location" style={{ display: 'flex', alignItems: 'center', flexWrap: 'nowrap', minWidth: 0, overflow: 'hidden' }}>
               {onBack && (
-                <button type="button" className="gb back-btn" onClick={onBack} title="Back" aria-label="Back">
+                <button type="button" className="gb back-btn" onClick={onBack} title="Back" aria-label="Back" style={{ flexShrink: 0 }}>
                   <Icon name="back" />
                 </button>
               )}
-              <button
-                type="button"
+              <span
                 id="pw"
+                role={hasWorld ? 'button' : undefined}
+                tabIndex={hasWorld ? 0 : undefined}
                 className={hasWorld ? 'ok' : 'no'}
+                style={{
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  display: 'inline-block',
+                  maxWidth: '46%',
+                  flex: '0 1 auto',
+                  minWidth: 0,
+                }}
                 onClick={() => {
+                  if (!hasWorld) return
                   const worldArt = artifacts.find(
                     (a) => a.name === 'world.xml' || a.name.endsWith('.blend') || a.name.endsWith('.glb')
                   )
@@ -1595,12 +2048,38 @@ export default function ExperimentPage({
                     onExplore({ ...(project || {}), blend_path: blendPath, glb_path: glbPath })
                   }
                 }}
-                title={hasWorld ? 'View simulation world stage' : 'No world yet'}
+                onKeyDown={(e) => {
+                  if (!hasWorld) return
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    const worldArt = artifacts.find(
+                      (a) => a.name === 'world.xml' || a.name.endsWith('.blend') || a.name.endsWith('.glb')
+                    )
+                    if (worldArt) {
+                      highlightArtifactInPanel(worldArt)
+                    } else if (hasWorld && (hasBlend || hasGlb) && onExplore) {
+                      onExplore({ ...(project || {}), blend_path: blendPath, glb_path: glbPath })
+                    }
+                  }
+                }}
+                title={hasWorld ? (worldName ? `${worldName} — View simulation world stage` : 'View simulation world stage') : 'No world yet'}
               >
                 {worldName}
-              </button>
-              <i>/</i>
-              <h1 id="ph">{experimentTitle}</h1>
+              </span>
+              <i style={{ flex: 'none', userSelect: 'none' }}>/</i>
+              <h1
+                id="ph"
+                title={experimentTitle}
+                style={{
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  flex: '0 1 auto',
+                  minWidth: 0,
+                }}
+              >
+                {experimentTitle}
+              </h1>
             </nav>
             <div className="tools">
               {(hasBlend || hasGlb || Boolean(blendPath || glbPath || artifacts.some((a) => a.name?.endsWith('.blend') || a.name?.endsWith('.glb')))) && onExplore && (
@@ -1644,11 +2123,10 @@ export default function ExperimentPage({
                     })
                   }
                 }}
-                aria-label="Toggle artifacts panel"
-                title={artifactsOpen ? 'Hide artifacts panel' : 'Show artifacts panel'}
+                aria-label="Toggle artifacts"
+                title={artifactsOpen ? 'Hide artifacts' : 'Show artifacts'}
               >
                 <Icon name="panel" />
-                <span className="lb">Artifacts</span>
               </button>
             </div>
           </header>
@@ -1701,18 +2179,17 @@ export default function ExperimentPage({
                 </div>
               )}
 
-              {/* Conversation Turns (User Speech Bubbles + Turn Steps) matching o5 Shape v2.html */}
-              {settledTurns.map((turn, tIdx) => (
-                <React.Fragment key={turn.id || `turn-${tIdx}`}>
-                  {/* User Speech Bubble (.m with .refs and copy button .mc) */}
-                  {turn.text && (
-                    <div className="m">
+              {/* Chronological Stream Blocks (Interleaved groups, cards, figures, narrative matching v3) */}
+              {streamBlocks.map((block) => {
+                if (block.type === 'user_bubble') {
+                  return (
+                    <div key={block.id} className="m">
                       <div className="u">
                         <div className="bub">
-                          {smart(turn.text)}
-                          {turn.files && turn.files.length > 0 && (
+                          {smart(block.text)}
+                          {block.files && block.files.length > 0 && (
                             <div className="refs">
-                              {turn.files.map((file, i) => (
+                              {block.files.map((file, i) => (
                                 <ReferenceCard
                                   key={typeof file === 'string' ? file : file.name || i}
                                   file={file}
@@ -1728,28 +2205,29 @@ export default function ExperimentPage({
                       <button
                         type="button"
                         className="mc"
-                        onClick={() => handleCopyMessage(turn.text, turn.id || `turn-${tIdx}`)}
+                        onClick={() => handleCopyMessage(block.text, block.id)}
                         aria-label="Copy prompt"
                         title="Copy prompt"
                       >
-                        <Icon name={copiedMessageId === (turn.id || `turn-${tIdx}`) ? 'check' : 'copy'} />
+                        <Icon name={copiedMessageId === block.id ? 'check' : 'copy'} />
                       </button>
                     </div>
-                  )}
+                  )
+                }
 
-                  {/* Editorial Intro & KPI Brief Bar (.brief) on Initial Turn */}
-                  {turn.isInitial && (introText || briefMetrics.length > 0) && (
-                    <div className="m">
-                      {introText && (
+                if (block.type === 'editorial_intro') {
+                  return (
+                    <div key={block.id} className="m">
+                      {block.text && (
                         <div className="a">
                           <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                            {smart(introText)}
+                            {smart(block.text)}
                           </ReactMarkdown>
                         </div>
                       )}
-                      {briefMetrics.length > 0 && (
+                      {block.briefMetrics && block.briefMetrics.length > 0 && (
                         <div className="brief">
-                          {briefMetrics.map((bm, i) => (
+                          {block.briefMetrics.map((bm, i) => (
                             <span key={i}>
                               <b>{bm.value}</b> {bm.label}
                             </span>
@@ -1757,130 +2235,387 @@ export default function ExperimentPage({
                         </div>
                       )}
                     </div>
-                  )}
+                  )
+                }
 
-                  {/* Settled Steps Group (.m.grp) for this turn with connecting spine line */}
-                  {turn.steps && turn.steps.length > 0 && (
-                    <div className="m grp">
-                      {turn.steps.map((s) => (
-                        <div key={s.id} className={`sr ${s.isError ? 'err' : ''}`}>
-                          <ToolIcon name={s.tool} />
-                          <span className="t">{s.label}</span>
-                          {s.detail && <em className={s.isError ? 'bad' : ''}>{s.detail}</em>}
-                          <code className="tn">{s.tool}</code>
+                if (block.type === 'world_card') {
+                  return (
+                    <div key={block.id} className="m">
+                      <div className="wcard">
+                        <div className="wl">
+                          <ToolIcon name="cube" />
+                          <span>World</span>
+                          <i>ready</i>
                         </div>
-                      ))}
+                        <p>{project?.world_description || project?.world_prompt}</p>
+                        {Array.isArray(project?.world_chips) && project.world_chips.length > 0 && (
+                          <div className="wchips">
+                            {project.world_chips.map((chip, ci) => (
+                              <span key={ci}>{chip}</span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
-                </React.Fragment>
-              ))}
+                  )
+                }
 
-              {/* World Ready Card if project has world and finished world step */}
-              {hasWorld && (project?.world_description || project?.world_prompt) && (
-                <div className="m">
-                  <div className="wcard">
-                    <div className="wl">
-                      <ToolIcon name="cube" />
-                      <span>World</span>
-                      <i>ready</i>
-                    </div>
-                    <p>{project.world_description || project.world_prompt}</p>
-                    {Array.isArray(project.world_chips) && project.world_chips.length > 0 && (
-                      <div className="wchips">
-                        {project.world_chips.map((chip, ci) => (
-                          <span key={ci}>{chip}</span>
+                if (block.type === 'activity_group') {
+                  const isOpen = Boolean(openGroups[block.id])
+                  const uniqueTools = Array.from(
+                    new Set(block.steps.map((s) => s.tool || s.name))
+                  ).slice(0, 3)
+                  const summaryText = getGroupSummary(block.steps)
+
+                  return (
+                    <div key={block.id} className={`m grp ${isOpen ? 'open' : ''}`}>
+                      <button
+                        type="button"
+                        className="gh"
+                        aria-expanded={isOpen}
+                        onClick={() => toggleGroup(block.id)}
+                      >
+                        <span className="gi">
+                          {uniqueTools.map((tName, tIdx) => (
+                            <ToolIcon key={tIdx} name={tName} />
+                          ))}
+                        </span>
+                        <span className="ct">{summaryText}</span>
+                        <Icon name="chev" className="ic" />
+                      </button>
+                      <div className="gbody">
+                        {block.steps.map((s) => (
+                          <div key={s.id} className={`sr ${s.isError ? 'err' : ''}`}>
+                            <ToolIcon name={s.tool} />
+                            <span className="t">{s.label}</span>
+                            {s.detail && <em className={s.isError ? 'bad' : ''}>{s.detail}</em>}
+                            <code className="tn">{STEP_TOOL_NAMES[s.tool] || (s.tool ? s.tool.replace(':', '_') : '')}</code>
+                            {s.progress != null && (
+                              <i className="pg">
+                                <b style={{ width: `${s.progress}%` }} />
+                              </i>
+                            )}
+                          </div>
                         ))}
                       </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* In-Stream Media Figures matching o5 Shape v2.html */}
-              {inStreamMedia.map((art, idx) => {
-                const kind = getArtifactKind(art.name)
-                const src = resolveMediaSrc ? resolveMediaSrc(art.path, projectPath) : art.path
-                return (
-                  <figure key={art.name || idx}>
-                    <div className="med">
-                      {kind === 'v' ? (
-                        <video
-                          ref={(el) => (videoRefs.current[art.name] = el)}
-                          src={src}
-                          controls
-                          playsInline
-                          style={{ width: '100%', height: '100%' }}
-                        />
-                      ) : kind === 'p' ? (
-                        <img src={src} alt={art.name} loading="lazy" />
-                      ) : (
-                        <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--mut)' }}>
-                          <ToolIcon name="cube" style={{ width: 48, height: 48, opacity: 0.8 }} />
-                        </div>
-                      )}
-                      <i className="bar" />
                     </div>
-                    <figcaption>
-                      <b onClick={() => highlightArtifactInPanel(art)} title="View in artifacts panel">
-                        {art.name}
-                      </b>
-                      <span>{TYPE_NAMES[kind] || 'Deliverable'}</span>
-                      <span className="r">
-                        {kind === 'v' && (
+                  )
+                }
+
+                if (block.type === 'answered_question') {
+                  return (
+                    <div key={block.id} className="m">
+                      <div className="askd">
+                        <Icon name="check" />
+                        <span>{block.question}</span>
+                        <b>{block.answer}</b>
+                      </div>
+                    </div>
+                  )
+                }
+
+                if (block.type === 'in_stream_figure') {
+                  const art = block.artifact
+                  const kind = getArtifactKind(art.name)
+                  const src = resolveMediaSrc ? resolveMediaSrc(art.path, projectPath) : art.path
+                  const isVideo = kind === 'v'
+                  const is3D = kind === 'm'
+                  const info = getArtifactInfo(art.name)
+
+                  return (
+                    <figure key={block.id} className={`cg ${isVideo ? 'vid' : is3D ? 'm3d' : ''}`}>
+                      <div className="med">
+                        {isVideo ? (
+                          <video
+                            ref={(el) => (videoRefs.current[art.name] = el)}
+                            src={src}
+                            controls
+                            playsInline
+                            style={{ width: '100%', height: '100%', display: 'block' }}
+                          />
+                        ) : kind === 'p' ? (
+                          <img
+                            src={src}
+                            alt={art.name}
+                            loading="lazy"
+                            style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                          />
+                        ) : (
+                          <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--mut)' }}>
+                            <ToolIcon name="cube" style={{ width: 48, height: 48, opacity: 0.8 }} />
+                          </div>
+                        )}
+                        <i className="bar" />
+                      </div>
+                      <figcaption>
+                        <b onClick={() => highlightArtifactInPanel(art, 'list')} title="Highlight in artifacts list">
+                          {art.title || art.name}
+                        </b>
+                        <span title={info.sub || art.name}>
+                          {art.title ? art.name : (info.sub || TYPE_NAMES[kind] || 'Deliverable')}
+                        </span>
+                        <span className="r">
+                          {isVideo && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const v = videoRefs.current[art.name]
+                                if (v) v.paused ? v.play() : v.pause()
+                              }}
+                              aria-label="Play or pause video"
+                            >
+                              <Icon name="play" />
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => {
-                              const v = videoRefs.current[art.name]
-                              if (v) v.paused ? v.play() : v.pause()
-                            }}
-                            aria-label="Play or pause video"
+                            onClick={() => onOpenMedia && onOpenMedia({ src, type: isVideo ? 'video' : 'image', name: art.name })}
+                            aria-label="Full screen"
+                            title="Full screen"
                           >
-                            <Icon name="play" />
+                            <Icon name="full" />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => onOpenMedia && onOpenMedia({ src, type: kind === 'v' ? 'video' : 'image', name: art.name })}
-                          aria-label="Open fullscreen preview"
+                        </span>
+                      </figcaption>
+                    </figure>
+                  )
+                }
+
+                if (block.type === 'review_audit') {
+                  return (
+                    <div key={block.id} className="m">
+                      <details className="aud" open={!block.audit.isPass}>
+                        <summary>
+                          <Icon name="check" />
+                          {block.audit.verdict}
+                          {block.audit.score && <b>{block.audit.score}</b>}
+                        </summary>
+                        <ul>
+                          {block.audit.items.map((item, i) => (
+                            <li key={i}>
+                              <Icon name="check" style={item.bad ? { color: 'var(--bad)' } : {}} />
+                              {item.text}
+                              <em className={item.bad ? 'bad' : ''}>{item.val}</em>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    </div>
+                  )
+                }
+
+                if (block.type === 'stop_message') {
+                  return (
+                    <div key={block.id} className="m">
+                      <div className="a">
+                        <p>{block.text}</p>
+                      </div>
+                      <button
+                        type="button"
+                        className="mc"
+                        onClick={() => handleCopyMessage(block.text, block.id)}
+                        aria-label="Copy message"
+                        title="Copy message"
+                      >
+                        <Icon name={copiedMessageId === block.id ? 'check' : 'copy'} />
+                      </button>
+                    </div>
+                  )
+                }
+
+                if (block.type === 'answer_narrative') {
+                  return (
+                    <div key={block.id} className="m">
+                      <div className="a">
+                        <ReactMarkdown
+                          remarkPlugins={[remarkGfm]}
+                          components={{
+                            pre({ children }) {
+                              return <>{children}</>
+                            },
+                            code({ node, className, children, ...props }) {
+                              const match = /language-(\w+)/.exec(className || '')
+                              const lang = match ? match[1] : ''
+                              const codeString = String(children).replace(/\n$/, '')
+                              const isBlock = Boolean(match || codeString.includes('\n'))
+                              if (isBlock) {
+                                return (
+                                  <div className="cb">
+                                    <div className="ch">
+                                      <span>{lang || 'code'}</span>
+                                      <button
+                                        type="button"
+                                        className="cc"
+                                        onClick={() => {
+                                          try {
+                                            if (navigator.clipboard?.writeText) {
+                                              navigator.clipboard.writeText(codeString).catch(() => {})
+                                            }
+                                          } catch {}
+                                        }}
+                                        aria-label="Copy code"
+                                        title="Copy code"
+                                      >
+                                        <Icon name="copy" />
+                                      </button>
+                                    </div>
+                                    <pre>
+                                      <code>{codeString}</code>
+                                    </pre>
+                                  </div>
+                                )
+                              }
+                              return <code className={`ic-code ${className || ''}`} {...props}>{children}</code>
+                            },
+                            table({ children }) {
+                              return (
+                                <div className="tw2">
+                                  <table>{children}</table>
+                                </div>
+                              )
+                            }
+                          }}
                         >
-                          <Icon name="full" />
-                        </button>
-                      </span>
+                          {smart(block.text)}
+                        </ReactMarkdown>
+                      </div>
+                      <button
+                        type="button"
+                        className="mc"
+                        onClick={() => handleCopyMessage(block.text, block.id)}
+                        aria-label="Copy answer"
+                        title="Copy answer"
+                      >
+                        <Icon name={copiedMessageId === block.id ? 'check' : 'copy'} />
+                      </button>
+                    </div>
+                  )
+                }
+
+                if (block.type === 'tight_deliverables') {
+                  return (
+                    <div key={block.id} className="m tight">
+                      {block.files && block.files.length > 0 && (
+                        <div className="atts">
+                          {block.files.map((art) => {
+                            const { base, ext } = formatFilename(art.name)
+                            const info = getArtifactInfo(art.name)
+                            return (
+                              <button
+                                key={art.name}
+                                type="button"
+                                className="ac"
+                                onClick={() => highlightArtifactInPanel(art, 'view')}
+                                title={`${getArtifactSubtitle(art, info)} · ${formatFileSize(art.size, art.content)}`}
+                              >
+                                <span className="fi">
+                                  <ToolIcon name={getArtifactFileIconName(art.name)} />
+                                </span>
+                                <b>
+                                  {base}
+                                  <u>{ext}</u>
+                                </b>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
+
+                      {block.suggestions && block.suggestions.length > 0 && (
+                        <div className="sug">
+                          {block.suggestions.map((s, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => {
+                                setInstruction(s)
+                                if (inputRef.current) {
+                                  inputRef.current.focus()
+                                  inputRef.current.style.height = 'auto'
+                                  const sh = inputRef.current.scrollHeight
+                                  inputRef.current.style.height = `${Math.min(sh, 150)}px`
+                                  inputRef.current.style.overflowY = sh > 150 ? 'auto' : 'hidden'
+                                }
+                              }}
+                            >
+                              {s}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                }
+
+                return null
+              })}
+
+              {/* In-Flight Skeleton Figure Placeholder matching v3 phFig */}
+              {isRunning && !isLocallyStopped && activeStep && (() => {
+                const tool = activeStep.tool || ''
+                let skelInfo = null
+                if (/generate_world|cube:plus|build_mjcf|blend_to_mujoco/.test(tool)) {
+                  const hasWorldDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && (b.artifact?.name === 'world.xml' || b.artifact?.type === 'world'))
+                  if (!hasWorldDeliverable) {
+                    skelInfo = {
+                      title: worldName !== 'No world yet' ? worldName : 'World simulation stage',
+                      type: 'model',
+                    }
+                  }
+                } else if (/make_video_from_images|record|video/.test(tool)) {
+                  const hasVidDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && (b.artifact?.type === 'video' || b.artifact?.name?.endsWith('.mp4')))
+                  if (!hasVidDeliverable) {
+                    skelInfo = {
+                      title: 'Simulation drop test',
+                      type: 'video',
+                    }
+                  }
+                } else if (/make_line_chart|make_scatter_chart|make_comparison_chart|plot/.test(tool)) {
+                  const hasPlotDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && (b.artifact?.name?.includes('curves') || b.artifact?.name?.includes('force') || b.artifact?.name?.endsWith('.png')))
+                  if (!hasPlotDeliverable) {
+                    skelInfo = {
+                      title: 'Telemetry curve',
+                      type: 'chart',
+                    }
+                  }
+                } else if (/cube:down|export_model/.test(tool)) {
+                  const hasGlbDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && b.artifact?.name?.endsWith('.glb'))
+                  if (!hasGlbDeliverable) {
+                    skelInfo = {
+                      title: '3D candidate model',
+                      type: 'model',
+                    }
+                  }
+                }
+
+                if (!skelInfo) return null
+
+                return (
+                  <figure className="m filled" key="inflight-skel" style={{ marginBottom: 24 }}>
+                    <div className="med skel">
+                      {skelInfo.type === 'video' ? (
+                        <svg viewBox="0 0 640 360" aria-hidden="true">
+                          <path d="M296 150l60 30-60 30z" fill="none" stroke="#33312e" strokeWidth="2" strokeLinejoin="round" />
+                        </svg>
+                      ) : skelInfo.type === 'chart' ? (
+                        <svg viewBox="0 0 640 360" aria-hidden="true">
+                          <path d="M50 24v296h570" fill="none" stroke="#2a2927" strokeWidth="1.5" />
+                          <path d="M50 300c90 0 120-210 200-210s100 210 200 210h170" fill="none" stroke="#262523" strokeWidth="2" strokeDasharray="4 6" />
+                        </svg>
+                      ) : (
+                        <svg viewBox="0 0 640 360" aria-hidden="true">
+                          <path d="M320 80l90 50v100l-90 50-90-50V130z" fill="none" stroke="#33312e" strokeWidth="2" />
+                          <path d="M230 130l90 50 90-50M320 180v100" stroke="#262523" strokeWidth="2" fill="none" />
+                        </svg>
+                      )}
+                    </div>
+                    <figcaption>
+                      <b>{skelInfo.title}</b>
+                      <span className="busy">Rendering…</span>
                     </figcaption>
                   </figure>
                 )
-              })}
-
-              {/* Settled Answered Question Card */}
-              {activeQuestion && (answeredQuestions[activeQuestion.id] || activeQuestion.answer) && (
-                <div className="m">
-                  <div className="askd">
-                    <Icon name="check" />
-                    <span>{activeQuestion.text}</span>
-                    <b>{answeredQuestions[activeQuestion.id]?.answer || activeQuestion.answer}</b>
-                  </div>
-                </div>
-              )}
-
-              {/* Reviewer Audit Card matching o5 Shape v2.html */}
-              {reviewState && (
-                <details className="aud" open={!reviewState.isPass}>
-                  <summary>
-                    <Icon name="check" />
-                    {reviewState.verdict}
-                    {reviewState.score && <b>{reviewState.score}</b>}
-                  </summary>
-                  <ul>
-                    {reviewState.items.map((item, i) => (
-                      <li key={i}>
-                        <Icon name="check" style={item.bad ? { color: 'var(--bad)' } : {}} />
-                        {item.text}
-                        <em className={item.bad ? 'bad' : ''}>{item.val}</em>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
+              })()}
 
               {/* Live Streaming AI Text */}
               {isRunning && liveText && (
@@ -1890,128 +2625,6 @@ export default function ExperimentPage({
                       {typeof liveText === 'string' ? liveText.replace(/\\n/g, '\n') : liveText}
                     </ReactMarkdown>
                   </div>
-                </div>
-              )}
-
-              {/* Narrative Findings & Winning Summary with copy button .mc */}
-              {!isRunning && answerText && (
-                <div className="m">
-                  <div className="a">
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        pre({ children }) {
-                          return <>{children}</>
-                        },
-                        code({ node, className, children, ...props }) {
-                          const match = /language-(\w+)/.exec(className || '')
-                          const lang = match ? match[1] : ''
-                          const codeString = String(children).replace(/\n$/, '')
-                          const isBlock = Boolean(match || codeString.includes('\n'))
-                          if (isBlock) {
-                            return (
-                              <div className="cb">
-                                <div className="ch">
-                                  <span>{lang || 'code'}</span>
-                                  <button
-                                    type="button"
-                                    className="cc"
-                                    onClick={() => {
-                                      try {
-                                        if (navigator.clipboard?.writeText) {
-                                          navigator.clipboard.writeText(codeString).catch(() => {})
-                                        }
-                                      } catch {}
-                                    }}
-                                    aria-label="Copy code"
-                                    title="Copy code"
-                                  >
-                                    <Icon name="copy" />
-                                  </button>
-                                </div>
-                                <pre>
-                                  <code>{codeString}</code>
-                                </pre>
-                              </div>
-                            )
-                          }
-                          return <code className={`ic-code ${className || ''}`} {...props}>{children}</code>
-                        },
-                        table({ children }) {
-                          return (
-                            <div className="tw2">
-                              <table>{children}</table>
-                            </div>
-                          )
-                        }
-                      }}
-                    >
-                      {smart(answerText)}
-                    </ReactMarkdown>
-                  </div>
-                  <button
-                    type="button"
-                    className="mc"
-                    onClick={() => handleCopyMessage(answerText, 'answer')}
-                    aria-label="Copy answer"
-                    title="Copy answer"
-                  >
-                    <Icon name={copiedMessageId === 'answer' ? 'check' : 'copy'} />
-                  </button>
-                </div>
-              )}
-
-              {/* End-of-Run Deliverable Chips (.atts) and Follow-up Suggestions (.sug) in .m.tight */}
-              {!isRunning && (fileDeliverables.length > 0 || suggestions.length > 0) && (
-                <div className="m tight">
-                  {fileDeliverables.length > 0 && (
-                    <div className="atts">
-                      {fileDeliverables.map((art) => {
-                        const { base, ext } = formatFilename(art.name)
-                        const info = getArtifactInfo(art.name)
-                        return (
-                          <button
-                            key={art.name}
-                            type="button"
-                            className="ac"
-                            onClick={() => highlightArtifactInPanel(art)}
-                            title={`${getArtifactSubtitle(art, info)} · ${formatFileSize(art.size, art.content)}`}
-                          >
-                            <span className="fi">
-                              <ToolIcon name={getArtifactFileIconName(art.name)} />
-                            </span>
-                            <b>
-                              {base}
-                              <u>{ext}</u>
-                            </b>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  )}
-
-                  {suggestions.length > 0 && (
-                    <div className="sug">
-                      {suggestions.map((s, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => {
-                            setInstruction(s)
-                            if (inputRef.current) {
-                              inputRef.current.focus()
-                              inputRef.current.style.height = 'auto'
-                              const sh = inputRef.current.scrollHeight
-                              inputRef.current.style.height = `${Math.min(sh, 150)}px`
-                              inputRef.current.style.overflowY = sh > 150 ? 'auto' : 'hidden'
-                            }
-                          }}
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -2026,14 +2639,14 @@ export default function ExperimentPage({
             </div>
 
             {/* Live Active Slot (#now) for In-Flight Step and Interactive Question Card (v17) */}
-            <div className="col" id="now">
+            <div className={`col ${isWaitingForInput ? 'wt' : ''}`} id="now">
               {isRunning && activeStep && (
                 <div className={`sr now ${activeStep.isError ? 'err' : ''}`}>
                   <ToolIcon name={activeStep.tool} />
                   <span className="t">{activeStep.label}</span>
                   {activeStep.detail && <em className={activeStep.isError ? 'bad' : ''}>{activeStep.detail}</em>}
-                  <code className="tn">{activeStep.tool}</code>
-                  <time>{formatDigitalTimer(elapsedSeconds)}</time>
+                  <code className="tn">{STEP_TOOL_NAMES[activeStep.tool] || (activeStep.tool ? activeStep.tool.replace(':', '_') : '')}</code>
+                  <time>{Math.max(1, elapsedSeconds)}s</time>
                   {activeStep.progress != null && (
                     <i className="pg">
                       <b style={{ width: `${activeStep.progress}%` }} />
@@ -2125,7 +2738,7 @@ export default function ExperimentPage({
 
           {/* Floating Bottom Dock */}
           <div className="dock">
-            <div className="dk">
+            <div className={`dk ${isComputeMenuOpen ? 'cpx' : ''}`}>
               {showJump && (
                 <button className="jump" onClick={jumpToBottom} aria-label="Jump to latest">
                   <Icon name="down" />
@@ -2380,7 +2993,8 @@ export default function ExperimentPage({
                             <button
                               type="button"
                               key={art.name}
-                              className={`f ${isFresh ? 'fresh' : ''}`}
+                              data-id={art.name}
+                              className={`f ${isFresh ? 'fresh' : ''} ${highlightedArtifactName === art.name ? 'hl' : ''}`}
                               onClick={() => {
                                 setSelectedArtifact(art)
                                 setPanelMode('wide')
@@ -2414,7 +3028,8 @@ export default function ExperimentPage({
                             <button
                               type="button"
                               key={art.name}
-                              className={`f fr ${isFresh ? 'fresh' : ''}`}
+                              data-id={art.name}
+                              className={`f fr ${isFresh ? 'fresh' : ''} ${highlightedArtifactName === art.name ? 'hl' : ''}`}
                               onClick={() => {
                                 setSelectedArtifact(art)
                                 setPanelMode('wide')
@@ -2452,7 +3067,8 @@ export default function ExperimentPage({
                             <button
                               type="button"
                               key={art.name}
-                              className={`f fr ${isFresh ? 'fresh' : ''}`}
+                              data-id={art.name}
+                              className={`f fr ${isFresh ? 'fresh' : ''} ${highlightedArtifactName === art.name ? 'hl' : ''}`}
                               onClick={() => {
                                 setSelectedArtifact(art)
                                 setPanelMode('wide')

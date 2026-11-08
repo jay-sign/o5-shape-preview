@@ -128,8 +128,11 @@ function titleCase(name) {
 
 function cleanLogText(text) {
   if (!text) return ''
+  const str = typeof text === 'string' ? text : String(text)
+  // Pre-slice to 200 characters before running regex so massive code dumps or tool logs don't stall the UI thread
+  const slice = str.length > 200 ? str.slice(0, 200) : str
   // Strip code fences (```python ... ```)
-  let clean = text.replace(/```[a-zA-Z0-9_-]*\n?/g, '').replace(/```/g, '')
+  let clean = slice.replace(/```[a-zA-Z0-9_-]*\n?/g, '').replace(/```/g, '')
   // Strip markdown headers like ### or ##
   clean = clean.replace(/^#+\s*/gm, '')
   // Collapse whitespace
@@ -807,11 +810,12 @@ export default function ProjectView({
   onSendGuidance,
   onCancelGuidance,
   onResumeBuild,
+  onOpenBackgroundRun,
 }) {
   // Unified intuitive variables
   const currentChat = openChat || selectedProject || null
   const currentTarget = targetProject || activeProject || null
-  const currentTargetSlug = targetProjectSlug || activeProjectSlug || (isGenerating ? generatingSlug : null)
+  const currentTargetSlug = targetProjectSlug || activeProjectSlug || null
   const targetProjectName = currentTarget?.name || currentTarget?.prompt || (currentTargetSlug ? currentTargetSlug.split('__')[0].replace(/_/g, ' ') : '')
 
   const handleSetTarget = onSetTargetProject || onSelectProjectContext
@@ -885,7 +889,7 @@ export default function ProjectView({
 
   const handleSubmit = () => {
     if (promptText.trim() && !isGenerating) {
-      onGenerate(promptText, attachments)
+      onGenerate(promptText, attachments, currentTargetSlug)
       setPromptText('')
       setAttachments([])
     }
@@ -996,13 +1000,22 @@ export default function ProjectView({
 
   // ── STATE 0: Experiment Loading (Minimalist circle) ───────────────
 
+  const isViewingActiveGeneratingExp = Boolean(
+    isGenerating &&
+    generatingSlug &&
+    currentTargetSlug === generatingSlug &&
+    (activeChatId === generatingChatId || (generatingChatId === null && !currentChat)) &&
+    !currentChat
+  )
+
   const isLoadingExperiment = Boolean(
-    !currentChat && (loadingChatId || (activeChatId && !isGenerating))
+    (loadingChatId || (!currentChat && activeChatId && activeChatId !== generatingChatId)) &&
+    !isViewingActiveGeneratingExp
   )
 
   if (isLoadingExperiment) {
     return (
-      <div className="project-view experiment-loading-view">
+      <div className="project-view experiment-loading-view" aria-busy="true" aria-label="Loading experiment">
         <div className="minimal-spinner" />
       </div>
     )
@@ -1010,16 +1023,17 @@ export default function ProjectView({
 
   // ── STATE 1: Home / New Prompt ────────────────────────────────────
 
-  const isViewingDifferentProject = Boolean(isGenerating && generatingSlug && targetProjectSlug && targetProjectSlug !== generatingSlug)
-
-  if (!currentChat && (!isGenerating || isViewingDifferentProject)) {
+  if (!currentChat && !isViewingActiveGeneratingExp) {
     return (
       <div className="project-view empty-state">
         <div className="empty-content">
           {isGenerating && generatingSlug && (
             <div
               className="background-generating-banner"
-              onClick={() => handleOpenProj?.({ slug: generatingSlug })}
+              onClick={() => {
+                if (onOpenBackgroundRun) onOpenBackgroundRun()
+                else handleOpenProj?.({ slug: generatingSlug })
+              }}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -1155,9 +1169,29 @@ export default function ProjectView({
               <div className="project-dropdown-menu">
                 <div className="project-dropdown-header">Projects</div>
                 <div className="project-dropdown-list">
+                  <div
+                    className={`project-dropdown-item ${!currentTargetSlug ? 'selected' : ''}`}
+                    onClick={() => {
+                      if (handleSetTarget) {
+                        handleSetTarget(null)
+                      }
+                      setProjectDropdownOpen(false)
+                    }}
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" opacity="0.75">
+                      <line x1="12" y1="5" x2="12" y2="19" />
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                    <span className="dropdown-item-title">New project</span>
+                    {!currentTargetSlug && (
+                      <svg className="dropdown-check" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </div>
                   {!backendReady ? (
                     <div className="project-dropdown-loading">
-                      <div className="generating-spinner" style={{ width: '12px', height: '12px', borderWidth: '1.5px' }} />
+                      <div className="sidebar-section-spinner" />
                       <span>Loading projects...</span>
                     </div>
                   ) : (!projects || projects.length === 0) ? (
@@ -1315,15 +1349,41 @@ export default function ProjectView({
 
   // ── STATE 2: Active experiment ─────────────────────────────────────
 
-  if (isGenerating && (!generatingSlug || !targetProjectSlug || currentTargetSlug === generatingSlug)) {
+  if (isViewingActiveGeneratingExp) {
     const isResumedRun = Boolean(
       currentChat &&
       generatingChatId &&
       (currentChat.experiment_id === generatingChatId || currentChat.chat_id === generatingChatId)
     )
-    const activeExpProject = isResumedRun ? currentChat : null
-    const currentProjectPath = liveProjectPath || activeExpProject?.path
-    const currentProjectName = currentTarget?.name || activeProject?.name || activeExpProject?.name || currentTargetSlug?.split('__')[0].replace(/_/g, ' ') || 'Project'
+    const currentProjectName = currentTarget?.name || activeProject?.name || currentTargetSlug?.split('__')[0].replace(/_/g, ' ') || 'Project'
+    const activeExpProject = {
+      ...(isResumedRun ? currentChat : {}),
+      slug: currentTargetSlug,
+      project_slug: currentTargetSlug,
+      name: currentChat?.name || currentProjectName,
+      world_name: currentChat?.world_name || currentTarget?.world_name || currentTarget?.name || currentProjectName,
+      has_world: Boolean(
+        currentChat?.has_world ||
+        currentTarget?.has_world ||
+        currentChat?.has_scene ||
+        currentTarget?.has_scene ||
+        currentChat?.has_blend ||
+        currentTarget?.has_blend ||
+        currentChat?.scene_path ||
+        currentTarget?.scene_path ||
+        currentChat?.blend_path ||
+        currentTarget?.blend_path ||
+        liveBlendPath
+      ),
+      has_scene: Boolean(currentChat?.has_scene || currentTarget?.has_scene || currentChat?.scene_path || currentTarget?.scene_path),
+      scene_path: currentChat?.scene_path || currentTarget?.scene_path || null,
+      has_blend: Boolean(liveBlendPath || currentChat?.has_blend || currentTarget?.has_blend || currentChat?.blend_path || currentTarget?.blend_path),
+      blend_path: liveBlendPath || currentChat?.blend_path || currentTarget?.blend_path || null,
+      has_glb: Boolean(liveGlbPath || currentChat?.has_glb || currentTarget?.has_glb || currentChat?.glb_path || currentTarget?.glb_path),
+      glb_path: liveGlbPath || currentChat?.glb_path || currentTarget?.glb_path || null,
+      path: liveProjectPath || currentChat?.path || currentTarget?.path || null,
+    }
+    const currentProjectPath = liveProjectPath || activeExpProject?.path || currentTarget?.path
 
     return (
       <>
@@ -1343,24 +1403,24 @@ export default function ProjectView({
           generatingStartTime={generatingStartTime}
           formatActivity={formatActivity}
           resolveMediaSrc={resolveMediaSrc}
-          hasBlend={Boolean(liveBlendPath || activeExpProject?.has_blend)}
-          blendPath={liveBlendPath || activeExpProject?.blend_path || null}
-          hasGlb={Boolean(liveGlbPath || activeExpProject?.has_glb)}
-          glbPath={liveGlbPath || activeExpProject?.glb_path || null}
+          hasBlend={Boolean(liveBlendPath || activeExpProject?.has_blend || currentTarget?.has_blend || currentTarget?.blend_path)}
+          blendPath={liveBlendPath || activeExpProject?.blend_path || currentTarget?.blend_path || null}
+          hasGlb={Boolean(liveGlbPath || activeExpProject?.has_glb || currentTarget?.has_glb || currentTarget?.glb_path)}
+          glbPath={liveGlbPath || activeExpProject?.glb_path || currentTarget?.glb_path || null}
           onBack={handleClose}
           onCancel={onCancel}
           onExplore={(target) => onExplore(target && typeof target === 'object' ? target : {
             slug: generatingSlug || currentTargetSlug,
             project_slug: generatingSlug || currentTargetSlug,
-            blend_path: target || liveBlendPath,
-            glb_path: target || liveGlbPath,
+            blend_path: target || liveBlendPath || currentTarget?.blend_path,
+            glb_path: target || liveGlbPath || currentTarget?.glb_path,
             prompt: livePrompt,
           })}
           onOpenMedia={setLightboxMedia}
           onSendGuidance={onSendGuidance}
           onCancelGuidance={onCancelGuidance}
           onResumeBuild={onResumeBuild}
-          onGenerate={onGenerate}
+          onGenerate={(text, files, explicitSlug) => onGenerate?.(text, files, explicitSlug || currentTargetSlug || generatingSlug)}
           pendingInstruction={pendingInstruction}
           setPendingInstruction={setPendingInstruction}
         />
@@ -1375,10 +1435,10 @@ export default function ProjectView({
   const errorMessage = project?.error || ''
 
   const isLiveSelected = currentTargetSlug === generatingSlug
-  const hasBlend = Boolean(project?.has_blend || (isLiveSelected && liveBlendPath))
-  const blendPath = (hasBlend && project?.blend_path) || (isLiveSelected ? liveBlendPath : null)
-  const hasGlb = Boolean(project?.has_glb || (isLiveSelected && liveGlbPath))
-  const glbPath = (hasGlb && project?.glb_path) || (isLiveSelected ? liveGlbPath : null)
+  const hasBlend = Boolean(project?.has_blend || currentTarget?.has_blend || project?.has_scene || currentTarget?.has_scene || (isLiveSelected && liveBlendPath))
+  const blendPath = (hasBlend && (project?.blend_path || currentTarget?.blend_path || project?.scene_path || currentTarget?.scene_path)) || (isLiveSelected ? liveBlendPath : null)
+  const hasGlb = Boolean(project?.has_glb || currentTarget?.has_glb || (isLiveSelected && liveGlbPath))
+  const glbPath = (hasGlb && (project?.glb_path || currentTarget?.glb_path)) || (isLiveSelected ? liveGlbPath : null)
 
   const resolvedStatus = (!isGenerating && status === 'generating') ? 'interrupted' : status
 
@@ -1386,15 +1446,34 @@ export default function ProjectView({
   const durationSec = extractProjectDuration(project)
   const duration = durationSec > 0 ? formatDuration(durationSec) : ''
 
+  const currentProjectName = currentTarget?.name || activeProject?.name || project?.name || currentTargetSlug?.split('__')[0].replace(/_/g, ' ') || 'Project'
+  const mergedProject = {
+    ...currentTarget,
+    ...project,
+    name: project?.name || currentProjectName,
+    world_name: project?.world_name || currentTarget?.world_name || currentTarget?.name || currentProjectName,
+    has_world: Boolean(
+      project?.has_world ||
+      currentTarget?.has_world ||
+      project?.has_scene ||
+      currentTarget?.has_scene ||
+      project?.world_name ||
+      currentTarget?.world_name ||
+      hasBlend ||
+      hasGlb ||
+      (project?.artifacts_list || []).some((a) => a.name === 'world.xml' || a.name?.endsWith('.blend') || a.name?.endsWith('.glb'))
+    )
+  }
+
   return (
     <>
       <ExperimentPage
         mode="completed"
-        project={project}
+        project={mergedProject}
         projectName={currentTarget?.name || activeProject?.name || project?.name || currentTargetSlug?.split('__')[0].replace(/_/g, ' ') || 'Project'}
         prompt={prompt}
         files={project?.files || []}
-        projectPath={project?.path}
+        projectPath={project?.path || currentTarget?.path}
         status={resolvedStatus}
         errorMessage={errorMessage}
         liveLog={liveLog}
@@ -1406,16 +1485,20 @@ export default function ProjectView({
         blendPath={blendPath}
         hasGlb={hasGlb}
         glbPath={glbPath}
-        backgroundGeneration={Boolean(isGenerating && generatingSlug && currentTargetSlug !== generatingSlug)}
+        backgroundGeneration={Boolean(
+          isGenerating &&
+          generatingSlug &&
+          (currentTargetSlug !== generatingSlug || (activeChatId && generatingChatId && activeChatId !== generatingChatId))
+        )}
         backgroundPrompt={livePrompt}
         onBack={handleClose}
-        onOpenBackgroundRun={() => handleOpenProj?.({ slug: generatingSlug })}
+        onOpenBackgroundRun={() => (onOpenBackgroundRun ? onOpenBackgroundRun() : handleOpenProj?.({ slug: generatingSlug }))}
         onExplore={onExplore}
         onOpenMedia={setLightboxMedia}
         onSendGuidance={onSendGuidance}
         onCancelGuidance={onCancelGuidance}
         onResumeBuild={onResumeBuild}
-        onGenerate={onGenerate}
+        onGenerate={(text, files, explicitSlug) => onGenerate?.(text, files, explicitSlug || currentTargetSlug || project?.slug)}
       />
       <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
     </>
