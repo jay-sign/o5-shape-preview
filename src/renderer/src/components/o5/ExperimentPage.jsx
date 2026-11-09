@@ -662,6 +662,7 @@ export default function ExperimentPage({
   project,
   projectName,
   prompt,
+  livePrompt = '',
   files = [],
   projectPath,
   status = 'unknown',
@@ -872,7 +873,13 @@ export default function ExperimentPage({
     }
   }, [])
 
-  const logEntries = isRunning ? liveLog : savedLog
+  const logEntries = useMemo(() => {
+    if (!isRunning) return savedLog || []
+    if (!savedLog || savedLog.length === 0) return liveLog || []
+    const seen = new Set((savedLog || []).map((e) => e.id || e.call_id || e.time))
+    const freshLive = (liveLog || []).filter((e) => !seen.has(e.id || e.call_id || e.time))
+    return [...savedLog, ...freshLive]
+  }, [isRunning, liveLog, savedLog])
 
   // Clear transient experiment view states when switching between experiments or runs
   const expKey = `${project?.slug || project?.project_slug || ''}::${project?.experiment_id || project?.chat_id || project?.id || ''}::${mode}`
@@ -1386,30 +1393,6 @@ export default function ExperimentPage({
     return m
   }, [answer, prompt])
 
-  // Suggestions
-  const suggestions = useMemo(() => {
-    if (Array.isArray(project?.suggestions) && project.suggestions.length > 0) {
-      return project.suggestions
-    }
-    if (Array.isArray(answer?.suggestions) && answer.suggestions.length > 0) {
-      return answer.suggestions
-    }
-    const p = (prompt || '').toLowerCase()
-    if (p.includes('egg') || p.includes('drop')) {
-      return ['Tilt the drop 10 degrees', 'Try recycled cardboard', 'Drop from the roof edge']
-    }
-    if (p.includes('earthquake') || p.includes('seismic') || p.includes('tower') || p.includes('building')) {
-      return ['Increase damper stiffness', 'Test at magnitude 8.5', 'Reinforce top-floor shear joints']
-    }
-    if (p.includes('flood') || p.includes('barrier') || p.includes('surge') || p.includes('water')) {
-      return ['Increase barrier height by 1m', 'Test double-layer stepped layout', 'Simulate 2x surge volume']
-    }
-    if (p.includes('terrain') || p.includes('locomotion') || p.includes('agent') || p.includes('rl')) {
-      return ['Add steep rock incline', 'Increase torque penalty', 'Evaluate with heavy payload']
-    }
-    return ['Ablate winning parameters', 'Test 2x stress conditions', 'Export comparative summary']
-  }, [project?.suggestions, answer?.suggestions, prompt])
-
   // Interactive Question Card
   const activeQuestion = useMemo(() => {
     if (project?.pending_question) return project.pending_question
@@ -1493,7 +1476,12 @@ export default function ExperimentPage({
       onSendGuidance?.(text, files)
     } else {
       const slug = project?.slug || project?.project_slug
-      if (slug && onResumeBuild) onResumeBuild(slug, text, files)
+      const expId = project?.experiment_id || project?.chat_id || project?.id
+      if (onGenerate) {
+        onGenerate(text, files, slug, expId)
+      } else if (slug && onResumeBuild) {
+        onResumeBuild(slug, text, files)
+      }
     }
   }
 
@@ -1551,6 +1539,9 @@ export default function ExperimentPage({
     const blocks = []
     let currentStepBuffer = []
     let groupCounter = 0
+
+    const convMsgs = Array.isArray(project?.conversation_messages) ? project.conversation_messages : []
+    const hasConvMsgs = convMsgs.length > 0
 
     const flushGroup = () => {
       if (currentStepBuffer.length > 0) {
@@ -1640,6 +1631,19 @@ export default function ExperimentPage({
           text: entry.text || entry.message || '',
           files: entry.files || [],
         })
+        continue
+      }
+
+      // Assistant conversation turn text (only used if no structured convMsgs)
+      if (entry.type === 'assistant_text') {
+        if (!hasConvMsgs) {
+          flushGroup()
+          blocks.push({
+            type: 'answer_narrative',
+            id: entry.id || `assistant-${i}`,
+            text: entry.text || '',
+          })
+        }
         continue
       }
 
@@ -1809,34 +1813,82 @@ export default function ExperimentPage({
     const isStoppedOrCancelled = status === 'interrupted' || status === 'cancelled' || isCancelling || isLocallyStopped
     const isCompleted = !isRunning && !isStoppedOrCancelled && (status === 'done' || status === 'completed' || status === 'success' || mode === 'completed')
 
+    const runDuration = duration || (elapsedSeconds > 0 ? formatDuration(elapsedSeconds) : '0s')
+    const finStats = {
+      duration: runDuration,
+      steps: entriesToProcess.length,
+      files: artifacts.length,
+      stopped: isStoppedOrCancelled,
+    }
+
+    // Turn 1 narrative assistant text
+    const turn1Narrative = (hasConvMsgs && convMsgs.length >= 2 && convMsgs[1]?.content)
+      || answerText
+      || (typeof project?.text === 'string' ? project.text : '')
+      || (!isRunning && !hasConvMsgs ? liveText : '')
+
+    if (turn1Narrative && (hasConvMsgs || !entriesToProcess.some((e) => e.type === 'assistant_text'))) {
+      blocks.push({
+        type: 'answer_narrative',
+        id: 'answer-narrative-turn1',
+        text: turn1Narrative,
+      })
+    }
+
+    // Subsequent turns (Turn 2, 3, etc.) from conversation_messages
+    if (convMsgs.length > 2) {
+      for (let cIdx = 2; cIdx < convMsgs.length; cIdx++) {
+        const msg = convMsgs[cIdx]
+        if (msg.role === 'user') {
+          blocks.push({
+            type: 'user_bubble',
+            id: msg.id || `conv-user-${cIdx}`,
+            text: msg.content || '',
+            files: msg.attachments || [],
+          })
+        } else if (msg.role === 'assistant') {
+          blocks.push({
+            type: 'answer_narrative',
+            id: msg.id || `conv-assistant-${cIdx}`,
+            text: msg.content || '',
+          })
+        }
+      }
+    }
+
+    // If currently running a follow-up turn (livePrompt) that isn't yet rendered as a user bubble
+    if (isRunning && livePrompt) {
+      const lastRenderedUserMsg = [...blocks].reverse().find((b) => b.type === 'user_bubble')
+      if (!lastRenderedUserMsg || lastRenderedUserMsg.text !== livePrompt) {
+        blocks.push({
+          type: 'user_bubble',
+          id: 'live-followup-user',
+          text: livePrompt,
+          files: Array.isArray(files) ? files : [],
+        })
+      }
+    }
+
     if (isStoppedOrCancelled) {
       blocks.push({
         type: 'stop_message',
         id: 'stopped-msg',
         text: 'Stopped. Everything produced so far is kept.',
+        finStats,
       })
     } else if (isCompleted) {
-      const narrative = answerText || liveText || (typeof project?.text === 'string' ? project.text : '')
-      if (narrative) {
-        blocks.push({
-          type: 'answer_narrative',
-          id: 'answer-narrative',
-          text: narrative,
-        })
-      }
-      if (fileDeliverables.length > 0 || suggestions.length > 0) {
-        blocks.push({
-          type: 'tight_deliverables',
-          id: 'tight-deliverables',
-          files: fileDeliverables,
-          suggestions,
-        })
-      }
+      blocks.push({
+        type: 'tight_deliverables',
+        id: 'tight-deliverables',
+        files: fileDeliverables,
+        finStats,
+      })
     }
 
     return blocks
   }, [
     prompt,
+    livePrompt,
     files,
     logEntries,
     introText,
@@ -1855,8 +1907,10 @@ export default function ExperimentPage({
     project,
     hasWorld,
     fileDeliverables,
-    suggestions,
     formatActivity,
+    elapsedSeconds,
+    duration,
+    artifacts.length,
   ])
 
   // File Attachment Handlers
@@ -1893,8 +1947,9 @@ export default function ExperimentPage({
       onSendGuidance?.(text, filesToSend)
     } else {
       const slug = project?.slug || project?.project_slug || projectName
+      const expId = project?.experiment_id || project?.chat_id || project?.id
       if (onGenerate) {
-        onGenerate(text, filesToSend, slug)
+        onGenerate(text, filesToSend, slug, expId)
       } else if (slug && onResumeBuild) {
         onResumeBuild(slug, text, filesToSend)
       }
@@ -2166,20 +2221,6 @@ export default function ExperimentPage({
                       </div>
                     </div>
                   )}
-                  <div className="ex">
-                    {suggestions.map((s, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => {
-                          setInstruction(s)
-                          inputRef.current?.focus()
-                        }}
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
                 </div>
               )}
 
@@ -2414,6 +2455,15 @@ export default function ExperimentPage({
                       <div className="a">
                         <p>{block.text}</p>
                       </div>
+                      {block.finStats && (
+                        <div className="fin" style={{ marginTop: 14 }}>
+                          <Icon name="check" />
+                          <span>
+                            Stopped after <b>{block.finStats.duration}</b>
+                          </span>
+                          <i>{block.finStats.steps} steps, {block.finStats.files} files</i>
+                        </div>
+                      )}
                       <button
                         type="button"
                         className="mc"
@@ -2499,6 +2549,17 @@ export default function ExperimentPage({
                 if (block.type === 'tight_deliverables') {
                   return (
                     <div key={block.id} className="m tight">
+                      {block.finStats && (
+                        <div className="fin">
+                          <Icon name="check" />
+                          <span>
+                            {block.finStats.stopped ? 'Stopped after' : 'Finished in'}{' '}
+                            <b>{block.finStats.duration}</b>
+                          </span>
+                          <i>{block.finStats.steps} steps, {block.finStats.files} files</i>
+                        </div>
+                      )}
+
                       {block.files && block.files.length > 0 && (
                         <div className="atts">
                           {block.files.map((art) => {
@@ -2525,28 +2586,6 @@ export default function ExperimentPage({
                         </div>
                       )}
 
-                      {block.suggestions && block.suggestions.length > 0 && (
-                        <div className="sug">
-                          {block.suggestions.map((s, i) => (
-                            <button
-                              key={i}
-                              type="button"
-                              onClick={() => {
-                                setInstruction(s)
-                                if (inputRef.current) {
-                                  inputRef.current.focus()
-                                  inputRef.current.style.height = 'auto'
-                                  const sh = inputRef.current.scrollHeight
-                                  inputRef.current.style.height = `${Math.min(sh, 150)}px`
-                                  inputRef.current.style.overflowY = sh > 150 ? 'auto' : 'hidden'
-                                }
-                              }}
-                            >
-                              {s}
-                            </button>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   )
                 }
@@ -2642,15 +2681,23 @@ export default function ExperimentPage({
               )}
             </div>
 
-            {/* Live Active Slot (#now) for In-Flight Step and Interactive Question Card (v17) */}
+            {/* Live Active Slot (#now) matching o5 Shape v4.html */}
             <div className={`col ${isWaitingForInput ? 'wt' : ''}`} id="now">
+              {/* Live In-Chat Clock (v26) */}
+              {isRunning && (
+                <div className="lc">
+                  <span className="ll">Working</span>
+                  <time>{formatDigitalTimer(elapsedSeconds)}</time>
+                </div>
+              )}
+
+              {/* Active in-flight tool step */}
               {isRunning && activeStep && (
                 <div className={`sr now ${activeStep.isError ? 'err' : ''}`}>
                   <ToolIcon name={activeStep.tool} />
                   <span className="t">{activeStep.label}</span>
                   {activeStep.detail && <em className={activeStep.isError ? 'bad' : ''}>{activeStep.detail}</em>}
                   <code className="tn">{STEP_TOOL_NAMES[activeStep.tool] || (activeStep.tool ? activeStep.tool.replace(':', '_') : '')}</code>
-                  <time>{Math.max(1, elapsedSeconds)}s</time>
                   {activeStep.progress != null && (
                     <i className="pg">
                       <b style={{ width: `${activeStep.progress}%` }} />
@@ -2771,13 +2818,7 @@ export default function ExperimentPage({
                 </div>
               )}
 
-              {/* Active Execution / Waiting Status Bar */}
-              {isRunning && (
-                <div className={`run ${isWaitingForInput ? 'wait' : ''}`} id="run">
-                  <span id="rs">{isWaitingForInput ? 'Waiting for your answer' : activePhase}</span>
-                  <time id="rt">{formatDigitalTimer(elapsedSeconds)}</time>
-                </div>
-              )}
+              {/* Active Execution / Waiting Status Bar (Moved to in-chat .lc in v4) */}
 
               {/* Attached Reference Cards in Dock (.atr) matching o5 Shape v2.html */}
               {attachedFiles.length > 0 && (

@@ -94,10 +94,12 @@ const ProjectGroup = memo(function ProjectGroup({
   loadingChatId,
   onSelectProject,
   onSelectChat,
+  onSelectExperiment,
   onRenameProject,
   onDeleteProject,
   onNewChat,
   onDeleteChat,
+  onDeleteExperiment,
 }) {
   const name = project.name || project.prompt || project.slug?.split('__')[0].replace(/_/g, ' ') || 'Untitled'
   const displayName = name.length > 40 ? name.slice(0, 40) + '…' : name
@@ -176,7 +178,7 @@ const ProjectGroup = memo(function ProjectGroup({
                 isSelected={isSelectedExp}
                 isActuallyGenerating={isExpGenerating}
                 isLoadingThisExperiment={isExpLoading}
-                onSelectExperiment={(c, pSlug) => (onSelectChat || onSelectExperiment)(c, pSlug || project.slug)}
+                onSelectExperiment={(c, pSlug) => (onSelectChat || onSelectExperiment)?.(c, pSlug || project.slug)}
                 onDeleteExperiment={onDeleteChat || onDeleteExperiment}
               />
             )
@@ -256,6 +258,7 @@ export default function Sidebar({
   }
 
   const sortedProjects = useMemo(() => {
+    if (!Array.isArray(projects)) return []
     return [...projects].sort((a, b) => {
       const aTime = Number(a.latest_chat_time || a.created || 0)
       const bTime = Number(b.latest_chat_time || b.created || 0)

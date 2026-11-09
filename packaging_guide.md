@@ -11,7 +11,7 @@ npm run pack
 That's it. Your installer will appear at:
 
 ```
-dist/o5 Shape Setup 1.0.0.exe
+dist/o5 Shape-Setup-0.9.0-preview.exe
 ```
 
 ---
@@ -35,7 +35,7 @@ Total build time: **~10-15 minutes**
 | Command | When to use |
 |:--------|:------------|
 | `npm run pack` | **Full build from scratch** — bundles Python backend + builds UI + creates installer |
-| `npm run pack:quick` | **UI-only changes** — skips Python bundling, just rebuilds UI and creates installer. Use when you only changed React/CSS code. |
+| `npm run pack:quick` | **UI-only changes** — uses the already-built backend bundle, rebuilds the UI, and creates a Windows installer. Use only when Python/backend files have not changed. |
 | `npm run bundle` | **Backend only** — just assembles `backend-bundle/` without building the installer. Good for testing. |
 | `npm run dev` | **Development mode** — runs the app with hot reload (no installer needed). |
 
@@ -85,7 +85,7 @@ Total build time: **~10-15 minutes**
 
 ### How to Include Models
 
-Open [`build_backend.py`](file:///c:/Users/91907/Desktop/Job%20Stuff/o5%20Shape%20Presentation/build_backend.py) and find this line (~line 89):
+Open `build_backend.py` and find the site-package copy exclusions:
 
 ```python
 if item.name in ("__pycache__", "models", "browsers") or item.name in skip or item.suffix in (".pyc", ".pyo"):
@@ -121,7 +121,7 @@ If you only want one model (e.g. the smallest Qwen3-1.7B), keep the `"models"` e
 > The browser is only needed for web scraping / page snapshot tools.
 > Most users don't need this. Adds ~393 MB.
 
-Open [`build_backend.py`](file:///c:/Users/91907/Desktop/Job%20Stuff/o5%20Shape%20Presentation/build_backend.py) and find this line (~line 89):
+Open `build_backend.py` and find the site-package copy exclusions:
 
 ```python
 if item.name in ("__pycache__", "models", "browsers") or item.name in skip or item.suffix in (".pyc", ".pyo"):
@@ -137,13 +137,13 @@ if item.name in ("__pycache__", "models") or item.name in skip or item.suffix in
 
 ## Bumping the Version Number
 
-Before a new release, update the version in [`package.json`](file:///c:/Users/91907/Desktop/Job%20Stuff/o5%20Shape%20Presentation/package.json):
+Before a new release, update the version in `package.json`:
 
 ```json
 "version": "1.1.0",
 ```
 
-The installer filename will automatically become `o5 Shape Setup 1.1.0.exe`.
+The installer filename will automatically become `o5 Shape-Setup-1.1.0.exe`.
 
 ---
 
@@ -162,7 +162,7 @@ After a successful build, you'll find these in `dist/`:
 
 ## Installer Behavior
 
-The installer is configured as a **one-click install** (like Discord, VS Code, Slack):
+The installer is configured as an **assisted install**: users can choose the installation directory.
 
 - Installs to `%LOCALAPPDATA%\Programs\o5-shape\` (no admin needed)
 - Creates Desktop shortcut + Start Menu entry
@@ -205,7 +205,7 @@ npm run pack
 
 | File | Purpose |
 |:-----|:--------|
-| [`build_backend.py`](file:///c:/Users/91907/Desktop/Job%20Stuff/o5%20Shape%20Presentation/build_backend.py) | Assembles the Python backend bundle (what to include/exclude) |
-| [`electron-builder.yml`](file:///c:/Users/91907/Desktop/Job%20Stuff/o5%20Shape%20Presentation/electron-builder.yml) | Installer configuration (icon, shortcuts, install behavior) |
-| [`package.json`](file:///c:/Users/91907/Desktop/Job%20Stuff/o5%20Shape%20Presentation/package.json) | Version number and build scripts |
-| [`src/main/pythonBridge.js`](file:///c:/Users/91907/Desktop/Job%20Stuff/o5%20Shape%20Presentation/src/main/pythonBridge.js) | How Electron launches Python in dev vs production |
+| `build_backend.py` | Assembles the Python backend bundle (what to include/exclude) |
+| `electron-builder.yml` | Installer configuration (icon, shortcuts, install behavior) |
+| `package.json` | Version number and build scripts |
+| `src/main/pythonBridge.js` | How Electron launches Python in dev vs production |

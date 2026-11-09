@@ -745,3 +745,100 @@ figcaption{flex-wrap:wrap;row-gap:2px}figcaption b,figcaption span{min-width:0;o
   align-items: center;
   justify-content: space-between;
 }
+
+/* ==========================================================================
+   o5 Shape v4 Evolution: Live In-Chat Clock, Minimalist Thinking & Run Stats
+   ========================================================================== */
+
+/* v25 total generation time in one place */
+.sr time {
+  display: none !important;
+}
+
+.fin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--mut);
+  margin: 0 0 20px;
+}
+.fin .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--ok);
+  flex-shrink: 0;
+}
+.fin b {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--soft);
+}
+.fin i {
+  font-style: normal;
+  color: #7d796f;
+}
+.fin i::before {
+  content: " · ";
+  margin: 0 4px;
+}
+
+/* v26 run clock lives in the chat */
+.dock .run,
+.run:not(.wait) {
+  display: none !important;
+}
+
+.lc {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13.5px;
+  color: var(--mut);
+  padding: 4px 0 10px;
+  animation: in var(--d3) var(--ease) both;
+}
+.lc .ll {
+  background: linear-gradient(90deg, #98948b 0%, #f3efe6 45%, #98948b 90%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sh 2.4s linear infinite;
+  font-weight: 500;
+}
+.lc time {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--soft);
+}
+#now.wt .lc .ll {
+  animation: none;
+  background: none;
+  -webkit-background-clip: border-box;
+  color: var(--soft);
+  font-size: 0;
+}
+#now.wt .lc .ll::after {
+  content: "Waiting for you";
+  font-size: 13.5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc .ll {
+    animation: none;
+    color: var(--soft);
+    background: none;
+    -webkit-background-clip: border-box;
+  }
+}
+
+/* v23 container queries & crisp svg text */
+.dm, .strip button {
+  container-type: inline-size;
+}
+svg .lb {
+  paint-order: stroke;
+  stroke: #0e0e0e;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}

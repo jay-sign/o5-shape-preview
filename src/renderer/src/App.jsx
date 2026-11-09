@@ -298,26 +298,37 @@ export default function App() {
             setActiveChatId(experimentId)
             activeChatIdRef.current = experimentId
           }
-          if (!isResumed) {
+          const isSameExperiment = Boolean(
+            experimentId &&
+            openChatRef.current &&
+            (openChatRef.current.experiment_id || openChatRef.current.chat_id || openChatRef.current.id) === experimentId
+          )
+          if (!isResumed && !isSameExperiment) {
             setOpenChat(null)
             openChatRef.current = null
           }
 
           // Add to sidebar immediately with valid created timestamp and true user prompt
           if (slug) {
-            const expEntry = experimentId ? {
-              id: experimentId,
-              experiment_id: experimentId,
-              chat_id: experimentId,
-              prompt: promptText,
-              created: nowTs,
-              status: 'generating'
-            } : null
-
             setProjects((prev) => {
+              const expEntry = experimentId ? {
+                id: experimentId,
+                experiment_id: experimentId,
+                chat_id: experimentId,
+                prompt: promptText,
+                created: nowTs,
+                status: 'generating'
+              } : null
+
               const exists = prev.find((p) => p.slug === slug)
               if (exists) {
                 const currentExps = exists.experiments || exists.chats || []
+                const existingExp = currentExps.find((e) => (e.experiment_id || e.chat_id || e.id) === experimentId)
+                if (existingExp && expEntry) {
+                  expEntry.prompt = existingExp?.prompt || existingExp?.title || promptText
+                  expEntry.created = existingExp?.created || nowTs
+                }
+
                 const filtered = currentExps.filter((e) => (e.experiment_id || e.chat_id || e.id) !== experimentId)
                 const updatedExps = expEntry ? [expEntry, ...filtered] : currentExps
                 return prev.map((p) => (p.slug === slug ? {
@@ -565,8 +576,7 @@ export default function App() {
           const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current
           const isWatchingRun = Boolean(
             targetProjectSlugRef.current === finishedSlug &&
-            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current) &&
-            !openChatRef.current
+            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current)
           )
 
           setIsGenerating(false)
@@ -591,24 +601,31 @@ export default function App() {
             activeChatIdRef.current = finishedChatId
             // Seamless transition: populate openChat immediately with completed run data
             // to avoid flashing to the minimal loading spinner
-            setOpenChat((prev) => ({
-              id: finishedChatId,
-              experiment_id: finishedChatId,
-              chat_id: finishedChatId,
-              slug: finishedSlug,
-              project_slug: finishedSlug,
-              prompt: livePromptRef.current || prev?.prompt || '',
-              files: liveFilesRef.current || prev?.files || [],
-              status: 'complete',
-              duration: msg.data?.duration,
-              artifacts: msg.data?.artifacts || prev?.artifacts || [],
-              blend_path: msg.data?.blend_path || null,
-              glb_path: msg.data?.glb_path || null,
-              has_blend: Boolean(msg.data?.blend_path),
-              has_glb: Boolean(msg.data?.glb_path),
-              log: (prev?.log && prev.log.length > 0) ? prev.log : [],
-              ...(prev || {})
-            }))
+            setOpenChat((prev) => {
+              const isSameChat = Boolean(
+                prev &&
+                (prev.experiment_id === finishedChatId || prev.id === finishedChatId || prev.chat_id === finishedChatId)
+              )
+              const base = isSameChat ? prev : {}
+              return {
+                ...base,
+                id: finishedChatId,
+                experiment_id: finishedChatId,
+                chat_id: finishedChatId,
+                slug: finishedSlug,
+                project_slug: finishedSlug,
+                prompt: livePromptRef.current || base.prompt || '',
+                files: liveFilesRef.current || base.files || [],
+                status: 'complete',
+                duration: msg.data?.duration,
+                artifacts: msg.data?.artifacts || base.artifacts || [],
+                blend_path: msg.data?.blend_path || null,
+                glb_path: msg.data?.glb_path || null,
+                has_blend: Boolean(msg.data?.blend_path),
+                has_glb: Boolean(msg.data?.glb_path),
+                log: (isSameChat && prev?.log && prev.log.length > 0) ? prev.log : [],
+              }
+            })
             window.api.send('get_chat', { project: finishedSlug, experiment_id: finishedChatId, chat_id: finishedChatId })
           } else if (isWatchingRun && finishedSlug) {
             window.api.send('get_project', { slug: finishedSlug })
@@ -621,8 +638,7 @@ export default function App() {
           const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current
           const isWatchingRun = Boolean(
             targetProjectSlugRef.current === finishedSlug &&
-            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current) &&
-            !openChatRef.current
+            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current)
           )
 
           setIsGenerating(false)
@@ -662,8 +678,7 @@ export default function App() {
           const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current
           const isWatchingRun = Boolean(
             targetProjectSlugRef.current === finishedSlug &&
-            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current) &&
-            !openChatRef.current
+            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current)
           )
 
           setIsGenerating(false)
@@ -724,7 +739,7 @@ export default function App() {
 
   // ── Actions ──────────────────────────────────────────────────────────
 
-  const handleGenerate = useCallback(async (prompt, attachments = [], explicitProjectSlug) => {
+  const handleGenerate = useCallback(async (prompt, attachments = [], explicitProjectSlug, explicitExperimentId) => {
     const requestedPrompt = typeof prompt === 'string' ? prompt.trim() : ''
     const files = (attachments || [])
       .map((attachment) => (typeof attachment === 'string' ? attachment : attachment?.path))
@@ -735,9 +750,13 @@ export default function App() {
     const effectiveSlug = explicitProjectSlug || targetProjectSlug || openChatRef.current?.slug || openChatRef.current?.project_slug || undefined
     const existingProj = effectiveSlug ? projects.find((p) => p.slug === effectiveSlug) : null
 
+    const experimentId = explicitExperimentId || (openChatRef.current?.experiment_id || openChatRef.current?.chat_id || (openChatRef.current ? activeChatIdRef.current : undefined)) || undefined
+
     // 1. Optimistic transition: Immediately switch view to ExperimentPage in running mode
-    setOpenChat(null)
-    openChatRef.current = null
+    if (!experimentId) {
+      setOpenChat(null)
+      openChatRef.current = null
+    }
     setLoadingChatId(null)
     setLiveLog([])
     setLiveText('')
@@ -753,8 +772,8 @@ export default function App() {
     setIsCancelling(false)
     setGeneratingSlug(effectiveSlug || null)
     generatingSlugRef.current = effectiveSlug || null
-    setGeneratingChatId(null)
-    generatingChatIdRef.current = null
+    setGeneratingChatId(experimentId || null)
+    generatingChatIdRef.current = experimentId || null
     if (effectiveSlug) {
       setTargetProjectSlug(effectiveSlug)
       targetProjectSlugRef.current = effectiveSlug
@@ -762,11 +781,18 @@ export default function App() {
     setViewMode('project')
 
     try {
-      await window.api.send('build', { prompt: trimmed, files, project: effectiveSlug })
+      await window.api.send('build', {
+        prompt: trimmed,
+        files,
+        project: effectiveSlug,
+        experiment_id: experimentId,
+        from_experiment_chat: Boolean(experimentId),
+      })
     } catch (err) {
       console.error('[handleGenerate] Failed to dispatch build:', err)
       setIsGenerating(false)
       setGeneratingSlug(null)
+      setGeneratingChatId(null)
     }
   }, [isGenerating, backendReady, targetProjectSlug, projects])
 
@@ -864,21 +890,27 @@ export default function App() {
     if (!project) {
       setTargetProjectSlug(null)
       setActiveChatId(null)
+      activeChatIdRef.current = null
       setOpenChat(null)
+      openChatRef.current = null
       setLoadingChatId(null)
       return
     }
     const slug = typeof project === 'string' ? project : project.slug
     setTargetProjectSlug(slug)
     setActiveChatId(null)
+    activeChatIdRef.current = null
     setOpenChat(null)
+    openChatRef.current = null
     setLoadingChatId(null)
   }, [])
 
   // Close open chat and return to prompt bar
   const handleCloseChat = useCallback(() => {
     setOpenChat(null)
+    openChatRef.current = null
     setActiveChatId(null)
+    activeChatIdRef.current = null
     setLoadingChatId(null)
     setViewMode('project')
   }, [])
@@ -888,7 +920,9 @@ export default function App() {
     const slug = projectSlug || targetProjectSlug
     if (slug) setTargetProjectSlug(slug)
     setActiveChatId(null)
+    activeChatIdRef.current = null
     setOpenChat(null)
+    openChatRef.current = null
     setLoadingChatId(null)
     setViewMode('project')
   }, [targetProjectSlug])
@@ -898,7 +932,9 @@ export default function App() {
     setSidebarCollapsed(false)
     setTargetProjectSlug(null)
     setActiveChatId(null)
+    activeChatIdRef.current = null
     setOpenChat(null)
+    openChatRef.current = null
     setLoadingChatId(null)
     setViewMode('project')
   }, [])

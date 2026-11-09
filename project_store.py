@@ -39,6 +39,7 @@ import sys
 import threading
 import time
 import uuid
+import hashlib
 
 try:
     from utils.json_utils import safe_json_dumps, safe_json_loads, sanitize_for_json
@@ -95,11 +96,11 @@ class ProjectStore:
         return self.base_dir / "projects"
 
     def _registry_file(self) -> Path:
-        try:
-            from project import default_app_data_dir
-            return default_app_data_dir() / "projects_registry.json"
-        except Exception:
-            return self.base_dir / "projects_registry.json"
+        # Keep the registry beside the configured application data.  Previously
+        # this lived in a second, implicit AppData root while project records
+        # lived under ``base_dir``.  That split made projects appear to vanish
+        # after a data-directory change and complicated safe deletion.
+        return self.base_dir / "projects_registry.json"
 
     def _load_registry(self) -> dict:
         rf = self._registry_file()
@@ -108,35 +109,66 @@ class ProjectStore:
                 return json.loads(rf.read_text(encoding="utf-8"))
             except Exception:
                 pass
-        return {"version": 1, "projects": []}
+        # One-time read compatibility for registry files created before the
+        # registry followed ``base_dir``.  New writes always use _registry_file.
+        try:
+            from project import default_app_data_dir
+            legacy = default_app_data_dir() / "projects_registry.json"
+            if legacy != rf and legacy.is_file():
+                data = json.loads(legacy.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
+        except Exception:
+            pass
+        return {"version": 2, "projects": []}
+
+    def _write_registry(self, registry: dict) -> None:
+        path = self._registry_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
+        os.replace(temporary, path)
+
+    @staticmethod
+    def _external_slug(path: Path, existing: set[str]) -> str:
+        """Return a readable, deterministic route key unique among projects."""
+        base = path.name or "project"
+        if base not in existing:
+            return base
+        digest = hashlib.sha256(str(path).encode("utf-8")).hexdigest()[:8]
+        candidate = f"{base}__external_{digest}"
+        suffix = 2
+        while candidate in existing:
+            candidate = f"{base}__external_{digest}_{suffix}"
+            suffix += 1
+        return candidate
 
     def register_project(self, project_dir: Path | str, name: str | None = None) -> dict:
         p_dir = Path(project_dir).resolve()
         if not p_dir.is_dir():
             raise FileNotFoundError(f"Directory does not exist: {p_dir}")
-        rf = self._registry_file()
         reg = self._load_registry()
         projects = reg.setdefault("projects", [])
-        slug = p_dir.name
+        existing_slugs = {str(item.get("slug") or "") for item in projects}
         for item in projects:
-            if Path(item.get("path", "")).resolve() == p_dir or item.get("slug") == slug:
+            if Path(item.get("path", "")).resolve() == p_dir:
                 item["path"] = str(p_dir)
-                item["slug"] = slug
                 if name:
                     item["name"] = name
                 item["last_opened"] = time.time()
-                rf.parent.mkdir(parents=True, exist_ok=True)
-                rf.write_text(json.dumps(reg, indent=2), encoding="utf-8")
+                self._write_registry(reg)
                 return item
+        slug = self._external_slug(p_dir, existing_slugs)
+        manifest = self.read(p_dir, filename="project.json") or {}
         entry = {
             "path": str(p_dir),
             "slug": slug,
             "name": name or slug,
+            "project_id": manifest.get("id") or f"project_{uuid.uuid4().hex}",
             "last_opened": time.time()
         }
         projects.append(entry)
-        rf.parent.mkdir(parents=True, exist_ok=True)
-        rf.write_text(json.dumps(reg, indent=2), encoding="utf-8")
+        self._write_registry(reg)
         return entry
 
     def dir_for(self, slug: str) -> Path:
@@ -152,7 +184,10 @@ class ProjectStore:
         try:
             reg = self._load_registry()
             for item in reg.get("projects", []):
-                if item.get("slug") == slug or Path(item.get("path", "")).name == slug:
+                # Registry slugs are public route keys.  Do not fall back to a
+                # folder basename here: two external folders can legitimately
+                # share that basename and must never resolve to each other.
+                if item.get("slug") == slug:
                     p = Path(item.get("path", ""))
                     if p.is_dir():
                         return p
@@ -757,20 +792,31 @@ class ProjectStore:
 
             created = time.time()
             data = {
+                "kind": "o5-shape-preview-project",
+                "format_version": 1,
+                "id": f"project_{uuid.uuid4().hex}",
+                "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(created)),
                 "name": name,
                 "slug": slug,
                 "prompt": prompt or name,
                 "created": created,
-                "status": "generating",
+                "status": "ready",
             }
             self.write(project_dir, data, filename="project.json")
 
         return self.summary(project_dir)
 
-    def create_experiment(self, project_slug: str, prompt: str = "", experiment_id: str | None = None) -> dict:
+    def create_experiment(
+        self,
+        project_slug: str,
+        prompt: str = "",
+        experiment_id: str | None = None,
+        *,
+        status: str = "generating",
+    ) -> dict:
         """
         Creates an experiment directory immediately under experiments/{experiment_id}
-        with experiment.json containing {id, experiment_id, prompt, project_slug, created, status: 'generating'}.
+        with experiment.json containing the stable session id, prompt, project, timestamp, and status.
         Guarantees on-disk persistence at t=0 so closing the app preserves the experiment.
         """
         project_dir = self.dir_for(project_slug)
@@ -797,7 +843,7 @@ class ProjectStore:
                 "chat_id": experiment_id,  # backward compat
                 "prompt": prompt,
                 "project_slug": project_slug,
-                "status": "generating",
+                "status": status,
                 "created": now_ts,
             }
             self.write(exp_dir, exp_data, filename="experiment.json")
@@ -806,10 +852,10 @@ class ProjectStore:
 
         return exp_data
 
-    def summary(self, project_dir: Path | str, *, active_slug: str | None = None) -> dict:
+    def summary(self, project_dir: Path | str, *, active_slug: str | None = None, slug_override: str | None = None) -> dict:
         """One sidebar entry: project metadata, experiment count, latest experiment time, and scene status."""
         p_dir = self._resolve_dir(project_dir)
-        slug = p_dir.name
+        slug = slug_override or p_dir.name
         is_active = active_slug == slug
 
         data = self.read(p_dir, filename="project.json") or {}
@@ -871,6 +917,7 @@ class ProjectStore:
 
         return {
             "slug": slug,
+            "project_id": data.get("id"),
             "name": name,
             "world_name": world_name,
             "has_world": has_world,
@@ -918,7 +965,7 @@ class ProjectStore:
                 if p_path.is_dir() and p_str not in seen_dirs:
                     seen_dirs.add(p_str)
                     try:
-                        summaries.append(self.summary(p_path, active_slug=active_slug))
+                        summaries.append(self.summary(p_path, active_slug=active_slug, slug_override=item.get("slug")))
                     except Exception as exc:
                         self._on_error(f"Failed to summarize registered project {p_path}: {exc}")
         except Exception:
@@ -942,6 +989,21 @@ class ProjectStore:
         project_dir = self.dir_for(slug)
         if not project_dir.exists():
             return None
+
+        # Preserve a registered external project's unique route key in every
+        # response.  Returning its raw folder basename here would reintroduce
+        # collisions after it had safely been registered under a unique slug.
+        if isinstance(slug, str) and not Path(slug).exists():
+            try:
+                for item in self._load_registry().get("projects", []):
+                    if item.get("slug") == slug and Path(item.get("path", "")).resolve() == project_dir.resolve():
+                        break
+                else:
+                    slug = project_dir.name
+            except Exception:
+                slug = project_dir.name
+        else:
+            slug = project_dir.name
 
         data = self.read(project_dir, filename="project.json")
         is_modern = bool(
@@ -991,6 +1053,7 @@ class ProjectStore:
 
         project_record = {
             "slug": slug,
+            "project_id": data.get("id"),
             "name": name,
             "prompt": name,
             "path": str(project_dir),
@@ -1024,14 +1087,29 @@ class ProjectStore:
 
         return project_record
 
-    def delete(self, slug: str) -> bool:
-        """Remove a project folder. False if it wasn't there."""
+    def delete(self, slug: str, *, delete_files: bool = False) -> str | None:
+        """Delete an app-owned project or unregister an externally opened one.
+
+        External folders belong to the user.  They are therefore unregistered by
+        default; callers must explicitly opt into deleting their files.
+        """
         project_dir = self.dir_for(slug)
         if not (project_dir.exists() and project_dir.is_dir()):
-            return False
+            return None
         with self._lock:
-            shutil.rmtree(project_dir, ignore_errors=True)
-        return True
+            app_owned = project_dir.resolve().parent == self.projects_dir.resolve()
+            if app_owned or delete_files:
+                shutil.rmtree(project_dir, ignore_errors=True)
+                action = "deleted"
+            else:
+                reg = self._load_registry()
+                reg["projects"] = [
+                    item for item in reg.get("projects", [])
+                    if item.get("slug") != slug and Path(item.get("path", "")).resolve() != project_dir.resolve()
+                ]
+                self._write_registry(reg)
+                action = "unregistered"
+        return action
 
     def rename(self, slug: str, prompt: str) -> bool:
         """
@@ -1202,11 +1280,14 @@ class ProjectStore:
                     pass
         if not prompt and (project_dir / "project.json").is_file():
             try:
-                p_data = json.loads((project_dir / "project.json").read_text(encoding="utf-8", errors="replace"))
-                if p_data.get("prompt"):
-                    prompt = p_data["prompt"]
-                elif p_data.get("name") and len(p_data["name"].split()) > 3:
-                    prompt = p_data["name"]
+                exps_dir = project_dir / "experiments"
+                exp_count = len([x for x in exps_dir.iterdir() if x.is_dir()]) if exps_dir.is_dir() else 0
+                if exp_count <= 1:
+                    p_data = json.loads((project_dir / "project.json").read_text(encoding="utf-8", errors="replace"))
+                    if p_data.get("prompt"):
+                        prompt = p_data["prompt"]
+                    elif p_data.get("name") and len(p_data["name"].split()) > 3:
+                        prompt = p_data["name"]
             except Exception:
                 pass
         if not prompt:
@@ -1234,7 +1315,7 @@ class ProjectStore:
             status = "generating"
         elif raw_status == "generating":
             status = "interrupted"
-        elif raw_status in ("complete", "interrupted", "failed", "cancelled"):
+        elif raw_status in ("complete", "needs_attention", "interrupted", "failed", "cancelled"):
             status = raw_status
         elif has_answer or has_review or artifacts:
             status = "complete"
@@ -1506,7 +1587,7 @@ class ProjectStore:
                 if search_dir.is_dir():
                     for f in sorted(search_dir.iterdir(), key=lambda x: x.name):
                         if (f.is_file()
-                                and not f.name.startswith(('.', 'chat.json', 'project.json', 'activity.json', 'runs.jsonl'))
+                                and not f.name.startswith(('.', 'chat.json', 'project.json', 'activity.json', 'runs.jsonl', 'conversation.json', 'conversation_archive.jsonl'))
                                 and f.name not in ref_names
                                 and f.name not in seen_names
                                 and f.suffix.lower() in ('.blend', '.glb', '.gltf', '.png', '.jpg', '.jpeg', '.mp4', '.webm', '.xml', '.md', '.py', '.json', '.csv', '.html')):
@@ -1552,48 +1633,53 @@ class ProjectStore:
                 except Exception as exc:
                     self._on_error(f"Failed to read experiment activity log {activity_path}: {exc}")
 
-            # If activity log is missing or sparse (< 2 entries), check fallback sources
-            if len(log_entries) < 2:
-                legacy_chat_id = chat_id[len("exp_legacy_"):] if chat_id.startswith("exp_legacy_") else chat_id
-                chat_json_cand = project_dir / "chats" / legacy_chat_id / "chat.json"
-                if chat_json_cand.is_file():
-                    try:
-                        cdata = safe_json_loads(chat_json_cand.read_text(encoding="utf-8", errors="replace"))
-                        if cdata and cdata.get("log"):
-                            log_entries = self.normalize_log(cdata["log"])
-                            log_entries, mod = self._sanitize_log_images(log_entries, chat_json_cand.parent)
-                            if mod:
-                                try:
-                                    cdata["log"] = log_entries
-                                    chat_json_cand.write_text(safe_json_dumps(cdata, indent=2), encoding="utf-8")
-                                except Exception:
-                                    pass
-                    except Exception:
-                        pass
-                if len(log_entries) < 2 and (exp_dir / "chat.json").is_file():
+            # If this is an experiment with its own activity.json, respect it (do NOT fallback to project.json!)
+            # Only check legacy fallback sources if activity.json does NOT exist and no log_entries were found
+            if not activity_path.is_file() and not log_entries:
+                if (exp_dir / "chat.json").is_file():
                     try:
                         cdata = safe_json_loads((exp_dir / "chat.json").read_text(encoding="utf-8", errors="replace"))
                         if cdata and cdata.get("log"):
                             log_entries = self.normalize_log(cdata["log"])
-                            log_entries, mod = self._sanitize_log_images(log_entries, chat_json_cand.parent)
+                            log_entries, mod = self._sanitize_log_images(log_entries, exp_dir)
                             if mod:
                                 try:
                                     cdata["log"] = log_entries
-                                    chat_json_cand.write_text(safe_json_dumps(cdata, indent=2), encoding="utf-8")
+                                    (exp_dir / "chat.json").write_text(safe_json_dumps(cdata, indent=2), encoding="utf-8")
                                 except Exception:
                                     pass
                     except Exception:
                         pass
-                if len(log_entries) < 2 and (project_dir / "project.json").is_file():
-                    try:
-                        pdata = safe_json_loads((project_dir / "project.json").read_text(encoding="utf-8", errors="replace"))
-                        if pdata and pdata.get("log") and len(pdata["log"]) > len(log_entries):
-                            log_entries = self.normalize_log(pdata["log"])
-                    except Exception:
-                        pass
+                if not log_entries and chat_id.startswith("exp_legacy_"):
+                    legacy_chat_id = chat_id[len("exp_legacy_"):]
+                    chat_json_cand = project_dir / "chats" / legacy_chat_id / "chat.json"
+                    if chat_json_cand.is_file():
+                        try:
+                            cdata = safe_json_loads(chat_json_cand.read_text(encoding="utf-8", errors="replace"))
+                            if cdata and cdata.get("log"):
+                                log_entries = self.normalize_log(cdata["log"])
+                                log_entries, mod = self._sanitize_log_images(log_entries, chat_json_cand.parent)
+                                if mod:
+                                    try:
+                                        cdata["log"] = log_entries
+                                        chat_json_cand.write_text(safe_json_dumps(cdata, indent=2), encoding="utf-8")
+                                    except Exception:
+                                        pass
+                        except Exception:
+                            pass
+                    if not log_entries and (project_dir / "project.json").is_file() and chat_id.startswith("exp_legacy_"):
+                        try:
+                            exps_dir = project_dir / "experiments"
+                            exp_count = len([x for x in exps_dir.iterdir() if x.is_dir()]) if exps_dir.is_dir() else 0
+                            if exp_count <= 1:
+                                pdata = safe_json_loads((project_dir / "project.json").read_text(encoding="utf-8", errors="replace"))
+                                if pdata and pdata.get("log"):
+                                    log_entries = self.normalize_log(pdata["log"])
+                        except Exception:
+                            pass
 
                 # If still sparse and runs_path has simulation trials, synthesize real stages
-                if len(log_entries) < 2 and runs_path.is_file():
+                if not log_entries and runs_path.is_file():
                     try:
                         r_lines = [l.strip() for l in runs_path.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()]
                         if r_lines:
@@ -1625,6 +1711,9 @@ class ProjectStore:
             text_content = report_text or (answer_data.get("summary") if isinstance(answer_data, dict) else "") or contract_text
 
             summary.update({
+                "id": chat_id,
+                "chat_id": chat_id,
+                "experiment_id": chat_id,
                 "contract": contract_text,
                 "review": review_text,
                 "report": report_text,
@@ -1640,6 +1729,16 @@ class ProjectStore:
                 "project_path": str(project_dir),
                 "experiment_path": str(exp_dir),
             })
+            conversation_path = exp_dir / "conversation.json"
+            if conversation_path.is_file():
+                try:
+                    conversation = safe_json_loads(conversation_path.read_text(encoding="utf-8", errors="replace"))
+                    if isinstance(conversation, dict):
+                        summary["conversation_messages"] = conversation.get("messages", [])
+                        summary["conversation_memory"] = conversation.get("memory", "")
+                        summary["history_truncated"] = bool(conversation.get("history_truncated"))
+                except Exception as exc:
+                    self._on_error(f"Failed to read experiment conversation {conversation_path}: {exc}")
             return summary
 
         # 2. Check chats/

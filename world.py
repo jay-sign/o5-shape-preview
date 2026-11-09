@@ -1,4 +1,5 @@
 from __future__ import annotations
+import os
 import shutil
 from pathlib import Path
 from project import Project, Experiment
@@ -106,6 +107,7 @@ class World:
         tool_scope.set_context(project=self.project, world=self)
         self.reporter = reporter
         self._cancelled = False
+        self.used_fallback = False
         self._pending_question = None
         self._answer_event = threading.Event()
         self._user_answer = None
@@ -118,7 +120,7 @@ class World:
         self.agent = Agent(
             model="gemini-3.8-flash-high",
             prompts_dir=_PACKAGE_DIR / "prompts",
-            primary_account="neuronode.data@gmail.com"
+            primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None
         )
 
         if blend:
@@ -298,6 +300,21 @@ class World:
         )
         self.world_xml_path.write_text(xml, encoding="utf-8")
 
+    def chat(self, prompt: str, files: list[str] | None = None, experiment_id: str | None = None) -> str:
+        """Process a conversational turn using the Main Chat Agent."""
+        from workflows.main_agent import MainAgent
+        if experiment_id:
+            self._active_experiment = self.project.experiment(experiment_id)
+        agent = MainAgent(
+            project=self.project,
+            experiment=self._active_experiment,
+            reporter=self.reporter,
+            cancel_token=lambda: self._cancelled,
+            guidance_drainer=self._drain_pending_guidance,
+            ask_user=self.ask_user,
+        )
+        return agent.chat(prompt, files=files)
+
     def generate(self, world_prompt: str):
         """
         Generate or replace this world from an environment description.
@@ -310,7 +327,9 @@ class World:
         try:
             env = Environment(self.project, reporter=self.reporter)
             self._active_env = env
-            return env.generate(world_prompt)
+            result = env.generate(world_prompt)
+            self.used_fallback = bool(getattr(env, "used_fallback", False))
+            return result
         except NotImplementedError:
             if not self.has_world:
                 self._create_default_world_xml()
@@ -733,7 +752,7 @@ class World:
             if review.is_approved:
                 print(f"\n\033[1;32m[APPROVED] Deliverables passed review on round {round_num}!\033[0m")
                 print(f"Summary: {review.summary}\n")
-                return
+                return review
             else:
                 print(
                     f"\n\033[1;33m[REVISE] Reviewer requested fixes (Round {round_num}/{max_reviews_turns}). "
@@ -760,6 +779,7 @@ class World:
             f"{max_reviews_turns} rounds. See {experiment.review_path.relative_to(self.project.dir)} "
             f"for the remaining findings.\033[0m\n"
         )
+        return review
 
     # -------------------------
     # Public Entry Point
@@ -799,7 +819,12 @@ class World:
         # -------------------------
         # Stage 2: Worker Execution
         # -------------------------
-        self._run_experiment(experiment, prompt, references)
+        review = self._run_experiment(experiment, prompt, references)
+        # The server turns this explicit outcome into either a completed run or
+        # a resumable ``needs_attention`` state.  Keeping it on the Experiment
+        # also makes the result available to callers that use World directly.
+        experiment.review_approved = bool(review and review.is_approved)
+        experiment.review_summary = review.summary if review else ""
 
         return experiment
 
@@ -844,15 +869,23 @@ class World:
         if not experiment.design_path.is_file():
             print(f"\n\033[1;36m[RESUMING] Contract '{experiment.design_path.name}' not found. Running Designer first...\033[0m\n")
             self._run_designer(experiment, prompt=title, references=references)
+        if not experiment.design_path.is_file():
+            raise RuntimeError(
+                f"Experiment design contract was not created at "
+                f"'{experiment.design_path.relative_to(self.project.dir)}'. "
+                f"The Designer stage failed or ended without saving the experiment contract."
+            )
         print(f"\n\033[1;36m[RESUMING] Resuming experiment {experiment.id}: {title}...\033[0m\n")
 
         # Skip Designer, directly run Worker & Reviewer remediation loop
-        self._run_experiment(
+        review = self._run_experiment(
             experiment,
             prompt=title,
             references=references,
             is_resumption=True,
             instruction=instruction,
         )
+        experiment.review_approved = bool(review and review.is_approved)
+        experiment.review_summary = review.summary if review else ""
 
         return experiment

@@ -1,0 +1,430 @@
+"""Modular 3-stage physics simulation and design optimization workflow (Designer → Worker → Reviewer)."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from ai import Agent, StreamingResponse, AgentCancelled
+from review import Review
+from tools import (
+    file_tools,
+    edit_tools,
+    search_tools,
+    shell_tools,
+    vision_tools,
+    experiment_design_tools,
+    execution_tools,
+    artifact_tools,
+    qa_tools,
+    tool_scope,
+)
+from .base import BaseWorkflow, WorkflowContext
+
+_PACKAGE_DIR = Path(__file__).resolve().parent.parent
+
+
+class ExperimentSimulationWorkflow(BaseWorkflow):
+    """Executes the full 3-stage experiment simulation pipeline."""
+
+    @property
+    def id(self) -> str:
+        return "experiment_simulation"
+
+    @property
+    def tool_name(self) -> str:
+        return "run_experiment"
+
+    @property
+    def title(self) -> str:
+        return "Run Physics Experiment"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Design and execute a simulation, comparison, evaluation, or other evidence-producing experiment. "
+            "Use this when the user asks to run, test, simulate, drop, compare, evaluate, optimize, or measure something in physics. "
+            "Do NOT use this for conversational questions or simple file inspections."
+        )
+
+    @property
+    def kind(self) -> str:
+        return "experiment"
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # Helpers
+    # ─────────────────────────────────────────────────────────────────────────
+
+    def _fmt_arg(self, v: Any, max_len: int = 120) -> str:
+        s = " ".join(v.split()) if isinstance(v, str) else repr(v)
+        return s[:max_len] + "..." if len(s) > max_len else s
+
+    def _fmt_result(self, result: Any, val_max: int = 120) -> str:
+        output = getattr(result, "output", result)
+        if isinstance(output, dict):
+            parts = []
+            for k, v in output.items():
+                if isinstance(v, str):
+                    clean = v.strip().replace("\n", " ")
+                    v_repr = f'"{clean[:val_max]}..."' if len(clean) > val_max else f'"{clean}"'
+                else:
+                    try:
+                        v_repr = json.dumps(v, ensure_ascii=False)
+                    except Exception:
+                        v_repr = repr(v)
+                parts.append(f"{k}: {v_repr}")
+            return "{" + ",  ".join(parts) + "}"
+        elif isinstance(output, str):
+            clean = output.strip().replace("\n", " ")
+            cap = val_max * 2
+            return clean if len(clean) <= cap else clean[:cap] + "..."
+        else:
+            s = repr(output)
+            return s if len(s) <= val_max * 2 else s[: val_max * 2] + "..."
+
+    def _render_stream(self, response: StreamingResponse, ctx: WorkflowContext) -> None:
+        reporter = ctx.reporter
+        for chunk in response:
+            if ctx.is_cancelled():
+                raise AgentCancelled("Execution cancelled by user.")
+
+            if chunk.thought_topic:
+                print(f"\033[90m[Thinking] {chunk.thought_topic}\033[0m")
+                if reporter and hasattr(reporter, "thought"):
+                    reporter.thought(chunk.thought_topic)
+
+            if chunk.text:
+                print(chunk.text, end="", flush=True)
+                if reporter and hasattr(reporter, "text"):
+                    reporter.text(chunk.text)
+
+            if chunk.finish_reason and not response.has_tool_calls:
+                print()
+                if reporter and hasattr(reporter, "text_done"):
+                    reporter.text_done()
+
+            if chunk.error:
+                print(f"\n\033[91m[Error] {chunk.error}\033[0m", file=sys.stderr)
+                if reporter and hasattr(reporter, "stream_error"):
+                    reporter.stream_error(str(chunk.error))
+                raise RuntimeError(f"Stream error: {chunk.error}")
+
+    def _run_tools(self, tool_kit, calls, ctx: WorkflowContext) -> list[Any]:
+        reporter = ctx.reporter
+        tool_call_ids = {}
+        for tc in calls:
+            cid = f"c_{uuid4().hex[:8]}"
+            tool_call_ids[id(tc)] = cid
+            args_str = ", ".join(f"{k}={self._fmt_arg(v)}" for k, v in tc.args.items())
+            print(f"\033[34m[Tool Call]\033[0m \033[1m{tc.name}\033[0m({args_str})")
+            if reporter and hasattr(reporter, "tool_started"):
+                reporter.tool_started(cid, tc.name, tc.args)
+
+        seen = {}
+        results = []
+
+        for tc in calls:
+            if ctx.is_cancelled():
+                raise AgentCancelled("Execution cancelled by user.")
+
+            cid = tool_call_ids.get(id(tc), f"c_{uuid4().hex[:8]}")
+            try:
+                dedup_key = (tc.name, json.dumps(tc.args, sort_keys=True))
+            except Exception:
+                dedup_key = (tc.name, repr(tc.args))
+
+            if dedup_key in seen:
+                results.append(seen[dedup_key])
+                print(f"  \033[33m(deduped) {tc.name}\033[0m")
+                if reporter and hasattr(reporter, "tool_finished"):
+                    reporter.tool_finished(cid, tc.name, elapsed=0.0, skipped=True)
+                continue
+
+            t0 = time.time()
+            error = None
+            result = None
+            try:
+                result = tool_kit.run(tc)
+            except Exception as exc:
+                error = str(exc)
+                raise
+            finally:
+                elapsed = time.time() - t0
+                if result is not None:
+                    seen[dedup_key] = result
+                    results.append(result)
+                    result_preview = self._fmt_result(result)
+                    print(f"  \033[32m[OK] {tc.name}  ({elapsed:.2f}s)  ->\033[0m {result_preview}")
+                if reporter and hasattr(reporter, "tool_finished"):
+                    reporter.tool_finished(cid, tc.name, elapsed=elapsed, result=result, error=error)
+
+        return results
+
+    def _execute_agent_loop(self, agent_instance, prompt: str, files=None, ctx: WorkflowContext | None = None):
+        response = agent_instance.ask(prompt, files=files, stream=True)
+        if ctx:
+            self._render_stream(response, ctx)
+
+        while True:
+            if response.has_tool_calls:
+                results = self._run_tools(agent_instance.tools, response.tool_calls, ctx) if ctx else []
+                pending = ctx.drain_guidance() if ctx else []
+
+                response_parts = []
+                for tr in results:
+                    response_parts.extend(tr.to_parts(agent_instance))
+
+                if pending:
+                    guidance_lines = [
+                        f"[USER STEERING DIRECTIVE DURING RUN]: {g['message']}"
+                        for g in pending if g.get("message", "").strip()
+                    ]
+                    if guidance_lines:
+                        response_parts.append({"text": "\n\n".join(guidance_lines)})
+                    for g in pending:
+                        for fpath in (g.get("files") or []):
+                            try:
+                                response_parts.append(agent_instance._process_file(fpath))
+                            except Exception as exc:
+                                print(f"Warning: could not attach steer file {fpath}: {exc}")
+
+                trace = response._trace
+                trace.append({"role": "user", "parts": response_parts})
+                response = agent_instance.tools._respond_stream(trace, agent_instance)
+                if ctx:
+                    self._render_stream(response, ctx)
+
+            elif ctx and ctx.drain_guidance():
+                pending = ctx.drain_guidance()
+                user_parts = []
+                guidance_lines = [
+                    f"[USER STEERING DIRECTIVE]: {g['message']}"
+                    for g in pending if g.get("message", "").strip()
+                ]
+                if guidance_lines:
+                    user_parts.append({"text": "\n\n".join(guidance_lines)})
+                for g in pending:
+                    for fpath in (g.get("files") or []):
+                        try:
+                            user_parts.append(agent_instance._process_file(fpath))
+                        except Exception as exc:
+                            print(f"Warning: could not attach steer file {fpath}: {exc}")
+
+                trace = response._trace
+                trace.append({"role": "user", "parts": user_parts})
+                response = agent_instance.tools._respond_stream(trace, agent_instance)
+                self._render_stream(response, ctx)
+
+            else:
+                break
+
+        return response
+
+    def _resolve_references(self, project, experiment, references: list[str | Path] | None, reporter) -> list[str]:
+        if not references:
+            return []
+        copied_references: list[Path] = []
+        for ref in references:
+            if not ref:
+                continue
+            source = Path(ref).expanduser().resolve()
+            if not source.is_file():
+                if reporter and hasattr(reporter, "log_warning"):
+                    reporter.log_warning(f"Reference file not found: {source}")
+                continue
+            destination = experiment.references_dir / source.name
+            suffix = 2
+            while destination.exists():
+                destination = experiment.references_dir / f"{source.stem}-{suffix}{source.suffix}"
+                suffix += 1
+            shutil.copy2(source, destination)
+            copied_references.append(destination)
+        return [str(path.relative_to(project.dir)) for path in copied_references]
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # Workflow Execution Entry Point
+    # ─────────────────────────────────────────────────────────────────────────
+
+    def run(
+        self,
+        ctx: WorkflowContext,
+        prompt: str | None = None,
+        references: list[str] | None = None,
+        experiment_id: str | None = None,
+        **kwargs,
+    ) -> dict[str, Any]:
+        """Run the full Designer → Worker → Reviewer experiment workflow."""
+        project = ctx.project
+        reporter = ctx.reporter
+
+        if not prompt:
+            raise ValueError("An experiment goal/prompt is required.")
+
+        # Ensure a base world exists before running the experiment
+        if not project.world_xml.is_file():
+            print("\033[1;33m[WORLD REQUIRED] No world.xml found; creating procedural environment first...\033[0m")
+            from .world_generation import WorldGenerationWorkflow
+            WorldGenerationWorkflow().run(ctx, prompt=f"Environment for experiment: {prompt}")
+
+        experiment = project.experiment(experiment_id)
+        ctx.experiment = experiment
+        if reporter and hasattr(reporter, "bind_experiment"):
+            reporter.bind_experiment(experiment)
+
+        resolved_references = self._resolve_references(project, experiment, references, reporter)
+        tool_scope.set_context(project=project, experiment=experiment)
+
+        base_agent = Agent(
+            model="gemini-3.8-flash-high",
+            prompts_dir=_PACKAGE_DIR / "prompts",
+            primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
+        )
+
+        design_path = experiment.design_path.relative_to(project.dir)
+        experiment_design_path = str(design_path)
+        artifacts_rel = str(experiment.artifacts_dir.relative_to(project.dir))
+
+        # ── Stage 1: Designer ────────────────────────────────────────────────
+        print("\033[1;36m[DESIGNING] Creating the experiment plan...\033[0m\n")
+        if reporter and hasattr(reporter, "phase_started"):
+            reporter.phase_started("Designing", "Creating the experiment plan...")
+
+        designer = base_agent(
+            "experiment_designer.md",
+            experiment_design_path=experiment_design_path,
+        )
+        designer.tools.include(
+            file_tools,
+            edit_tools,
+            search_tools,
+            vision_tools,
+            experiment_design_tools,
+        )
+        if ctx.ask_user:
+            designer.tools.add(ctx.ask_user)
+
+        self._execute_agent_loop(designer, prompt, files=resolved_references, ctx=ctx)
+
+        if not experiment.design_path.is_file():
+            raise RuntimeError(
+                f"Experiment design contract was not created at '{design_path}'. "
+                f"The Designer stage ended without saving the experiment contract."
+            )
+
+        # ── Stage 2: Worker ──────────────────────────────────────────────────
+        print("\n\033[1;36m[EXPERIMENTING] Executing the experiment plan...\033[0m\n")
+        if reporter and hasattr(reporter, "phase_started"):
+            reporter.phase_started("Experimenting", "Executing the experiment plan...")
+
+        worker = base_agent(
+            "worker.md",
+            experiment_design_path=experiment_design_path,
+            artifacts_rel=artifacts_rel,
+        )
+        worker.tools.include(
+            file_tools,
+            edit_tools,
+            search_tools,
+            shell_tools,
+            execution_tools,
+            vision_tools,
+            artifact_tools,
+        )
+        if ctx.ask_user:
+            worker.tools.add(ctx.ask_user)
+
+        worker_prompt = (
+            f"Execute the approved experiment contract at {experiment_design_path}. "
+            f"Produce all required deliverables under {artifacts_rel}."
+        )
+        self._execute_agent_loop(worker, worker_prompt, files=resolved_references, ctx=ctx)
+
+        # ── Stage 3: Reviewer ────────────────────────────────────────────────
+        reviewer = base_agent("reviewer.md", experiment_design_path=experiment_design_path)
+        reviewer.tools.include(
+            search_tools,
+            vision_tools,
+            qa_tools,
+        )
+        reviewer.response_format = Review
+
+        max_reviews_turns = 10
+        review: Review | None = None
+        for round_num in range(1, max_reviews_turns + 1):
+            if ctx.is_cancelled():
+                raise AgentCancelled("Execution cancelled by user.")
+
+            if reporter and hasattr(reporter, "phase_started"):
+                reporter.phase_started(f"Review Round {round_num}", f"Auditing deliverables (Round {round_num})")
+
+            reviewer_prompt = (
+                f"Audit the deliverables in {artifacts_rel} against {experiment_design_path}. "
+                f"Check correctness gates, plan-versus-delivered, and acceptance criteria. "
+                f"Return your structured review decision for Round {round_num}."
+            )
+            response = self._execute_agent_loop(reviewer, reviewer_prompt, files=resolved_references, ctx=ctx)
+
+            if response.json:
+                review = Review(**response.json)
+            else:
+                verdict = "PASS" if "verdict: pass" in response.text.lower() else "FAIL"
+                review = Review(
+                    verdict=verdict,
+                    round_number=round_num,
+                    summary=response.text,
+                )
+
+            experiment.review_path.write_text(review.to_markdown(), encoding="utf-8")
+            if reporter and hasattr(reporter, "review_updated"):
+                try:
+                    reporter.review_updated(review.model_dump())
+                except Exception:
+                    pass
+
+            if review.is_approved:
+                print(f"\n\033[1;32m[APPROVED] Deliverables passed review on round {round_num}!\033[0m")
+                break
+            else:
+                print(
+                    f"\n\033[1;33m[REVISE] Reviewer requested fixes (Round {round_num}/{max_reviews_turns}). "
+                    f"Blockers: {len(review.blockers)}, Majors: {len(review.majors)}\033[0m"
+                )
+                if round_num < max_reviews_turns:
+                    feedback_items = []
+                    for b in review.blockers:
+                        feedback_items.append(f"- BLOCKER on [{b.target}]: {b.issue}\n  Action Required: {b.fix}")
+                    for m in review.majors:
+                        feedback_items.append(f"- MAJOR on [{m.target}]: {m.issue}\n  Action Required: {m.fix}")
+
+                    worker_feedback = (
+                        f"The Reviewer audited your deliverables and reported the following issues:\n\n"
+                        + "\n".join(feedback_items)
+                        + f"\n\nPlease address these issues, update the files in {artifacts_rel}, and confirm when complete."
+                    )
+                    self._execute_agent_loop(worker, worker_feedback, ctx=ctx)
+
+        approved = bool(review and review.is_approved)
+        experiment.review_approved = approved
+        experiment.review_summary = review.summary if review else ""
+
+        artifacts_list = [f.name for f in experiment.artifacts_dir.glob("*") if f.is_file()]
+
+        return {
+            "success": True,
+            "experiment_id": experiment.id,
+            "title": experiment.title,
+            "review_approved": approved,
+            "review_summary": experiment.review_summary,
+            "artifacts": artifacts_list,
+            "summary": (
+                f"Experiment '{experiment.title or experiment.id}' finished with verdict: "
+                f"{'APPROVED (PASS)' if approved else 'NEEDS_ATTENTION (FAIL)'}. "
+                f"Produced {len(artifacts_list)} deliverables in artifacts/."
+            ),
+        }

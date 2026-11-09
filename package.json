@@ -10,7 +10,7 @@
     "preview": "electron-vite preview",
     "bundle": "node scripts/run-backend-bundle.cjs",
     "pack": "npm run bundle && npm run build && electron-builder --win",
-    "pack:quick": "npm run bundle && npm run build && electron-builder --win",
+    "pack:quick": "npm run build && electron-builder --win",
     "dist": "npm run bundle && npm run build && electron-builder",
     "dist:win": "npm run bundle && npm run build && electron-builder --win",
     "dist:mac": "npm run bundle && npm run build && electron-builder --mac",

@@ -1,77 +1,80 @@
 # o5 Shape 🪐
 
-> **AI-Powered 3D Procedural Generation Studio**  
-> *A prototype desktop application orchestrating multi-agent LLMs and procedural Geometry Nodes in headless Blender to generate production-ready 3D scenes from natural language.*
+> **A world-based simulation and experiment studio**
+> *Create or import a reusable world, design experiments for it, run the work, and deliver the results as models, videos, data, visualizations, and reports.*
 
 ---
 
 ## 🌟 Overview
 
-**o5 Shape** is a desktop studio that bridges autonomous multi-agent reasoning with procedural 3D generation. Rather than generating simple, static polygonal meshes, **o5 Shape** delegates tasks to specialized sub-agents that write and execute procedural Blender (`bpy`) code, tune complex Geometry Node closures, calibrate PBR materials, and compose lighting setups.
+**o5 Shape** is built around experiments conducted inside reusable worlds. A project owns one world; an experiment describes a goal, its conditions, candidate solutions, and the outputs needed to answer the question. The system designs the experiment in `experiment.md`, carries out the work while producing its artifacts, and asks a reviewer to check those results against the experiment contract. Findings can drive another iteration before delivery.
+
+The desktop app provides a conversational interface inside each experiment. It can discuss the project, inspect experiment context, ask for missing details, and start an existing workflow when the request needs actual work. World creation is one part of the system; experiments and their results are the broader purpose.
 
 ```
                   ┌─────────────────────────────────────────────────┐
-                  │                 User Prompt                     │
-                  │   "A medieval monastery atop a pine-covered     │
-                  │              cliff at sunset"                   │
+                  │       User's experiment request                 │
+                  │   "Which design survives this flood best?"      │
                   └───────────────────────┬─────────────────────────┘
                                           │
                                           ▼
                       ┌───────────────────────────────────────┐
-                      │          Coder Agent (Planner)        │
-                      └───────┬───────────────────────┬───────┘
-                              │                       │
-              ┌───────────────┴────────┐     ┌────────┴──────────────┐
-              ▼                        ▼     ▼                       ▼
-    ┌───────────────────┐    ┌───────────────────┐    ┌───────────────────┐
-    │ Tree Specialist   │    │ Building Designer │    │ Lighting & Sky    │
-    │ (Albero / Foliage)│    │ (City / Facades)  │    │ (Sun / Atmosphere)│
-    └─────────┬─────────┘    └─────────┬─────────┘    └─────────┬─────────┘
-              │                        │                        │
-              └────────────────────────┼────────────────────────┘
+                      │   Project / reusable world            │
+                      │   created, imported, or reused         │
+                      └───────────────────┬───────────────────┘
                                        │
                                        ▼
                       ┌───────────────────────────────────────┐
-                      │    Headless Blender Engine (bpy)      │
-                      │  - Geometry Node Rehydration          │
-                      │  - PBR Material Shaders               │
-                      │  - Multi-Angle Preview Rendering      │
+                      │ Experiment Designer                   │
+                      │ writes experiment.md as the contract   │
                       └───────────────────┬───────────────────┘
                                           │
                                           ▼
                       ┌───────────────────────────────────────┐
-                      │         Scene Reviewer Agent          │
-                      │   - Visual Multimodal Inspection      │
-                      │   - Scale & Collision Verification    │
+                      │ Worker runs the experiment            │
+                      │ artifacts are created along the way    │
                       └───────────────────┬───────────────────┘
                                           │
                                           ▼
                       ┌───────────────────────────────────────┐
-                      │        Final Output Deliverables      │
-                      │    [.blend Scene + .glb Previews]     │
-                      └───────────────────────────────────────┘
+                      │ Reviewer checks work against contract  │
+                      └───────────────────┬───────────────────┘
+                                          │
+                           revise ────────┴──────── deliver
 ```
 
 ---
 
 ## ✨ Key Features
 
-### 1. 🤖 Multi-Agent Specialist Pipeline
-- **Orchestration**: The lead **Coder Agent** plans the scene layout and commissions asset generation from domain-specific specialists.
-- **Visual Feedback Loop**: Every attempt renders multi-angle perspective previews (`perspective`, `ground`, `topdown`) that sub-agents inspect before finalizing parameters.
-- **Automated Scene Review**: A dedicated **Reviewer Agent** analyzes scale, composition, lighting balance, and grounding.
+### 1. 🌍 Reusable Worlds and Experiments
+- **One project, one world**: A project provides the persistent environment that experiments can reuse.
+- **Separate world and experiment intent**: The world describes the setting; the experiment describes its goal, conditions, candidates, and requested outputs.
+- **World creation and import**: Worlds can be generated or imported from Blender scenes and represented as MuJoCo MJCF.
 
-### 2. 🌲 Procedural Generation Engines
-- **Albero Realistic Vegetation**: 90+ configurable parameters for realistic tree topologies (trunk noise, branch whorls, twig distribution, pine needles, wind simulation).
-- **Stylized / Painterly Foliage**: 12 expressive presets with customizable canopy volume and leaf shaders.
-- **Architectural Generation**: 29 photographic facade presets, modular floor stacking, and procedural layouts.
-- **City & Urban Grids**: Street networks, sidewalks, pedestrian crossings, streetlights, and traffic simulation.
-- **Terrain & Geology**: Multi-octave fractal displacement, Poisson-scattered rock fields, and volumetric clouds.
+### 2. 🧪 Design, Run, Review, Iterate
+- **Experiment contract**: `experiment.md` records what the experiment must do and how its results will be judged.
+- **Work and artifacts together**: Simulation work and user-facing artifacts are produced as part of the same experiment.
+- **Review against the contract**: The reviewer reports gaps for another iteration; accepted results can be delivered with their supporting artifacts.
 
-### 3. 🖥️ Interactive Explorer & Desktop Experience
+### 3. 💬 Conversational Experiments
+- **Talk in context**: Each experiment retains its own messages and attachments alongside its world, activity, artifacts, and review.
+- **Conversation first**: Questions, explanations, planning, and project inspection are answered without launching a generation workflow.
+- **Work when asked**: World generation, simulation, and experiment continuation remain available as independent workflows selected from the user's intent.
+- **Honest outcomes**: Unresolved reviews are marked **Needs attention** with a resumable path instead of being reported as successful.
+
+### 4. 📦 Multi-Modal Results
+- **Simulation media**: Videos and visualizations that help explain an outcome.
+- **Inspectable data**: Raw telemetry and tables for further analysis.
+- **Designed outputs**: Candidate 3D models, analytical charts, natural-language summaries, and structured reports.
+
+### 5. 🖥️ Interactive Explorer & Desktop Experience
 - **Three.js WebGL Viewport**: Orbit, pan, measure, and inspect live 3D models directly within the Electron desktop interface.
 - **Cross-Platform Installers**: Native standalone installers for Windows (`.exe`), macOS (`.dmg`), and Linux (`.AppImage`).
-- **Zero-Dependency Bundle**: Bundles an optimized Python 3.11 runtime and Blender engine within the application package.
+- **Bundled Backend Runtime**: The standalone backend bundle can include Python, `bpy`, and their runtime dependencies.
+
+### Design Direction
+The current design assumes one world at a time and centers on reusable 3D worlds, Blender-based world work, and MuJoCo experiments. The design document calls out expansion into additional experiment methods such as reinforcement learning, agentic simulations, and traffic, along with remote compute and optional Blender rendering. Those are expansion areas; this README does not imply every one is already available as a finished workflow. Multi-world parameter optimization is deferred.
 
 ---
 
@@ -80,11 +83,11 @@
 | Layer | Technologies | Description |
 | :--- | :--- | :--- |
 | **Desktop Shell** | Electron 43, Node.js 22 | Native window management, lifecycle control, and IPC bridge |
-| **Frontend UI** | React 19, Vite 6, Tailwind/CSS | Fast responsive UI, event streaming, and asset management |
+| **Frontend UI** | React 19, Vite 6, CSS | Desktop interface, event streaming, and asset management |
 | **3D Viewport** | Three.js, GLTFLoader | Interactive client-side 3D model rendering and measurement tools |
-| **Backend Core** | Python 3.11, Flask, Werkzeug | Subprocess management, live JSON-RPC stdin/stdout IPC, Explorer server |
-| **3D Engine** | Blender `bpy` 4.x / 5.x | Headless geometry nodes compilation, mesh evaluation, and Cycles/EEVEE rendering |
-| **AI Layer** | Google Gemini 2.5 / LLM APIs | Agent reasoning, function calling, tool execution, and multimodal review |
+| **Backend Core** | Python 3.11, JSON-lines RPC, Werkzeug | Project and experiment storage, workflow orchestration, live IPC, and Explorer server |
+| **World & Simulation** | Blender `bpy`, MuJoCo MJCF, Python kernels | World creation/import, physics-based experiments, and computation |
+| **AI Layer** | LLM-backed agents and tools | Experiment design, execution support, project inspection, and review |
 
 ---
 
@@ -102,6 +105,7 @@ o5-shape/
 │   ├── main/               # Electron main process & Python bridge
 │   ├── preload/            # Electron secure IPC preload scripts
 │   └── renderer/           # React 19 frontend UI & Three.js SceneViewer
+├── workflows/              # Experiment conversation service, per-experiment storage, and workflow adapters
 ├── docs/                   # Setup guides and architecture documentation
 ├── build_backend.py        # Automated standalone Python + bpy packager
 ├── electron-builder.yml    # Multi-platform distribution configuration

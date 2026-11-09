@@ -191,7 +191,7 @@ def compile_and_strip_project_source(bundle_dir: Path):
 
     project_subdirs = [
         "ai", "shape_tools", "reasoning_tools", "explorer",
-        "shape", "tools", "kernel", "utils",
+        "shape", "tools", "kernel", "utils", "workflows",
     ]
 
     # 1. Compile root python files
@@ -262,7 +262,7 @@ def main():
     # kernel/models contains application Python modules, unlike large model
     # weight directories that should stay excluded from portable bundles.
     print("  Copying required runtime modules...")
-    for module_name in ("shape", "tools", "kernel", "utils"):
+    for module_name in ("shape", "tools", "kernel", "utils", "workflows"):
         options = {"include_names": ["models"]} if module_name == "kernel" else {}
         copy_tree_no_cache(
             ROOT / module_name,

@@ -1020,8 +1020,15 @@ export default function ProjectView({
     isGenerating &&
     generatingSlug &&
     currentTargetSlug === generatingSlug &&
-    (activeChatId === generatingChatId || (generatingChatId === null && !currentChat)) &&
-    !currentChat
+    (
+      (!currentChat && (activeChatId === generatingChatId || generatingChatId === null)) ||
+      (currentChat && (
+        !generatingChatId ||
+        currentChat.experiment_id === generatingChatId ||
+        currentChat.chat_id === generatingChatId ||
+        currentChat.id === generatingChatId
+      ))
+    )
   )
 
   const isLoadingExperiment = Boolean(
@@ -1373,8 +1380,12 @@ export default function ProjectView({
   if (isViewingActiveGeneratingExp) {
     const isResumedRun = Boolean(
       currentChat &&
-      generatingChatId &&
-      (currentChat.experiment_id === generatingChatId || currentChat.chat_id === generatingChatId)
+      (
+        !generatingChatId ||
+        currentChat.experiment_id === generatingChatId ||
+        currentChat.chat_id === generatingChatId ||
+        currentChat.id === generatingChatId
+      )
     )
     const currentProjectName = currentTarget?.name || activeProject?.name || currentTargetSlug?.split('__')[0].replace(/_/g, ' ') || 'Project'
     const activeExpProject = {
@@ -1400,7 +1411,7 @@ export default function ProjectView({
       scene_path: currentChat?.scene_path || currentTarget?.scene_path || null,
       has_blend: Boolean(liveBlendPath || currentChat?.has_blend || currentTarget?.has_blend || currentChat?.blend_path || currentTarget?.blend_path),
       blend_path: liveBlendPath || currentChat?.blend_path || currentTarget?.blend_path || null,
-      has_glb: Boolean(liveGlbPath || currentChat?.has_glb || currentTarget?.has_glb || currentChat?.glb_path || currentTarget?.glb_path),
+      has_glb: Boolean(liveGlbPath || currentChat?.has_glb || currentTarget?.has_glb || currentTarget?.glb_path || currentTarget?.glb_path),
       glb_path: liveGlbPath || currentChat?.glb_path || currentTarget?.glb_path || null,
       path: liveProjectPath || currentChat?.path || currentTarget?.path || null,
     }
@@ -1412,7 +1423,8 @@ export default function ProjectView({
           mode="running"
           project={activeExpProject}
           projectName={currentProjectName}
-          prompt={livePrompt || activeExpProject?.prompt || activeExpProject?.title || ''}
+          prompt={isResumedRun ? (activeExpProject?.prompt || activeExpProject?.title || livePrompt || '') : (livePrompt || activeExpProject?.prompt || activeExpProject?.title || '')}
+          livePrompt={livePrompt}
           files={liveFiles?.length ? liveFiles : (activeExpProject?.files || [])}
           projectPath={currentProjectPath}
           status="generating"
@@ -1441,7 +1453,7 @@ export default function ProjectView({
           onSendGuidance={onSendGuidance}
           onCancelGuidance={onCancelGuidance}
           onResumeBuild={onResumeBuild}
-          onGenerate={(text, files, explicitSlug) => onGenerate?.(text, files, explicitSlug || currentTargetSlug || generatingSlug)}
+          onGenerate={(text, files, explicitSlug, explicitExpId) => onGenerate?.(text, files, explicitSlug || currentTargetSlug || generatingSlug, explicitExpId || generatingChatId || activeChatId)}
           pendingInstruction={pendingInstruction}
           setPendingInstruction={setPendingInstruction}
         />
@@ -1519,7 +1531,7 @@ export default function ProjectView({
         onSendGuidance={onSendGuidance}
         onCancelGuidance={onCancelGuidance}
         onResumeBuild={onResumeBuild}
-        onGenerate={(text, files, explicitSlug) => onGenerate?.(text, files, explicitSlug || currentTargetSlug || project?.slug)}
+        onGenerate={(text, files, explicitSlug, explicitExpId) => onGenerate?.(text, files, explicitSlug || currentTargetSlug || project?.slug, explicitExpId || project?.experiment_id || project?.chat_id || project?.id || activeChatId)}
       />
       <MediaLightboxModal media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
     </>

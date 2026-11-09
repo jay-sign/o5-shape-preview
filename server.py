@@ -27,6 +27,7 @@ import time
 import traceback
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 # ---------------------------------------------------------------------------
 # Force UTF-8 on all three streams (fixes Windows cp1252 charmap crashes)
@@ -79,6 +80,7 @@ from shape_reporting import Reporter, format_arg, format_result
 from project_store import ProjectStore
 from shape_naming import derive_world_name, extract_world_name_from_design
 from utils.json_utils import safe_json_dumps
+from workflows.registry import default_registry
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -290,6 +292,10 @@ class JsonReporter(Reporter):
         self._last_flush = time.time()
         self._blend_emitted = False
         self.project_slug: str | None = None
+        self.experiment_id: str | None = None
+        self.experiment_chat = False
+        self.workflow_id: str | None = None
+        self.run_id: str | None = None
         self.env = None
         self._base_duration = 0.0
         self._accumulated_text: list[str] = []
@@ -529,7 +535,10 @@ class JsonReporter(Reporter):
     # -- Buffered log -------------------------------------------------------
 
     def _emit(self, event: str, data: dict):
-        emit({'id': self.request_id, 'event': event, 'data': data})
+        payload = dict(data)
+        if self.run_id:
+            payload.setdefault('run_id', self.run_id)
+        emit({'id': self.request_id, 'event': event, 'data': payload})
 
     def _add(self, entry: dict, call_id: str | None = None):
         with self._lock:
@@ -620,8 +629,11 @@ class Server:
     def __init__(self):
         # Defaults to the app root; Electron switches it via set_data_dir.
         self.store = ProjectStore(ROOT_DIR, on_error=log)
+        self.workflow_registry = default_registry()
         self.current_env: Any | None = None
         self.build_thread: threading.Thread | None = None
+        self.current_run_id: str | None = None
+        self.service_enabled = True
         self.explorer_mgr = ExplorerManager()
 
         # Warm up heavy simulation modules in background so user builds start immediately
@@ -646,6 +658,7 @@ class Server:
             'ping':            self._ping,
             'set_data_dir':    self._set_data_dir,
             'build':           self._build,
+            'experiment_message': self._experiment_chat_message,
             'cancel':          self._cancel,
             'send_guidance':   self._send_guidance,
             'cancel_guidance': self._cancel_guidance,
@@ -716,6 +729,7 @@ class Server:
                     data = json.loads(resp.read().decode('utf-8'))
                     enabled = bool(data.get("service_enabled", True))
                     msg = data.get("message", "")
+                    self.service_enabled = enabled
                     emit({
                         'event': 'service_status',
                         'data': {'enabled': enabled, 'message': msg}
@@ -763,7 +777,10 @@ class Server:
 
         emit({'id': req_id, 'result': {'cloud': cloud, 'local': local}})
 
-    # ─────────────────────────────────────────────────────────────────────
+    def _experiment_chat_message(self, req_id, params):
+        """Unified conversational entry point: routes message turns to the Main Chat Agent."""
+        return self._build(req_id, params)
+
     # Builds
     # ─────────────────────────────────────────────────────────────────────
 
@@ -772,18 +789,37 @@ class Server:
         model = params.get('model')
         project_param = params.get('project', '').strip()
         files = self._resolve_files(params.get('files'))
+        workflow_id = str(params.get('workflow_id') or '').strip() or None
+        workflow = self.workflow_registry.get(workflow_id) if workflow_id else None
+        requested_experiment_id = str(params.get('experiment_id') or '').strip() or None
+        from_experiment_chat = bool(params.get('from_experiment_chat'))
+        run_id = str(params.get('run_id') or f"run_{uuid4().hex[:16]}")
+
+        if workflow_id and workflow is None:
+            return {'started': False, 'error': f'Unknown workflow: {workflow_id}'}
+
+        if not self.service_enabled:
+            message = 'The generation service is currently disabled.'
+            if from_experiment_chat:
+                return {'started': False, 'error': message}
+            emit({'id': req_id, 'event': 'error', 'data': {'message': message}, 'error': message})
+            return {'started': False, 'error': message}
 
         if not prompt:
-            emit({'id': req_id, 'event': 'error', 'data': {'message': 'Empty prompt'}, 'error': 'Empty prompt'})
-            return
+            message = 'Empty prompt'
+            if not from_experiment_chat:
+                emit({'id': req_id, 'event': 'error', 'data': {'message': message}, 'error': message})
+            return {'started': False, 'error': message}
 
         # One build at a time
         if self.build_thread is not None and self.build_thread.is_alive():
             if self.current_env is None or getattr(self.current_env, '_cancelled', False):
                 self.build_thread.join(timeout=2.0)
             if self.build_thread.is_alive():
-                emit({'id': req_id, 'event': 'error', 'data': {'message': 'A build is already running'}, 'error': 'A build is already running'})
-                return
+                message = 'A build is already running'
+                if not from_experiment_chat:
+                    emit({'id': req_id, 'event': 'error', 'data': {'message': message}, 'error': message})
+                return {'started': False, 'error': message}
 
         if files:
             log(f"Attachments: {files}")
@@ -792,6 +828,7 @@ class Server:
             from world import World
             from ai import AgentCancelled
             runner = None
+            experiment = None
             try:
                 # Resolve world (project)
                 if project_param and self.store.dir_for(project_param).is_dir():
@@ -803,21 +840,28 @@ class Server:
                     world_name = derive_world_name(prompt)
                     proj = self.store.create_project(world_name, prompt=prompt)
                     project_slug = proj['slug']
-
+                    self.store.update(self.store.dir_for(project_slug), filename="project.json", status="generating")
                 project_dir = self.store.dir_for(project_slug)
                 reporter = JsonReporter(req_id, self.store)
                 reporter.project_dir = project_dir
                 reporter.project_slug = project_slug
+                reporter.workflow_id = workflow_id
+                reporter.run_id = run_id
+                reporter.experiment_id = requested_experiment_id
+                reporter.experiment_chat = from_experiment_chat
 
                 world = World(project_dir, reporter=reporter)
                 world._start_time = time.time()
                 runner = world
                 self.current_env = world
+                self.current_run_id = run_id
                 reporter.bind(world)
 
                 # Check if this is an experiment prompt
                 # If targeted inside an existing project, it is ALWAYS an experiment unless explicitly requesting a pure new environment
-                if project_param and self.store.dir_for(project_param).is_dir():
+                if workflow:
+                    is_exp = workflow.kind == 'experiment'
+                elif project_param and self.store.dir_for(project_param).is_dir():
                     p_lower = (prompt or '').lower().strip()
                     explicit_world_regen = any(p_lower.startswith(pref) for pref in (
                         'create scene', 'create world', 'create environment',
@@ -830,20 +874,29 @@ class Server:
                     is_exp = world.is_experiment_prompt(prompt)
 
                 experiment = None
-                experiment_id = None
+                experiment_id = requested_experiment_id
 
-                if is_exp:
-                    # Allocate experiment_id and persist experiment.json immediately at t=0
-                    from project import _new_experiment_id
-                    experiment_id = _new_experiment_id()
-                    self.store.create_experiment(project_slug, prompt=prompt, experiment_id=experiment_id)
+                if not experiment_id:
+                    if is_exp:
+                        from project import _new_experiment_id
+                        experiment_id = _new_experiment_id()
+                        self.store.create_experiment(project_slug, prompt=prompt, experiment_id=experiment_id)
+                        experiment = world.project.experiment(experiment_id)
+                        reporter.experiment_id = experiment_id
+                        reporter.bind_experiment(experiment)
+                else:
+                    exp_dir = project_dir / "experiments" / experiment_id
+                    if exp_dir.is_dir():
+                        self.store.update(exp_dir, filename="experiment.json", status="generating")
+                        self.store.update(exp_dir, filename="chat.json", status="generating")
                     experiment = world.project.experiment(experiment_id)
+                    reporter.experiment_id = experiment_id
                     reporter.bind_experiment(experiment)
-
                 has_scene = world.has_world
                 world_xml = world.world_xml_path if has_scene else None
                 blend_file = self.store.blend_for(project_dir)
                 glb_file = self.store.glb_for(project_dir)
+                experiment_manifest = self.store.read(project_dir / "experiments" / experiment_id, filename="experiment.json") if experiment_id else {}
 
                 emit({'id': req_id, 'event': 'build_started',
                       'data': {'slug': project_slug,
@@ -851,6 +904,7 @@ class Server:
                                'experiment_id': experiment_id,
                                'chat_id': experiment_id,  # backward-compat alias
                                'prompt': prompt,
+                               'experiment_prompt': (experiment_manifest or {}).get('prompt') or prompt,
                                'project_dir': str(project_dir),
                                'has_scene': has_scene,
                                'scene_path': str(world_xml) if world_xml else None,
@@ -858,16 +912,22 @@ class Server:
                                'blend_path': str(blend_file) if blend_file else None,
                                'has_glb': glb_file is not None,
                                'glb_path': str(glb_file) if glb_file else None,
-                               'files': files}})
+                               'files': files,
+                               'run_id': run_id,
+                               'experiment_chat': from_experiment_chat,
+                               'workflow_id': workflow_id,
+                               }})
 
-                # Route between simulation experiment and pure 3D world environment generation
-                if is_exp:
-                    experiment = world.experiment(prompt, references=files, experiment_id=experiment_id)
-                else:
-                    world.generate(prompt)
-                    experiment = None
+                # Primary Conversational Interface: MainAgent
+                reply = world.chat(prompt, files=files, experiment_id=experiment_id)
+                active_exp = getattr(world, '_active_experiment', None) or experiment
 
-                self._finalize(req_id, world, 'complete', experiment=experiment)
+                final_status = (
+                    'complete'
+                    if not active_exp or getattr(active_exp, 'review_approved', True)
+                    else 'needs_attention'
+                )
+                self._finalize(req_id, world, final_status, experiment=active_exp)
 
             except AgentCancelled as exc:
                 log(f"Build cancelled: {exc}")
@@ -882,10 +942,13 @@ class Server:
                     self._finalize(req_id, runner, 'error', error=exc, experiment=experiment or getattr(runner, '_active_experiment', None))
             finally:
                 self.current_env = None
+                if self.current_run_id == run_id:
+                    self.current_run_id = None
                 self._list_projects(0, {})
 
         self.build_thread = threading.Thread(target=run, daemon=True)
         self.build_thread.start()
+        return {'started': True, 'workflow_id': workflow_id, 'run_id': run_id, 'job_id': req_id}
 
     def _send_guidance(self, req_id, params):
         """Inject user guidance/directives into the currently active build loop."""
@@ -916,27 +979,36 @@ class Server:
 
     def _resume_build(self, req_id, params):
         """Resume / continue generation on an existing project scene."""
-        slug = params.get('slug', '').strip()
-        experiment_id = (params.get('experiment_id') or params.get('chat_id', '')).strip()
-        instruction = params.get('instruction', '').strip()
+        slug = str(params.get('slug') or '').strip()
+        experiment_id = str(params.get('experiment_id') or params.get('chat_id') or '').strip()
+        instruction = str(params.get('instruction') or '').strip()
         model = params.get('model')
         files = self._resolve_files(params.get('files'))
+        workflow_id = str(params.get('workflow_id') or '').strip() or None
+        from_experiment_chat = bool(params.get('from_experiment_chat'))
+        run_id = str(params.get('run_id') or f"run_{uuid4().hex[:16]}")
+
+        def fail(message):
+            if from_experiment_chat:
+                return {'started': False, 'error': message}
+            emit({'id': req_id, 'event': 'error', 'data': {'message': message}, 'error': message})
+            return {'started': False, 'error': message}
+
+        if not self.service_enabled:
+            return fail('The generation service is currently disabled.')
 
         if not slug:
-            emit({'id': req_id, 'event': 'error', 'data': {'message': 'No slug provided'}, 'error': 'No slug provided'})
-            return
+            return fail('No slug provided')
 
         p_dir = self.store.dir_for(slug)
         if not p_dir.is_dir():
-            emit({'id': req_id, 'event': 'error', 'data': {'message': f'Project not found: {slug}'}, 'error': f'Project not found: {slug}'})
-            return
+            return fail(f'Project not found: {slug}')
 
         if self.build_thread is not None and self.build_thread.is_alive():
             if self.current_env is None or getattr(self.current_env, '_cancelled', False):
                 self.build_thread.join(timeout=2.0)
             if self.build_thread.is_alive():
-                emit({'id': req_id, 'event': 'error', 'data': {'message': 'A build is already running'}, 'error': 'A build is already running'})
-                return
+                return fail('A build is already running')
 
         def run():
             from world import World
@@ -947,17 +1019,23 @@ class Server:
                 reporter = JsonReporter(req_id, self.store)
                 reporter.project_dir = p_dir
                 reporter.project_slug = slug
+                reporter.experiment_id = experiment_id or None
+                reporter.experiment_chat = from_experiment_chat
+                reporter.workflow_id = workflow_id
+                reporter.run_id = run_id
 
                 world = World(p_dir, reporter=reporter)
                 world._start_time = time.time()
                 runner = world
                 self.current_env = world
+                self.current_run_id = run_id
 
                 if instruction:
                     reporter.continuation_started(instruction, files=files)
 
                 proj_data = self.store.read(p_dir, filename='project.json') or {}
                 world_name = proj_data.get('name') or derive_world_name(proj_data.get('prompt') or slug)
+                experiment_manifest = self.store.read(p_dir / 'experiments' / experiment_id, filename='experiment.json') if experiment_id else {}
 
                 emit({'id': req_id, 'event': 'build_started',
                       'data': {'slug': slug,
@@ -965,7 +1043,13 @@ class Server:
                                'experiment_id': experiment_id,
                                'chat_id': experiment_id,
                                'project_dir': str(p_dir),
-                               'resumed': True}})
+                               'resumed': True,
+                                'prompt': instruction,
+                                 'experiment_prompt': (experiment_manifest or {}).get('prompt') or instruction,
+                                'files': files,
+                                'run_id': run_id,
+                               'workflow_id': workflow_id,
+                                'experiment_chat': from_experiment_chat}})
 
                 target_exp = experiment_id if (experiment_id and (experiment_id.startswith("exp_") or experiment_id != "001")) else None
                 experiment = world.resume(
@@ -974,7 +1058,12 @@ class Server:
                     files=files,
                 )
 
-                self._finalize(req_id, world, 'complete', experiment=experiment)
+                final_status = (
+                    'complete'
+                    if getattr(experiment, 'review_approved', False)
+                    else 'needs_attention'
+                )
+                self._finalize(req_id, world, final_status, experiment=experiment)
 
             except AgentCancelled as exc:
                 log(f"Continuation cancelled: {exc}")
@@ -989,10 +1078,13 @@ class Server:
                     self._finalize(req_id, runner, 'error', error=exc, experiment=experiment or getattr(runner, '_active_experiment', None))
             finally:
                 self.current_env = None
+                if self.current_run_id == run_id:
+                    self.current_run_id = None
                 self._list_projects(0, {})
 
         self.build_thread = threading.Thread(target=run, daemon=True)
         self.build_thread.start()
+        return {'started': True, 'workflow_id': workflow_id, 'run_id': run_id, 'job_id': req_id}
 
     def _finalize(self, req_id, env, status: str, experiment: Any = None, error: BaseException | None = None):
         """
@@ -1013,7 +1105,10 @@ class Server:
         from world import World
         if isinstance(env, World):
             project_dir = env.project.dir
-            slug = project_dir.name
+            # Registered external projects may have a collision-safe route key
+            # that differs from their folder basename.  Preserve that key in
+            # every event and UI update.
+            slug = getattr(reporter, 'project_slug', None) or project_dir.name
             has_scene = env.has_world
             world_xml = env.world_xml_path if has_scene else None
             blend_file = self.store.blend_for(project_dir)
@@ -1023,7 +1118,7 @@ class Server:
             if experiment is None and getattr(env, '_active_experiment', None) is not None:
                 experiment = env._active_experiment
 
-            exp_id = experiment.id if experiment else None
+            exp_id = experiment.id if experiment else getattr(reporter, 'experiment_id', None)
             artifacts = []
             if experiment and experiment.artifacts_dir.is_dir():
                 artifacts = [f.name for f in experiment.artifacts_dir.iterdir() if f.is_file()]
@@ -1032,7 +1127,7 @@ class Server:
             base_duration = float(getattr(env, '_base_duration', 0.0) or 0.0)
             total_duration = round(base_duration + session_duration, 2)
 
-            event = status if status in ('complete', 'cancelled') else 'error'
+            event = status if status in ('complete', 'cancelled', 'needs_attention') else 'error'
             data = {
                 'slug': slug,
                 'chat_id': exp_id,
@@ -1044,11 +1139,20 @@ class Server:
                 'glb_path': str(glb_file) if glb_file else None,
                 'artifacts': artifacts,
                 'duration': total_duration,
+                'fallback': bool(getattr(env, 'used_fallback', False)),
             }
+            if getattr(reporter, 'experiment_chat', False):
+                data['experiment_chat'] = True
+            if getattr(reporter, 'workflow_id', None):
+                data['workflow_id'] = reporter.workflow_id
+            if getattr(reporter, 'run_id', None):
+                data['run_id'] = reporter.run_id
             if error is not None:
                 data['message'] = str(error)
 
             fields = {'status': status, 'completed': time.time(), 'duration': total_duration}
+            if getattr(reporter, 'run_id', None):
+                fields['run_id'] = reporter.run_id
             reporter = getattr(env, 'reporter', None)
             if reporter and hasattr(reporter, 'get_accumulated_text'):
                 acc_text = reporter.get_accumulated_text()
@@ -1067,10 +1171,15 @@ class Server:
             if error is not None:
                 fields['error'] = str(error)
             try:
-                self.store.update(project_dir, **fields)
                 if experiment and hasattr(experiment, 'dir') and Path(experiment.dir).is_dir():
                     self.store.update(Path(experiment.dir), filename="experiment.json", **fields)
                     self.store.update(Path(experiment.dir), filename="chat.json", **fields)
+                    # For root project manifest, preserve high-level project status without experiment-specific text/answer
+                    proj_fields = {k: v for k, v in fields.items() if k not in ('text', 'answer', 'error')}
+                    proj_fields['status'] = 'idle'
+                    self.store.update(project_dir, **proj_fields)
+                else:
+                    self.store.update(project_dir, **fields)
             except Exception as exc:
                 log(f"Failed to update project metadata: {exc}")
 
@@ -1135,7 +1244,7 @@ class Server:
         except Exception as exc:
             log(f"Failed to persist final status: {exc}")
 
-        event = status if status in ('complete', 'cancelled') else 'error'
+        event = status if status in ('complete', 'cancelled', 'needs_attention') else 'error'
         data = {
             'slug': parent_slug,
             'experiment_id': exp_id,
@@ -1145,7 +1254,14 @@ class Server:
             'blend_path': blend_path,
             'glb_path': glb_path,
             'duration': total_duration,
+            'fallback': bool(getattr(env, 'used_fallback', False)),
         }
+        if getattr(reporter, 'experiment_chat', False):
+            data['experiment_chat'] = True
+        if getattr(reporter, 'workflow_id', None):
+            data['workflow_id'] = reporter.workflow_id
+        if getattr(reporter, 'run_id', None):
+            data['run_id'] = reporter.run_id
         if warnings:
             data['warnings'] = warnings
         if event == 'error':
@@ -1232,9 +1348,10 @@ class Server:
             emit({'id': req_id, 'error': 'No slug provided'})
             return
 
-        if self.store.delete(slug):
-            log(f"Deleted project: {slug}")
-            emit({'id': req_id, 'result': {'deleted': slug}})
+        action = self.store.delete(slug, delete_files=bool(params.get('delete_files')))
+        if action:
+            log(f"{action.title()} project: {slug}")
+            emit({'id': req_id, 'result': {'deleted': slug, 'action': action}})
         else:
             emit({'id': req_id, 'error': f'Project not found: {slug}'})
 
@@ -1307,7 +1424,7 @@ class Server:
             log(f"Project init note: {exc}")
 
         entry = self.store.register_project(p_dir, name=proj_name)
-        summary = self.store.summary(p_dir)
+        summary = self.store.summary(p_dir, slug_override=entry.get('slug'))
         emit({'id': req_id, 'result': {'type': 'open_project', 'project': summary, 'entry': entry, 'slug': summary.get('slug') or entry.get('slug')}})
         self._list_projects(0, {})
 
@@ -1319,7 +1436,8 @@ class Server:
     def _new_chat(self, req_id, params):
         project = params.get('project', '')
         prompt = params.get('prompt', '')
-        exp_id = self.store.create_experiment(project, prompt=prompt)
+        experiment = self.store.create_experiment(project, prompt=prompt)
+        exp_id = experiment.get('experiment_id') or experiment.get('id')
         emit({'id': req_id, 'result': {'type': 'new_experiment', 'project': project, 'experiment_id': exp_id, 'chat_id': exp_id}})
 
     def _get_chat(self, req_id, params):

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import queue
 import re
 import shutil
@@ -173,7 +174,7 @@ class Environment:
                     model=model or self.config.model,
                     client_type=self.config.client_type,
                     prompts_dir=self.prompts_dir,
-                    primary_account="neuronode.data@gmail.com",
+                    primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
                 )
             except Exception as exc:
                 self.agent = None
@@ -185,6 +186,7 @@ class Environment:
         self.warnings: list[str] = []
         self.phases_run: list[str] = []
         self._cancelled = False
+        self.used_fallback = False
         self._started_at: float | None = None
         self._call_seq = 0
 
@@ -223,6 +225,7 @@ class Environment:
             self.warn(f"3D procedural generation encountered an issue: {exc}")
             if fallback_on_error and not self.project.world_xml.is_file():
                 self.warn("Synthesizing procedural MuJoCo fallback world stage.")
+                self.used_fallback = True
                 self._generate_procedural_fallback_world(self.prompt)
             elif not fallback_on_error:
                 raise
