@@ -41,6 +41,7 @@ export default function App() {
   const [projects, setProjects] = useState([])
   const [projectsLoaded, setProjectsLoaded] = useState(false)
   const [backendReady, setBackendReady] = useState(false)
+  const [backendTimedOut, setBackendTimedOut] = useState(false)
 
   // Target project (the 3D world to prompt on) & inspected chat state
   const [targetProjectSlug, setTargetProjectSlug] = useState(null)
@@ -92,7 +93,7 @@ export default function App() {
   useEffect(() => {
     const failsafe = setTimeout(() => {
       window.__appReady = true
-      setBackendReady(true)
+      setBackendTimedOut(true)
       if (typeof window.finishLoading === 'function') {
         window.finishLoading()
       }
@@ -724,9 +725,12 @@ export default function App() {
   // ── Actions ──────────────────────────────────────────────────────────
 
   const handleGenerate = useCallback(async (prompt, attachments = [], explicitProjectSlug) => {
-    if (!prompt.trim() || isGenerating || !backendReady || !window.api) return
-    const trimmed = prompt.trim()
-    const files = (attachments || []).map((a) => a?.path).filter(Boolean)
+    const requestedPrompt = typeof prompt === 'string' ? prompt.trim() : ''
+    const files = (attachments || [])
+      .map((attachment) => (typeof attachment === 'string' ? attachment : attachment?.path))
+      .filter(Boolean)
+    if ((!requestedPrompt && files.length === 0) || isGenerating || !backendReady || !window.api) return
+    const trimmed = requestedPrompt || 'Use the attached files as references to guide this generation.'
 
     const effectiveSlug = explicitProjectSlug || targetProjectSlug || openChatRef.current?.slug || openChatRef.current?.project_slug || undefined
     const existingProj = effectiveSlug ? projects.find((p) => p.slug === effectiveSlug) : null
@@ -970,16 +974,35 @@ export default function App() {
         setViewMode('explorer')
       }
     } else if (typeof target === 'string') {
-      if (target.endsWith('.blend')) {
+      const extension = target.split(/[?#]/, 1)[0].split('.').pop()?.toLowerCase()
+      if (extension === 'blend') {
         const p = openChat || targetProject || { slug: targetProjectSlug, project_slug: targetProjectSlug }
         setExplorerProject({ ...p, slug: p.slug || p.project_slug || targetProjectSlug, project_slug: p.project_slug || p.slug || targetProjectSlug, blend_path: target })
         setViewMode('explorer')
-      } else {
+      } else if (extension === 'glb' || extension === 'gltf') {
         setViewerGlbPath(target)
         setViewMode('viewer')
+      } else if (extension === 'xml') {
+        // MuJoCo XML is source data, not a GLB. Open the paired scene when one
+        // exists and keep showing the XML viewer otherwise.
+        const project = openChat || targetProject || projects.find((item) => item.slug === targetProjectSlug)
+        const blendPath = project?.blend_path || liveBlendPath
+        const glbPath = project?.glb_path || liveGlbPath
+        if (blendPath) {
+          setExplorerProject({
+            ...project,
+            slug: project?.slug || project?.project_slug || targetProjectSlug,
+            project_slug: project?.project_slug || project?.slug || targetProjectSlug,
+            blend_path: blendPath,
+          })
+          setViewMode('explorer')
+        } else if (glbPath) {
+          setViewerGlbPath(glbPath)
+          setViewMode('viewer')
+        }
       }
     }
-  }, [openChat, targetProject, targetProjectSlug, liveBlendPath, liveGlbPath])
+  }, [openChat, targetProject, targetProjectSlug, liveBlendPath, liveGlbPath, projects])
 
   const handleBackFromViewer = useCallback(() => {
     setViewMode('project')
@@ -1041,10 +1064,14 @@ export default function App() {
   // ── Live Steering & Resumption Handlers ──────────────────────────────
 
   const handleSendGuidance = useCallback(async (message, files = []) => {
-    if (!message || !message.trim() || !isGenerating) return
-    const text = message.trim()
+    const text = typeof message === 'string' ? message.trim() : ''
+    const filePaths = (files || [])
+      .map((file) => (typeof file === 'string' ? file : file?.path))
+      .filter(Boolean)
+    if ((!text && filePaths.length === 0) || !isGenerating) return
+    const guidance = text || 'Use the attached files as additional references for the current build.'
     try {
-      await (window.api?.sendGuidance ? window.api.sendGuidance(text, files) : window.api?.send('send_guidance', { message: text, files }))
+      await (window.api?.sendGuidance ? window.api.sendGuidance(guidance, filePaths) : window.api?.send('send_guidance', { message: guidance, files: filePaths }))
     } catch (err) {
       console.error('Failed to send guidance:', err)
     }
@@ -1141,6 +1168,28 @@ export default function App() {
 
   return (
     <div className="app">
+      {backendTimedOut && !backendReady && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed',
+            top: 12,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 10000,
+            maxWidth: 'min(640px, calc(100vw - 32px))',
+            padding: '10px 14px',
+            border: '1px solid #805b3d',
+            borderRadius: 8,
+            background: '#30251d',
+            color: '#f3d6bb',
+            fontSize: 13,
+            boxShadow: '0 6px 24px rgba(0,0,0,.35)',
+          }}
+        >
+          The Python backend did not start. Generation is unavailable; restart the app after checking its startup logs.
+        </div>
+      )}
       <Sidebar
         projects={projects}
         projectsLoaded={projectsLoaded}

@@ -2,8 +2,8 @@
 o5 Shape — Backend Bundle Builder (Complete & Standalone)
 
 Assembles a 100% self-contained, portable backend-bundle/ directory:
-1. Server entry points (server.py, shape.py)
-2. AI framework & tools (ai/, prompts/)
+1. Server entry points and runtime modules (server.py, world.py, shape/, tools/, kernel/, utils/)
+2. AI framework, generators, reasoning modules, and prompt files
 3. True Standalone Python 3.11 Runtime:
    - Base Python EXEs & DLLs (python.exe, python311.dll, etc.)
    - Standard Library (Lib/)
@@ -45,9 +45,6 @@ BLACKLIST = {
     "tensorflow", "keras", "jax", "flax",
     "matplotlib", "mpl_toolkits", "kiwisolver", "contourpy", "cycler",
     "sympy", "mpmath",
-    "scipy",
-    "sklearn", "scikit_learn",
-    "pandas",
     "playwright",
     "botocore", "boto3", "s3transfer", "aiobotocore",
     "Cython",
@@ -93,16 +90,17 @@ def should_copy_sp(name):
     return True
 
 
-def copy_tree_no_cache(src, dst, skip_names=None, skip_extensions=None):
+def copy_tree_no_cache(src, dst, skip_names=None, skip_extensions=None, include_names=None):
     """Copy directory tree, skipping __pycache__, dev artifacts, etc."""
     src = Path(src)
     dst = Path(dst)
     dst.mkdir(parents=True, exist_ok=True)
     skip = set(skip_names or [])
     skip_exts = set(skip_extensions or [])
+    include = set(include_names or [])
     for item in src.iterdir():
         if (
-            item.name in ("__pycache__", "models", "browsers", "_inspect", "reports", ".pytest_cache", ".idea", ".vscode", "server", ".credentials", "credentials", ".snapshots", "snapshots")
+            (item.name in ("__pycache__", "models", "browsers", "_inspect", "reports", ".pytest_cache", ".idea", ".vscode", "server", ".credentials", "credentials", ".snapshots", "snapshots") and item.name not in include)
             or item.name in skip
             or item.suffix in (".pyc", ".pyo")
             or item.suffix in skip_exts
@@ -110,7 +108,13 @@ def copy_tree_no_cache(src, dst, skip_names=None, skip_extensions=None):
             continue
         target = dst / item.name
         if item.is_dir():
-            copy_tree_no_cache(item, target, skip_names=skip_names, skip_extensions=skip_extensions)
+            copy_tree_no_cache(
+                item,
+                target,
+                skip_names=skip_names,
+                skip_extensions=skip_extensions,
+                include_names=include_names,
+            )
         else:
             try:
                 shutil.copy2(item, target)
@@ -185,7 +189,10 @@ def compile_and_strip_project_source(bundle_dir: Path):
     """Compile all project Python files to legacy .pyc (optimize=2) and delete .py source."""
     print("  Compiling project modules to optimized bytecode (.pyc, optimize=2)...")
 
-    project_subdirs = ["ai", "shape_tools", "reasoning_tools", "explorer"]
+    project_subdirs = [
+        "ai", "shape_tools", "reasoning_tools", "explorer",
+        "shape", "tools", "kernel", "utils",
+    ]
 
     # 1. Compile root python files
     for f in list(bundle_dir.glob("*.py")):
@@ -246,14 +253,32 @@ def main():
         print("  Copying explorer/ module & web assets...")
         copy_tree_no_cache(ROOT / "explorer", BUNDLE / "explorer", skip_extensions=[".md", ".txt"])
 
-    # 7. Embed Prompts & Documentation into compiled module
+    # 7. Copy prompt templates that Agent.with_context() loads by filename.
+    # prompts_data.py below is used by generator documentation tools, but does
+    # not replace these runtime prompt files (including the .md templates).
+    print("  Copying runtime prompts/...")
+    copy_tree_no_cache(ROOT / "prompts", BUNDLE / "prompts")
+
+    # kernel/models contains application Python modules, unlike large model
+    # weight directories that should stay excluded from portable bundles.
+    print("  Copying required runtime modules...")
+    for module_name in ("shape", "tools", "kernel", "utils"):
+        options = {"include_names": ["models"]} if module_name == "kernel" else {}
+        copy_tree_no_cache(
+            ROOT / module_name,
+            BUNDLE / module_name,
+            skip_extensions=[".md", ".txt"],
+            **options,
+        )
+
+    # 8. Embed Prompts & Documentation into compiled module
     print("  Embedding system prompts & docs into prompts_data...")
     generate_prompts_data(BUNDLE)
 
-    # 8. Compile project sources to .pyc & strip all .py source files
+    # 9. Compile project sources to .pyc & strip all .py source files
     compile_and_strip_project_source(BUNDLE)
 
-    # 9. Copy Standalone Python Runtime
+    # 10. Copy Standalone Python Runtime
     print(f"  Copying Python Runtime ({sys.platform})...")
     python_dst = BUNDLE / "python"
     python_dst.mkdir(parents=True, exist_ok=True)

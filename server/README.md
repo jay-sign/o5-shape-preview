@@ -21,8 +21,11 @@ npm install
 # 3. Log in to Cloudflare (only needed once)
 npx wrangler login
 
-# 4. Sync credentials & deploy!
+# 4. Deploy the Worker once (the credential endpoint stays closed until its secret is set)
 npm run deploy
+
+# 5. Configure the credential endpoint key as a Cloudflare secret
+npx wrangler secret put APP_SECRET_KEY
 ```
 
 Once deployed, Cloudflare gives you a URL like:
@@ -58,4 +61,4 @@ To immediately disable generation for all users worldwide:
    ```bash
    npm run deploy
    ```
-3. All desktop clients will automatically receive the new account pool on startup without an app rebuild!
+3. Requests to `/api/credentials` must include the configured secret in the `X-App-Key` header. The endpoint rejects requests when the secret is missing or invalid.

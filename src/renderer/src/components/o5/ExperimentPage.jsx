@@ -691,6 +691,25 @@ export default function ExperimentPage({
   const isRunning = mode === 'running'
   const [instruction, setInstruction] = useState('')
   const [attachedFiles, setAttachedFiles] = useState([])
+  const [attachmentError, setAttachmentError] = useState('')
+
+  const addFileAttachments = (fileList) => {
+    const selected = Array.from(fileList || []).map((file) => ({
+      name: file.name,
+      path: window.api?.getPathForFile?.(file) || '',
+      size: file.size,
+      type: file.type,
+    }))
+    const accessible = selected.filter((file) => Boolean(file.path))
+    if (accessible.length !== selected.length) {
+      setAttachmentError('Some files could not be accessed from disk. Attach them from a local file or folder.')
+    } else if (accessible.length > 0) {
+      setAttachmentError('')
+    }
+    if (accessible.length > 0) {
+      setAttachedFiles((prev) => [...prev, ...accessible])
+    }
+  }
   const [elapsedSeconds, setElapsedSeconds] = useState(() =>
     generatingStartTime ? Math.max(0, Math.floor((Date.now() - generatingStartTime) / 1000)) : 0
   )
@@ -826,13 +845,7 @@ export default function ExperimentPage({
       setIsDragOver(false)
       const droppedFiles = Array.from(e.dataTransfer.files || [])
       if (droppedFiles.length > 0) {
-        const mapped = droppedFiles.map((f) => ({
-          name: f.name,
-          path: f.path || f.name,
-          size: f.size,
-          type: f.type,
-        }))
-        setAttachedFiles((prev) => [...prev, ...mapped])
+        addFileAttachments(droppedFiles)
         inputRef.current?.focus()
       }
     }
@@ -841,13 +854,7 @@ export default function ExperimentPage({
       const pasteFiles = Array.from(e.clipboardData?.files || [])
       if (pasteFiles.length > 0) {
         e.preventDefault()
-        const mapped = pasteFiles.map((f) => ({
-          name: f.name,
-          path: f.path || f.name,
-          size: f.size,
-          type: f.type,
-        }))
-        setAttachedFiles((prev) => [...prev, ...mapped])
+        addFileAttachments(pasteFiles)
       }
     }
 
@@ -1479,13 +1486,14 @@ export default function ExperimentPage({
     return () => window.removeEventListener('keydown', handleKey)
   }, [activeQuestion, answeredQuestions])
 
-  const handleAnswerQuestion = (qId, qText, answerText) => {
-    setAnsweredQuestions((prev) => ({ ...prev, [qId]: { text: qText, answer: answerText } }))
+  const handleAnswerQuestion = (qId, qText, answerText, files = []) => {
+    const text = answerText || (files.length ? 'Use the attached files to answer this question.' : '')
+    setAnsweredQuestions((prev) => ({ ...prev, [qId]: { text: qText, answer: text } }))
     if (isRunning) {
-      onSendGuidance?.(answerText)
+      onSendGuidance?.(text, files)
     } else {
       const slug = project?.slug || project?.project_slug
-      if (slug && onResumeBuild) onResumeBuild(slug, answerText)
+      if (slug && onResumeBuild) onResumeBuild(slug, text, files)
     }
   }
 
@@ -1855,13 +1863,7 @@ export default function ExperimentPage({
   const handleFileChange = (e) => {
     const chosen = Array.from(e.target.files || [])
     if (chosen.length > 0) {
-      const mapped = chosen.map((f) => ({
-        name: f.name,
-        path: f.path || f.name,
-        size: f.size,
-        type: f.type,
-      }))
-      setAttachedFiles((prev) => [...prev, ...mapped])
+      addFileAttachments(chosen)
     }
     e.target.value = ''
   }
@@ -1878,9 +1880,10 @@ export default function ExperimentPage({
     }
 
     if (activeQuestion && isWaitingForInput) {
-      handleAnswerQuestion(activeQuestion.id, activeQuestion.text, text)
+      handleAnswerQuestion(activeQuestion.id, activeQuestion.text, text, filesToSend)
       setInstruction('')
       setAttachedFiles([])
+      setAttachmentError('')
       if (inputRef.current) inputRef.current.style.height = 'auto'
       return
     }
@@ -1898,6 +1901,7 @@ export default function ExperimentPage({
     }
     setInstruction('')
     setAttachedFiles([])
+    setAttachmentError('')
     if (inputRef.current) inputRef.current.style.height = 'auto'
   }
 
@@ -2788,6 +2792,11 @@ export default function ExperimentPage({
                       projectPath={projectPath}
                     />
                   ))}
+                </div>
+              )}
+              {attachmentError && (
+                <div role="status" style={{ color: '#f0b997', fontSize: 12, padding: '0 12px 8px' }}>
+                  {attachmentError}
                 </div>
               )}
 

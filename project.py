@@ -88,9 +88,9 @@ class Project:
     """One o5 Shape project rooted at one ordinary directory.
 
     Constructing it is enough: new, empty, ordinary, and pre-existing o5 Shape
-    folders all become usable projects. A conflicting ``project.json`` is left
-    untouched and reported clearly. ``dir`` is the visible project folder;
-    ``app_data`` is its application-managed companion outside that folder.
+    folders all become usable projects. Older ``project.json`` fields are kept
+    while the manifest is upgraded to the current schema. ``dir`` is the visible
+    project folder; ``app_data`` is its application-managed companion outside it.
     """
 
     def __init__(
@@ -125,7 +125,14 @@ class Project:
             if isinstance(manifest, dict):
                 old_name = manifest.get("name") or manifest.get("prompt")
                 old_desc = manifest.get("description")
-            manifest = self._new_manifest(name=name or old_name, description=description or old_desc)
+            legacy_fields = manifest if isinstance(manifest, dict) else {}
+            migrated = self._new_manifest(name=name or old_name, description=description or old_desc)
+            # Keep fields written by the older ProjectStore schema and any
+            # application-specific metadata. ProjectStore still reads values
+            # such as prompt, status, created, and log from this manifest.
+            for key, value in legacy_fields.items():
+                migrated.setdefault(key, value)
+            manifest = migrated
             self._write_manifest(manifest)
         else:
             updated = False

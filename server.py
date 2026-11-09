@@ -12,7 +12,7 @@ Protocol:
     - debug text goes to stderr, never stdout
 
 Where the rest lives:
-    shape.py            the generation workflow — edit that to change how builds work
+    world.py            the generation workflow and AI orchestration
     shape_reporting.py  the Reporter contract JsonReporter implements
     project_store.py    project.json and everything else on disk
 """
@@ -968,7 +968,11 @@ class Server:
                                'resumed': True}})
 
                 target_exp = experiment_id if (experiment_id and (experiment_id.startswith("exp_") or experiment_id != "001")) else None
-                experiment = world.resume(target_exp, instruction=instruction if instruction else None)
+                experiment = world.resume(
+                    target_exp,
+                    instruction=instruction if instruction else None,
+                    files=files,
+                )
 
                 self._finalize(req_id, world, 'complete', experiment=experiment)
 
@@ -1276,7 +1280,29 @@ class Server:
         proj_name = name or p_dir.name.replace('_', ' ')
         try:
             from project import Project
-            Project(p_dir, name=proj_name)
+            manifest_path = p_dir / "project.json"
+            existing_manifest = None
+            if manifest_path.is_file():
+                try:
+                    existing_manifest = json.loads(manifest_path.read_text(encoding="utf-8", errors="replace"))
+                except Exception:
+                    existing_manifest = None
+
+            is_legacy_manifest = (
+                isinstance(existing_manifest, dict)
+                and existing_manifest.get("kind") != "o5-shape-preview-project"
+                and any(key in existing_manifest for key in ("prompt", "status", "log", "files", "completed", "duration"))
+            )
+            if is_legacy_manifest and not (p_dir / "experiments").is_dir():
+                # Migrate before Project creates experiments/, which would
+                # otherwise make ProjectStore mistake this legacy folder for a
+                # modern project and skip its chat/log migration.
+                self.store.migrate_project(p_dir)
+
+            # Preserve an existing project's stored title unless the user
+            # explicitly supplied a replacement name.
+            project_name = name or (None if existing_manifest is not None else proj_name)
+            Project(p_dir, name=project_name)
         except Exception as exc:
             log(f"Project init note: {exc}")
 

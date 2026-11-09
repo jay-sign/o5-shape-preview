@@ -1759,6 +1759,42 @@ export default function ArtifactDetailViewer({
     return 'code'
   }, [name, ext, src])
 
+  const studioTarget = useMemo(() => {
+    const toDiskPath = (value) => {
+      if (typeof value !== 'string' || !value || /^media:\/\//i.test(value)) return null
+      if (/^(?:[a-z]:[\\/]|\\\\|\/)/i.test(value)) return value
+      if (!projectPath) return null
+      return `${projectPath.replace(/[/\\]+$/, '')}/${value.replace(/^[/\\]+/, '')}`
+    }
+    const artifactPath = (extension) => {
+      const match = artifacts.find((item) => {
+        return [item?.name, item?.path].some(
+          (candidate) => typeof candidate === 'string' && candidate.toLowerCase().endsWith(`.${extension}`)
+        )
+      })
+      return match?.path || null
+    }
+
+    if (kind === 'world') {
+      const blendPath = [project?.blend_path, project?.scene_path, artifactPath('blend')]
+        .filter((candidate) => typeof candidate === 'string' && /\.blend$/i.test(candidate))
+        .map(toDiskPath)
+        .find(Boolean)
+      if (blendPath) return blendPath
+
+      const glbPath = [project?.glb_path, project?.scene_path, artifactPath('glb'), artifactPath('gltf')]
+        .filter((candidate) => typeof candidate === 'string' && /\.(?:glb|gltf)$/i.test(candidate))
+        .map(toDiskPath)
+        .find(Boolean)
+      return glbPath || null
+    }
+
+    if (kind === 'm' && ['blend', 'glb', 'gltf'].includes(ext)) {
+      return toDiskPath(fullPath)
+    }
+    return null
+  }, [kind, ext, fullPath, project, artifacts, projectPath])
+
   const tabs = useMemo(() => {
     if (kind === 'world' || kind === 'html' || kind === 'md') return ['Preview', 'Source']
     if (kind === 'json') return ['Tree', 'Raw']
@@ -2089,7 +2125,7 @@ export default function ArtifactDetailViewer({
             artifact={artifact}
             xmlCode={content}
             activeTab={activeTab}
-            onExplore={onExplore ? () => onExplore(src) : null}
+            onExplore={onExplore && studioTarget ? () => onExplore(studioTarget) : null}
           />
         ) : kind === 'v' ? (
           <VideoArtifactViewer
@@ -2100,7 +2136,7 @@ export default function ArtifactDetailViewer({
         ) : kind === 'm' ? (
           <ThreeDArtifactViewer
             artifact={artifact}
-            onExplore={onExplore ? () => onExplore(src) : null}
+            onExplore={onExplore && studioTarget ? () => onExplore(studioTarget) : null}
           />
         ) : kind === 'p2' ? (
           <ChartsArtifactViewer isForceStroke={true} />

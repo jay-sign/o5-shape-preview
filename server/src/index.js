@@ -16,7 +16,7 @@ export default {
 
     const serviceEnabled = (env.SERVICE_ENABLED ?? 'true').toString().toLowerCase() === 'true';
     const serviceMessage = env.SERVICE_MESSAGE || 'o5 Shape generation service is currently disabled by administrator.';
-    const appSecretKey = env.APP_SECRET_KEY || 'o5-shape-preview-2026';
+    const appSecretKey = (env.APP_SECRET_KEY || '').trim();
 
     // 1. Health / Status check
     if (url.pathname === '/' || url.pathname === '/health') {
@@ -50,16 +50,25 @@ export default {
         );
       }
 
-      // Check App Secret Key (optional security header)
-      const clientKey = request.headers.get('X-App-Key') || url.searchParams.get('app_key');
-      if (appSecretKey && clientKey && clientKey !== appSecretKey) {
+      // Credential access fails closed unless the deployment has a secret and
+      // the client presents it in a header. Do not accept query-string keys:
+      // URLs are commonly retained in logs and browser history.
+      if (!appSecretKey) {
+        return new Response(
+          JSON.stringify({ enabled: false, message: 'Credential endpoint is not configured.', credentials: [] }),
+          { status: 503, headers: { ...corsHeaders, 'Cache-Control': 'no-store' } }
+        );
+      }
+
+      const clientKey = request.headers.get('X-App-Key');
+      if (!clientKey || clientKey !== appSecretKey) {
         return new Response(
           JSON.stringify({
             enabled: false,
             message: 'Unauthorized: Invalid App Key.',
             credentials: [],
           }),
-          { status: 401, headers: corsHeaders }
+          { status: 401, headers: { ...corsHeaders, 'Cache-Control': 'no-store' } }
         );
       }
 
@@ -73,7 +82,7 @@ export default {
           count: credsList.length,
           credentials: credsList,
         }),
-        { headers: corsHeaders }
+        { headers: { ...corsHeaders, 'Cache-Control': 'no-store' } }
       );
     }
 

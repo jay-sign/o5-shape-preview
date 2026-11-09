@@ -803,7 +803,12 @@ class World:
 
         return experiment
 
-    def resume(self, experiment_id: str | None = None, instruction: str | None = None) -> Experiment:
+    def resume(
+        self,
+        experiment_id: str | None = None,
+        instruction: str | None = None,
+        files: list[str | Path] | None = None,
+    ) -> Experiment:
         """
         Resume an interrupted or in-progress experiment.
 
@@ -814,6 +819,7 @@ class World:
         Args:
             experiment_id: Specific experiment ID to resume (e.g. 'exp_20261028_115055_07a426').
                            If None, resumes the most recent experiment.
+            files: Optional reference files to add to the resumed experiment.
 
         Returns:
             The resumed Experiment instance.
@@ -830,16 +836,23 @@ class World:
             self.reporter.bind_experiment(experiment)
 
         self._active_experiment = experiment
+        references = self._resolve_references(experiment, files)
         # Bind active experiment context so tools automatically route paths & AppData companions
         tool_scope.set_context(project=self.project, experiment=experiment)
 
         title = experiment.title or experiment.id
         if not experiment.design_path.is_file():
             print(f"\n\033[1;36m[RESUMING] Contract '{experiment.design_path.name}' not found. Running Designer first...\033[0m\n")
-            self._run_designer(experiment, prompt=title)
+            self._run_designer(experiment, prompt=title, references=references)
         print(f"\n\033[1;36m[RESUMING] Resuming experiment {experiment.id}: {title}...\033[0m\n")
 
         # Skip Designer, directly run Worker & Reviewer remediation loop
-        self._run_experiment(experiment, prompt=title, is_resumption=True, instruction=instruction)
+        self._run_experiment(
+            experiment,
+            prompt=title,
+            references=references,
+            is_resumption=True,
+            instruction=instruction,
+        )
 
         return experiment

@@ -838,6 +838,7 @@ export default function ProjectView({
   }, [projectDropdownOpen])
   const [promptText, setPromptText] = useState('')
   const [attachments, setAttachments] = useState([])
+  const [attachmentError, setAttachmentError] = useState('')
   const [lightboxMedia, setLightboxMedia] = useState(null)
   const [pendingInstruction, setPendingInstruction] = useState(null)
   const inputRef = useRef(null)
@@ -888,10 +889,11 @@ export default function ProjectView({
   }, [adjustTextareaHeight])
 
   const handleSubmit = () => {
-    if (promptText.trim() && !isGenerating) {
+    if ((promptText.trim() || attachments.length > 0) && !isGenerating) {
       onGenerate(promptText, attachments, currentTargetSlug)
       setPromptText('')
       setAttachments([])
+      setAttachmentError('')
     }
   }
 
@@ -924,10 +926,20 @@ export default function ProjectView({
         previewUrl: previewUrl,
         type: isVid ? 'video' : isImg ? 'image' : 'file',
       }
-    }).filter((f) => f.path || f.previewUrl)
+    })
+    const accessible = resolved.filter((file) => Boolean(file.path))
+    for (const file of resolved) {
+      if (!file.path && file.previewUrl) URL.revokeObjectURL(file.previewUrl)
+    }
 
-    if (resolved.length > 0) {
-      setAttachments((prev) => [...prev, ...resolved])
+    if (accessible.length !== resolved.length) {
+      setAttachmentError('Some files could not be accessed from disk. Attach them from a local file or folder.')
+    } else if (accessible.length > 0) {
+      setAttachmentError('')
+    }
+
+    if (accessible.length > 0) {
+      setAttachments((prev) => [...prev, ...accessible])
     }
   }
 
@@ -976,6 +988,7 @@ export default function ProjectView({
 
   const handleSelectStarter = async (starter) => {
     setPromptText(starter.prompt)
+    setAttachmentError('')
     let diskPath = ''
     if (window.api?.getStarterAssetPath && starter.filename) {
       try {
@@ -983,6 +996,9 @@ export default function ProjectView({
       } catch (err) {
         console.warn('[ProjectView] Could not resolve starter asset path:', err)
       }
+    }
+    if (starter.filename && !diskPath) {
+      setAttachmentError('The starter reference image could not be accessed from disk.')
     }
     setAttachments([{
       name: starter.name || starter.filename,
@@ -1108,6 +1124,11 @@ export default function ProjectView({
                   </div>
                 )
               })}
+            </div>
+          )}
+          {attachmentError && (
+            <div role="status" style={{ color: '#f0b997', fontSize: 12, marginTop: 8 }}>
+              {attachmentError}
             </div>
           )}
 
@@ -1295,9 +1316,9 @@ export default function ProjectView({
               rows={1}
             />
             <button
-              className={`prompt-action-btn send-btn ${promptText.trim() ? 'has-text' : ''}`}
+              className={`prompt-action-btn send-btn ${promptText.trim() || attachments.length ? 'has-text' : ''}`}
               onClick={handleSubmit}
-              disabled={!backendReady || !promptText.trim() || isGenerating || (serviceStatus && !serviceStatus.enabled)}
+              disabled={!backendReady || (!promptText.trim() && attachments.length === 0) || isGenerating || (serviceStatus && !serviceStatus.enabled)}
               title={
                 serviceStatus && !serviceStatus.enabled
                   ? "Generation service is disabled"
