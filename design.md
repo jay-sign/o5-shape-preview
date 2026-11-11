@@ -85,10 +85,11 @@ The `world.xml` file gets established in one of three ways:
 
 A critical design principle is keeping the **world environment** distinct from the **experiment**:
 
-| Concept | Purpose | Example |
-| :--- | :--- | :--- |
-| **World Prompt** | Defines the reusable, persistent physical setting | *"A two-story concrete building with a flat roof and ground below, standard Earth gravity."* |
-| **Experiment Prompt** | Specifies the goal, test conditions, and candidate solutions | *"What's the cheapest way to drop an egg from two stories without breaking it?"* |
+| Concept               | Purpose                                                      | Example                                                                                      |
+| :-------------------- | :----------------------------------------------------------- | :------------------------------------------------------------------------------------------- |
+| **World Prompt**      | Defines the reusable, persistent physical setting            | *"A two-story concrete building with a flat roof and ground below, standard Earth gravity."* |
+| **Experiment Prompt** | Specifies the goal, test conditions, and candidate solutions | *"What's the cheapest way to drop an egg from two stories without breaking it?"*             |
+|                       |                                                              |                                                                                              |
 
 ### Why separate them?
 **Worlds must be reusable.** If an experiment's entities (e.g. the egg, the protective cushion, or the dominoes) were permanently baked into `world.xml`, the world could not be cleanly reused for future experiments. 
@@ -161,43 +162,89 @@ This handles everything dynamic and analytical:
 - Drives search and optimization loops across candidate designs.
 - **`artifacts/` (`kernel/artifacts/`):** Manages presentation and data capture. Because video recording, sensor telemetry, and collision forces must be recorded live as the simulation steps, the artifact tools live directly inside the kernel. It captures frames and telemetry in real time, and packages the final outputs into videos, analytical charts, raw data tables, and structured summaries.
 ---
-So we can do generation like this
-We have project dir and world.xml
+## Experiment Workflow
 
-We start with designing the experiment and produce a experiment.md
-which will have all the stuff about our experiment and what outputs/artifacts user wants
-like everything in detail
+This is the main experiment workflow, one of the workflows the main agent can use. It starts from a project directory that already has a `world.xml`.
 
-then we do the actual work
-we use that experiment.md as our source of truth or validation reference
-and start the experiment 
-when we think we are done we ask reviewer to check our stuff it will review against the experiment.md and give us feed back and we improve our experiment or output quality of artifacts
-*the artifacts and experiment are done simultaneously
+### The flow
 
-when the work pass the reviewer we deliver all the artifacts
+1. **Design the experiment.** We start by writing `experiment.md`. It captures everything about the experiment in detail: the goal, the setup, and the outputs and artifacts the user wants.
+2. **Do the work.** We run the experiment and build the artifacts, using `experiment.md` as the source of truth and the validation reference. The experiment and its artifacts are developed together, not one after the other.
+3. **Review.** When we think the work is done, a reviewer checks it against `experiment.md` and gives feedback. We use that feedback to improve the experiment and the quality of the artifacts, and repeat until the work passes.
+4. **Deliver.** Once the work passes review, we deliver all the artifacts.
 
-so that's the basic flow
+### Tools for each step
 
-Well now lets think what tools we need for each step
+**Experiment design** needs only basic tools:
 
-so for the experiment designing we only need basic tools which let it create files or do write and read operations on file and let it see references and images if there are any
-now we have to give a tools or capabilities or workflow catalog so it can plan and design experiment more better not some shity generic shit because it should have context about what kind of workflow we use for experiment and what actually our worker can do
+- Create, read, and write files
+- View references and images, if the user provided any
 
-now that it we already all tools for this stage we just dont have the catalog as it needs to make the workflow first which we doing now
+The designer also needs a **workflow catalog**: a description of the workflows and capabilities our worker actually has. Without it, the designer would produce generic plans that don't match what we can do. With it, the designer plans around real capabilities and knows what kind of workflow each experiment will use.
 
-# Generation workflow
+The tools for this stage already exist. The missing piece is the catalog, and it depends on the workflows being defined first, which is what we're working on now.
 
-So we can have the basic generation is kind of very easy and we already have that
-like currently we can do all experiments which can be done with bpy+ mojoco
+**Tools for the work and review steps** are still to be defined.
 
-so now we have to support other exp like RL and agentic sim ones
-and traffic and other kind of stuff which we dont support naively yet,
+---
+## App's Workflow
 
-and also we have to make sure our artifacts for each experiment should be top notch and very aesthetic
+The design above works, but we found it too slow. A normal IDE with agentic capabilities can do the same things faster and better than our app.
 
+So here is the new design.
 
-and we need 2 more feature
-one is to forward our computation during the simulation to cloud server
-and allow bpy render instead of just mojoco or basic rendered output
-now this rendering will be optional as it's takes long
-but if we need it we can do this
+There is one **main agent** that talks to the user like a normal chat LLM. It doesn't start a rigid, heavy workflow every time the user sends a message. The user can simply chat with it, ask questions, and think things through.
+
+On top of that, the main agent has access to a set of **workflows**, which live in a `workflows/` folder. Each workflow is:
+
+- **Independent and standalone**, so it doesn't depend on the other workflows.
+- **Pluggable**, so we can add or remove one at any time without touching the rest of the system.
+
+The main agent decides which workflow fits the user's need, and only uses one when it actually helps. Otherwise it just works directly.
+
+The main agent still works within a **project / experiment scope**, as before.
+
+---
+
+Two small notes, in case they're useful:
+
+- "Main agent" and "main worker" were used for the same thing in your draft, so I used **main agent** throughout. Pick one term and keep it everywhere in the doc.
+- This design changes the earlier flow (design the experiment, then run it, then review it). That flow now becomes one workflow among several, instead of the fixed pipeline for everything. It's worth saying that explicitly in the doc.
+
+## Presentation
+
+We're building about 10 demo projects. Each one is a showcase and also pushes us to build one new workflow or backend, so the demo set doubles as our workflow roadmap.
+
+Every demo should look as good as it works. The simulation can run on simplified stand-ins, but the final output should be cinematic, and the more detailed the visuals, the better.
+
+---
+
+**1. High-fidelity simulation showcase**  
+A calm, ordinary space (an empty classroom, for example) that starts rotating and slowly turns into something dramatic. Nothing about the setup is exotic. The point is the quality of the simulation and rendering, so this one uses Blender directly rather than MuJoCo, for the highest visual quality we can get.
+
+**2. Reinforcement learning showcase**  
+A realistic, detailed robot (not a stick figure or a block) moving through a hostile environment full of ruins, walls, rocks, obstacles, and falling debris. It shows RL and how we present a training run, and it should match demo 1 in visual quality. It's a more cinematic take on the RL example from the earlier list.
+
+**3. City planning and traffic**  
+Finding the best layout, or the best fixes, for a city. The focus is on improving traffic flow and comparing alternatives, but the same workflow should cover city planning problems in general.
+
+**4. Creature evolution**  
+A fun one. A creature built from simple parts evolves over generations to handle a hard task or get across difficult terrain.
+
+**5. Disease outbreak**  
+A disease spreads through a city, and we test responses (policy, human behavior, interventions) to find the best way to protect people and handle the situation. It can reuse the city from demo 3.
+
+**6. Life on another world**  
+A world very different from Earth, and what life would look like if it evolved there, including its features and traits. It could also take existing creatures, humans included, and show how they'd change after evolving on that planet.
+
+**7. Society under different rules**  
+The "how would a society evolve under these rules versus those rules?" example, run as an agent-based simulation. Two rule sets, one comparison, and the visible differences in how each society turns out.
+
+**8. High-speed impact and damage**  
+A demo around kinetic impact, damage analysis, or shock absorption, with the emphasis on spectacle and a strong visual identity. The exact scenario is still open. Vehicles are one direction we're considering.
+
+**9. Evolution and the origin of life**  
+Something in biology: the origins of life, how single cells became complex multicellular creatures, or why living things are the way they are. It's a more open-ended and speculative demo, and the direction isn't fixed yet.
+
+**10. Chain reaction**  
+Building a domino chain from a starting point to a bell on a peak, with the chain reaction as the payoff. It's the simplest to define and the most satisfying to watch.
