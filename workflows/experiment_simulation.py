@@ -428,3 +428,27 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
                 f"Produced {len(artifacts_list)} deliverables in artifacts/."
             ),
         }
+
+    def as_tool(self, ctx: WorkflowContext):
+        wf_self = self
+
+        def run_experiment(goal: str, references: list[str] | None = None) -> str:
+            """Launch the 3-stage physics simulation and design optimization workflow (Designer → Worker → Reviewer).
+            Use this when the user asks to design, run, simulate, compare, optimize, or evaluate physical phenomena in simulation.
+            Do NOT use this for conversational questions or simple file inspections.
+
+            Args:
+                goal: The simulation goal or experiment question.
+                references: Optional list of reference files or attachments.
+            """
+            print(f"\033[1;35m[WORKFLOW DISPATCH]\033[0m Invoking ExperimentSimulationWorkflow for goal: {goal}")
+            result = wf_self.run(
+                ctx,
+                prompt=goal,
+                references=references,
+                experiment_id=ctx.experiment.id if ctx.experiment else None,
+            )
+            return json.dumps(result, indent=2)
+
+        return run_experiment
+

@@ -28,9 +28,7 @@ const ExperimentItem = memo(function ExperimentItem({
   onDeleteExperiment,
 }) {
   const expId = experiment.experiment_id || experiment.chat_id || experiment.id
-  const title = experiment.prompt
-    ? experiment.prompt.length > 45 ? experiment.prompt.slice(0, 45) + '…' : experiment.prompt
-    : expId || 'Untitled'
+  const title = expId || (experiment.prompt ? (experiment.prompt.length > 45 ? experiment.prompt.slice(0, 45) + '…' : experiment.prompt) : 'Untitled')
   const relTime = formatRelativeTime(experiment.created)
 
   return (
@@ -101,7 +99,7 @@ const ProjectGroup = memo(function ProjectGroup({
   onDeleteChat,
   onDeleteExperiment,
 }) {
-  const name = project.name || project.prompt || project.slug?.split('__')[0].replace(/_/g, ' ') || 'Untitled'
+  const name = project.slug || project.name || 'Untitled'
   const displayName = name.length > 40 ? name.slice(0, 40) + '…' : name
   const experiments = project.experiments || project.chats || []
   const count = project.experiment_count ?? project.chat_count ?? experiments.length
@@ -165,14 +163,14 @@ const ProjectGroup = memo(function ProjectGroup({
       {/* Expanded experiment list */}
       {isExpanded && (
         <div className="project-group-chats">
-          {experiments.map((exp) => {
+          {experiments.map((exp, expIdx) => {
             const expId = exp.experiment_id || exp.chat_id || exp.id
             const isSelectedExp = isActiveProject && (activeChatId === expId || activeChatId === exp.chat_id)
             const isExpGenerating = isGenerating && generatingSlug === project.slug && (generatingChatId === expId || generatingChatId === exp.chat_id)
             const isExpLoading = Boolean(loadingChatId && (loadingChatId === expId || loadingChatId === exp.chat_id))
             return (
               <ExperimentItem
-                key={expId}
+                key={`${project.slug}-${expId}-${expIdx}`}
                 experiment={exp}
                 projectSlug={project.slug}
                 isSelected={isSelectedExp}
@@ -241,12 +239,13 @@ export default function Sidebar({
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedSlugs, setExpandedSlugs] = useState(new Set())
 
-  // Auto-expand active project
+  // Auto-expand active project or generating project
   const effectiveExpanded = useMemo(() => {
     const set = new Set(expandedSlugs)
     if (currentTargetSlug) set.add(currentTargetSlug)
+    if (generatingSlug) set.add(generatingSlug)
     return set
-  }, [expandedSlugs, currentTargetSlug])
+  }, [expandedSlugs, currentTargetSlug, generatingSlug])
 
   const toggleExpand = (slug) => {
     setExpandedSlugs((prev) => {
@@ -465,9 +464,9 @@ export default function Sidebar({
             </div>
           </div>
         ) : (
-          filteredProjects.map((p) => (
+          filteredProjects.map((p, pIdx) => (
             <ProjectGroup
-              key={p.slug}
+              key={`${p.slug || 'proj'}-${pIdx}`}
               project={p}
               isActiveProject={currentTargetSlug === p.slug}
               isExpanded={effectiveExpanded.has(p.slug)}

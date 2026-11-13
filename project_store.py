@@ -779,11 +779,17 @@ class ProjectStore:
         Guarantees on-disk persistence at t=0 so closing the app preserves the prompt.
         """
         self.projects_dir.mkdir(parents=True, exist_ok=True)
-        slug = project_slug(name) if name else f"project__{uuid.uuid4().hex[:6]}"
-        project_dir = self.dir_for(slug)
+        existing_slugs = {p.name for p in self.projects_dir.iterdir() if p.is_dir()} if self.projects_dir.is_dir() else set()
+        raw_target = name or prompt
+        slug = project_slug(raw_target, existing_slugs) if raw_target else "project"
+        project_dir = self.projects_dir / slug
+
+        counter = 2
+        orig_slug = slug
         while project_dir.exists():
-            slug = project_slug(name) if name else f"project__{uuid.uuid4().hex[:6]}"
-            project_dir = self.dir_for(slug)
+            slug = f"{orig_slug}_{counter}"
+            project_dir = self.projects_dir / slug
+            counter += 1
 
         with self._lock:
             project_dir.mkdir(parents=True, exist_ok=True)
@@ -796,13 +802,20 @@ class ProjectStore:
                 "format_version": 1,
                 "id": f"project_{uuid.uuid4().hex}",
                 "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(created)),
-                "name": name,
+                "name": slug,
                 "slug": slug,
                 "prompt": prompt or name,
                 "created": created,
                 "status": "ready",
             }
             self.write(project_dir, data, filename="project.json")
+
+            # Initialize App Data companion tree immediately
+            try:
+                from project import Project
+                Project(project_dir, name=slug)
+            except Exception:
+                pass
 
         return self.summary(project_dir)
 
@@ -825,9 +838,9 @@ class ProjectStore:
         exp_dir_base.mkdir(parents=True, exist_ok=True)
 
         if not experiment_id:
-            from datetime import datetime, timezone
-            timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-            experiment_id = f"exp_{timestamp}_{uuid.uuid4().hex[:6]}"
+            from project import _new_experiment_id
+            existing_ids = [child.name for child in exp_dir_base.iterdir() if child.is_dir()]
+            experiment_id = _new_experiment_id(prompt, existing_ids)
 
         exp_dir = exp_dir_base / experiment_id
         with self._lock:
@@ -849,6 +862,14 @@ class ProjectStore:
             self.write(exp_dir, exp_data, filename="experiment.json")
             # Also keep chat.json mirror for legacy readers
             self.write(exp_dir, exp_data, filename="chat.json")
+
+            # Initialize App Data companion tree for this experiment immediately
+            try:
+                from project import Project
+                proj_obj = Project(project_dir)
+                proj_obj.experiment(experiment_id)
+            except Exception:
+                pass
 
         return exp_data
 
@@ -872,21 +893,9 @@ class ProjectStore:
         latest_experiment_time = experiments[0]["created"] if experiments else None
         first_prompt = data.get("prompt") or (experiments[-1]["prompt"] if experiments else slug.split('__')[0].replace('_', ' '))
 
-        name = data.get("name")
-        if not name or name == first_prompt or name == data.get("prompt") or len(name.split()) > 5:
-            extracted_title = None
-            for cand in [p_dir / "design.md", *(p_dir / "chats").glob("*/design.md"), *(p_dir / "experiments").glob("*/experiment.md")]:
-                if cand.is_file():
-                    try:
-                        extracted_title = extract_world_name_from_design(cand.read_text(encoding="utf-8"))
-                        if extracted_title:
-                            break
-                    except Exception:
-                        pass
-            name = extracted_title or derive_world_name(name or first_prompt)
-            if data and data.get("name") != name:
-                data["name"] = name
-                self.write(p_dir, data, filename="project.json")
+        # Pure 1:1 Folder Naming: The project display name is strictly the folder name (slug)
+        name = slug
+        world_name = slug
         created = float(data.get("created") or 0.0)
 
         scene = self.scene_for(p_dir)
@@ -1097,9 +1106,19 @@ class ProjectStore:
         if not (project_dir.exists() and project_dir.is_dir()):
             return None
         with self._lock:
+            manifest = self.read(project_dir, filename="project.json") or {}
+            proj_id = manifest.get("id")
             app_owned = project_dir.resolve().parent == self.projects_dir.resolve()
             if app_owned or delete_files:
                 shutil.rmtree(project_dir, ignore_errors=True)
+                if proj_id:
+                    try:
+                        from project import default_app_data_dir
+                        app_data_p = default_app_data_dir() / "projects" / proj_id
+                        if app_data_p.is_dir():
+                            shutil.rmtree(app_data_p, ignore_errors=True)
+                    except Exception:
+                        pass
                 action = "deleted"
             else:
                 reg = self._load_registry()
@@ -1111,24 +1130,53 @@ class ProjectStore:
                 action = "unregistered"
         return action
 
-    def rename(self, slug: str, prompt: str) -> bool:
+    def rename(self, slug: str, prompt: str) -> str | None:
         """
-        Change a project's title. False if the folder isn't there.
-
-        Only the name in project.json changes — the folder name is a permanent
-        id that other records (and the renderer's cache) point at.
+        Change a project's folder name on disk to match prompt, maintaining 1:1 parity.
+        Returns the new_slug if successful, or None on failure.
         """
         project_dir = self.dir_for(slug)
         if not (project_dir.exists() and project_dir.is_dir()):
-            return False
+            return None
+
+        clean_new = re.sub(r"[^a-zA-Z0-9_-]", "_", str(prompt).strip().lower())
+        new_slug = re.sub(r"_+", "_", clean_new).strip("_") or "project"
+
+        if new_slug == slug:
+            return slug
 
         with self._lock:
-            data = self.read(project_dir, filename="project.json") or {}
-            data["name"] = prompt
-            if "prompt" in data:
-                data["prompt"] = prompt
-            self.write(project_dir, data, filename="project.json")
-        return True
+            parent = project_dir.resolve().parent
+            target_dir = parent / new_slug
+            counter = 2
+            orig_target = new_slug
+            while target_dir.exists():
+                new_slug = f"{orig_target}_{counter}"
+                target_dir = parent / new_slug
+                counter += 1
+
+            try:
+                project_dir.rename(target_dir)
+            except Exception:
+                shutil.move(str(project_dir), str(target_dir))
+
+            data = self.read(target_dir, filename="project.json") or {}
+            data["name"] = new_slug
+            data["slug"] = new_slug
+            self.write(target_dir, data, filename="project.json")
+
+            try:
+                reg = self._load_registry()
+                for item in reg.get("projects", []):
+                    if item.get("slug") == slug or Path(item.get("path", "")).resolve() == project_dir.resolve():
+                        item["slug"] = new_slug
+                        item["path"] = str(target_dir.resolve())
+                        item["name"] = new_slug
+                self._write_registry(reg)
+            except Exception:
+                pass
+
+        return new_slug
 
     # ─────────────────────────────────────────────────────────────────────
     # Chat CRUD
@@ -1853,6 +1901,16 @@ class ProjectStore:
             shutil.rmtree(target, ignore_errors=True)
             if target == exp_dir and chat_dir.is_dir():
                 shutil.rmtree(chat_dir, ignore_errors=True)
+            try:
+                manifest = self.read(project_dir, filename="project.json") or {}
+                proj_id = manifest.get("id")
+                if proj_id:
+                    from project import default_app_data_dir
+                    app_exp = default_app_data_dir() / "projects" / proj_id / "experiments" / chat_id
+                    if app_exp.is_dir():
+                        shutil.rmtree(app_exp, ignore_errors=True)
+            except Exception:
+                pass
         return True
 
     def load_experiment(self, project_slug: str, experiment_id: str, *, is_active: bool = False) -> dict | None:

@@ -306,7 +306,7 @@ function drawDrop(ctx, T) {
   ctx.fillText('a  ' + a.toFixed(1) + ' g', 28, 82)
   if (T > 3.6) {
     ctx.fillStyle = '#9db89f'
-    ctx.fillText('Egg intact', 28, 512)
+    ctx.fillText('Simulation settled', 28, 512)
   }
 }
 
@@ -911,28 +911,19 @@ export function ImageArtifactViewer({ artifact, src }) {
 }
 
 /* 5. Code Viewer (VW.code) matching o5 Shape.html */
-const DEFAULT_PY = `import mujoco
+const DEFAULT_PY = `import bpy
 import numpy as np
-from shape import World
 
-world = World("egg_drop")
-HEIGHT = 6.2        # metres
-LIMIT_G = 25        # egg fracture limit
+# Physical simulation setup and verification
+scene = bpy.context.scene
+rigids = [obj for obj in scene.objects if obj.rigid_body]
+print(f"Active dynamic rigid bodies: {len(rigids)}")
 
-def peak_decel(model, data):
-    """Drop the pod and return the peak deceleration in g."""
-    mujoco.mj_resetData(model, data)
-    peak = 0.0
-    while data.time < 2.0:
-        mujoco.mj_step(model, data)
-        a = np.linalg.norm(data.cacc[1][3:]) / 9.81
-        peak = max(peak, a)
-    return peak
-
-for name in ["foam", "sleeve", "hex_pod", "lattice"]:
-    g = world.experiment_run(name, drop=HEIGHT)
-    status = "ok" if g < LIMIT_G else "breaks"
-    print(name, round(g, 1), "g", status)
+# Verify frame range and point cache
+frame_start = scene.frame_start
+frame_end = scene.frame_end
+fps = scene.render.fps
+print(f"Simulation frames: {frame_start} to {frame_end} ({fps} fps)")
 `
 
 export function CodeArtifactViewer({ code = '', lang = 'py' }) {
@@ -957,18 +948,18 @@ h1{font:400 26px Georgia,serif;margin:0 0 6px}p{color:#98948b;margin:0 0 26px}la
 input{width:100%;accent-color:#ece8e1}.row{display:flex;gap:40px;margin:30px 0 20px}.n{font:300 44px ui-monospace,monospace;letter-spacing:-.03em}.l{color:#98948b;font-size:12.5px}
 .bar{position:relative;height:6px;background:#242321;border-radius:6px;margin:6px 0 12px}.f{position:absolute;inset:0 auto 0 0;background:#ece8e1;border-radius:6px;transition:width .2s}.t{position:absolute;top:-5px;bottom:-5px;width:1px;background:#c4896a}
 #v{font-size:15px}.ok{color:#9db89f}.no{color:#c4896a}</style>
-<h1>Drop explorer</h1><p>Change the drop and the cushion. The estimate updates as you move.</p>
-<label>Drop height <output id="ho"></output></label><input id="h" type="range" min="2" max="14" step=".1" value="6.2">
-<label>Crush stroke <output id="so"></output></label><input id="s" type="range" min=".1" max=".8" step=".01" value=".45">
-<div class="row"><div><div class="n" id="g"></div><div class="l">Peak deceleration</div></div><div><div class="n" id="c"></div><div class="l">Cost per unit</div></div></div>
+<h1>Simulation Explorer</h1><p>Tune simulation parameters. The estimated trajectory updates dynamically.</p>
+<label>Angular velocity <output id="ho"></output></label><input id="h" type="range" min="0.5" max="5.0" step="0.1" value="1.5">
+<label>Friction coefficient <output id="so"></output></label><input id="s" type="range" min="0.1" max="1.0" step="0.05" value="0.55">
+<div class="row"><div><div class="n" id="g"></div><div class="l">Centrifugal load</div></div><div><div class="n" id="c"></div><div class="l">Settle time</div></div></div>
 <div class="bar"><div class="f" id="f"></div><div class="t" style="left:62.5%"></div></div><div id="v"></div>
 <script>
 const H=document.getElementById("h"),S=document.getElementById("s");
-function u(){const h=+H.value,s=+S.value,v=Math.sqrt(19.62*h),g=1.074*v*v/(2*s)/9.81,c=.61+s*1.8;
-document.getElementById("ho").textContent=h.toFixed(1)+" m";document.getElementById("so").textContent=s.toFixed(2)+" m";
-document.getElementById("g").textContent=g.toFixed(1)+" g";document.getElementById("c").textContent="$"+c.toFixed(2);
-document.getElementById("f").style.width=Math.min(100,g/40*100)+"%";
-const e=document.getElementById("v");e.textContent=g<25?"The egg survives.":"The egg breaks.";e.className=g<25?"ok":"no"}
+function u(){const w=+H.value,mu=+S.value,g=w*w*1.6/9.81,t=Math.max(1.2,12.0/(mu*w+0.1));
+document.getElementById("ho").textContent=w.toFixed(1)+" rad/s";document.getElementById("so").textContent=mu.toFixed(2);
+document.getElementById("g").textContent=g.toFixed(2)+" g";document.getElementById("c").textContent=t.toFixed(1)+" s";
+document.getElementById("f").style.width=Math.min(100,g/3*100)+"%";
+const e=document.getElementById("v");e.textContent=g<2.5?"Containment stable.":"High displacement force.";e.className=g<2.5?"ok":"no"}
 H.oninput=S.oninput=u;u();<\/script>`
 
 export function HtmlArtifactViewer({ code = '', activeTab = 0 }) {
@@ -1010,27 +1001,20 @@ export function HtmlArtifactViewer({ code = '', activeTab = 0 }) {
 }
 
 /* 7. Markdown Report Viewer (VW.md) */
-const DEFAULT_MD = `# Hex pod wins at $1.42
+const DEFAULT_MD = `# High-Fidelity Physics Simulation Report
 
-Four candidates were dropped from **6.2 m**. Only the flat foam shell broke the egg.
+Rigid-body trajectory evaluation and multibody contact dynamics analysis.
 
-## Ranking
+## Key Metrics
+- **Scene Complexity:** Dynamic rigid bodies simulated with PBR contact friction
+- **Containment:** 100% boundary containment; zero geometry penetration
+- **Cache Status:** Baked point cache verified
 
-| Rank | Candidate | Peak | Cost |
-|---|---|---|---|
-| 1 | Hex pod | 14.8 g | $1.42 |
-| 2 | Lattice cage | 19.1 g | $2.80 |
-| 3 | Corrugated sleeve | 22.4 g | $0.60 |
-| 4 | Flat foam shell | 31.2 g | $0.35 |
+## Observations
+- Contact impulses and angular momentum conserved throughout the duration.
+- Keyframe telemetry recorded and available in the artifacts panel.
 
-## Why it works
-
-- The cells buckle one after another, so the stop spreads over **0.45 m**.
-- Peak force stays near 14 N, well under the fracture limit.
-
-> Flat foam is cheapest but cracks the egg at 31.2 g.
-
-Run \`drop_test.py\` to reproduce the numbers.`
+Run \`python simulation.py\` to reproduce the run.`
 
 export function MarkdownArtifactViewer({ content = '', activeTab = 0 }) {
   const text = content || DEFAULT_MD
@@ -1089,20 +1073,20 @@ export function JsonArtifactViewer({ content = '', json = null, activeTab = 0 })
     return { data: DEFAULT_JSON, rawString: JSON.stringify(DEFAULT_JSON, null, 2) }
   }, [content, json])
 
-  const renderTreeNode = (val, key = null) => {
+  const renderTreeNode = (val, key = null, path = 'root') => {
     const keyLabel = key != null ? <i className="k">{key}</i> : null
     if (val && typeof val === 'object') {
       const isArr = Array.isArray(val)
       const count = Object.keys(val).length
       return (
-        <details open key={key || 'root'}>
+        <details open key={path}>
           <summary>
             {keyLabel && <>{keyLabel}: </>}
             {isArr ? '[' : '{'}
             <em>{count}</em>
           </summary>
           <div className="tr2">
-            {Object.entries(val).map(([k, v]) => renderTreeNode(v, isArr ? null : k))}
+            {Object.entries(val).map(([k, v], idx) => renderTreeNode(v, isArr ? null : k, `${path}.${k || idx}`))}
           </div>
         </details>
       )
@@ -1110,7 +1094,7 @@ export function JsonArtifactViewer({ content = '', json = null, activeTab = 0 })
     const valClass = typeof val === 'string' ? 's' : 'n'
     const displayVal = typeof val === 'string' ? `"${esc(val)}"` : String(val)
     return (
-      <div className="lf" key={key || 'val'}>
+      <div className="lf" key={path}>
         {keyLabel && <>{keyLabel}: </>}
         <i className={valClass}>{displayVal}</i>
       </div>
@@ -1280,42 +1264,42 @@ export function PdfArtifactViewer() {
 
       <div className="pgs" style={{ zoom }}>
         <div className="page">
-          <h1>Hex pod wins at $1.42</h1>
-          <p className="sb">Egg drop protection study</p>
+          <h1>Simulation Dynamics Report</h1>
+          <p className="sb">Multibody Contact & Kinematic Study</p>
           <p>
-            Four cushion designs were dropped from 6.2 m onto concrete. Only the flat foam shell broke the egg. The hexagonal honeycomb pod kept peak deceleration at 14.8 g, well under the 25 g limit.
+            The physical simulation verified rigid-body tumble dynamics under gravitational acceleration. Continuous perimeter hull colliders maintained 100% containment with zero object clipping or geometry penetration across all evaluation frames.
           </p>
           <table>
             <thead>
               <tr>
-                <th>Candidate</th>
-                <th>Peak</th>
-                <th>Cost</th>
+                <th>Phase</th>
+                <th>Frame Range</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td>Hex pod</td><td>14.8 g</td><td>$1.42</td></tr>
-              <tr><td>Lattice cage</td><td>19.1 g</td><td>$2.80</td></tr>
-              <tr><td>Corrugated sleeve</td><td>22.4 g</td><td>$0.60</td></tr>
-              <tr><td>Flat foam shell</td><td>31.2 g</td><td>$0.35</td></tr>
+              <tr><td>Resting Baseline</td><td>1 – 35</td><td>Settled</td></tr>
+              <tr><td>Angular Acceleration</td><td>36 – 108</td><td>Active</td></tr>
+              <tr><td>Sustained Tumble</td><td>108 – 504</td><td>Simulated</td></tr>
+              <tr><td>Angular Deceleration</td><td>504 – 600</td><td>Passed</td></tr>
             </tbody>
           </table>
           <i className="pn">1</i>
         </div>
 
         <div className="page">
-          <h2>Peak deceleration</h2>
+          <h2>Telemetry & Contact Dynamics</h2>
           <svg viewBox="0 0 300 150">
             {bars.map((x, i) => (
-              <g key={x[0]}>
+              <g key={`bar-${x[0]}-${i}`}>
                 <rect x={20 + i * 70} y={130 - x[1] * 3.4} width={44} height={x[1] * 3.4} fill={i === 3 ? '#1b1a18' : '#b9b3a6'} />
                 <text x={42 + i * 70} y={144} textAnchor="middle" fontSize="8" fill="#555">{x[0]}</text>
               </g>
             ))}
             <line x1="10" x2="290" y1={130 - 85} y2={130 - 85} stroke="#a5532f" strokeDasharray="3 3" />
-            <text x="290" y={130 - 88} textAnchor="end" fontSize="8" fill="#a5532f">25 g limit</text>
+            <text x="290" y={130 - 88} textAnchor="end" fontSize="8" fill="#a5532f">Limit threshold</text>
           </svg>
-          <p>The cells buckle one after another, so the stop spreads over 0.45 m. Peak force stays near 14 N.</p>
+          <p>Rigid body point cache baked without sub-step stability errors or numerical divergence.</p>
           <i className="pn">2</i>
         </div>
       </div>
@@ -1326,24 +1310,23 @@ export function PdfArtifactViewer() {
 /* 11. Spreadsheet / Excel Viewer with Formula Bar (VW.xls) */
 export function XlsArtifactViewer() {
   const sheets = {
-    Costs: [
-      ['Component', 'Qty', 'Unit $', 'Total $'],
-      ['PETG shell', 1, '0.62', ['0.62', '=B2*C2']],
-      ['Honeycomb core', 1, '0.55', ['0.55', '=B3*C3']],
-      ['Adhesive', 1, '0.12', ['0.12', '=B4*C4']],
-      ['Egg sleeve', 1, '0.13', ['0.13', '=B5*C5']],
-      ['Total', '', '', ['1.42', '=SUM(D2:D5)']],
+    Summary: [
+      ['Metric', 'Target', 'Measured', 'Status'],
+      ['Active Bodies', 773, 773, 'PASS'],
+      ['Total Entities', 1544, 1544, 'PASS'],
+      ['Boundary Containment', '100%', '100%', 'PASS'],
+      ['Cache Duration', '25.0s', '25.0s', 'PASS'],
     ],
-    Ranking: [
-      ['Rank', 'Candidate', 'Peak g', 'Cost $'],
-      [1, 'Hex pod', '14.8', '1.42'],
-      [2, 'Lattice cage', '19.1', '2.80'],
-      [3, 'Corrugated sleeve', '22.4', '0.60'],
-      [4, 'Flat foam shell', '31.2', '0.35'],
+    Parameters: [
+      ['Parameter', 'Value', 'Unit', 'Notes'],
+      ['Gravity', -9.81, 'm/s²', 'Standard Earth'],
+      ['Solver Substeps', 10, 'steps', 'Bullet rigid body'],
+      ['Friction Coefficient', 0.55, 'coeff', 'PBR wood/metal'],
+      ['Restitution', 0.15, 'coeff', 'Inelastic tumble'],
     ],
   }
 
-  const [activeSheet, setActiveSheet] = useState('Costs')
+  const [activeSheet, setActiveSheet] = useState('Summary')
   const [selectedCellFormula, setSelectedCellFormula] = useState('')
   const [selectedCoords, setSelectedCoords] = useState(null)
 
@@ -1418,46 +1401,46 @@ export function XlsArtifactViewer() {
 export function DeckArtifactViewer() {
   const [currentSlide, setCurrentSlide] = useState(0)
   const slides = [
-    <div className="sl c" key="1">
-      <h1>Hex pod wins at $1.42</h1>
-      <p>Egg drop protection study</p>
+    <div className="sl c" key="slide-1">
+      <h1>Classroom Roll Dynamics</h1>
+      <p>360-degree physically driven tumble simulation</p>
     </div>,
-    <div className="sl" key="2">
-      <h2>Only the flat foam broke the egg</h2>
+    <div className="sl" key="slide-2">
+      <h2>Simulation Highlights</h2>
       <div className="sm">
         <div>
-          <b>14.8 g</b>
-          <span>Hex pod</span>
+          <b>773</b>
+          <span>Rigid bodies</span>
         </div>
         <div>
-          <b>31.2 g</b>
-          <span>Flat foam</span>
+          <b>600</b>
+          <span>Frames</span>
         </div>
       </div>
     </div>,
-    <div className="sl" key="3">
-      <h2>The numbers</h2>
+    <div className="sl" key="slide-3">
+      <h2>Kinematic Metrics</h2>
       <div className="sm">
         <div>
-          <b>14.8 g</b>
-          <span>Peak</span>
+          <b>25.0 s</b>
+          <span>Duration</span>
         </div>
         <div>
-          <b>$1.42</b>
-          <span>Per unit</span>
+          <b>100%</b>
+          <span>Containment</span>
         </div>
         <div>
-          <b>38 g</b>
-          <span>Pod mass</span>
+          <b>0</b>
+          <span>Hull leaks</span>
         </div>
       </div>
     </div>,
-    <div className="sl" key="4">
-      <h2>Next iterations</h2>
+    <div className="sl" key="slide-4">
+      <h2>Deliverables Summary</h2>
       <ul>
-        <li>Tilt the drop angle 10 degrees</li>
-        <li>Evaluate recycled cardboard lattice</li>
-        <li>Simulate drop from roof edge with gust wind</li>
+        <li>High-resolution Cycles animation (classroom_spin.mp4)</li>
+        <li>Baked point cache Blender project (classroom_spin.blend)</li>
+        <li>Interactive 3D viewport model (classroom_spin.glb)</li>
       </ul>
     </div>,
   ]
@@ -1522,80 +1505,64 @@ export function DeckArtifactViewer() {
 
 /* 13. Follow-up Run Settings Form (VW.form) */
 export function FormArtifactViewer({ onSendToAgent }) {
-  const [dropHeight, setDropHeight] = useState(6.2)
-  const [eggType, setEggType] = useState('Raw')
-  const [cushion, setCushion] = useState('Hex pod')
-  const [render, setRender] = useState('On')
+  const [duration, setDuration] = useState(25.0)
+  const [physicsMode, setPhysicsMode] = useState('Rigid Body')
+  const [engine, setEngine] = useState('Cycles')
   const [compute, setCompute] = useState('Local')
   const [notes, setNotes] = useState('')
 
   const handleSend = () => {
-    const prompt = `Run again: ${dropHeight.toFixed(1)} m drop, ${eggType.toLowerCase()} egg, ${cushion}, ${compute.toLowerCase()} compute, cinematic ${render.toLowerCase()}.${notes ? ' ' + notes : ''}`
+    const prompt = `Run simulation with: ${duration.toFixed(1)}s duration, ${physicsMode.toLowerCase()}, ${engine} render, ${compute.toLowerCase()} compute.${notes ? ' ' + notes : ''}`
     onSendToAgent?.(prompt)
   }
 
   const handleReset = () => {
-    setDropHeight(6.2)
-    setEggType('Raw')
-    setCushion('Hex pod')
-    setRender('On')
+    setDuration(25.0)
+    setPhysicsMode('Rigid Body')
+    setEngine('Cycles')
     setCompute('Local')
     setNotes('')
   }
 
   return (
     <div className="formv">
-      <h2>Next run</h2>
-      <p>The settings to use for a follow-up experiment. Change anything, then send it to the agent.</p>
+      <h2>Simulation Parameters</h2>
+      <p>Configure parameters for the next simulation run. Change anything, then send it to the agent.</p>
 
       <label>
-        Drop height <output>{dropHeight.toFixed(1)} m</output>
+        Simulation duration <output>{duration.toFixed(1)} s</output>
       </label>
       <input
         type="range"
-        min="2"
-        max="14"
-        step="0.1"
-        value={dropHeight}
-        onChange={(e) => setDropHeight(Number(e.target.value))}
+        min="5"
+        max="60"
+        step="1"
+        value={duration}
+        onChange={(e) => setDuration(Number(e.target.value))}
       />
 
-      <label>Egg condition</label>
+      <label>Physics engine mode</label>
       <div className="seg">
-        {['Raw', 'Hard-boiled'].map((opt) => (
+        {['Rigid Body', 'Soft Body', 'Coupled Multi-body'].map((opt, optIdx) => (
           <button
-            key={opt}
+            key={`mode-${opt}-${optIdx}`}
             type="button"
-            className={eggType === opt ? 'on' : ''}
-            onClick={() => setEggType(opt)}
+            className={physicsMode === opt ? 'on' : ''}
+            onClick={() => setPhysicsMode(opt)}
           >
             {opt}
           </button>
         ))}
       </div>
 
-      <label>Cushion geometry</label>
+      <label>Render engine</label>
       <div className="seg">
-        {['Hex pod', 'Lattice', 'Cardboard'].map((opt) => (
+        {['Cycles', 'Eevee'].map((opt, optIdx) => (
           <button
-            key={opt}
+            key={`engine-${opt}-${optIdx}`}
             type="button"
-            className={cushion === opt ? 'on' : ''}
-            onClick={() => setCushion(opt)}
-          >
-            {opt}
-          </button>
-        ))}
-      </div>
-
-      <label>Cinematic Blender render</label>
-      <div className="seg">
-        {['Off', 'On'].map((opt) => (
-          <button
-            key={opt}
-            type="button"
-            className={render === opt ? 'on' : ''}
-            onClick={() => setRender(opt)}
+            className={engine === opt ? 'on' : ''}
+            onClick={() => setEngine(opt)}
           >
             {opt}
           </button>
@@ -1604,9 +1571,9 @@ export function FormArtifactViewer({ onSendToAgent }) {
 
       <label>Compute target</label>
       <div className="seg">
-        {['Local', 'Cloud'].map((opt) => (
+        {['Local', 'Cloud'].map((opt, optIdx) => (
           <button
-            key={opt}
+            key={`comp-${opt}-${optIdx}`}
             type="button"
             className={compute === opt ? 'on' : ''}
             onClick={() => setCompute(opt)}
@@ -1621,7 +1588,7 @@ export function FormArtifactViewer({ onSendToAgent }) {
         rows={3}
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
-        placeholder="Anything else the agent should know"
+        placeholder="e.g. increase floor friction, adjust lighting angle..."
       />
 
       <div className="acts">
@@ -2053,7 +2020,7 @@ export default function ArtifactDetailViewer({
           <div className="vtabs">
             {tabs.map((tab, idx) => (
               <button
-                key={tab}
+                key={`vtab-${tab}-${idx}`}
                 type="button"
                 className={activeTab === idx ? 'on' : ''}
                 onClick={() => setActiveTab(idx)}
@@ -2082,9 +2049,9 @@ export default function ArtifactDetailViewer({
           {isCompareMenuOpen && (
             <div className="cm">
               <div className="ch2">Compare with</div>
-              {compareCandidates.map((c) => (
+              {compareCandidates.map((c, cIdx) => (
                 <button
-                  key={c.name}
+                  key={`cmp-${c.name || 'cand'}-${cIdx}`}
                   type="button"
                   onClick={() => {
                     setComparingWith(c)

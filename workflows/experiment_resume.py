@@ -208,3 +208,26 @@ class ExperimentResumeWorkflow(BaseWorkflow):
                 f"{'APPROVED (PASS)' if approved else 'NEEDS_ATTENTION (FAIL)'}."
             ),
         }
+
+    def as_tool(self, ctx: WorkflowContext):
+        wf_self = self
+
+        def resume_experiment(instruction: str, references: list[str] | None = None) -> str:
+            """Resume or remediate an existing experiment using previous review findings and new user instructions.
+            Use this when continuing, debugging, or fixing an experiment based on user instructions.
+
+            Args:
+                instruction: Specific directive or fix to apply during resumption.
+                references: Optional reference files.
+            """
+            print(f"\033[1;35m[WORKFLOW DISPATCH]\033[0m Invoking ExperimentResumeWorkflow with instruction: {instruction}")
+            result = wf_self.run(
+                ctx,
+                instruction=instruction,
+                references=references,
+                experiment_id=ctx.experiment.id if ctx.experiment else None,
+            )
+            return json.dumps(result, indent=2)
+
+        return resume_experiment
+

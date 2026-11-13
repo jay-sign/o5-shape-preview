@@ -90,52 +90,123 @@ STOPWORDS = frozenset({
     "here", "there",
 })
 
-MAX_SLUG_WORDS = 5
-MIN_WORD_LENGTH = 3
+# Camera / framing boilerplate that obscures the real subject
+FRAMING_PATTERNS = [
+    r"\b(?:standing\s+)?(?:long\s+|close\s+up\s+|wide\s+|aerial\s+|cinematic\s+)?shot\s+of\s+(?:an?|the)?\b",
+    r"\bview\s+of\s+(?:an?|the)?\b",
+    r"\bpicture\s+of\s+(?:an?|the)?\b",
+    r"\bphoto\s+of\s+(?:an?|the)?\b",
+    r"\bscene\s+of\s+(?:an?|the)?\b",
+    r"\bvideo\s+of\s+it\b",
+    r"\bvideo\s+of\s+(?:an?|the)?\b",
+]
+
+# Command boilerplate
+COMMAND_PREFIXES = [
+    r"^(?:please\s+)?(?:can|could|would)\s+(?:we|you)?\s*(?:please\s+)?(?:make|create|build|generate|design|render|have)\s+(?:this|the|a|an)?\s*",
+    r"^(?:please\s+)?(?:make|create|build|generate|design|render|have)\s+(?:this|the|a|an)?\s*",
+    r"^(?:i\s+want\s+(?:you\s+to\s+|to\s+)?)(?:make|create|build|generate|have)\s+(?:this|the|a|an)?\s*",
+    r"^(?:let\'?s\s+)?(?:make|create|build|generate|have)\s+(?:this|the|a|an)?\s*",
+]
+
+# Known styles that describe subjects
+STYLE_WORDS = {
+    "anime", "cyberpunk", "minimalist", "realistic", "lowpoly", "low_poly",
+    "futuristic", "medieval", "scifi", "cartoon", "retro", "vintage", "voxel"
+}
+
+MAX_SLUG_WORDS = 3
+MIN_WORD_LENGTH = 2
 
 
-def project_slug(prompt: str) -> str:
-    """
-    Build a short, human-readable folder name from a prompt.
+def extract_meaningful_tokens(prompt: str) -> list[str]:
+    """Extract clean descriptive tokens, removing boilerplate and framing patterns."""
+    if not prompt or not isinstance(prompt, str):
+        return []
 
-    The result is `<up to 5 keywords>__<6 hex chars>`. The random suffix means
-    two builds from the same prompt never collide, so this is NOT a pure
-    function of the prompt — don't use it to look an existing project back up.
-    """
     # Unicode -> ASCII
     text = unicodedata.normalize("NFKD", prompt)
-    text = text.encode("ascii", "ignore").decode("ascii")
+    text = text.encode("ascii", "ignore").decode("ascii").lower().strip()
 
-    # Preserve separators before punctuation is stripped
-    text = (
-        text
-        .replace("-", " ")
-        .replace("/", " ")
-        .replace("\\", " ")
-        .replace("&", " and ")
-        .lower()
-    )
+    # Strip command boilerplate
+    for pat in COMMAND_PREFIXES:
+        text = re.sub(pat, "", text)
 
-    text = re.sub(r"[^a-z0-9\s]", " ", text)    # drop remaining punctuation
-    text = re.sub(r"\s+", " ", text).strip()    # collapse whitespace
+    # Strip framing/camera noise
+    for pat in FRAMING_PATTERNS:
+        text = re.sub(pat, " ", text)
 
-    words: list[str] = []
-    seen: set[str] = set()
+    # Punctuation to spaces
+    text = re.sub(r"[^a-z0-9\s]", " ", text)
+    raw_tokens = [w for w in text.split() if w not in STOPWORDS and len(w) >= MIN_WORD_LENGTH]
 
-    for word in text.split():
-        if len(word) < MIN_WORD_LENGTH:
-            continue
-        if word in STOPWORDS:
-            continue
-        if word in seen:                        # also covers consecutive repeats
-            continue
-        seen.add(word)
-        words.append(word)
-        if len(words) == MAX_SLUG_WORDS:
-            break
+    # Drop filler meta-words
+    meta_drop = {"style", "look", "quality", "mode", "thing", "stuff", "scene"}
+    tokens = [w for w in raw_tokens if w not in meta_drop]
+    return tokens
 
-    slug = "_".join(words) if words else "project"
-    return f"{slug}__{uuid.uuid4().hex[:6]}"
+
+def project_slug(prompt: str, existing_projects: list[str] | set[str] | None = None) -> str:
+    """
+    Build a clean, human-readable 1:1 folder name from a prompt without random hashes.
+    Example: 'minimalist style anime standing long shot of an rv' -> 'minimalist_anime_rv'
+    """
+    tokens = extract_meaningful_tokens(prompt)
+    if not tokens:
+        slug = "project"
+    elif len(tokens) <= 3:
+        slug = "_".join(tokens)
+    else:
+        styles = [t for t in tokens if t in STYLE_WORDS]
+        non_styles = [t for t in tokens if t not in STYLE_WORDS]
+
+        selected = []
+        if styles:
+            selected.append(styles[0])
+        if non_styles:
+            selected.extend(non_styles[:2] if len(selected) == 1 else non_styles[:3])
+        slug = "_".join(selected[:3]) if selected else "_".join(tokens[:3])
+
+    if not existing_projects:
+        return slug
+
+    existing = set(existing_projects)
+    if slug not in existing:
+        return slug
+
+    counter = 2
+    while f"{slug}_{counter}" in existing:
+        counter += 1
+    return f"{slug}_{counter}"
+
+
+def experiment_slug(prompt: str, existing_experiments: list[str] | None = None) -> str:
+    """
+    Extract action/subject for an experiment: exp_01_<action_slug>.
+    Zero middle dots, deterministic, clean sequential numbering.
+    """
+    # Split at conjunctions ("and", "then", ",") to capture the primary action
+    first_clause = re.split(r"\b(?:and|then)\b|,", prompt or "", flags=re.IGNORECASE)[0]
+    tokens = extract_meaningful_tokens(first_clause)
+    if not tokens:
+        tokens = extract_meaningful_tokens(prompt)
+
+    action_slug = "_".join(tokens[:2]) if tokens else "action"
+
+    # Compute next index based on existing experiment folders
+    existing = existing_experiments or []
+    max_idx = 0
+    for exp_id in existing:
+        m = re.match(r"^exp_(\d{2,})", str(exp_id))
+        if m:
+            try:
+                max_idx = max(max_idx, int(m.group(1)))
+            except ValueError:
+                pass
+    next_idx = max(max_idx + 1, len(existing) + 1)
+    prefix = f"exp_{next_idx:02d}"
+
+    return f"{prefix}_{action_slug}"
 
 
 def extract_world_name_from_design(design_text: str) -> str | None:
@@ -178,55 +249,12 @@ def extract_world_name_from_design(design_text: str) -> str | None:
 
 def derive_world_name(prompt: str) -> str:
     """
-    Derive an initial world/project identity from a user's prompt.
-    Strips conversational preambles (e.g. 'can you test what happens when...',
-    'what's the cheapest way to...', 'create a...') and extracts the core entity/action.
+    Derive the 1:1 project/world slug from a user's prompt.
+    Keeps folder name and displayed name in 100% pure parity.
     """
     if not prompt:
-        return "Untitled World"
-
-    clean = prompt.strip()
-    prefixes = [
-        r"^(?:please\s+)?(?:can|could|would)\s+(?:we|you)?\s*(?:please\s+)?(?:test|check|simulate|see|find\s+out|analyze)\s+(?:what\s+happens\s+when\s+)?",
-        r"^(?:what(?:\'s|\s+is)\s+the\s+(?:best|cheapest|fastest|most\s+effective|easiest|safest)\s+way\s+to\s+)",
-        r"^(?:which\s+(?:one\s+of\s+these\s+|design\s+|tower\s+|structure\s+)?(?:survives|works|is\s+best)\s+)",
-        r"^(?:please\s+)?(?:can|could|would)\s+(?:we|you)?\s*(?:please\s+)?(?:create|make|build|generate|design|render|construct|craft)\s+(?:a|an|the)?\s*",
-        r"^(?:please\s+)?(?:create|make|build|generate|design|render|construct|craft)\s+(?:a|an|the)?\s*",
-        r"^(?:let\'?s\s+)?(?:create|make|build|generate|design|test|simulate)\s+(?:a|an|the)?\s*",
-        r"^(?:how\s+(?:would|can|could|to)\s+)?(?:a|an|the)?\s*",
-        r"^(?:a|an|the)\s+",
-    ]
-    for pattern in prefixes:
-        clean = re.sub(pattern, "", clean, flags=re.IGNORECASE).strip()
-
-    # Split first sentence or clause
-    first_clause = re.split(r"[,;.\n?]", clean)[0].strip()
-
-    # Drop temporal / situational clauses (e.g. "in a quiet afternoon")
-    cleaned_clause = re.sub(r'\s+(?:in|during|at|on)\s+(?:early|late|mid|warm|cold|quiet)?\s*(?:summer|winter|spring|autumn|fall|afternoon|morning|night|evening|dawn|dusk)\b.*$', '', first_clause, flags=re.IGNORECASE).strip()
-
-    # Filter out filler stop words
-    stop_words = {
-        'what', 'when', 'how', 'which', 'who', 'why', 'where',
-        'is', 'are', 'was', 'were', 'be', 'been', 'being',
-        'has', 'have', 'had', 'do', 'does', 'did',
-        'can', 'could', 'would', 'should', 'will',
-        'happens', 'without', 'with', 'from', 'into', 'onto', 'on', 'in', 'at',
-        'a', 'an', 'the', 'of', 'to', 'for', 'by', 'as',
-        'these', 'this', 'that', 'those', 'it', 'its',
-        'way', 'ways', 'best', 'cheapest', 'fastest',
-    }
-    words = [w for w in cleaned_clause.split() if w.lower() not in stop_words and len(w) > 1]
-    if words:
-        name = " ".join(words[:4]).title()
-        if len(name) > 36:
-            name = name[:36].rsplit(" ", 1)[0].strip()
-        if len(name) >= 3:
-            return name
-
-    slug = project_slug(prompt)
-    base = slug.split("__")[0].replace("_", " ").title()
-    return base or "New World"
+        return "project"
+    return project_slug(prompt)
 
 
 

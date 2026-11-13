@@ -124,10 +124,16 @@ class World:
         )
 
         if blend:
+            if self.reporter and hasattr(self.reporter, "phase_started"):
+                self.reporter.phase_started("World Setup", "Compiling 3D scene into physical simulation assets...")
             self.from_blend(Path(blend).resolve())
         elif (self.project.dir / "scene.blend").exists() and not self.has_world:
             try:
+                if self.reporter and hasattr(self.reporter, "phase_started"):
+                    self.reporter.phase_started("World Setup", "Compiling 3D scene into physical simulation assets...")
                 self.from_blend(self.project.dir / "scene.blend")
+                if self.reporter and hasattr(self.reporter, "phase_started"):
+                    self.reporter.phase_started("World Ready", "3D physics environment compiled successfully.")
             except Exception as e:
                 print(f"Notice: legacy scene.blend found but skipped auto-conversion: {e}")
 

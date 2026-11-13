@@ -106,12 +106,16 @@ export default function App() {
   const openChatRef = useRef(null)
   const generatingSlugRef = useRef(null)
   const generatingChatIdRef = useRef(null)
+  const liveLogRef = useRef([])
+  const liveTextRef = useRef('')
 
   useEffect(() => { targetProjectSlugRef.current = targetProjectSlug }, [targetProjectSlug])
   useEffect(() => { activeChatIdRef.current = activeChatId }, [activeChatId])
   useEffect(() => { openChatRef.current = openChat }, [openChat])
   useEffect(() => { generatingSlugRef.current = generatingSlug }, [generatingSlug])
   useEffect(() => { generatingChatIdRef.current = generatingChatId }, [generatingChatId])
+  useEffect(() => { liveLogRef.current = liveLog }, [liveLog])
+  useEffect(() => { liveTextRef.current = liveText }, [liveText])
 
   // Viewer / Explorer
   const [viewMode, setViewMode] = useState('project') // 'project' | 'viewer' | 'explorer'
@@ -233,7 +237,31 @@ export default function App() {
           if (expId) {
             setActiveChatId(expId)
           }
-          setOpenChat(chatData)
+          setOpenChat((prev) => {
+            if (!prev) return chatData
+            const isSameChat = Boolean(
+              (chatData.experiment_id && (prev.experiment_id === chatData.experiment_id || prev.id === chatData.experiment_id)) ||
+              (chatData.chat_id && (prev.chat_id === chatData.chat_id || prev.id === chatData.chat_id)) ||
+              (chatData.id && prev.id === chatData.id)
+            )
+            if (!isSameChat) return chatData
+            return {
+              ...prev,
+              ...chatData,
+              log: (Array.isArray(chatData?.log) && chatData.log.length > 0) ? chatData.log : (prev.log || []),
+              text: chatData?.text || prev.text || '',
+              prompt: chatData?.prompt || prev.prompt || '',
+              files: (Array.isArray(chatData?.files) && chatData.files.length > 0) ? chatData.files : (prev.files || []),
+              artifacts: (Array.isArray(chatData?.artifacts) && chatData.artifacts.length > 0) ? chatData.artifacts : (prev.artifacts || []),
+              conversation_messages: (Array.isArray(chatData?.conversation_messages) && chatData.conversation_messages.length > 0)
+                ? chatData.conversation_messages
+                : (prev.conversation_messages || []),
+              blend_path: chatData?.blend_path || prev.blend_path || null,
+              glb_path: chatData?.glb_path || prev.glb_path || null,
+              has_blend: Boolean(chatData?.blend_path || prev.blend_path || chatData?.has_blend || prev.has_blend),
+              has_glb: Boolean(chatData?.glb_path || prev.glb_path || chatData?.has_glb || prev.has_glb),
+            }
+          })
           setLoadingChatId(null)
         } else if (msg.result?.type === 'chats' || msg.result?.type === 'experiments') {
           const expList = msg.result.data || msg.result.experiments || msg.result.chats || []
@@ -590,7 +618,9 @@ export default function App() {
             setLiveBlendPath(msg.data.blend_path)
           }
           // Resolve any remaining running log entries to done
-          setLiveLog((prev) => prev.map((e) => e.status === 'running' ? { ...e, status: 'done' } : e))
+          const updatedLiveLog = (liveLogRef.current || []).map((e) => e.status === 'running' ? { ...e, status: 'done' } : e)
+          setLiveLog(updatedLiveLog)
+          liveLogRef.current = updatedLiveLog
           // Refresh projects list and load the completed experiment
           window.api.send('list_projects', {})
 
@@ -600,13 +630,20 @@ export default function App() {
             setActiveChatId(finishedChatId)
             activeChatIdRef.current = finishedChatId
             // Seamless transition: populate openChat immediately with completed run data
-            // to avoid flashing to the minimal loading spinner
+            // to avoid flashing to the minimal loading spinner or dropping log / text
             setOpenChat((prev) => {
               const isSameChat = Boolean(
                 prev &&
                 (prev.experiment_id === finishedChatId || prev.id === finishedChatId || prev.chat_id === finishedChatId)
               )
               const base = isSameChat ? prev : {}
+              const currentLog = (Array.isArray(prev?.log) && prev.log.length > 0)
+                ? prev.log
+                : (updatedLiveLog.length > 0 ? updatedLiveLog : (Array.isArray(msg.data?.log) ? msg.data.log : []))
+              const currentText = liveTextRef.current || base.text || msg.data?.text || ''
+              const currentPrompt = livePromptRef.current || base.prompt || ''
+              const currentFiles = (liveFilesRef.current && liveFilesRef.current.length > 0) ? liveFilesRef.current : (base.files || [])
+
               return {
                 ...base,
                 id: finishedChatId,
@@ -614,16 +651,25 @@ export default function App() {
                 chat_id: finishedChatId,
                 slug: finishedSlug,
                 project_slug: finishedSlug,
-                prompt: livePromptRef.current || base.prompt || '',
-                files: liveFilesRef.current || base.files || [],
+                prompt: currentPrompt,
+                text: currentText,
+                files: currentFiles,
+                conversation_messages: (Array.isArray(base.conversation_messages) && base.conversation_messages.length > 0)
+                  ? base.conversation_messages
+                  : (currentText ? [{ role: 'user', content: currentPrompt }, { role: 'assistant', content: currentText }] : []),
+                intro_text: base.intro_text || msg.data?.intro_text || null,
+                answer: base.answer || msg.data?.answer || currentText,
+                review: base.review || msg.data?.review || null,
                 status: 'complete',
-                duration: msg.data?.duration,
-                artifacts: msg.data?.artifacts || base.artifacts || [],
-                blend_path: msg.data?.blend_path || null,
-                glb_path: msg.data?.glb_path || null,
-                has_blend: Boolean(msg.data?.blend_path),
-                has_glb: Boolean(msg.data?.glb_path),
-                log: (isSameChat && prev?.log && prev.log.length > 0) ? prev.log : [],
+                duration: msg.data?.duration || base.duration,
+                artifacts: (Array.isArray(msg.data?.artifacts) && msg.data.artifacts.length > 0)
+                  ? msg.data.artifacts
+                  : (base.artifacts || []),
+                blend_path: msg.data?.blend_path || base.blend_path || null,
+                glb_path: msg.data?.glb_path || base.glb_path || null,
+                has_blend: Boolean(msg.data?.blend_path || base.blend_path),
+                has_glb: Boolean(msg.data?.glb_path || base.glb_path),
+                log: currentLog,
               }
             })
             window.api.send('get_chat', { project: finishedSlug, experiment_id: finishedChatId, chat_id: finishedChatId })
@@ -651,10 +697,12 @@ export default function App() {
           if (msg.data?.blend_path) {
             setLiveBlendPath(msg.data.blend_path)
           }
-          setLiveLog((prev) => [
-            ...prev.map((e) => e.status === 'running' ? { ...e, status: 'failed' } : e),
+          const updatedLiveLog = [
+            ...(liveLogRef.current || []).map((e) => e.status === 'running' ? { ...e, status: 'failed' } : e),
             { id: nextLogId(), type: 'warning', text: 'Generation stopped' },
-          ])
+          ]
+          setLiveLog(updatedLiveLog)
+          liveLogRef.current = updatedLiveLog
           window.api.send('list_projects', {})
 
           if (isWatchingRun && finishedSlug && finishedChatId) {
@@ -662,6 +710,26 @@ export default function App() {
             targetProjectSlugRef.current = finishedSlug
             setActiveChatId(finishedChatId)
             activeChatIdRef.current = finishedChatId
+            setOpenChat((prev) => {
+              const isSameChat = Boolean(
+                prev &&
+                (prev.experiment_id === finishedChatId || prev.id === finishedChatId || prev.chat_id === finishedChatId)
+              )
+              const base = isSameChat ? prev : {}
+              return {
+                ...base,
+                id: finishedChatId,
+                experiment_id: finishedChatId,
+                chat_id: finishedChatId,
+                slug: finishedSlug,
+                project_slug: finishedSlug,
+                prompt: livePromptRef.current || base.prompt || '',
+                text: liveTextRef.current || base.text || '',
+                files: (liveFilesRef.current && liveFilesRef.current.length > 0) ? liveFilesRef.current : (base.files || []),
+                status: 'cancelled',
+                log: updatedLiveLog,
+              }
+            })
             window.api.send('get_chat', { project: finishedSlug, experiment_id: finishedChatId, chat_id: finishedChatId })
           } else if (isWatchingRun && finishedSlug) {
             window.api.send('get_project', { slug: finishedSlug })
@@ -1061,15 +1129,14 @@ export default function App() {
     const trimmed = newPrompt.trim()
     setRenameTarget(null)
 
-    // Optimistic update
-    setProjects((prev) =>
-      prev.map((p) => (p.slug === slug ? { ...p, prompt: trimmed } : p))
-    )
-    setOpenChat((prev) => (prev && prev.slug === slug ? { ...prev, prompt: trimmed } : prev))
-
-    await window.api?.send('rename_project', { slug, prompt: trimmed })
+    const res = await window.api?.send('rename_project', { slug, prompt: trimmed })
+    const newSlug = res?.new_slug || res?.result?.new_slug || trimmed
+    if (targetProjectSlug === slug) {
+      setTargetProjectSlug(newSlug)
+      targetProjectSlugRef.current = newSlug
+    }
     window.api?.send('list_projects', {})
-  }, [renameTarget])
+  }, [renameTarget, targetProjectSlug])
 
   const handleOpenDelete = useCallback((project) => {
     if (!project) return

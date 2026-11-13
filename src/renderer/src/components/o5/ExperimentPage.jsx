@@ -874,15 +874,21 @@ export default function ExperimentPage({
   }, [])
 
   const logEntries = useMemo(() => {
-    if (!isRunning) return savedLog || []
-    if (!savedLog || savedLog.length === 0) return liveLog || []
+    const hasSaved = Array.isArray(savedLog) && savedLog.length > 0
+    const hasLive = Array.isArray(liveLog) && liveLog.length > 0
+    if (!isRunning) {
+      if (hasSaved) return savedLog
+      if (hasLive) return liveLog
+      return []
+    }
+    if (!hasSaved) return liveLog || []
     const seen = new Set((savedLog || []).map((e) => e.id || e.call_id || e.time))
     const freshLive = (liveLog || []).filter((e) => !seen.has(e.id || e.call_id || e.time))
     return [...savedLog, ...freshLive]
   }, [isRunning, liveLog, savedLog])
 
-  // Clear transient experiment view states when switching between experiments or runs
-  const expKey = `${project?.slug || project?.project_slug || ''}::${project?.experiment_id || project?.chat_id || project?.id || ''}::${mode}`
+  // Clear transient experiment view states when switching between experiments or projects
+  const expKey = `${project?.slug || project?.project_slug || ''}::${project?.experiment_id || project?.chat_id || project?.id || ''}`
   useEffect(() => {
     setSelectedArtifact(null)
     setPanelMode('normal')
@@ -1186,8 +1192,7 @@ export default function ExperimentPage({
     artifacts.some((a) => a.name === 'world.xml' || a.name.endsWith('.blend'))
   )
   const worldName = hasWorld
-    ? (project?.world_name ||
-       (project?.blend_path || blendPath ? '3D Simulation World' : (projectName && projectName !== 'Project' ? projectName : (project?.name || 'Simulation World'))))
+    ? (project?.slug || project?.project_slug || projectName || project?.name || 'Simulation World')
     : 'No world yet'
 
   // Deduplicated References for right panel (v20)
@@ -1330,8 +1335,8 @@ export default function ExperimentPage({
       }
 
       const pyScript = (project?.files || []).find((f) => (f.name || f).endsWith('.py'))
-      const scriptName = typeof pyScript === 'string' ? pyScript : pyScript?.name || 'drop_test.py'
-      out += 'To reproduce the run:\n\n```bash\npython ' + scriptName + ' --height 6.2\n```'
+      const scriptName = typeof pyScript === 'string' ? pyScript : pyScript?.name || 'simulation.py'
+      out += 'To reproduce the run:\n\n```bash\npython ' + scriptName + '\n```'
       return out
     }
 
@@ -1355,8 +1360,8 @@ export default function ExperimentPage({
     if (project?.hypothesis) return project.hypothesis
     if (project?.assumptions && typeof project.assumptions === 'string' && project.assumptions.length < 500) return project.assumptions
     const p = (prompt || '').toLowerCase()
-    if (p.includes('egg') || p.includes('drop')) {
-      return 'I’ll treat this as a **crush-stroke problem**. The egg survives if the stop is spread over a long distance, so I’ll search over shell shapes that buckle gradually:\n\n1. Flat foam shell\n2. Corrugated sleeve\n3. Hex honeycomb pod\n4. Lattice cage\n\nEach gets one test, under the same limits.'
+    if (p.includes('rotate') || p.includes('roll') || p.includes('tumble') || p.includes('classroom')) {
+      return 'I’ll model the physical environment with dynamic rigid-body participants under gravity, evaluating collision dynamics and continuous boundary containment.'
     }
     if (p.includes('earthquake') || p.includes('seismic') || p.includes('building')) {
       return 'I’ll model the structural lateral drift under scaled ground-motion records, focusing on base-shear dissipation and damper stroke limits.'
@@ -1380,14 +1385,6 @@ export default function ExperimentPage({
       m.push({ label: 'unit cost', value: `$${answer.winner_bom_cost_usd}` })
       if (answer?.winner_survival_rate !== undefined) {
         m.push({ label: 'survival', value: `${Math.round(answer.winner_survival_rate * 100)}%` })
-      }
-    } else {
-      const p = (prompt || '').toLowerCase()
-      if (p.includes('egg') || p.includes('drop')) {
-        m.push({ label: 'drop', value: '6.2 m' })
-        m.push({ label: 'limit', value: 'under 25 g' })
-        m.push({ label: 'per unit', value: 'under $5.00' })
-        m.push({ label: 'candidates', value: '4' })
       }
     }
     return m
@@ -1824,8 +1821,9 @@ export default function ExperimentPage({
     // Turn 1 narrative assistant text
     const turn1Narrative = (hasConvMsgs && convMsgs.length >= 2 && convMsgs[1]?.content)
       || answerText
-      || (typeof project?.text === 'string' ? project.text : '')
-      || (!isRunning && !hasConvMsgs ? liveText : '')
+      || (typeof project?.text === 'string' && project.text ? project.text : '')
+      || (!isRunning ? liveText : '')
+      || ''
 
     if (turn1Narrative && (hasConvMsgs || !entriesToProcess.some((e) => e.type === 'assistant_text'))) {
       blocks.push({
@@ -2054,7 +2052,8 @@ export default function ExperimentPage({
     }
   }
 
-  const experimentTitle = String(project?.title || prompt || 'Experiment').trim()
+  const expId = project?.experiment_id || project?.chat_id || project?.id
+  const experimentTitle = String(expId || project?.title || prompt || 'Experiment').trim()
   const displayProjectName = String(projectName || project?.project_name || 'Project').trim()
 
   const safeListWidth = useMemo(() => {
@@ -2225,10 +2224,10 @@ export default function ExperimentPage({
               )}
 
               {/* Chronological Stream Blocks (Interleaved groups, cards, figures, narrative matching v3) */}
-              {streamBlocks.map((block) => {
+              {streamBlocks.map((block, blockIdx) => {
                 if (block.type === 'user_bubble') {
                   return (
-                    <div key={block.id} className="m">
+                    <div key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className="m">
                       <div className="u">
                         <div className="bub">
                           {smart(block.text)}
@@ -2236,7 +2235,7 @@ export default function ExperimentPage({
                             <div className="refs">
                               {block.files.map((file, i) => (
                                 <ReferenceCard
-                                  key={typeof file === 'string' ? file : file.name || i}
+                                  key={typeof file === 'string' ? `${file}-${i}` : `${file.name || 'ref'}-${i}`}
                                   file={file}
                                   onOpen={() => highlightArtifactInPanel(file)}
                                   resolveMediaSrc={resolveMediaSrc}
@@ -2262,7 +2261,7 @@ export default function ExperimentPage({
 
                 if (block.type === 'editorial_intro') {
                   return (
-                    <div key={block.id} className="m">
+                    <div key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className="m">
                       {block.text && (
                         <div className="a">
                           <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -2285,7 +2284,7 @@ export default function ExperimentPage({
 
                 if (block.type === 'world_card') {
                   return (
-                    <div key={block.id} className="m">
+                    <div key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className="m">
                       <div className="wcard">
                         <div className="wl">
                           <ToolIcon name="cube" />
@@ -2313,7 +2312,7 @@ export default function ExperimentPage({
                   const summaryText = getGroupSummary(block.steps)
 
                   return (
-                    <div key={block.id} className={`m grp ${isOpen ? 'open' : ''}`}>
+                    <div key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className={`m grp ${isOpen ? 'open' : ''}`}>
                       <button
                         type="button"
                         className="gh"
@@ -2329,8 +2328,8 @@ export default function ExperimentPage({
                         <Icon name="chev" className="ic" />
                       </button>
                       <div className="gbody">
-                        {block.steps.map((s) => (
-                          <div key={s.id} className={`sr ${s.isError ? 'err' : ''}`}>
+                        {block.steps.map((s, sIdx) => (
+                          <div key={`${block.id}-step-${s.id || sIdx}-${sIdx}`} className={`sr ${s.isError ? 'err' : ''}`}>
                             <ToolIcon name={s.tool} />
                             <span className="t">{s.label}</span>
                             {s.detail && <em className={s.isError ? 'bad' : ''}>{s.detail}</em>}
@@ -2349,7 +2348,7 @@ export default function ExperimentPage({
 
                 if (block.type === 'answered_question') {
                   return (
-                    <div key={block.id} className="m">
+                    <div key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className="m">
                       <div className="askd">
                         <Icon name="check" />
                         <span>{block.question}</span>
@@ -2368,7 +2367,7 @@ export default function ExperimentPage({
                   const info = getArtifactInfo(art.name)
 
                   return (
-                    <figure key={block.id} className={`cg ${isVideo ? 'vid' : is3D ? 'm3d' : ''}`}>
+                    <figure key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className={`cg ${isVideo ? 'vid' : is3D ? 'm3d' : ''}`}>
                       <div className="med">
                         {isVideo ? (
                           <video
@@ -2428,7 +2427,7 @@ export default function ExperimentPage({
 
                 if (block.type === 'review_audit') {
                   return (
-                    <div key={block.id} className="m">
+                    <div key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className="m">
                       <details className="aud" open={!block.audit.isPass}>
                         <summary>
                           <Icon name="check" />
@@ -2451,7 +2450,7 @@ export default function ExperimentPage({
 
                 if (block.type === 'stop_message') {
                   return (
-                    <div key={block.id} className="m">
+                    <div key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className="m">
                       <div className="a">
                         <p>{block.text}</p>
                       </div>
@@ -2479,7 +2478,7 @@ export default function ExperimentPage({
 
                 if (block.type === 'answer_narrative') {
                   return (
-                    <div key={block.id} className="m">
+                    <div key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className="m">
                       <div className="a">
                         <ReactMarkdown
                           remarkPlugins={[remarkGfm]}
@@ -2548,7 +2547,7 @@ export default function ExperimentPage({
 
                 if (block.type === 'tight_deliverables') {
                   return (
-                    <div key={block.id} className="m tight">
+                    <div key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className="m tight">
                       {block.finStats && (
                         <div className="fin">
                           <Icon name="check" />
@@ -2562,12 +2561,12 @@ export default function ExperimentPage({
 
                       {block.files && block.files.length > 0 && (
                         <div className="atts">
-                          {block.files.map((art) => {
+                          {block.files.map((art, artIdx) => {
                             const { base, ext } = formatFilename(art.name)
                             const info = getArtifactInfo(art.name)
                             return (
                               <button
-                                key={art.name}
+                                key={`deliv-${art.name || artIdx}-${artIdx}`}
                                 type="button"
                                 className="ac"
                                 onClick={() => highlightArtifactInPanel(art, 'view')}
@@ -2609,7 +2608,7 @@ export default function ExperimentPage({
                   const hasVidDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && (b.artifact?.type === 'video' || b.artifact?.name?.endsWith('.mp4')))
                   if (!hasVidDeliverable) {
                     skelInfo = {
-                      title: 'Simulation drop test',
+                      title: 'Simulation render',
                       type: 'video',
                     }
                   }
@@ -2625,7 +2624,7 @@ export default function ExperimentPage({
                   const hasGlbDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && b.artifact?.name?.endsWith('.glb'))
                   if (!hasGlbDeliverable) {
                     skelInfo = {
-                      title: '3D candidate model',
+                      title: '3D scene model',
                       type: 'model',
                     }
                   }
@@ -3034,7 +3033,7 @@ export default function ExperimentPage({
                     const secondaryFiles = artifacts.filter((a) => !getArtifactInfo(a.name).isVisual && !isPrimaryDeliverable(a.name))
                     return (
                       <>
-                        {mediaItems.map((art) => {
+                        {mediaItems.map((art, idx) => {
                           const info = getArtifactInfo(art.name)
                           const effProjPath = projectPath || project?.project_path || project?.path
                           const src = resolveMediaSrc ? resolveMediaSrc(art.path, effProjPath) : art.path
@@ -3042,7 +3041,7 @@ export default function ExperimentPage({
                           return (
                             <button
                               type="button"
-                              key={art.name}
+                              key={`media-${art.name || idx}-${idx}`}
                               data-id={art.name}
                               className={`f ${isFresh ? 'fresh' : ''} ${highlightedArtifactName === art.name ? 'hl' : ''}`}
                               onClick={() => {
@@ -3070,14 +3069,14 @@ export default function ExperimentPage({
                           <div className="gl">Files</div>
                         )}
 
-                        {primaryFiles.map((art) => {
+                        {primaryFiles.map((art, idx) => {
                           const { base, ext } = formatFilename(art.name)
                           const info = getArtifactInfo(art.name)
                           const isFresh = art.name === freshArtifact
                           return (
                             <button
                               type="button"
-                              key={art.name}
+                              key={`primary-${art.name || idx}-${idx}`}
                               data-id={art.name}
                               className={`f fr ${isFresh ? 'fresh' : ''} ${highlightedArtifactName === art.name ? 'hl' : ''}`}
                               onClick={() => {
@@ -3109,14 +3108,14 @@ export default function ExperimentPage({
                           <div className="gl">Internal Scripts & Fixtures</div>
                         )}
 
-                        {secondaryFiles.map((art) => {
+                        {secondaryFiles.map((art, idx) => {
                           const { base, ext } = formatFilename(art.name)
                           const info = getArtifactInfo(art.name)
                           const isFresh = art.name === freshArtifact
                           return (
                             <button
                               type="button"
-                              key={art.name}
+                              key={`secondary-${art.name || idx}-${idx}`}
                               data-id={art.name}
                               className={`f fr ${isFresh ? 'fresh' : ''} ${highlightedArtifactName === art.name ? 'hl' : ''}`}
                               onClick={() => {
@@ -3156,7 +3155,7 @@ export default function ExperimentPage({
                               return (
                                 <button
                                   type="button"
-                                  key={idx}
+                                  key={`ref-${typeof ref === 'string' ? ref : ref.name || idx}-${idx}`}
                                   className="f fr"
                                   onClick={() => highlightArtifactInPanel(ref)}
                                 >

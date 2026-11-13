@@ -37,9 +37,8 @@ _EXPERIMENTS_DIRNAME = "experiments"
 
 
 def _prettify_name(raw: str) -> str:
-    """Turn snake_case or kebab-case identifiers into human Title Case."""
-    cleaned = re.sub(r"[-_]+", " ", raw).strip()
-    return cleaned.title()
+    """Return raw identifier (exact 1:1 folder name)."""
+    return str(raw).strip()
 
 
 def default_app_data_dir() -> Path:
@@ -326,16 +325,14 @@ class Project:
             if child.is_dir() and _EXPERIMENT_ID.fullmatch(child.name)
         ]
 
-    def experiment(self, experiment_id: str | None = None) -> "Experiment":
+    def experiment(self, experiment_id: str | None = None, prompt: str = "") -> "Experiment":
         """Create a new experiment, or return an existing one by its id.
 
         If experiment_id is provided, ensures its directory structure exists.
         """
         if experiment_id is None:
-            while True:
-                experiment_id = _new_experiment_id()
-                if not (self.experiments_dir / experiment_id).exists():
-                    return Experiment(self, experiment_id)
+            existing_ids = [child.name for child in self.experiments_dir.iterdir() if child.is_dir()] if self.experiments_dir.is_dir() else []
+            experiment_id = _new_experiment_id(prompt, existing_ids)
         return Experiment(self, experiment_id)
 
     def resolve(self, path: str | Path = ".") -> Path:
@@ -379,10 +376,15 @@ class Project:
         self._manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
 
-def _new_experiment_id() -> str:
-    """Create a time-sortable experiment identity suitable for a folder name."""
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    return f"exp_{timestamp}_{uuid4().hex[:6]}"
+def _new_experiment_id(prompt: str = "", existing_ids: list[str] | None = None) -> str:
+    """Create a sequential, readable experiment identity (e.g. exp_01_car_run)."""
+    try:
+        from shape_naming import experiment_slug
+        return experiment_slug(prompt, existing_ids)
+    except Exception:
+        existing = existing_ids or []
+        next_idx = len(existing) + 1
+        return f"exp_{next_idx:02d}_action"
 
 
 class Experiment:

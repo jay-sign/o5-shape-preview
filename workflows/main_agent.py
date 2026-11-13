@@ -17,9 +17,7 @@ from uuid import uuid4
 from ai import Agent, StreamingResponse, AgentCancelled, ToolCollection, ToolResponse
 from tools import tool_scope
 from .base import WorkflowContext
-from .world_generation import WorldGenerationWorkflow
-from .experiment_simulation import ExperimentSimulationWorkflow
-from .experiment_resume import ExperimentResumeWorkflow
+from .registry import WorkflowRegistry, default_registry
 
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 
@@ -58,6 +56,7 @@ class MainAgent:
         cancel_token: Any | None = None,
         guidance_drainer: Callable | None = None,
         ask_user: Callable | None = None,
+        registry: WorkflowRegistry | None = None,
     ):
         self.project = project
         self.experiment = experiment
@@ -65,6 +64,7 @@ class MainAgent:
         self.cancel_token = cancel_token
         self.guidance_drainer = guidance_drainer
         self.ask_user = ask_user
+        self.registry = registry or default_registry()
 
         self.ctx = WorkflowContext(
             project=self.project,
@@ -80,9 +80,34 @@ class MainAgent:
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
         )
-        self.agent.system_prompt = MAIN_AGENT_SYSTEM_PROMPT
+        self.agent.system_prompt = self._build_system_prompt()
 
         self._init_tools()
+
+    def _build_system_prompt(self) -> str:
+        """Dynamically assemble system instructions reflecting all active registered workflows."""
+        wf_lines = []
+        for wf in self.registry.all():
+            wf_lines.append(f"   - Invoke `{wf.tool_name}`: {wf.description}")
+        workflows_doc = "\n".join(wf_lines)
+
+        return (
+            "You are o5 Shape's primary intelligence and pairing partner.\n"
+            "You operate directly inside the user's active Project and Experiment context.\n\n"
+            "## OPERATIONAL PRINCIPLES:\n"
+            "1. FAST & CONVERSATIONAL:\n"
+            "   - For general questions, physics explanations, MuJoCo discussions, brainstorming, or technical planning: answer directly, accurately, and concisely.\n"
+            "   - Do NOT run heavy workflows for questions that can be answered directly or with your basic tools.\n\n"
+            "2. EVIDENCE-BASED INSPECTION WITH BASIC TOOLS:\n"
+            "   - Use `read_file` to inspect code, contracts (`experiment.md`), reviews (`review.md`), and simulation logs (`runs.jsonl`).\n"
+            "   - Use `view_image` to inspect 3D preview snapshots and analytical charts in `artifacts/`.\n"
+            "   - Use `edit_file` when the user asks for a simple, targeted edit to an existing script or setting.\n"
+            "   - Use `search_files` to find files or references across the project.\n"
+            "   - Use `run_python` for quick calculations, data checks, or array manipulations.\n\n"
+            "3. WORKFLOW ON DEMAND:\n"
+            f"{workflows_doc}\n"
+            "   - When a workflow finishes, summarize its findings and highlight the deliverables produced.\n"
+        )
 
     # ─────────────────────────────────────────────────────────────────────────
     # Context Assembly
@@ -119,22 +144,6 @@ class MainAgent:
             lines.append("- Active Experiment: None (Project-level conversation)")
 
         lines.append("======================\n")
-
-        # Inject prior conversation history (excluding the current user turn just recorded)
-        prior_messages = self.load_conversation()
-        if prior_messages and len(prior_messages) > 1:
-            past_turns = prior_messages[:-1]
-            if len(past_turns) > 20:
-                past_turns = past_turns[-20:]
-            history_lines = ["=== PRIOR CONVERSATION HISTORY ==="]
-            for msg in past_turns:
-                role = "User" if msg.get("role") == "user" else "Assistant"
-                content = (msg.get("content") or "").strip()
-                if content:
-                    history_lines.append(f"{role}: {content}")
-            history_lines.append("==================================\n")
-            lines.append("\n".join(history_lines))
-
         lines.append(f"User Request:\n{user_prompt}")
         return "\n".join(lines)
 
@@ -324,68 +333,24 @@ class MainAgent:
                     cwd=str(main_self.project.dir),
                     capture_output=True,
                     text=True,
-                    timeout=15,
+                    timeout=45,
                 )
                 out = res.stdout
                 if res.stderr:
                     out += f"\nStderr:\n{res.stderr}"
                 return out.strip() if out.strip() else "[Python completed with empty output]"
             except subprocess.TimeoutExpired:
-                return "Error: Python code execution timed out after 15 seconds."
+                return "Error: Python code execution timed out after 45 seconds."
             except Exception as exc:
                 return f"Error running python: {exc}"
 
-        # Workflow Tool 1: run_experiment
-        @tools
-        def run_experiment(goal: str, references: list[str] | None = None) -> str:
-            """Launch the 3-stage physics simulation and design optimization workflow (Designer → Worker → Reviewer).
-            Use this ONLY when the user explicitly asks to run, test, simulate, drop, compare, evaluate, optimize, or benchmark physical phenomena.
-            Args:
-                goal: The simulation goal or experiment question.
-                references: Optional list of reference files or attachments.
-            """
-            print(f"\033[1;35m[WORKFLOW DISPATCH]\033[0m Invoking ExperimentSimulationWorkflow for goal: {goal}")
-            wf = ExperimentSimulationWorkflow()
-            result = wf.run(
-                main_self.ctx,
-                prompt=goal,
-                references=references,
-                experiment_id=main_self.experiment.id if main_self.experiment else None,
-            )
-            return json.dumps(result, indent=2)
-
-        # Workflow Tool 2: generate_world
-        @tools
-        def generate_world(prompt: str, references: list[str] | None = None) -> str:
-            """Launch the 4-phase 3D procedural Blender world generation workflow.
-            Use this ONLY when the user explicitly asks to build, create, or replace a 3D scene, world, or environment.
-            Args:
-                prompt: The visual description of the 3D physical environment.
-                references: Optional list of image/model reference files.
-            """
-            print(f"\033[1;35m[WORKFLOW DISPATCH]\033[0m Invoking WorldGenerationWorkflow for prompt: {prompt}")
-            wf = WorldGenerationWorkflow()
-            result = wf.run(main_self.ctx, prompt=prompt, references=references)
-            return json.dumps(result, indent=2)
-
-        # Workflow Tool 3: resume_experiment
-        @tools
-        def resume_experiment(instruction: str, references: list[str] | None = None) -> str:
-            """Resume or remediate an existing experiment using previous review findings and new user instructions.
-            Use this when continuing, debugging, or fixing an experiment based on user instructions.
-            Args:
-                instruction: Specific directive or fix to apply during resumption.
-                references: Optional reference files.
-            """
-            print(f"\033[1;35m[WORKFLOW DISPATCH]\033[0m Invoking ExperimentResumeWorkflow with instruction: {instruction}")
-            wf = ExperimentResumeWorkflow()
-            result = wf.run(
-                main_self.ctx,
-                instruction=instruction,
-                references=references,
-                experiment_id=main_self.experiment.id if main_self.experiment else None,
-            )
-            return json.dumps(result, indent=2)
+        # Dynamically register all active workflows from WorkflowRegistry
+        for wf in main_self.registry.all():
+            try:
+                tool_fn = wf.as_tool(main_self.ctx)
+                tools(tool_fn)
+            except Exception as exc:
+                print(f"Warning: could not bind workflow '{wf.id}' as tool: {exc}")
 
         self.agent.tools.include(tools)
 

@@ -139,3 +139,22 @@ class WorldGenerationWorkflow(BaseWorkflow):
             "used_fallback": used_fallback,
             "summary": f"3D World generation completed for prompt: '{effective_prompt}'.",
         }
+
+    def as_tool(self, ctx: WorkflowContext):
+        import json
+        wf_self = self
+
+        def generate_world(prompt: str, references: list[str] | None = None) -> str:
+            """Launch the 4-phase 3D procedural Blender world generation workflow.
+            Use this ONLY when the user explicitly asks to build, create, or replace a 3D scene, world, or environment.
+
+            Args:
+                prompt: The visual description of the 3D physical environment.
+                references: Optional list of image/model reference files.
+            """
+            print(f"\033[1;35m[WORKFLOW DISPATCH]\033[0m Invoking WorldGenerationWorkflow for prompt: {prompt}")
+            result = wf_self.run(ctx, prompt=prompt, references=references)
+            return json.dumps(result, indent=2)
+
+        return generate_world
+

@@ -613,7 +613,7 @@ const ActivityLog = memo(function ActivityLog({ entries, endRef, onOpenImage, pr
       <div className="generation-log">
         {entries.map((entry, idx) => (
           <LogRow
-            key={entry.callId || entry.call_id || entry.id || idx}
+            key={`pv-row-${entry.callId || entry.call_id || entry.id || idx}-${idx}`}
             entry={entry}
             idx={idx}
             onOpenImage={onOpenImage}
@@ -716,7 +716,7 @@ const ExperimentWorkbench = memo(function ExperimentWorkbench({ project, onOpenM
 
                   return (
                     <div
-                      key={idx}
+                      key={`pv-art-${art.name || idx}-${idx}`}
                       className="workbench-artifact-card"
                       onClick={() => (isImg || isVid) && onOpenMedia?.({ src: mediaSrc, type: isVid ? 'video' : 'image', name: art.name })}
                       title={art.name}
@@ -1225,7 +1225,7 @@ export default function ProjectView({
                   ) : (!projects || projects.length === 0) ? (
                     <div className="project-dropdown-empty">No projects yet</div>
                   ) : (
-                    projects.map((p) => {
+                    projects.map((p, pIdx) => {
                       const isCur = p.slug === currentTargetSlug
                       const pName = p.name || p.prompt || p.slug
                       return (
@@ -1387,9 +1387,12 @@ export default function ProjectView({
         currentChat.id === generatingChatId
       )
     )
-    const currentProjectName = currentTarget?.name || activeProject?.name || currentTargetSlug?.split('__')[0].replace(/_/g, ' ') || 'Project'
+    const currentProjectName = currentTarget?.slug || currentTargetSlug || currentTarget?.name || activeProject?.slug || activeProject?.name || 'Project'
     const activeExpProject = {
       ...(isResumedRun ? currentChat : {}),
+      experiment_id: generatingChatId || activeChatId || currentChat?.experiment_id || currentChat?.id,
+      chat_id: generatingChatId || activeChatId || currentChat?.chat_id || currentChat?.id,
+      id: generatingChatId || activeChatId || currentChat?.id,
       slug: currentTargetSlug,
       project_slug: currentTargetSlug,
       name: currentChat?.name || currentProjectName,
@@ -1479,12 +1482,12 @@ export default function ProjectView({
   const durationSec = extractProjectDuration(project)
   const duration = durationSec > 0 ? formatDuration(durationSec) : ''
 
-  const currentProjectName = currentTarget?.name || activeProject?.name || project?.name || currentTargetSlug?.split('__')[0].replace(/_/g, ' ') || 'Project'
+  const currentProjectName = currentTarget?.slug || currentTargetSlug || currentTarget?.name || activeProject?.slug || activeProject?.name || 'Project'
   const mergedProject = {
     ...currentTarget,
     ...project,
-    name: project?.name || currentProjectName,
-    world_name: project?.world_name || currentTarget?.world_name || currentTarget?.name || currentProjectName,
+    name: project?.slug || project?.name || currentProjectName,
+    world_name: project?.slug || project?.name || currentProjectName,
     has_world: Boolean(
       project?.has_world ||
       currentTarget?.has_world ||
@@ -1503,14 +1506,16 @@ export default function ProjectView({
       <ExperimentPage
         mode="completed"
         project={mergedProject}
-        projectName={currentTarget?.name || activeProject?.name || project?.name || currentTargetSlug?.split('__')[0].replace(/_/g, ' ') || 'Project'}
-        prompt={prompt}
+        projectName={currentProjectName}
+        prompt={prompt || livePrompt || ''}
         files={project?.files || []}
         projectPath={project?.path || currentTarget?.path}
         status={resolvedStatus}
         errorMessage={errorMessage}
         liveLog={liveLog}
         savedLog={log}
+        liveText={liveText}
+        livePrompt={livePrompt}
         duration={duration}
         formatActivity={formatActivity}
         resolveMediaSrc={resolveMediaSrc}

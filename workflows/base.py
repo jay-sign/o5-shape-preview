@@ -73,3 +73,21 @@ class BaseWorkflow(ABC):
     def run(self, ctx: WorkflowContext, **kwargs) -> dict[str, Any]:
         """Execute the workflow synchronously within the provided context."""
         pass
+
+    def as_tool(self, ctx: WorkflowContext) -> Callable:
+        """Return the typed, callable tool function exposed to the agent.
+
+        Subclasses can override this to provide specific parameter signatures,
+        rich type hints, and parameter docstrings for the LLM.
+        """
+        wf_self = self
+
+        def dynamic_workflow_tool(**kwargs) -> str:
+            import json
+            res = wf_self.run(ctx, **kwargs)
+            return json.dumps(res, indent=2)
+
+        dynamic_workflow_tool.__name__ = self.tool_name
+        dynamic_workflow_tool.__doc__ = f"{self.description}\n\nTitle: {self.title}"
+        return dynamic_workflow_tool
+

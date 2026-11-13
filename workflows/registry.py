@@ -7,6 +7,13 @@ from .base import BaseWorkflow
 from .world_generation import WorldGenerationWorkflow
 from .experiment_simulation import ExperimentSimulationWorkflow
 from .experiment_resume import ExperimentResumeWorkflow
+from .drop_impact import DropImpactWorkflow
+from .surrogate_optimize import SurrogateOptimizeWorkflow
+from .executive_deck import ExecutiveDeckWorkflow
+from .seismic_structural import SeismicStructuralWorkflow
+from .domino_cascade import DominoCascadeWorkflow
+from .ballistics_trajectory import BallisticsTrajectoryWorkflow
+from .blender_visual_physics import BlenderVisualPhysicsWorkflow
 
 
 class WorkflowRegistry:
@@ -36,11 +43,18 @@ class WorkflowRegistry:
 
 
 def default_registry() -> WorkflowRegistry:
-    """Return the default registry with the 3 primary workflows."""
+    """Return the default registry with all active workflows."""
     return WorkflowRegistry((
         WorldGenerationWorkflow(),
         ExperimentSimulationWorkflow(),
         ExperimentResumeWorkflow(),
+        DropImpactWorkflow(),
+        SurrogateOptimizeWorkflow(),
+        ExecutiveDeckWorkflow(),
+        SeismicStructuralWorkflow(),
+        DominoCascadeWorkflow(),
+        BallisticsTrajectoryWorkflow(),
+        BlenderVisualPhysicsWorkflow(),
     ))
 
 

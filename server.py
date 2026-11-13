@@ -834,31 +834,16 @@ class Server:
                 if project_param and self.store.dir_for(project_param).is_dir():
                     project_slug = project_param
                     proj_data = self.store.read(self.store.dir_for(project_slug), filename="project.json") or {}
-                    world_name = proj_data.get("name") or derive_world_name(proj_data.get("prompt") or project_slug)
+                    world_name = project_slug
                     self.store.update(self.store.dir_for(project_slug), filename="project.json", status="generating")
                 else:
-                    world_name = derive_world_name(prompt)
-                    proj = self.store.create_project(world_name, prompt=prompt)
+                    proj = self.store.create_project(prompt, prompt=prompt)
                     project_slug = proj['slug']
+                    world_name = project_slug
                     self.store.update(self.store.dir_for(project_slug), filename="project.json", status="generating")
                 project_dir = self.store.dir_for(project_slug)
-                reporter = JsonReporter(req_id, self.store)
-                reporter.project_dir = project_dir
-                reporter.project_slug = project_slug
-                reporter.workflow_id = workflow_id
-                reporter.run_id = run_id
-                reporter.experiment_id = requested_experiment_id
-                reporter.experiment_chat = from_experiment_chat
-
-                world = World(project_dir, reporter=reporter)
-                world._start_time = time.time()
-                runner = world
-                self.current_env = world
-                self.current_run_id = run_id
-                reporter.bind(world)
 
                 # Check if this is an experiment prompt
-                # If targeted inside an existing project, it is ALWAYS an experiment unless explicitly requesting a pure new environment
                 if workflow:
                     is_exp = workflow.kind == 'experiment'
                 elif project_param and self.store.dir_for(project_param).is_dir():
@@ -871,43 +856,45 @@ class Server:
                     ))
                     is_exp = not explicit_world_regen
                 else:
-                    is_exp = world.is_experiment_prompt(prompt)
+                    is_exp = False
 
-                experiment = None
                 experiment_id = requested_experiment_id
-
-                if not experiment_id:
-                    if is_exp:
-                        from project import _new_experiment_id
-                        experiment_id = _new_experiment_id()
-                        self.store.create_experiment(project_slug, prompt=prompt, experiment_id=experiment_id)
-                        experiment = world.project.experiment(experiment_id)
-                        reporter.experiment_id = experiment_id
-                        reporter.bind_experiment(experiment)
-                else:
+                if not experiment_id and is_exp:
+                    from project import _new_experiment_id
+                    exp_dir_base = project_dir / "experiments"
+                    existing_ids = [child.name for child in exp_dir_base.iterdir() if child.is_dir()] if exp_dir_base.is_dir() else []
+                    experiment_id = _new_experiment_id(prompt, existing_ids)
+                    self.store.create_experiment(project_slug, prompt=prompt, experiment_id=experiment_id)
+                elif experiment_id:
                     exp_dir = project_dir / "experiments" / experiment_id
                     if exp_dir.is_dir():
                         self.store.update(exp_dir, filename="experiment.json", status="generating")
                         self.store.update(exp_dir, filename="chat.json", status="generating")
-                    experiment = world.project.experiment(experiment_id)
-                    reporter.experiment_id = experiment_id
-                    reporter.bind_experiment(experiment)
-                has_scene = world.has_world
-                world_xml = world.world_xml_path if has_scene else None
+
+                reporter = JsonReporter(req_id, self.store)
+                reporter.project_dir = project_dir
+                reporter.project_slug = project_slug
+                reporter.workflow_id = workflow_id
+                reporter.run_id = run_id
+                reporter.experiment_id = experiment_id
+                reporter.experiment_chat = from_experiment_chat
+
                 blend_file = self.store.blend_for(project_dir)
                 glb_file = self.store.glb_for(project_dir)
-                experiment_manifest = self.store.read(project_dir / "experiments" / experiment_id, filename="experiment.json") if experiment_id else {}
+                world_xml = project_dir / "world.xml"
+                has_scene = world_xml.is_file() or blend_file is not None
 
+                # Emit build_started IMMEDIATELY at t=0 so UI opens the experiment tab and streams logs
                 emit({'id': req_id, 'event': 'build_started',
                       'data': {'slug': project_slug,
-                               'name': world_name,
+                               'name': project_slug,
                                'experiment_id': experiment_id,
                                'chat_id': experiment_id,  # backward-compat alias
                                'prompt': prompt,
-                               'experiment_prompt': (experiment_manifest or {}).get('prompt') or prompt,
+                               'experiment_prompt': prompt,
                                'project_dir': str(project_dir),
                                'has_scene': has_scene,
-                               'scene_path': str(world_xml) if world_xml else None,
+                               'scene_path': str(world_xml) if world_xml.is_file() else None,
                                'has_blend': blend_file is not None,
                                'blend_path': str(blend_file) if blend_file else None,
                                'has_glb': glb_file is not None,
@@ -917,6 +904,18 @@ class Server:
                                'experiment_chat': from_experiment_chat,
                                'workflow_id': workflow_id,
                                }})
+
+                world = World(project_dir, reporter=reporter)
+                world._start_time = time.time()
+                runner = world
+                self.current_env = world
+                self.current_run_id = run_id
+                reporter.bind(world)
+
+                experiment = None
+                if experiment_id:
+                    experiment = world.project.experiment(experiment_id)
+                    reporter.bind_experiment(experiment)
 
                 # Primary Conversational Interface: MainAgent
                 reply = world.chat(prompt, files=files, experiment_id=experiment_id)
@@ -1024,6 +1023,22 @@ class Server:
                 reporter.workflow_id = workflow_id
                 reporter.run_id = run_id
 
+                # Emit build_started immediately on resume so UI opens the experiment tab
+                experiment_manifest = self.store.read(p_dir / 'experiments' / experiment_id, filename='experiment.json') if experiment_id else {}
+                emit({'id': req_id, 'event': 'build_started',
+                      'data': {'slug': slug,
+                               'name': slug,
+                               'experiment_id': experiment_id,
+                               'chat_id': experiment_id,
+                               'project_dir': str(p_dir),
+                               'resumed': True,
+                               'prompt': instruction,
+                               'experiment_prompt': (experiment_manifest or {}).get('prompt') or instruction,
+                               'files': files,
+                               'run_id': run_id,
+                               'workflow_id': workflow_id,
+                               'experiment_chat': from_experiment_chat}})
+
                 world = World(p_dir, reporter=reporter)
                 world._start_time = time.time()
                 runner = world
@@ -1032,24 +1047,6 @@ class Server:
 
                 if instruction:
                     reporter.continuation_started(instruction, files=files)
-
-                proj_data = self.store.read(p_dir, filename='project.json') or {}
-                world_name = proj_data.get('name') or derive_world_name(proj_data.get('prompt') or slug)
-                experiment_manifest = self.store.read(p_dir / 'experiments' / experiment_id, filename='experiment.json') if experiment_id else {}
-
-                emit({'id': req_id, 'event': 'build_started',
-                      'data': {'slug': slug,
-                               'name': world_name,
-                               'experiment_id': experiment_id,
-                               'chat_id': experiment_id,
-                               'project_dir': str(p_dir),
-                               'resumed': True,
-                                'prompt': instruction,
-                                 'experiment_prompt': (experiment_manifest or {}).get('prompt') or instruction,
-                                'files': files,
-                                'run_id': run_id,
-                               'workflow_id': workflow_id,
-                                'experiment_chat': from_experiment_chat}})
 
                 target_exp = experiment_id if (experiment_id and (experiment_id.startswith("exp_") or experiment_id != "001")) else None
                 experiment = world.resume(
@@ -1229,11 +1226,16 @@ class Server:
             fields['warnings'] = warnings
 
         parent_slug = getattr(env, 'parent_slug', getattr(env, 'project_slug', None))
-        exp_id = getattr(env, 'experiment_id', getattr(env, 'chat_id', None))
+        exp_id = (
+            getattr(experiment, 'id', None)
+            or getattr(reporter, 'experiment_id', None)
+            or getattr(env, 'experiment_id', None)
+            or getattr(env, 'chat_id', None)
+        )
 
         try:
             self.store.update(env.project_dir, **fields)
-            exp_dir = getattr(getattr(env, 'experiment', None), 'dir', None)
+            exp_dir = getattr(experiment, 'dir', None) or getattr(getattr(env, 'experiment', None), 'dir', None)
             if not exp_dir and parent_slug and exp_id:
                 cand = self.store.dir_for(parent_slug) / "experiments" / exp_id
                 if cand.is_dir():
@@ -1364,9 +1366,10 @@ class Server:
             emit({'id': req_id, 'error': 'Missing slug or prompt'})
             return
 
-        if self.store.rename(slug, prompt):
-            log(f"Renamed project {slug} -> {prompt}")
-            emit({'id': req_id, 'result': {'slug': slug, 'prompt': prompt}})
+        new_slug = self.store.rename(slug, prompt)
+        if new_slug:
+            log(f"Renamed project {slug} -> {new_slug}")
+            emit({'id': req_id, 'result': {'slug': slug, 'new_slug': new_slug, 'prompt': new_slug}})
         else:
             emit({'id': req_id, 'error': f'Project not found: {slug}'})
 
