@@ -153,6 +153,7 @@ class Project:
         self.experiments_dir.mkdir(parents=True, exist_ok=True)
         self.app_data.dir.mkdir(parents=True, exist_ok=True)
         self._migrate_legacy_chats()
+        self._sanitize_project_root()
 
     def _migrate_legacy_chats(self) -> None:
         """Auto-migrate legacy chats/ directory into native experiments/ if not already present."""
@@ -223,6 +224,35 @@ class Project:
             answer_dst = exp_dir / "answer.json"
             if not answer_dst.is_file():
                 answer_dst.write_text(json.dumps({"status": status, "migrated": True, "chat_id": c_dir.name}, indent=2) + "\n", encoding="utf-8")
+
+    def _sanitize_project_root(self) -> None:
+        """Safely organize loose renders, trial scripts, and test blends out of the project root into experiment artifacts."""
+        polluting_patterns = [
+            "render_*.png", "check_*.png", "test_*.png*",
+            "build_master.py", "temp_test.py",
+            "master_simulation.blend*", "scene_simulation.blend*", "scene_simulation_v4.blend",
+        ]
+        # Target experiment: most recently modified non-legacy experiment, or any latest experiment
+        non_legacy = [e for e in self.experiments if not e.id.startswith("exp_legacy_")]
+        candidate_exps = non_legacy if non_legacy else self.experiments
+        if candidate_exps:
+            target_exp = max(candidate_exps, key=lambda e: e.dir.stat().st_mtime)
+            target_artifacts = target_exp.artifacts_dir
+        else:
+            target_artifacts = self.dir / "artifacts"
+        target_artifacts.mkdir(parents=True, exist_ok=True)
+
+        for pat in polluting_patterns:
+            for f in self.dir.glob(pat):
+                if f.is_file():
+                    try:
+                        dest = target_artifacts / f.name
+                        if not dest.exists():
+                            shutil.move(str(f), str(dest))
+                        else:
+                            f.unlink()
+                    except Exception:
+                        pass
 
     @property
     def name(self) -> str:
@@ -426,7 +456,10 @@ class Experiment:
     @property
     def design_path(self) -> Path:
         """Human-readable experiment contract."""
-        return self.dir / "experiment.md"
+        cand = self.dir / "experiment.md"
+        if not cand.is_file() and (self.dir / "design.md").is_file():
+            return self.dir / "design.md"
+        return cand
 
     @property
     def simulation_path(self) -> Path:

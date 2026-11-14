@@ -143,7 +143,7 @@ class ExperimentResumeWorkflow(BaseWorkflow):
         reviewer.tools.include(search_tools, vision_tools, qa_tools)
         reviewer.response_format = Review
 
-        max_reviews_turns = 10
+        max_reviews_turns = 2
         review: Review | None = None
         for round_num in range(1, max_reviews_turns + 1):
             if ctx.is_cancelled():

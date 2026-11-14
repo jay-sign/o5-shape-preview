@@ -269,6 +269,10 @@ class ProjectStore:
                     'elapsed': entry.get('elapsed', 0.0),
                     'status': entry.get('status', 'done')
                 }
+                if entry.get('images'):
+                    normalized['images'] = entry['images']
+                if entry.get('preview'):
+                    normalized['preview'] = entry['preview']
                 call_map[normalized['call_id']] = normalized
                 out.append(normalized)
                 continue
@@ -1253,6 +1257,16 @@ class ProjectStore:
                     except Exception as exc:
                         self._on_error(f"Failed to summarize chat {d}: {exc}")
 
+        # 3. Base World Setup (if project has a world/scene, or root prompt/log)
+        if "world_setup" not in seen_ids:
+            try:
+                is_active = bool(active_chat_id and active_chat_id == "world_setup")
+                w_summary = self.world_summary(project_slug, is_active=is_active)
+                if w_summary:
+                    summaries.append(w_summary)
+            except Exception as exc:
+                self._on_error(f"Failed to summarize world setup for {project_slug}: {exc}")
+
         summaries.sort(
             key=lambda c: (float(c.get("created") or 0.0), c.get("chat_id", "")),
             reverse=True
@@ -1578,6 +1592,150 @@ class ProjectStore:
             "path": str(chat_dir),
         }
 
+    def world_summary(self, project_slug: str, *, is_active: bool = False) -> dict | None:
+        """Returns a summary for the foundational world setup turn of a project."""
+        project_dir = self.dir_for(project_slug)
+        if not project_dir.is_dir():
+            return None
+
+        p_data = self.read(project_dir, filename="project.json") or {}
+        has_world_xml = (project_dir / "world.xml").is_file()
+        blend_file = self.blend_for(project_dir)
+        glb_file = self.glb_for(project_dir)
+        has_scene = has_world_xml or blend_file is not None or glb_file is not None
+
+        raw_log = p_data.get("log") or []
+        prompt = p_data.get("prompt")
+        if not (has_scene or raw_log or prompt):
+            return None
+
+        title = "World Setup"
+        design_file = project_dir / "design.md"
+        if design_file.is_file():
+            try:
+                extracted = extract_world_name_from_design(design_file.read_text(encoding="utf-8", errors="replace"))
+                if extracted:
+                    title = f"World: {extracted}"
+            except Exception:
+                pass
+        if title == "World Setup" and prompt:
+            clean_p = prompt.strip().splitlines()[0]
+            if len(clean_p) > 35:
+                title = f"World: {clean_p[:35]}…"
+            else:
+                title = f"World: {clean_p}"
+
+        created = float(p_data.get("created") or 0.0)
+        if created <= 0:
+            try:
+                created = project_dir.stat().st_ctime
+            except Exception:
+                created = time.time()
+
+        raw_status = p_data.get("status", "complete" if has_scene else "ready")
+        status = "generating" if is_active else self.derive_status(raw_status, has_scene, is_active)
+        duration = float(p_data.get("duration") or 0.0)
+
+        artifacts = []
+        for f in sorted(project_dir.iterdir(), key=lambda x: x.name):
+            if f.is_file() and f.suffix.lower() in ('.blend', '.glb', '.png', '.jpg', '.xml', '.md'):
+                artifacts.append(f.name)
+
+        return {
+            "id": "world_setup",
+            "experiment_id": "world_setup",
+            "chat_id": "world_setup",
+            "title": title,
+            "prompt": prompt or "Create 3D environment",
+            "project_slug": project_slug,
+            "status": status,
+            "created": created,
+            "completed": p_data.get("completed"),
+            "duration": duration,
+            "has_scene": has_scene,
+            "has_blend": blend_file is not None,
+            "blend_path": str(blend_file) if blend_file else None,
+            "has_glb": glb_file is not None,
+            "glb_path": str(glb_file) if glb_file else None,
+            "scene_path": str(project_dir / "world.xml") if has_world_xml else (str(blend_file) if blend_file else None),
+            "files": p_data.get("files") or [],
+            "artifacts": artifacts,
+            "is_world": True,
+        }
+
+    def load_world(self, project_slug: str, *, is_active: bool = False) -> dict | None:
+        """
+        Loads the foundational world generation chat for a project from project.json,
+        design.md, world.xml, scene.blend, and conversation.json.
+        """
+        project_dir = self.dir_for(project_slug)
+        if not project_dir.is_dir():
+            return None
+
+        summary = self.world_summary(project_slug, is_active=is_active)
+        if not summary:
+            return None
+
+        p_data = self.read(project_dir, filename="project.json") or {}
+        has_world_xml = (project_dir / "world.xml").is_file()
+        blend_file = self.blend_for(project_dir)
+        glb_file = self.glb_for(project_dir)
+        has_scene = has_world_xml or blend_file is not None or glb_file is not None
+
+        raw_log = p_data.get("log") or []
+        log_entries = self.normalize_log(raw_log)
+        log_entries, mod = self._sanitize_log_images(log_entries, project_dir)
+
+        artifacts_list = []
+        seen_names = set()
+        ref_names = {Path(x.get("name") if isinstance(x, dict) else x).name for x in (p_data.get("files") or [])}
+        for f in sorted(project_dir.iterdir(), key=lambda x: x.name):
+            if (f.is_file()
+                    and not f.name.startswith(('.', 'project.json', 'activity.json', 'runs.jsonl', 'conversation.json', 'conversation_archive.jsonl'))
+                    and f.name not in ref_names
+                    and f.name not in seen_names
+                    and f.suffix.lower() in ('.blend', '.glb', '.gltf', '.png', '.jpg', '.jpeg', '.mp4', '.webm', '.xml', '.md', '.py', '.json', '.csv', '.html')):
+                seen_names.add(f.name)
+                rel = str(f.relative_to(project_dir)).replace("\\", "/")
+                artifacts_list.append({
+                    "name": f.name,
+                    "path": str(f.resolve()),
+                    "relative_path": rel,
+                    "size": f.stat().st_size,
+                    "ext": f.suffix.lower(),
+                })
+
+        contract_path = project_dir / "design.md"
+        contract_text = contract_path.read_text(encoding="utf-8", errors="replace") if contract_path.is_file() else ""
+        text = p_data.get("text") or contract_text
+
+        data = {
+            **summary,
+            "slug": project_slug,
+            "project_slug": project_slug,
+            "artifacts_list": artifacts_list,
+            "artifacts": [a["name"] for a in artifacts_list],
+            "log": log_entries,
+            "text": text,
+            "contract": contract_text,
+            "answer": p_data.get("answer") or ({"summary": text} if text else None),
+            "review": p_data.get("review"),
+            "project_path": str(project_dir),
+            "experiment_path": str(project_dir),
+        }
+
+        conversation_path = project_dir / "conversation.json"
+        if conversation_path.is_file():
+            try:
+                conv = safe_json_loads(conversation_path.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(conv, dict):
+                    data["conversation_messages"] = conv.get("messages", [])
+                    data["conversation_memory"] = conv.get("memory", "")
+            except Exception:
+                pass
+
+        return sanitize_for_json(data)
+
     def load_chat(self, project_slug: str, chat_id: str, *, is_active: bool = False) -> dict | None:
         """
         Loads full experiment or chat data.
@@ -1585,6 +1743,12 @@ class ProjectStore:
         Returns None if neither exists.
         """
         project_dir = self.dir_for(project_slug)
+
+        # 0. Check if world_setup is requested
+        if chat_id in ("world_setup", "base_world", "world") or not chat_id:
+            w_data = self.load_world(project_slug, is_active=is_active)
+            if w_data:
+                return w_data
 
         # 1. Check experiments/
         exp_dir = project_dir / "experiments" / chat_id
@@ -1792,6 +1956,9 @@ class ProjectStore:
         # 2. Check chats/
         chat_dir = self.chat_dir_for(project_slug, chat_id)
         if not chat_dir.exists():
+            w_data = self.load_world(project_slug, is_active=is_active)
+            if w_data:
+                return w_data
             return None
 
         scene = self.scene_for(chat_dir)
@@ -1882,6 +2049,8 @@ class ProjectStore:
 
     def delete_chat(self, project_slug: str, chat_id: str) -> bool:
         """Deletes an experiment or chat directory. False if neither was there."""
+        if chat_id in ("world_setup", "base_world", "world"):
+            return False
         project_dir = self.dir_for(project_slug)
         exp_dir = project_dir / "experiments" / chat_id
         if not exp_dir.is_dir() and (project_dir / "experiments" / f"exp_legacy_{chat_id}").is_dir():

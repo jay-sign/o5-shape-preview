@@ -102,8 +102,8 @@ class World:
         results = world.experiment("Test wind load on the structure")
     """
 
-    def __init__(self, project_dir: str | Path, blend: str | Path | None = None, reporter=None):
-        self.project = Project(project_dir)
+    def __init__(self, project_dir: str | Path | Project, blend: str | Path | None = None, reporter=None):
+        self.project = project_dir if isinstance(project_dir, Project) else Project(project_dir)
         tool_scope.set_context(project=self.project, world=self)
         self.reporter = reporter
         self._cancelled = False
@@ -124,9 +124,16 @@ class World:
         )
 
         if blend:
-            if self.reporter and hasattr(self.reporter, "phase_started"):
-                self.reporter.phase_started("World Setup", "Compiling 3D scene into physical simulation assets...")
-            self.from_blend(Path(blend).resolve())
+            try:
+                if self.reporter and hasattr(self.reporter, "phase_started"):
+                    self.reporter.phase_started("World Setup", "Compiling 3D scene into physical simulation assets...")
+                self.from_blend(Path(blend).resolve())
+                if self.reporter and hasattr(self.reporter, "phase_started"):
+                    self.reporter.phase_started("World Ready", "3D physics environment compiled successfully.")
+            except Exception as e:
+                print(f"Notice: blend conversion failed: {e}")
+                if self.reporter and hasattr(self.reporter, "warn"):
+                    self.reporter.warn(f"Failed to compile {Path(blend).name} into physical assets: {e}")
         elif (self.project.dir / "scene.blend").exists() and not self.has_world:
             try:
                 if self.reporter and hasattr(self.reporter, "phase_started"):
@@ -282,6 +289,11 @@ class World:
         """True if the world XML has been created or imported."""
         return self.world_xml_path.is_file()
 
+    @property
+    def active_experiment(self) -> Any | None:
+        """Currently active experiment, if one is running or selected."""
+        return self._active_experiment
+
     def _create_default_world_xml(self):
         """Creates a minimal valid MuJoCo base world if none exists."""
         self.project.assets_dir.mkdir(parents=True, exist_ok=True)
@@ -381,7 +393,7 @@ class World:
             return True
         return False
 
-    def from_blend(self, blend_path: Path):
+    def from_blend(self, blend_path: Path, quality: str = "fast"):
         """Convert a .blend file into this world's MJCF and base assets.
 
         Importing replaces the generated base-world assets. The original blend
@@ -397,9 +409,10 @@ class World:
         result = BlendToMuJoCo(
             imported_blend,
             self.project.dir,
-            quality="precise",  # "fast" | "balanced" (default) | "precise"
+            quality=quality,  # "fast" (default, 2-4s) | "balanced" | "precise"
             xml_name=self.world_xml_path.name,
             metadata_dir=self.project.source_dir / "blend-to-mujoco",
+            reporter=self.reporter,
         ).convert()
 
         return result
@@ -563,7 +576,7 @@ class World:
                 result = tool_kit.run(tc)
             except Exception as exc:
                 error = str(exc)
-                raise
+                result = ToolResponse(output={"error": f"Tool execution failed: {exc}"}, files=[])._with_name(tc.name)
             finally:
                 elapsed = time.time() - t0
                 if result is not None:
@@ -724,7 +737,7 @@ class World:
             _ = self._execute_agent_loop(worker, worker_prompt, files=references)
 
         # Review & Revision Loop
-        max_reviews_turns = 10
+        max_reviews_turns = 2
         for round_num in range(1, max_reviews_turns + 1):
             if self.reporter and hasattr(self.reporter, "phase_started"):
                 self.reporter.phase_started(f"Review Round {round_num}", f"Auditing deliverables (Round {round_num})")

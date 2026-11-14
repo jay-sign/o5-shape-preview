@@ -663,7 +663,7 @@ class ShellEngine:
         for g in globs or []:
             args += ["--glob", g]
         args += ["-e", query, "--", str(root)]                  # -e and -- mean a query such as "-v" or "--files" is never read as an option
-        proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+        proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
         err_buf: list[str] = []
         err_thread = threading.Thread(target=lambda: err_buf.append(proc.stderr.read(4000)), daemon=True); err_thread.start()
         timer = threading.Timer(timeout_s, proc.kill); timer.start(); timed_out = False
@@ -779,7 +779,7 @@ class ShellEngine:
         for g in globs or []:
             args += ["--glob", g]
         args.append(".")
-        proc = subprocess.Popen(args, cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+        proc = subprocess.Popen(args, cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
         timer = threading.Timer(30, proc.kill); timer.start()
         try:
             for line in proc.stdout:

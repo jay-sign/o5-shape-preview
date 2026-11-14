@@ -1,8 +1,8 @@
 import { app, BrowserWindow, ipcMain, shell, Menu, protocol, net, dialog } from 'electron'
-import { join, resolve, sep } from 'path'
+import { join, resolve, sep, dirname } from 'path'
 import { pathToFileURL } from 'url'
 import { readFile } from 'fs/promises'
-import { existsSync } from 'fs'
+import { existsSync, readdirSync } from 'fs'
 import { PythonBridge } from './pythonBridge'
 
 // Prefer GPU acceleration for the 3D viewer. Machines that need the legacy
@@ -33,7 +33,16 @@ const approvedFileRoots = new Set()
 function addApprovedFileRoot(candidate) {
   if (!candidate) return
   try {
-    approvedFileRoots.add(resolve(candidate))
+    const res = resolve(candidate)
+    approvedFileRoots.add(res)
+    // If this candidate is inside an experiments/ or chats/ subfolder, also approve the enclosing project root
+    if (res.includes(`${sep}experiments${sep}`) || res.includes(`${sep}chats${sep}`)) {
+      const parts = res.split(sep)
+      const expIdx = parts.findIndex((p) => p === 'experiments' || p === 'chats')
+      if (expIdx > 0) {
+        approvedFileRoots.add(parts.slice(0, expIdx).join(sep))
+      }
+    }
   } catch {}
 }
 
@@ -55,6 +64,8 @@ function rememberProjectPaths(value) {
   if (typeof value !== 'object') return
   if (typeof value.path === 'string') addApprovedFileRoot(value.path)
   if (typeof value.project_dir === 'string') addApprovedFileRoot(value.project_dir)
+  if (typeof value.project_path === 'string') addApprovedFileRoot(value.project_path)
+  if (typeof value.experiment_path === 'string') addApprovedFileRoot(value.experiment_path)
   if (value.project) rememberProjectPaths(value.project)
   if (value.data) rememberProjectPaths(value.data)
 }
@@ -136,7 +147,11 @@ function createWindow() {
 
 app.whenReady().then(() => {
   addApprovedFileRoot(dataDir)
+  addApprovedFileRoot(join(dataDir, 'projects'))
   addApprovedFileRoot(join(process.resourcesPath, 'starters'))
+  if (process.env.LOCALAPPDATA) {
+    addApprovedFileRoot(join(process.env.LOCALAPPDATA, 'o5-shape-preview'))
+  }
   // Catch all child webContents (such as explorer iframes)
   app.on('web-contents-created', (_event, contents) => {
     contents.on('console-message', (_e, level, message, line, sourceId) => {
@@ -169,15 +184,91 @@ app.whenReady().then(() => {
         filePath = filePath.slice(1)
       }
       if (!existsSync(filePath)) {
-        // Also check if the asset is inside an artifacts/ or references/ subdirectory
-        const dir = join(filePath, '..')
         const base = filePath.split(/[\\/]/).pop()
-        const candArtifacts = join(dir, 'artifacts', base)
-        const candReferences = join(dir, 'references', base)
-        if (existsSync(candArtifacts)) {
-          filePath = candArtifacts
-        } else if (existsSync(candReferences)) {
-          filePath = candReferences
+        const dir = dirname(filePath)
+        const candidates = [
+          join(dir, base),
+          join(dir, '..', base),
+          join(dir, '..', '..', base),
+          join(dir, 'artifacts', base),
+          join(dir, 'references', base),
+          join(dir, '.snapshots', base),
+          join(dir, 'snapshots', base),
+          join(dir, '..', 'artifacts', base),
+          join(dir, '..', 'references', base),
+          join(dir, '..', '.snapshots', base),
+          join(dir, '..', 'snapshots', base),
+          join(dir, '..', '..', 'artifacts', base),
+          join(dir, '..', '..', 'references', base),
+          join(dir, '..', '..', '.snapshots', base),
+          join(dir, '..', '..', 'snapshots', base),
+          join(dir, '..', '..', '..', '.snapshots', base),
+          join(dir, '..', '..', '..', 'snapshots', base),
+          join(dir, '..', '..', '..', 'artifacts', base),
+          join(dir, '..', '..', '..', 'references', base),
+        ]
+        let found = candidates.find((c) => existsSync(c))
+
+        // Check snapshot prefix matching (e.g. tool_*_<base> or *_<base>)
+        if (!found) {
+          const snapshotDirs = [
+            join(dir, '.snapshots'),
+            join(dir, '..', '.snapshots'),
+            join(dir, '..', '..', '.snapshots'),
+          ]
+          for (const sDir of snapshotDirs) {
+            if (existsSync(sDir)) {
+              try {
+                const files = readdirSync(sDir)
+                const match = files.find((f) => f === base || f.endsWith(`_${base}`))
+                if (match) {
+                  found = join(sDir, match)
+                  break
+                }
+              } catch {}
+            }
+          }
+        }
+
+        // Check subdirectories in experiments/ if dir is project root or sibling
+        if (!found) {
+          const expsDir = existsSync(join(dir, 'experiments'))
+            ? join(dir, 'experiments')
+            : existsSync(join(dir, '..', 'experiments'))
+            ? join(dir, '..', 'experiments')
+            : null
+          if (expsDir) {
+            try {
+              const exps = readdirSync(expsDir)
+              for (const e of exps) {
+                const expFolder = join(expsDir, e)
+                const possible = [
+                  join(expFolder, base),
+                  join(expFolder, 'artifacts', base),
+                ]
+                const matched = possible.find((p) => existsSync(p))
+                if (matched) {
+                  found = matched
+                  break
+                }
+                const snapDir = join(expFolder, '.snapshots')
+                if (existsSync(snapDir)) {
+                  try {
+                    const snapFiles = readdirSync(snapDir)
+                    const sMatch = snapFiles.find((f) => f === base || f.endsWith(`_${base}`))
+                    if (sMatch) {
+                      found = join(snapDir, sMatch)
+                      break
+                    }
+                  } catch {}
+                }
+              }
+            } catch {}
+          }
+        }
+
+        if (found) {
+          filePath = found
         } else {
           return new Response('File not found', { status: 404 })
         }
@@ -269,6 +360,7 @@ app.whenReady().then(() => {
       title: 'Select Project Folder',
     })
     if (!result.canceled && result.filePaths && result.filePaths.length > 0) {
+      addApprovedFileRoot(result.filePaths[0])
       return result.filePaths[0]
     }
     return null

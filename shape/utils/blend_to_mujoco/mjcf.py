@@ -1,6 +1,7 @@
 """Write the MJCF scene + asset files."""
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,6 +13,11 @@ from .geometry import CollisionPlan
 from .scene import Instance, MeshData, SceneData
 from .terrain import Heightfield, write_hfield
 from .util import NameBook, compose, fmt
+
+
+_SCATTER_DECOR = re.compile(
+    r"(^|[_.\- ])(fescue|blade|grass|foliage|leaves|particle|scatter|weed|cloud)([_.\- 0-9]|$)", re.I
+)
 
 
 @dataclass
@@ -142,6 +148,9 @@ def write_mjcf(
 
     # --- bodies
     for it in items:
+        # Avoid creating thousands of standalone physics bodies for zero-collision decorative scatter (grass, foliage)
+        if it.role == "decor" and _SCATTER_DECOR.search(it.name):
+            continue
         inst = it.inst
         body = ET.SubElement(world, "body", name=names.get(it.name),
                              pos=fmt(inst.pos), quat=fmt(inst.quat))

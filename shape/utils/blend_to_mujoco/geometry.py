@@ -53,8 +53,13 @@ def clean_mesh(verts, tris) -> trimesh.Trimesh | None:
     m.remove_unreferenced_vertices()
     if len(m.faces) == 0:
         return None
-    if m.is_watertight and m.volume < 0:
-        m.invert()
+    try:
+        if m.is_watertight:
+            vol = float(m.volume)
+            if np.isfinite(vol) and vol < 0:
+                m.invert()
+    except Exception:
+        pass
     return m
 
 
@@ -152,6 +157,12 @@ def decompose(m: trimesh.Trimesh, q: dict) -> tuple[list[CollisionGeom], dict]:
     except ImportError:
         return [], {"fallback": "coacd not installed; falling back to convex hull"}
 
+    # Guard: CoACD's native C++ MCTS crashes with Access Violation on degenerate, flat, or tiny meshes
+    diag = float(np.linalg.norm(m.extents))
+    min_ext = float(m.extents.min())
+    if len(m.faces) < 60 or diag < 0.05 or min_ext < 1e-4:
+        return [], {"fallback": "mesh too small, thin, or simple for coacd; falling back to convex hull"}
+
     coacd.set_log_level("error")
     work = m
     if len(work.faces) > q["faces"]:
@@ -187,11 +198,15 @@ def decompose(m: trimesh.Trimesh, q: dict) -> tuple[list[CollisionGeom], dict]:
             hull = trimesh.convex.convex_hull(np.asarray(v))
         except Exception:
             continue
-        if hull.volume < 1e-9 or len(hull.faces) < 4:
+        try:
+            h_vol = float(hull.volume)
+        except Exception:
+            h_vol = 0.0
+        if not np.isfinite(h_vol) or h_vol < 1e-9 or len(hull.faces) < 4:
             continue
         geoms.append(CollisionGeom("mesh", np.zeros(3), np.array([1., 0, 0, 0]),
                                    verts=np.asarray(hull.vertices), faces=np.asarray(hull.faces),
-                                   volume=float(hull.volume)))
+                                   volume=h_vol))
         try:
             eqs.append(ConvexHull(hull.vertices).equations)
         except QhullError:
@@ -219,9 +234,16 @@ def plan_collision(verts, tris, hint: str = "auto", quality: str = "balanced") -
 
 
 def _hull_geom(hull) -> CollisionGeom:
+    vol = 0.0
+    try:
+        vol = float(hull.volume)
+        if not np.isfinite(vol):
+            vol = 0.0
+    except Exception:
+        vol = 0.0
     return CollisionGeom("mesh", np.zeros(3), np.array([1., 0, 0, 0]),
                          verts=np.asarray(hull.vertices), faces=np.asarray(hull.faces),
-                         volume=float(hull.volume))
+                         volume=vol)
 
 
 def _plan(m: trimesh.Trimesh, hint: str, q: dict, allow_split: bool) -> CollisionPlan:
@@ -247,11 +269,17 @@ def _plan(m: trimesh.Trimesh, hint: str, q: dict, allow_split: bool) -> Collisio
         try:
             hull = m.convex_hull
             eq = ConvexHull(m.vertices).equations
-            convex = (m.is_watertight and m.volume / hull.volume >= 0.92) or \
+            vol_ratio = 0.0
+            try:
+                if m.is_watertight and hull.volume > 1e-9:
+                    vol_ratio = float(m.volume) / float(hull.volume)
+            except Exception:
+                pass
+            convex = (m.is_watertight and vol_ratio >= 0.92) or \
                 np.mean(np.abs(_inside_depth(pts, eq)) < 0.01 * diag) >= 0.97
             if convex or hint == "hull":
                 return CollisionPlan("hull", [_hull_geom(hull)])
-        except QhullError:
+        except (QhullError, Exception):
             g, how = fit_box(m, pts, diag, force=True)
             return CollisionPlan(how, [g])
     if allow_split:
@@ -261,7 +289,14 @@ def _plan(m: trimesh.Trimesh, hint: str, q: dict, allow_split: bool) -> Collisio
     geoms, extra = decompose(m, q)
     if not geoms:                                   # decomposition failed: fall back to the hull
         extra["fallback"] = "decomposition produced nothing; used convex hull"
-        return CollisionPlan("hull", [_hull_geom(m.convex_hull)], extra)
+        try:
+            hull = m.convex_hull
+            if len(hull.faces) >= 4:
+                return CollisionPlan("hull", [_hull_geom(hull)], extra)
+        except Exception:
+            pass
+        g, how = fit_box(m, pts, diag, force=True)
+        return CollisionPlan(how, [g] if g else [], extra)
     return CollisionPlan("decompose", geoms, extra)
 
 
@@ -271,6 +306,8 @@ def _plan_compound(parts, whole_diag: float, q: dict, min_rel: float = 0.005, ma
     keep = [p for p in parts if np.linalg.norm(p.extents) >= min_rel * whole_diag][:max_parts]
     geoms, methods = [], {}
     for p in keep:
+        if float(np.linalg.norm(p.extents)) < 0.005 or len(p.faces) < 4:
+            continue
         sub = _plan(p, "auto", q, allow_split=False)
         geoms.extend(sub.geoms)
         methods[sub.method] = methods.get(sub.method, 0) + 1

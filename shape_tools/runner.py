@@ -144,6 +144,18 @@ def kill_active_processes() -> int:
     return killed
 
 
+def register_active_process(proc: subprocess.Popen) -> None:
+    """Register an active subprocess so it can be terminated on cancellation."""
+    with _PROCS_LOCK:
+        _ACTIVE_PROCS.add(proc)
+
+
+def unregister_active_process(proc: subprocess.Popen) -> None:
+    """Unregister an active subprocess after clean termination."""
+    with _PROCS_LOCK:
+        _ACTIVE_PROCS.discard(proc)
+
+
 def preamble(*kinds: str) -> str:
     """Source lines that make ``shape_tools`` and the generators importable."""
     return textwrap.dedent(f"""\

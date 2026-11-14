@@ -68,6 +68,9 @@ const STEP_TOOL_NAMES = {
   'term:play': 'run_command',
   'cube:down': 'export_model',
   'cube:play': 'run_evaluations',
+  'vid:play': 'run_visual_physics',
+  'py:play': 'run_python',
+  'cube': 'world_setup',
 }
 
 export function getStepCategory(key) {
@@ -562,6 +565,41 @@ function findArtifactPath(value, depth = 0) {
   return ''
 }
 
+export function extractMediaFromEntry(entry) {
+  if (!entry) return []
+  if (Array.isArray(entry.images) && entry.images.length > 0) return entry.images
+  if (typeof entry.images === 'string' && entry.images.trim()) return [entry.images.trim()]
+  const list = []
+  const mediaExts = /\.(png|jpe?g|webp|gif|bmp|svg|mp4|webm|mov|mkv)$/i
+  const check = (val) => {
+    if (typeof val === 'string' && mediaExts.test(val.split('?')[0]) && !list.includes(val)) {
+      list.push(val)
+    }
+  }
+  if (entry.preview && typeof entry.preview === 'string') check(entry.preview)
+  if (Array.isArray(entry.files)) entry.files.forEach(check)
+  if (entry.args && typeof entry.args === 'object') {
+    Object.values(entry.args).forEach((v) => {
+      if (typeof v === 'string') check(v)
+      else if (Array.isArray(v)) v.forEach(check)
+    })
+  }
+  let result = entry.result_detail || entry.result
+  if (typeof result === 'string') {
+    try { result = JSON.parse(result) } catch {}
+  }
+  if (result && typeof result === 'object') {
+    if (Array.isArray(result.files)) result.files.forEach(check)
+    if (Array.isArray(result.images)) result.images.forEach(check)
+    if (Array.isArray(result.previews)) result.previews.forEach(check)
+    if (typeof result.preview === 'string') check(result.preview)
+    if (typeof result.video === 'string') check(result.video)
+    if (typeof result.video_path === 'string') check(result.video_path)
+    if (typeof result.path === 'string') check(result.path)
+  }
+  return list
+}
+
 function getArtifacts(project, liveLog, liveBlendPath, liveGlbPath, propFiles = []) {
   // Reference files uploaded by the user with the prompt must NEVER be treated as
   // generated deliverables/artifacts. Collect their base names so they stay exclusively
@@ -624,13 +662,14 @@ function getArtifacts(project, liveLog, liveBlendPath, liveGlbPath, propFiles = 
     }
   })
   const fromLog = (liveLog || [])
-    .filter((entry) => ['write_file', 'edit_file', 'record_artifact', 'publish_video', 'save_file', 'make_video_from_images', 'make_line_chart', 'make_bar_chart', 'make_diagram', 'build_report_html'].includes(entry?.name || entry?.tool) && !['running', 'failed', 'skipped'].includes(entry?.status))
+    .filter((entry) => ['write_file', 'edit_file', 'record_artifact', 'publish_video', 'save_file', 'make_video_from_images', 'make_line_chart', 'make_bar_chart', 'make_diagram', 'build_report_html', 'run_visual_physics'].includes(entry?.name || entry?.tool) && !['running', 'failed', 'skipped'].includes(entry?.status))
     .map((entry) => {
       let result = entry.result_detail || entry.result
       if (typeof result === 'string') {
         try { result = JSON.parse(result) } catch { result = null }
       }
-      const p = entry.path || entry.args?.file_path || entry.args?.path || entry.args?.save_path || entry.args?.output_path || entry.args?.artifact_path || entry.args?.filename || entry.args?.name || findArtifactPath(result)
+      const mediaList = extractMediaFromEntry(entry)
+      const p = entry.path || entry.args?.file_path || entry.args?.path || entry.args?.save_path || entry.args?.output_path || entry.args?.artifact_path || entry.args?.filename || entry.args?.name || (mediaList.length > 0 ? mediaList[0] : null) || findArtifactPath(result)
       if (p) {
         let pStr = String(p)
         if (basePath && !pStr.startsWith('/') && !pStr.includes(':')) {
@@ -877,13 +916,42 @@ export default function ExperimentPage({
     const hasSaved = Array.isArray(savedLog) && savedLog.length > 0
     const hasLive = Array.isArray(liveLog) && liveLog.length > 0
     if (!isRunning) {
-      if (hasSaved) return savedLog
-      if (hasLive) return liveLog
-      return []
+      if (!hasSaved) return liveLog || []
+      if (!hasLive) return savedLog
+      // Merge: preserve rich images/artifacts from liveLog if savedLog is missing them
+      const liveMap = new Map()
+      ;(liveLog || []).forEach((e) => {
+        const k = e.id || e.call_id || e.callId
+        if (k) liveMap.set(k, e)
+      })
+      return (savedLog || []).map((entry) => {
+        const k = entry.id || entry.call_id || entry.callId
+        const liveMatch = k ? liveMap.get(k) : null
+        if (liveMatch) {
+          const entryImgs = extractMediaFromEntry(entry)
+          const liveImgs = extractMediaFromEntry(liveMatch)
+          if (entryImgs.length === 0 && liveImgs.length > 0) {
+            return { ...entry, images: liveImgs }
+          }
+        }
+        return entry
+      })
     }
     if (!hasSaved) return liveLog || []
-    const seen = new Set((savedLog || []).map((e) => e.id || e.call_id || e.time))
-    const freshLive = (liveLog || []).filter((e) => !seen.has(e.id || e.call_id || e.time))
+    const seenKeys = new Set()
+    ;(savedLog || []).forEach((e) => {
+      if (e.id != null) seenKeys.add(String(e.id))
+      if (e.call_id != null) seenKeys.add(String(e.call_id))
+      if (e.callId != null) seenKeys.add(String(e.callId))
+      if (e.time && e.type) seenKeys.add(`${e.type}_${e.time}`)
+    })
+    const freshLive = (liveLog || []).filter((e) => {
+      if (e.id != null && seenKeys.has(String(e.id))) return false
+      if (e.call_id != null && seenKeys.has(String(e.call_id))) return false
+      if (e.callId != null && seenKeys.has(String(e.callId))) return false
+      if (e.time && e.type && seenKeys.has(`${e.type}_${e.time}`)) return false
+      return true
+    })
     return [...savedLog, ...freshLive]
   }, [isRunning, liveLog, savedLog])
 
@@ -904,12 +972,17 @@ export default function ExperimentPage({
   // Auto-dequeue queued messages once they appear in the log (or when generation finishes)
   useEffect(() => {
     if (!queuedMessages.length) return
-    const loggedTexts = new Set(
-      (logEntries || [])
-        .filter((e) => e.type === 'user_guidance' || e.type === 'continuation')
-        .map((e) => (e.text || e.message || '').trim().toLowerCase())
+    const loggedTexts = (logEntries || [])
+      .filter((e) => e.type === 'user_guidance' || e.type === 'continuation' || e.type === 'user_turn')
+      .map((e) => (e.text || e.message || e.prompt || '').trim().toLowerCase())
+      .filter(Boolean)
+    setQueuedMessages((prev) =>
+      prev.filter((q) => {
+        const qText = (q.text || '').trim().toLowerCase()
+        if (!qText) return false
+        return !loggedTexts.some((lt) => lt === qText || lt.includes(qText) || qText.includes(lt))
+      })
     )
-    setQueuedMessages((prev) => prev.filter((q) => !loggedTexts.has((q.text || '').trim().toLowerCase())))
   }, [logEntries, queuedMessages.length])
 
   useEffect(() => {
@@ -1115,13 +1188,6 @@ export default function ExperimentPage({
     window.addEventListener('keydown', handleGlobalKey)
     return () => window.removeEventListener('keydown', handleGlobalKey)
   }, [selectedArtifact, artifacts])
-
-  // Current active phase
-  const activePhase = useMemo(() => {
-    const phaseEntry = [...logEntries].reverse().find((e) => e.type === 'phase')
-    if (phaseEntry) return phaseEntry.phase || phaseEntry.text || 'Working'
-    return isRunning ? 'Designing' : 'Completed'
-  }, [logEntries, isRunning])
 
   // Processed steps for the collapsible work trace (v17 transcript)
   const steps = useMemo(() => {
@@ -1485,38 +1551,65 @@ export default function ExperimentPage({
   // Active in-flight step for #now (v17 live slot)
   const activeStep = useMemo(() => {
     if (!isRunning || isLocallyStopped) return null
-    const rawStepEntries = (logEntries || []).filter((e) => {
-      const t = e.name || e.tool || e.type
-      return (
-        t !== 'ask' &&
-        t !== 'ask_user' &&
-        t !== 'ask_question' &&
-        e.type !== 'phase' &&
-        e.type !== 'user_guidance' &&
-        e.type !== 'continuation'
-      )
+
+    // Look specifically for a currently running tool or thought in liveLog
+    const liveItems = Array.isArray(liveLog) ? liveLog : []
+    const runningLiveEntry = liveItems.slice().reverse().find((e) => {
+      const isRunningStatus = e.status === 'running'
+      const isToolOrThought = e.type === 'tool' || e.type === 'thought' || Boolean(e.name || e.tool || e.callId)
+      return isRunningStatus && isToolOrThought
     })
-    if (!rawStepEntries.length) return null
-    const lastRaw = rawStepEntries[rawStepEntries.length - 1]
-    const rawTool = lastRaw.name || lastRaw.tool || (lastRaw.type === 'thought' ? 'thought' : 'run_command')
-    const formatted = formatActivity ? formatActivity(lastRaw, project) : null
-    const label = formatted?.label || lastRaw.text || lastRaw.message || rawTool.replace(/_/g, ' ')
-    let detail = formatted != null ? (formatted.detail || '') : (lastRaw.status === 'failed' ? 'failed' : '')
-    if (typeof detail === 'string' && (detail.length > 24 || detail.includes('\n'))) {
-      detail = ''
+
+    if (!runningLiveEntry) {
+      // Grounded fallback: Check if an in-flight setup or simulation phase is actively executing
+      const activePhase = liveItems.slice().reverse().find((e) => e.type === 'phase')
+      if (activePhase && activePhase.phase !== 'World Ready' && activePhase.progress !== 100) {
+        const rawTool = 'cube:plus'
+        const label = activePhase.text || activePhase.phase || 'Compiling 3D scene'
+        const detail = activePhase.detail || ''
+        const progress = typeof activePhase.progress === 'number' ? activePhase.progress : null
+        return {
+          isPhase: true,
+          tool: rawTool,
+          label,
+          detail,
+          isError: false,
+          isJob: progress != null,
+          progress,
+          images: [],
+          id: activePhase.id || 'active-phase',
+          isLatest: true,
+        }
+      }
+      return null
     }
-    const elapsed = lastRaw.elapsed != null ? (typeof lastRaw.elapsed === 'number' ? `${lastRaw.elapsed.toFixed(1)}s` : `${lastRaw.elapsed}s`) : null
+
+    const rawTool = runningLiveEntry.name || runningLiveEntry.tool || (runningLiveEntry.type === 'thought' ? 'thought' : '')
+    if (!rawTool) return null
+
+    const formatted = formatActivity ? formatActivity(runningLiveEntry, project) : null
+    const label = formatted?.label || runningLiveEntry.text || runningLiveEntry.message || rawTool.replace(/_/g, ' ')
+    let detail = runningLiveEntry.detail || (formatted != null ? (formatted.detail || '') : (runningLiveEntry.status === 'failed' ? 'failed' : ''))
+    if (typeof detail === 'string' && detail.includes('\n')) {
+      detail = detail.split('\n')[0].trim()
+    }
+    const elapsed = runningLiveEntry.elapsed != null ? (typeof runningLiveEntry.elapsed === 'number' ? `${runningLiveEntry.elapsed.toFixed(1)}s` : `${runningLiveEntry.elapsed}s`) : null
     if (elapsed && !detail) {
       detail = elapsed
     } else if (elapsed && detail && !detail.includes('s')) {
       detail = `${detail} (${elapsed})`
     }
-    if (typeof detail === 'string' && detail.length > 24) {
-      detail = detail.slice(0, 24)
+    if (typeof detail === 'string' && detail.length > 36) {
+      detail = detail.slice(0, 36)
     }
-    const isError = lastRaw.status === 'failed' || lastRaw.error || false
-    const isJob = lastRaw.isJob || lastRaw.progress != null || ['fit_surrogate', 'make_video_from_images'].includes(rawTool)
-    const progress = lastRaw.progress != null ? lastRaw.progress : isJob ? (lastRaw.status === 'running' ? 65 : lastRaw.status === 'done' ? 100 : null) : null
+    const isError = runningLiveEntry.status === 'failed' || runningLiveEntry.error || false
+    const progress = typeof runningLiveEntry.progress === 'number'
+      ? runningLiveEntry.progress
+      : runningLiveEntry.status === 'done'
+        ? 100
+        : null
+    const isJob = progress != null
+    const images = extractMediaFromEntry(runningLiveEntry)
 
     return {
       isPhase: false,
@@ -1526,39 +1619,147 @@ export default function ExperimentPage({
       isError,
       isJob,
       progress,
-      id: lastRaw.id || 'active-step',
+      images,
+      id: runningLiveEntry.id || runningLiveEntry.callId || 'active-step',
       isLatest: true,
     }
-  }, [logEntries, isRunning, isLocallyStopped, formatActivity, project])
+  }, [liveLog, isRunning, isLocallyStopped, formatActivity, project])
 
-  // Chronological Stream Compiler (matching true o5 Shape v3 interleaved stream architecture)
+  // Chronological Stream Compiler (matching true o5 Shape v3/v4 interleaved stream architecture)
   const streamBlocks = useMemo(() => {
     const blocks = []
-    let currentStepBuffer = []
     let groupCounter = 0
 
     const convMsgs = Array.isArray(project?.conversation_messages) ? project.conversation_messages : []
-    const hasConvMsgs = convMsgs.length > 0
 
-    const flushGroup = () => {
-      if (currentStepBuffer.length > 0) {
-        blocks.push({
-          type: 'activity_group',
-          id: `grp-${groupCounter++}`,
-          steps: [...currentStepBuffer],
+    // 1. Identify all conversation turns
+    // Each turn holds: userMessage, assistantMessage, entries: [], isLive
+    const turns = []
+    let curTurn = null
+
+    for (let i = 0; i < convMsgs.length; i++) {
+      const m = convMsgs[i]
+      if (m.role === 'user') {
+        if (curTurn) turns.push(curTurn)
+        curTurn = {
+          index: turns.length,
+          userMessage: {
+            id: m.id || `conv-user-${i}`,
+            text: m.content || '',
+            files: m.attachments || m.files || [],
+            created: m.created || 0,
+          },
+          assistantMessage: null,
+          entries: [],
+          isLive: false,
+        }
+      } else if (m.role === 'assistant' && curTurn) {
+        curTurn.assistantMessage = {
+          id: m.id || `conv-assistant-${i}`,
+          text: m.content || '',
+          created: m.created || 0,
+        }
+      }
+    }
+    if (curTurn) turns.push(curTurn)
+
+    // Fallback: If no structured convMsgs, seed Turn 0 from initial prompt
+    if (turns.length === 0 && (prompt || livePrompt)) {
+      turns.push({
+        index: 0,
+        userMessage: {
+          id: 'turn-user-0',
+          text: prompt || livePrompt || '',
+          files: Array.isArray(files) ? files : [],
+          created: 0,
+        },
+        assistantMessage: (!isRunning && answerText) ? { id: 'answer-narrative-0', text: answerText } : null,
+        entries: [],
+        isLive: isRunning,
+      })
+    }
+
+    // Active live prompt turn
+    if (isRunning && livePrompt) {
+      const lastTurn = turns.length > 0 ? turns[turns.length - 1] : null
+      const lastUserText = (lastTurn?.userMessage?.text || '').trim().toLowerCase()
+      const liveTextClean = livePrompt.trim().toLowerCase()
+      if (!lastTurn || (lastUserText !== liveTextClean && !lastTurn.isLive)) {
+        turns.push({
+          index: turns.length,
+          userMessage: {
+            id: 'live-followup-user',
+            text: livePrompt,
+            files: Array.isArray(files) && files.length > 0 ? files : [],
+            created: Date.now() / 1000,
+          },
+          assistantMessage: null,
+          entries: [],
+          isLive: true,
         })
-        currentStepBuffer = []
+      } else if (lastTurn) {
+        lastTurn.isLive = true
       }
     }
 
-    // 1. Initial User Prompt speech bubble
-    if (prompt) {
-      blocks.push({
-        type: 'user_bubble',
-        id: 'turn-user-0',
-        text: prompt,
-        files: Array.isArray(files) ? files : [],
-      })
+    // Assign final answerText to the last turn if not running and no assistant narrative was set
+    if (!isRunning && answerText && turns.length > 0) {
+      const lastTurn = turns[turns.length - 1]
+      if (!lastTurn.assistantMessage) {
+        lastTurn.assistantMessage = {
+          id: `answer-narrative-${lastTurn.index}`,
+          text: answerText,
+        }
+      }
+    }
+
+    // Exclude the currently executing step from completed entries so it renders in #now
+    const lastStepEntry = (isRunning && !isLocallyStopped && activeStep && !activeStep.isPhase)
+      ? (logEntries || []).find((e) => (e.id === activeStep.id || e.callId === activeStep.id))
+      : null
+    const entriesToProcess = lastStepEntry ? (logEntries || []).filter((e) => e !== lastStepEntry) : (logEntries || [])
+
+    // 2. Partition entriesToProcess into the corresponding turns
+    if (turns.length <= 1) {
+      if (turns.length === 1) {
+        turns[0].entries = entriesToProcess.filter((e) => e.type !== 'user_turn')
+      }
+    } else {
+      let turnIdx = 0
+      for (let i = 0; i < entriesToProcess.length; i++) {
+        const entry = entriesToProcess[i]
+
+        // Check if entry signals transition to next turn
+        if (turnIdx < turns.length - 1) {
+          const nextTurn = turns[turnIdx + 1]
+          const nextUserText = (nextTurn.userMessage?.text || '').trim().toLowerCase()
+
+          // A: Marker match on user_turn
+          if (entry.type === 'user_turn') {
+            const entryText = (entry.text || entry.prompt || '').trim().toLowerCase()
+            if (entryText && (entryText === nextUserText || nextUserText.includes(entryText) || entryText.includes(nextUserText))) {
+              turnIdx++
+              continue // user_turn marker consumed as next turn's userMessage
+            }
+          }
+
+          // B: Timestamp match (entry time is after next turn's creation time)
+          if (nextTurn.userMessage.created && entry.time && entry.time >= nextTurn.userMessage.created - 1) {
+            turnIdx++
+          }
+        }
+
+        // Skip user_turn markers that match current turn
+        if (entry.type === 'user_turn') {
+          const curUserText = (turns[turnIdx]?.userMessage?.text || '').trim().toLowerCase()
+          const entryText = (entry.text || entry.prompt || '').trim().toLowerCase()
+          if (entryText && (entryText === curUserText || curUserText.includes(entryText) || entryText.includes(curUserText))) {
+            continue
+          }
+        }
+
+        turns[turnIdx].entries.push(entry)
+      }
     }
 
     const emittedMedia = new Set()
@@ -1567,25 +1768,10 @@ export default function ExperimentPage({
     let reviewEmitted = false
     let worldEmitted = false
 
-    const rawStepEntries = (logEntries || []).filter((e) => {
-      const t = e.name || e.tool || e.type
-      return (
-        t !== 'ask' &&
-        t !== 'ask_user' &&
-        t !== 'ask_question' &&
-        e.type !== 'phase' &&
-        e.type !== 'user_guidance' &&
-        e.type !== 'continuation'
-      )
-    })
-
-    const lastStepEntry = (isRunning && !isLocallyStopped && rawStepEntries.length > 0) ? rawStepEntries[rawStepEntries.length - 1] : null
-    const entriesToProcess = lastStepEntry ? (logEntries || []).filter((e) => e !== lastStepEntry) : (logEntries || [])
-
     const formatEntryToStep = (entry, idx) => {
-      const rawTool = entry.name || entry.tool || (entry.type === 'thought' ? 'thought' : 'run_command')
+      const rawTool = entry.name || entry.tool || (entry.type === 'thought' ? 'thought' : entry.type === 'tool' ? 'tool' : '')
       const formatted = formatActivity ? formatActivity(entry, project) : null
-      const label = formatted?.label || entry.text || entry.message || rawTool.replace(/_/g, ' ')
+      const label = formatted?.label || entry.text || entry.message || (rawTool ? rawTool.replace(/_/g, ' ') : 'Activity step')
       let detail = formatted != null ? (formatted.detail || '') : (entry.status === 'failed' ? 'failed' : '')
       if (typeof detail === 'string' && (detail.length > 24 || detail.includes('\n'))) {
         detail = ''
@@ -1602,6 +1788,7 @@ export default function ExperimentPage({
       const isError = entry.status === 'failed' || entry.error || false
       const isJob = entry.isJob || entry.progress != null || ['fit_surrogate', 'make_video_from_images'].includes(rawTool)
       const progress = entry.progress != null ? entry.progress : isJob ? (entry.status === 'running' ? 65 : entry.status === 'done' ? 100 : null) : null
+      const images = extractMediaFromEntry(entry)
 
       return {
         isPhase: false,
@@ -1611,69 +1798,25 @@ export default function ExperimentPage({
         isError,
         isJob,
         progress,
+        images,
         id: entry.id || `step-${idx}`,
       }
     }
 
-    for (let i = 0; i < entriesToProcess.length; i++) {
-      const entry = entriesToProcess[i]
-      const t = entry.name || entry.tool || entry.type
-
-      // User guidance / continuation turn
-      if (entry.type === 'user_guidance' || entry.type === 'continuation') {
-        flushGroup()
+    // 3. Compile blocks sequentially turn by turn
+    turns.forEach((turn, tIdx) => {
+      // 3A. User message speech bubble
+      if (turn.userMessage?.text) {
         blocks.push({
           type: 'user_bubble',
-          id: entry.id || `user-guidance-${i}`,
-          text: entry.text || entry.message || '',
-          files: entry.files || [],
+          id: turn.userMessage.id || `turn-user-${tIdx}`,
+          text: turn.userMessage.text,
+          files: turn.userMessage.files || [],
         })
-        continue
       }
 
-      // Assistant conversation turn text (only used if no structured convMsgs)
-      if (entry.type === 'assistant_text') {
-        if (!hasConvMsgs) {
-          flushGroup()
-          blocks.push({
-            type: 'answer_narrative',
-            id: entry.id || `assistant-${i}`,
-            text: entry.text || '',
-          })
-        }
-        continue
-      }
-
-      // Settled Question card (.askd)
-      if (
-        t === 'ask' ||
-        t === 'ask_user' ||
-        t === 'ask_question' ||
-        entry.type === 'ask' ||
-        entry.status === 'waiting_input'
-      ) {
-        const qId = entry.id || entry.call_id || `q-${i}`
-        const qText = entry.question || entry.prompt || entry.args?.prompt || entry.args?.question || entry.text || 'Question'
-        const ans = answeredQuestions[qId]?.answer || entry.answer || (entry.status === 'done' ? (entry.preview || entry.result) : null)
-
-        if (ans) {
-          flushGroup()
-          emittedQuestions.add(qId)
-          blocks.push({
-            type: 'answered_question',
-            id: `askd-${qId}`,
-            question: qText,
-            answer: ans,
-          })
-        }
-        continue
-      }
-
-      if (entry.type === 'phase') continue
-
-      // World Ready Card
-      if (!worldEmitted && hasWorld && (project?.world_description || project?.world_prompt)) {
-        flushGroup()
+      // 3B. Turn 0 world card if available before steps
+      if (tIdx === 0 && !worldEmitted && hasWorld && (project?.world_description || project?.world_prompt)) {
         blocks.push({
           type: 'world_card',
           id: 'world-ready-card',
@@ -1681,10 +1824,161 @@ export default function ExperimentPage({
         worldEmitted = true
       }
 
-      // Editorial Intro and KPI Brief Bar after initial setup steps
-      if (!introEmitted && (introText || briefMetrics.length > 0)) {
-        if (currentStepBuffer.length >= 2 || (i > 0 && (entriesToProcess[i - 1].type === 'ask' || entriesToProcess[i - 1].name === 'ask_question'))) {
-          flushGroup()
+      // 3C. Activity steps and intermediate cards for this turn
+      let currentStepBuffer = []
+      const flushTurnGroup = () => {
+        if (currentStepBuffer.length > 0) {
+          blocks.push({
+            type: 'activity_group',
+            id: `grp-${groupCounter++}`,
+            steps: [...currentStepBuffer],
+          })
+          currentStepBuffer = []
+        }
+      }
+
+      for (let i = 0; i < turn.entries.length; i++) {
+        const entry = turn.entries[i]
+        const t = entry.name || entry.tool || entry.type
+
+        // Mid-turn user guidance or continuation
+        if (entry.type === 'user_guidance' || entry.type === 'continuation') {
+          flushTurnGroup()
+          blocks.push({
+            type: 'user_bubble',
+            id: entry.id || `user-guidance-${tIdx}-${i}`,
+            text: entry.text || entry.message || '',
+            files: entry.files || [],
+          })
+          continue
+        }
+
+        // Assistant text chunk (legacy or unstructured)
+        if (entry.type === 'assistant_text') {
+          if (!turn.assistantMessage) {
+            flushTurnGroup()
+            blocks.push({
+              type: 'answer_narrative',
+              id: entry.id || `assistant-${tIdx}-${i}`,
+              text: entry.text || '',
+            })
+          }
+          continue
+        }
+
+        // Settled Question card (.askd)
+        if (
+          t === 'ask' ||
+          t === 'ask_user' ||
+          t === 'ask_question' ||
+          entry.type === 'ask' ||
+          entry.status === 'waiting_input'
+        ) {
+          const qId = entry.id || entry.call_id || `q-${tIdx}-${i}`
+          const qText = entry.question || entry.prompt || entry.args?.prompt || entry.args?.question || entry.text || 'Question'
+          const ans = answeredQuestions[qId]?.answer || entry.answer || (entry.status === 'done' ? (entry.preview || entry.result) : null)
+
+          if (ans) {
+            flushTurnGroup()
+            emittedQuestions.add(qId)
+            blocks.push({
+              type: 'answered_question',
+              id: `askd-${qId}`,
+              question: qText,
+              answer: ans,
+            })
+          }
+          continue
+        }
+
+        if (entry.type === 'phase') {
+          continue
+        }
+
+        // Editorial Intro in Turn 0 after initial steps
+        if (tIdx === 0 && !introEmitted && (introText || briefMetrics.length > 0)) {
+          if (currentStepBuffer.length >= 2 || (i > 0 && (turn.entries[i - 1].type === 'ask' || turn.entries[i - 1].name === 'ask_question'))) {
+            flushTurnGroup()
+            blocks.push({
+              type: 'editorial_intro',
+              id: 'editorial-intro',
+              text: introText,
+              briefMetrics,
+            })
+            introEmitted = true
+          }
+        }
+
+        const stepItem = formatEntryToStep(entry, i)
+        currentStepBuffer.push(stepItem)
+
+        // Visual Artifact Producer (Charts, Videos, 3D models)
+        const rawTool = stepItem.tool.toLowerCase()
+        const isVisualProducer =
+          rawTool.includes('chart') ||
+          rawTool.includes('plot') ||
+          rawTool.includes('video') ||
+          rawTool.includes('model') ||
+          rawTool === 'cube:down' ||
+          rawTool === 'export_model' ||
+          rawTool === 'make_line_chart' ||
+          rawTool === 'make_video_from_images' ||
+          rawTool === 'run_visual_physics' ||
+          rawTool === 'render_hero'
+
+        if (isVisualProducer) {
+          let matchedArt = inStreamMedia.find((art) => {
+            if (emittedMedia.has(art.name)) return false
+            const kind = getArtifactKind(art.name)
+            if (rawTool.includes('video') && kind === 'v') return true
+            if ((rawTool.includes('chart') || rawTool.includes('plot')) && kind === 'p') return true
+            if ((rawTool.includes('model') || rawTool.includes('cube:down')) && kind === 'm') return true
+            return false
+          })
+          if (!matchedArt) {
+            matchedArt = inStreamMedia.find((art) => !emittedMedia.has(art.name))
+          }
+
+          if (matchedArt) {
+            emittedMedia.add(matchedArt.name)
+            flushTurnGroup()
+            blocks.push({
+              type: 'in_stream_figure',
+              id: `fig-${matchedArt.name}`,
+              artifact: matchedArt,
+            })
+          }
+        }
+
+        // Review Audit Card
+        const isReviewStep =
+          rawTool.includes('validate') ||
+          rawTool.includes('check_numbers') ||
+          rawTool.includes('audit') ||
+          rawTool.includes('review')
+        if (isReviewStep && reviewState && !reviewEmitted) {
+          flushTurnGroup()
+          blocks.push({
+            type: 'review_audit',
+            id: 'review-audit',
+            audit: reviewState,
+          })
+          reviewEmitted = true
+        }
+      }
+
+      flushTurnGroup()
+
+      // Turn 0 fallbacks for World Card and Intro
+      if (tIdx === 0) {
+        if (!worldEmitted && hasWorld && (project?.world_description || project?.world_prompt)) {
+          blocks.push({
+            type: 'world_card',
+            id: 'world-ready-card',
+          })
+          worldEmitted = true
+        }
+        if (!introEmitted && (introText || briefMetrics.length > 0)) {
           blocks.push({
             type: 'editorial_intro',
             id: 'editorial-intro',
@@ -1695,82 +1989,15 @@ export default function ExperimentPage({
         }
       }
 
-      const stepItem = formatEntryToStep(entry, i)
-      currentStepBuffer.push(stepItem)
-
-      // Visual Artifact Producer (Charts, Videos, 3D models)
-      const rawTool = stepItem.tool.toLowerCase()
-      const isVisualProducer =
-        rawTool.includes('chart') ||
-        rawTool.includes('plot') ||
-        rawTool.includes('video') ||
-        rawTool.includes('model') ||
-        rawTool === 'cube:down' ||
-        rawTool === 'export_model' ||
-        rawTool === 'make_line_chart' ||
-        rawTool === 'make_video_from_images' ||
-        rawTool === 'render_hero'
-
-      if (isVisualProducer) {
-        let matchedArt = inStreamMedia.find((art) => {
-          if (emittedMedia.has(art.name)) return false
-          const kind = getArtifactKind(art.name)
-          if (rawTool.includes('video') && kind === 'v') return true
-          if ((rawTool.includes('chart') || rawTool.includes('plot')) && kind === 'p') return true
-          if ((rawTool.includes('model') || rawTool.includes('cube:down')) && kind === 'm') return true
-          return false
-        })
-        if (!matchedArt) {
-          matchedArt = inStreamMedia.find((art) => !emittedMedia.has(art.name))
-        }
-
-        if (matchedArt) {
-          emittedMedia.add(matchedArt.name)
-          flushGroup()
-          blocks.push({
-            type: 'in_stream_figure',
-            id: `fig-${matchedArt.name}`,
-            artifact: matchedArt,
-          })
-        }
-      }
-
-      // Review Audit Card
-      const isReviewStep =
-        rawTool.includes('validate') ||
-        rawTool.includes('check_numbers') ||
-        rawTool.includes('audit') ||
-        rawTool.includes('review')
-      if (isReviewStep && reviewState && !reviewEmitted) {
-        flushGroup()
+      // 3D. Assistant Narrative for this turn (if completed)
+      if (turn.assistantMessage?.text) {
         blocks.push({
-          type: 'review_audit',
-          id: 'review-audit',
-          audit: reviewState,
+          type: 'answer_narrative',
+          id: turn.assistantMessage.id || `answer-narrative-turn-${tIdx}`,
+          text: turn.assistantMessage.text,
         })
-        reviewEmitted = true
       }
-    }
-
-    flushGroup()
-
-    if (!worldEmitted && hasWorld && (project?.world_description || project?.world_prompt)) {
-      blocks.push({
-        type: 'world_card',
-        id: 'world-ready-card',
-      })
-      worldEmitted = true
-    }
-
-    if (!introEmitted && (introText || briefMetrics.length > 0)) {
-      blocks.push({
-        type: 'editorial_intro',
-        id: 'editorial-intro',
-        text: introText,
-        briefMetrics,
-      })
-      introEmitted = true
-    }
+    })
 
     // Distribute any remaining un-emitted visual media
     inStreamMedia.forEach((art) => {
@@ -1806,7 +2033,7 @@ export default function ExperimentPage({
       }
     }
 
-    // Terminal Stream Blocks: Stopped message vs Completed narrative & deliverables
+    // Terminal Stream Blocks: Stopped message vs Completed deliverables
     const isStoppedOrCancelled = status === 'interrupted' || status === 'cancelled' || isCancelling || isLocallyStopped
     const isCompleted = !isRunning && !isStoppedOrCancelled && (status === 'done' || status === 'completed' || status === 'success' || mode === 'completed')
 
@@ -1816,55 +2043,6 @@ export default function ExperimentPage({
       steps: entriesToProcess.length,
       files: artifacts.length,
       stopped: isStoppedOrCancelled,
-    }
-
-    // Turn 1 narrative assistant text
-    const turn1Narrative = (hasConvMsgs && convMsgs.length >= 2 && convMsgs[1]?.content)
-      || answerText
-      || (typeof project?.text === 'string' && project.text ? project.text : '')
-      || (!isRunning ? liveText : '')
-      || ''
-
-    if (turn1Narrative && (hasConvMsgs || !entriesToProcess.some((e) => e.type === 'assistant_text'))) {
-      blocks.push({
-        type: 'answer_narrative',
-        id: 'answer-narrative-turn1',
-        text: turn1Narrative,
-      })
-    }
-
-    // Subsequent turns (Turn 2, 3, etc.) from conversation_messages
-    if (convMsgs.length > 2) {
-      for (let cIdx = 2; cIdx < convMsgs.length; cIdx++) {
-        const msg = convMsgs[cIdx]
-        if (msg.role === 'user') {
-          blocks.push({
-            type: 'user_bubble',
-            id: msg.id || `conv-user-${cIdx}`,
-            text: msg.content || '',
-            files: msg.attachments || [],
-          })
-        } else if (msg.role === 'assistant') {
-          blocks.push({
-            type: 'answer_narrative',
-            id: msg.id || `conv-assistant-${cIdx}`,
-            text: msg.content || '',
-          })
-        }
-      }
-    }
-
-    // If currently running a follow-up turn (livePrompt) that isn't yet rendered as a user bubble
-    if (isRunning && livePrompt) {
-      const lastRenderedUserMsg = [...blocks].reverse().find((b) => b.type === 'user_bubble')
-      if (!lastRenderedUserMsg || lastRenderedUserMsg.text !== livePrompt) {
-        blocks.push({
-          type: 'user_bubble',
-          id: 'live-followup-user',
-          text: livePrompt,
-          files: Array.isArray(files) ? files : [],
-        })
-      }
     }
 
     if (isStoppedOrCancelled) {
@@ -2065,6 +2243,131 @@ export default function ExperimentPage({
   const isWide = Boolean(artifactsOpen && selectedArtifact && panelMode === 'wide')
   const isMax = Boolean(artifactsOpen && selectedArtifact && panelMode === 'max')
 
+  // Multi-tier markdown image path resolver (resolving artifacts, snapshots, and relative disk assets)
+  const resolveMarkdownImageSrc = useCallback((src) => {
+    if (!src || typeof src !== 'string') return ''
+    if (src.startsWith('blob:') || src.startsWith('data:') || src.startsWith('http:') || src.startsWith('https:') || src.startsWith('media:')) {
+      return src
+    }
+    const cleanName = src.split('?')[0].split(/[/\\]/).pop()
+    if (!cleanName) return src
+
+    // 1. Check generated deliverables/artifacts
+    const matchedArt = (artifacts || []).find((a) => a.name === cleanName || a.path?.endsWith(cleanName))
+    if (matchedArt?.path) {
+      return resolveMediaSrc ? resolveMediaSrc(matchedArt.path, projectPath) : matchedArt.path
+    }
+
+    // 2. Check snapshot images in activity log
+    for (const entry of (logEntries || [])) {
+      const imgs = extractMediaFromEntry(entry)
+      const matchedImg = imgs.find((img) => img.endsWith(cleanName) || img.includes(cleanName))
+      if (matchedImg) {
+        return resolveMediaSrc ? resolveMediaSrc(matchedImg, projectPath) : matchedImg
+      }
+    }
+
+    // 3. Fallback to active experiment or project directory
+    const effPath = project?.experiment_path || projectPath || project?.project_path || project?.path
+    return resolveMediaSrc ? resolveMediaSrc(src, effPath) : src
+  }, [artifacts, logEntries, project, projectPath, resolveMediaSrc])
+
+  // Custom ReactMarkdown components matching true o5 Shape v4.html visual design language
+  const markdownComponents = useMemo(() => ({
+    pre({ children }) {
+      return <>{children}</>
+    },
+    code({ node, className, children, ...props }) {
+      const match = /language-(\w+)/.exec(className || '')
+      const lang = match ? match[1] : ''
+      const codeString = String(children).replace(/\n$/, '')
+      const isBlock = Boolean(match || codeString.includes('\n'))
+      if (isBlock) {
+        return (
+          <div className="cb">
+            <div className="ch">
+              <span>{lang || 'code'}</span>
+              <button
+                type="button"
+                className="cc"
+                onClick={() => {
+                  try {
+                    if (navigator.clipboard?.writeText) {
+                      navigator.clipboard.writeText(codeString).catch(() => {})
+                    }
+                  } catch {}
+                }}
+                aria-label="Copy code"
+                title="Copy code"
+              >
+                <Icon name="copy" />
+              </button>
+            </div>
+            <pre>
+              <code>{codeString}</code>
+            </pre>
+          </div>
+        )
+      }
+      return <code className={`ic-code ${className || ''}`} {...props}>{children}</code>
+    },
+    table({ children }) {
+      return (
+        <div className="tw2">
+          <table>{children}</table>
+        </div>
+      )
+    },
+    img({ src, alt, ...props }) {
+      const resolved = resolveMarkdownImageSrc(src)
+      const fileName = typeof src === 'string' ? src.split('?')[0].split(/[/\\]/).pop() : ''
+      const title = alt || fileName || 'Image'
+
+      return (
+        <figure className="cg med-img" style={{ margin: '18px 0 28px' }}>
+          <div
+            className="med"
+            onClick={() => onOpenMedia?.({ src: resolved, type: 'image', name: title })}
+            style={{ cursor: 'zoom-in' }}
+            title={`Click to view ${title} full screen`}
+          >
+            <img
+              src={resolved}
+              alt={alt || ''}
+              loading="lazy"
+              style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+              onError={(e) => {
+                e.currentTarget.style.opacity = '0.5'
+              }}
+              {...props}
+            />
+            <i className="bar" />
+          </div>
+          <figcaption>
+            <b
+              onClick={() => onOpenMedia?.({ src: resolved, type: 'image', name: title })}
+              style={{ cursor: 'pointer' }}
+              title="Click to view full screen"
+            >
+              {title}
+            </b>
+            {fileName && title !== fileName && <span>{fileName}</span>}
+            <span className="r">
+              <button
+                type="button"
+                onClick={() => onOpenMedia?.({ src: resolved, type: 'image', name: title })}
+                aria-label="Full screen"
+                title="Full screen"
+              >
+                <Icon name="full" />
+              </button>
+            </span>
+          </figcaption>
+        </figure>
+      )
+    },
+  }), [resolveMarkdownImageSrc, onOpenMedia])
+
   return (
     <div className="o5-v3-root" style={{ '--pl': safeListWidth, '--pw': panelViewerWidth }}>
       <div
@@ -2264,7 +2567,7 @@ export default function ExperimentPage({
                     <div key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className="m">
                       {block.text && (
                         <div className="a">
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                             {smart(block.text)}
                           </ReactMarkdown>
                         </div>
@@ -2305,7 +2608,9 @@ export default function ExperimentPage({
                 }
 
                 if (block.type === 'activity_group') {
-                  const isOpen = Boolean(openGroups[block.id])
+                  const lastActivityGroupIdx = streamBlocks.map((b, idx) => (b.type === 'activity_group' ? idx : -1)).filter((idx) => idx !== -1).pop()
+                  const isLatestGroup = isRunning && blockIdx === lastActivityGroupIdx
+                  const isOpen = openGroups[block.id] != null ? Boolean(openGroups[block.id]) : isLatestGroup
                   const uniqueTools = Array.from(
                     new Set(block.steps.map((s) => s.tool || s.name))
                   ).slice(0, 3)
@@ -2332,6 +2637,52 @@ export default function ExperimentPage({
                           <div key={`${block.id}-step-${s.id || sIdx}-${sIdx}`} className={`sr ${s.isError ? 'err' : ''}`}>
                             <ToolIcon name={s.tool} />
                             <span className="t">{s.label}</span>
+                            {s.images && s.images.length > 0 && (
+                              <span className="mr">
+                                {s.images.map((imgSrc, imgIdx) => {
+                                  const resolved = resolveMediaSrc ? resolveMediaSrc(imgSrc, projectPath) : imgSrc
+                                  const isVid = /\.(mp4|webm|mov|mkv)$/i.test(imgSrc.split('?')[0])
+                                  const fileName = imgSrc ? imgSrc.split('?')[0].split(/[/\\]/).pop() : ''
+                                  const previewTitle = `Inspect ${fileName || (isVid ? 'video' : 'preview')}`
+                                  return (
+                                    <button
+                                      key={imgIdx}
+                                      type="button"
+                                      className={`rf mini ${isVid ? 'rvid' : 'rimg'}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        onOpenMedia?.({ src: resolved, type: isVid ? 'video' : 'image', name: fileName || s.label })
+                                      }}
+                                      title={previewTitle}
+                                      aria-label={previewTitle}
+                                    >
+                                      {isVid ? (
+                                        <video
+                                          src={resolved}
+                                          muted
+                                          playsInline
+                                          preload="metadata"
+                                          onError={(e) => {
+                                            const btn = e.currentTarget.closest('button')
+                                            if (btn) btn.style.display = 'none'
+                                          }}
+                                        />
+                                      ) : (
+                                        <img
+                                          src={resolved}
+                                          alt={fileName || 'preview'}
+                                          loading="lazy"
+                                          onError={(e) => {
+                                            const btn = e.currentTarget.closest('button')
+                                            if (btn) btn.style.display = 'none'
+                                          }}
+                                        />
+                                      )}
+                                    </button>
+                                  )
+                                })}
+                              </span>
+                            )}
                             {s.detail && <em className={s.isError ? 'bad' : ''}>{s.detail}</em>}
                             <code className="tn">{STEP_TOOL_NAMES[s.tool] || (s.tool ? s.tool.replace(':', '_') : '')}</code>
                             {s.progress != null && (
@@ -2482,52 +2833,7 @@ export default function ExperimentPage({
                       <div className="a">
                         <ReactMarkdown
                           remarkPlugins={[remarkGfm]}
-                          components={{
-                            pre({ children }) {
-                              return <>{children}</>
-                            },
-                            code({ node, className, children, ...props }) {
-                              const match = /language-(\w+)/.exec(className || '')
-                              const lang = match ? match[1] : ''
-                              const codeString = String(children).replace(/\n$/, '')
-                              const isBlock = Boolean(match || codeString.includes('\n'))
-                              if (isBlock) {
-                                return (
-                                  <div className="cb">
-                                    <div className="ch">
-                                      <span>{lang || 'code'}</span>
-                                      <button
-                                        type="button"
-                                        className="cc"
-                                        onClick={() => {
-                                          try {
-                                            if (navigator.clipboard?.writeText) {
-                                              navigator.clipboard.writeText(codeString).catch(() => {})
-                                            }
-                                          } catch {}
-                                        }}
-                                        aria-label="Copy code"
-                                        title="Copy code"
-                                      >
-                                        <Icon name="copy" />
-                                      </button>
-                                    </div>
-                                    <pre>
-                                      <code>{codeString}</code>
-                                    </pre>
-                                  </div>
-                                )
-                              }
-                              return <code className={`ic-code ${className || ''}`} {...props}>{children}</code>
-                            },
-                            table({ children }) {
-                              return (
-                                <div className="tw2">
-                                  <table>{children}</table>
-                                </div>
-                              )
-                            }
-                          }}
+                          components={markdownComponents}
                         >
                           {smart(block.text)}
                         </ReactMarkdown>
@@ -2663,7 +2969,7 @@ export default function ExperimentPage({
               {isRunning && liveText && (
                 <div className="m">
                   <div className="a">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
                       {typeof liveText === 'string' ? liveText.replace(/\\n/g, '\n') : liveText}
                     </ReactMarkdown>
                   </div>
@@ -2695,6 +3001,52 @@ export default function ExperimentPage({
                 <div className={`sr now ${activeStep.isError ? 'err' : ''}`}>
                   <ToolIcon name={activeStep.tool} />
                   <span className="t">{activeStep.label}</span>
+                  {activeStep.images && activeStep.images.length > 0 && (
+                    <span className="mr">
+                      {activeStep.images.map((imgSrc, imgIdx) => {
+                        const resolved = resolveMediaSrc ? resolveMediaSrc(imgSrc, projectPath) : imgSrc
+                        const isVid = /\.(mp4|webm|mov|mkv)$/i.test(imgSrc.split('?')[0])
+                        const fileName = imgSrc ? imgSrc.split('?')[0].split(/[/\\]/).pop() : ''
+                        const previewTitle = `Inspect ${fileName || (isVid ? 'video' : 'preview')}`
+                        return (
+                          <button
+                            key={imgIdx}
+                            type="button"
+                            className={`rf mini ${isVid ? 'rvid' : 'rimg'}`}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onOpenMedia?.({ src: resolved, type: isVid ? 'video' : 'image', name: fileName || activeStep.label })
+                            }}
+                            title={previewTitle}
+                            aria-label={previewTitle}
+                          >
+                            {isVid ? (
+                              <video
+                                src={resolved}
+                                muted
+                                playsInline
+                                preload="metadata"
+                                onError={(e) => {
+                                  const btn = e.currentTarget.closest('button')
+                                  if (btn) btn.style.display = 'none'
+                                }}
+                              />
+                            ) : (
+                              <img
+                                src={resolved}
+                                alt={fileName || 'preview'}
+                                loading="lazy"
+                                onError={(e) => {
+                                  const btn = e.currentTarget.closest('button')
+                                  if (btn) btn.style.display = 'none'
+                                }}
+                              />
+                            )}
+                          </button>
+                        )
+                      })}
+                    </span>
+                  )}
                   {activeStep.detail && <em className={activeStep.isError ? 'bad' : ''}>{activeStep.detail}</em>}
                   <code className="tn">{STEP_TOOL_NAMES[activeStep.tool] || (activeStep.tool ? activeStep.tool.replace(':', '_') : '')}</code>
                   {activeStep.progress != null && (

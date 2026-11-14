@@ -4,8 +4,11 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import json
+import os
 import re
 import shutil
+import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,7 +23,11 @@ from .terrain import build_heightfield, tile_mesh
 from .util import quat_to_mat, safe_name
 
 _TERRAIN_NAMES = re.compile(r"terrain|ground|landscape|land|hill|mountain|island|dune|valley|plain|floor", re.I)
-_DECOR_NAMES = re.compile(r"(^|[_.\- ])(decor|decal|visual|vis|grass|foliage|leaves|cloud)([_.\- 0-9]|$)", re.I)
+_DECOR_NAMES = re.compile(
+    r"(decor|decal|visual|vis|grass|foliage|leaves|leaf|cloud|bloom|flower|wildflower|"
+    r"popp|dais|buttercup|clover|tuft|glow|particle|swallow|bird|sky)",
+    re.I
+)
 _RB_SHAPE = {"BOX": "box", "SPHERE": "sphere", "CYLINDER": "cylinder", "CONVEX_HULL": "hull",
              "CONE": "hull", "CAPSULE": "hull", "MESH": "decompose"}
 
@@ -101,7 +108,7 @@ class BlendToMuJoCo:
 
     def __init__(self, blend_path, out_dir, *, quality: str = "balanced", dynamic=(),
                  terrain="auto", validate: bool = True, cache: bool = True, verbose: bool = True,
-                 xml_name: str = "scene.xml", metadata_dir=None):
+                 xml_name: str = "scene.xml", metadata_dir=None, reporter=None):
         if quality not in QUALITY:
             raise ValueError(f"quality must be one of {list(QUALITY)}")
         self.blend = Path(blend_path)
@@ -118,6 +125,7 @@ class BlendToMuJoCo:
             raise ValueError("xml_name must be a simple .xml filename")
         self.xml_name = xml_name
         self.metadata_dir = Path(metadata_dir) if metadata_dir is not None else self.out
+        self.reporter = reporter
 
     # ------------------------------------------------------------------ helpers
     def _log(self, msg: str):
@@ -131,7 +139,7 @@ class BlendToMuJoCo:
         return h.hexdigest()
 
     # ------------------------------------------------------------------ main
-    def convert(self) -> ConversionResult:
+    def convert(self, in_subprocess: bool = True) -> ConversionResult:
         t_start = time.time()
         self.out.mkdir(parents=True, exist_ok=True)
         self.metadata_dir.mkdir(parents=True, exist_ok=True)
@@ -148,6 +156,9 @@ class BlendToMuJoCo:
                                             report_path, from_cache=True)
             except Exception:
                 pass
+
+        if in_subprocess and not os.environ.get("_BLEND2MUJOCO_SUBPROC"):
+            return self._convert_in_subprocess(xml_path, report_path, stamp)
 
         assets = self.out / "assets"
         shutil.rmtree(assets, ignore_errors=True)
@@ -177,6 +188,143 @@ class BlendToMuJoCo:
         res = ConversionResult(xml_path, self.out, json.loads(json.dumps(report, default=_jsonable)), report_path)
         self._log("done in %.1fs" % (time.time() - t_start))
         return res
+
+    def _convert_in_subprocess(self, xml_path: Path, report_path: Path, stamp: Path) -> ConversionResult:
+        repo_root = Path(__file__).resolve().parents[3]
+        python_bin = None
+        cand = repo_root / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+        if cand.is_file():
+            python_bin = str(cand.resolve())
+        else:
+            try:
+                from shape_tools.registry import VENV_PYTHON
+                if Path(VENV_PYTHON).is_file():
+                    python_bin = str(VENV_PYTHON)
+            except Exception:
+                pass
+        if not python_bin:
+            python_bin = sys.executable or "python"
+
+        cfg = {
+            "blend_path": str(self.blend.resolve()),
+            "out_dir": str(self.out.resolve()),
+            "quality": self.quality,
+            "dynamic": self.dynamic,
+            "terrain": self.terrain,
+            "validate": self.validate,
+            "cache": self.cache,
+            "verbose": self.verbose,
+            "xml_name": self.xml_name,
+            "metadata_dir": str(self.metadata_dir.resolve()),
+        }
+        cfg_path = self.metadata_dir / ".convert_config.json"
+        cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+        child_env = dict(os.environ)
+        child_env["_BLEND2MUJOCO_SUBPROC"] = "1"
+        child_env["PYTHONUNBUFFERED"] = "1"
+        py_path = os.pathsep.join(filter(None, [str(repo_root), child_env.get("PYTHONPATH", "")]))
+        child_env["PYTHONPATH"] = py_path
+
+        self._log(f"running isolated bpy extraction subprocess for {self.blend.name}")
+        proc = subprocess.Popen(
+            [str(python_bin), "-u", "-B", "-m", "shape.utils.blend_to_mujoco", str(cfg_path)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=child_env,
+            cwd=str(repo_root),
+        )
+
+        try:
+            from shape_tools.runner import register_active_process, unregister_active_process, is_cancelled
+            register_active_process(proc)
+        except Exception:
+            register_active_process = None
+            unregister_active_process = None
+            is_cancelled = lambda: False
+
+        output_lines: list[str] = []
+        total_bodies = 0
+        done_bodies = 0
+
+        try:
+            while True:
+                if is_cancelled():
+                    try:
+                        if sys.platform == "win32":
+                            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                                           capture_output=True, timeout=2)
+                        proc.kill()
+                    except Exception:
+                        pass
+                    raise RuntimeError("Conversion cancelled by user.")
+
+                line = proc.stdout.readline() if proc.stdout else ""
+                if line:
+                    output_lines.append(line)
+                    sys.stderr.write(line)
+                    sys.stderr.flush()
+
+                    # Grounded progress directly from subprocess output
+                    line_str = line.strip()
+                    if "[blend2mujoco]" in line_str:
+                        m_total = re.search(r"building collision for (\d+) bodies", line_str)
+                        if m_total:
+                            total_bodies = int(m_total.group(1))
+                            if self.reporter and hasattr(self.reporter, "phase_progress"):
+                                self.reporter.phase_progress("World Setup", note="Compiling 3D scene", detail=f"0 of {total_bodies} meshes", progress=5)
+                        elif total_bodies > 0 and re.match(r"\[blend2mujoco\]\s+([A-Za-z0-9_]+):", line_str):
+                            m_mesh = re.match(r"\[blend2mujoco\]\s+([A-Za-z0-9_]+):", line_str)
+                            mesh_name = m_mesh.group(1)
+                            done_bodies += 1
+                            pct = min(88, int(5 + (done_bodies / max(1, total_bodies)) * 80))
+                            if self.reporter and hasattr(self.reporter, "phase_progress"):
+                                self.reporter.phase_progress("World Setup", note="Compiling 3D scene", detail=f"{mesh_name} ({done_bodies} of {total_bodies})", progress=pct)
+                        elif "sampling heightfield" in line_str:
+                            m_h = re.search(r"terrain '([^']+)': sampling heightfield", line_str)
+                            t_name = m_h.group(1) if m_h else "terrain"
+                            if self.reporter and hasattr(self.reporter, "phase_progress"):
+                                self.reporter.phase_progress("World Setup", note="Compiling 3D scene", detail=f"Sampling {t_name}", progress=89)
+                        elif "writing MJCF" in line_str:
+                            if self.reporter and hasattr(self.reporter, "phase_progress"):
+                                self.reporter.phase_progress("World Setup", note="Compiling 3D scene", detail="Writing simulation assets", progress=94)
+                        elif "validating" in line_str:
+                            if self.reporter and hasattr(self.reporter, "phase_progress"):
+                                self.reporter.phase_progress("World Setup", note="Compiling 3D scene", detail="Validating collision bounds", progress=97)
+                        elif "done in" in line_str:
+                            if self.reporter and hasattr(self.reporter, "phase_progress"):
+                                self.reporter.phase_progress("World Setup", note="3D scene ready", detail="Environment compiled", progress=100)
+                elif proc.poll() is not None:
+                    break
+                else:
+                    time.sleep(0.05)
+
+            proc.wait()
+        finally:
+            if unregister_active_process is not None:
+                unregister_active_process(proc)
+
+        if proc.returncode != 0:
+            tail = "".join(output_lines[-30:])
+            raise RuntimeError(f"blend_to_mujoco subprocess failed with exit code {proc.returncode}:\n{tail}")
+
+        if not xml_path.is_file():
+            tail = "".join(output_lines[-30:])
+            raise RuntimeError(f"blend_to_mujoco exited 0 but target XML was not created: {xml_path}\n{tail}")
+
+        report = {}
+        if stamp.is_file():
+            try:
+                saved = json.loads(stamp.read_text(encoding="utf-8"))
+                report = saved.get("report", {})
+            except Exception:
+                pass
+
+        return ConversionResult(xml_path, self.out, report, report_path)
 
     # ------------------------------------------------------------------ stages
     def _classify(self, scene, warnings) -> list[Item]:
@@ -368,3 +516,25 @@ def _markdown(r: dict) -> str:
           "`mj_collision` (auto/none/box/sphere/cylinder/hull/decompose/heightfield), `mj_dynamic`, "
           "`mj_mass`, `mj_friction`.", ""]
     return "\n".join(L)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1].endswith(".json"):
+        cfg_path = Path(sys.argv[1])
+        if cfg_path.is_file():
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            c = BlendToMuJoCo(
+                cfg["blend_path"],
+                cfg["out_dir"],
+                quality=cfg.get("quality", "balanced"),
+                dynamic=cfg.get("dynamic", ()),
+                terrain=cfg.get("terrain", "auto"),
+                validate=cfg.get("validate", True),
+                cache=cfg.get("cache", True),
+                verbose=cfg.get("verbose", True),
+                xml_name=cfg.get("xml_name", "scene.xml"),
+                metadata_dir=cfg.get("metadata_dir"),
+            )
+            c.convert(in_subprocess=False)
+            sys.exit(0)
+    sys.exit(1)

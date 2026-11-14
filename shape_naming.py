@@ -218,8 +218,17 @@ def extract_world_name_from_design(design_text: str) -> str | None:
     """
     if not design_text or not isinstance(design_text, str):
         return None
-    for line in design_text.splitlines():
+    for line in design_text.splitlines()[:15]:
         line = line.strip()
+        if line.startswith("## Project:") or line.startswith("## Environment:"):
+            cand = line.split(":", 1)[1].strip()
+            if " — " in cand:
+                cand = cand.split(" — ")[0].strip()
+            elif " - " in cand:
+                cand = cand.split(" - ")[0].strip()
+            if len(cand) >= 3:
+                return cand[:42].strip()
+
         if line.startswith("# "):
             title = line[2:].strip()
             # Check for quoted names
@@ -232,17 +241,25 @@ def extract_world_name_from_design(design_text: str) -> str | None:
                 "Environment Design Specification:",
                 "Environment Design Plan:",
                 "3D Environment Design:",
+                "Cinematic 3D Environment Design Document",
+                "Cinematic 3D Environment Design:",
+                "3D Environment Design Document",
                 "Design Plan:",
                 "Design Specification:",
                 "Concept Design:",
             ]:
                 if title.lower().startswith(prefix.lower()):
-                    title = title[len(prefix):].strip()
-            if " - " in title:
+                    rem = title[len(prefix):].strip(" -:—")
+                    if rem:
+                        title = rem
+                    break
+            if " — " in title:
+                title = title.split(" — ")[0].strip()
+            elif " - " in title:
                 title = title.split(" - ")[0].strip()
             if len(title) > 42:
                 title = title[:42].rsplit(' ', 1)[0].strip()
-            if len(title) >= 3:
+            if len(title) >= 3 and not title.lower().endswith("design document"):
                 return title
     return None
 

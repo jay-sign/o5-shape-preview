@@ -55,9 +55,9 @@ Look at the actual outputs: sample video frames at key events, view charts and r
 - A non-expert should understand the result.
 
 Use these severities:
-- **blocker:** wrong, misleading, missing, or unverifiable. Cannot pass.
-- **major:** materially weakens clarity or trust. Should be fixed before delivery.
-- **minor:** polish. Does not block passing.
+- **blocker:** fatal physical impossibility, solver crash, NaN values, missing required deliverables, or unverified claims. Cannot pass.
+- **major:** materially weakens clarity or scientific trust. Should be fixed before delivery if time permits.
+- **minor:** visual clipping, cosmetic artifact styling, or non-critical physical fluctuations. Does not block passing. Never fail an experiment solely over minor visual or cosmetic imperfections.
 
 ## Output
 

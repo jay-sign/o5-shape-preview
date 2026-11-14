@@ -114,6 +114,15 @@ const TOOL_LABELS = {
   verify_gates: 'Verifying Gate Acceptance',
   audit_deliverables: 'Auditing Deliverables',
   ask_user: 'Requesting User Input',
+  // o5 Shape studio workflows & tools
+  run_visual_physics: 'Simulating Visual Physics',
+  run_experiment: 'Running Simulation Experiment',
+  run_python: 'Running Python Calculation',
+  run_drop_impact: 'Simulating Drop Impact',
+  run_seismic_structural: 'Running Seismic Analysis',
+  run_domino_cascade: 'Simulating Domino Cascade',
+  run_ballistics_trajectory: 'Simulating Trajectory',
+  generate_world: 'Generating 3D Environment',
 }
 
 const PROCESS_TOOLS = new Set([
@@ -313,8 +322,13 @@ function resolveMediaSrc(imgSrc, projectPath, version) {
   }
   let fullPath = imgSrc
   if (projectPath && !imgSrc.startsWith('/') && !imgSrc.includes(':')) {
-    const cleanProjectPath = projectPath.replace(/\\/g, '/').replace(/\/$/, '')
+    let cleanProjectPath = projectPath.replace(/\\/g, '/').replace(/\/$/, '')
     const cleanImgSrc = imgSrc.replace(/\\/g, '/').replace(/^\.\//, '')
+    // If cleanImgSrc already contains experiments/ or chats/, ensure cleanProjectPath is at the project root level
+    if ((cleanImgSrc.startsWith('experiments/') || cleanImgSrc.startsWith('chats/')) &&
+        (cleanProjectPath.includes('/experiments/') || cleanProjectPath.includes('/chats/'))) {
+      cleanProjectPath = cleanProjectPath.replace(/\/(experiments|chats)\/[^/]+$/, '')
+    }
     fullPath = `${cleanProjectPath}/${cleanImgSrc}`
   }
   const cleanPath = fullPath.replace(/\\/g, '/')
@@ -1416,9 +1430,10 @@ export default function ProjectView({
       blend_path: liveBlendPath || currentChat?.blend_path || currentTarget?.blend_path || null,
       has_glb: Boolean(liveGlbPath || currentChat?.has_glb || currentTarget?.has_glb || currentTarget?.glb_path || currentTarget?.glb_path),
       glb_path: liveGlbPath || currentChat?.glb_path || currentTarget?.glb_path || null,
-      path: liveProjectPath || currentChat?.path || currentTarget?.path || null,
+      path: liveProjectPath || currentChat?.project_path || currentChat?.path || currentTarget?.path || null,
+      project_path: liveProjectPath || currentChat?.project_path || currentTarget?.path || currentChat?.path || null,
     }
-    const currentProjectPath = liveProjectPath || activeExpProject?.path || currentTarget?.path
+    const currentProjectPath = liveProjectPath || activeExpProject?.project_path || currentTarget?.path || activeExpProject?.path
 
     return (
       <>
@@ -1509,7 +1524,7 @@ export default function ProjectView({
         projectName={currentProjectName}
         prompt={prompt || livePrompt || ''}
         files={project?.files || []}
-        projectPath={project?.path || currentTarget?.path}
+        projectPath={project?.project_path || currentTarget?.path || project?.path}
         status={resolvedStatus}
         errorMessage={errorMessage}
         liveLog={liveLog}

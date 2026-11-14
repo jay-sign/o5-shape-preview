@@ -133,6 +133,10 @@ class ToolScope:
 
             if experiment is not None:
                 self._default_experiment = experiment
+                if hasattr(experiment, "dir"):
+                    self._default_root = Path(experiment.dir).resolve()
+                elif isinstance(experiment, (str, Path)):
+                    self._default_root = Path(experiment).resolve()
                 if hasattr(experiment, "jobs_dir"):
                     self._default_jobs_dir = Path(experiment.jobs_dir).resolve()
                 if hasattr(experiment, "backups_dir"):

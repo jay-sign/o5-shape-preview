@@ -28,17 +28,22 @@ const ExperimentItem = memo(function ExperimentItem({
   onDeleteExperiment,
 }) {
   const expId = experiment.experiment_id || experiment.chat_id || experiment.id
-  const title = expId || (experiment.prompt ? (experiment.prompt.length > 45 ? experiment.prompt.slice(0, 45) + '…' : experiment.prompt) : 'Untitled')
+  const isWorld = Boolean(experiment.is_world || expId === 'world_setup')
+  const defaultTitle = isWorld
+    ? (experiment.title || 'World Setup')
+    : (experiment.title || (experiment.prompt ? (experiment.prompt.length > 45 ? experiment.prompt.slice(0, 45) + '…' : experiment.prompt) : (expId || 'Untitled')))
+  const title = defaultTitle
   const relTime = formatRelativeTime(experiment.created)
 
   return (
     <div
-      className={`chat-row${isSelected ? ' active' : ''}${isActuallyGenerating ? ' generating' : ''}${isLoadingThisExperiment ? ' loading' : ''}`}
+      className={`chat-row${isSelected ? ' active' : ''}${isActuallyGenerating ? ' generating' : ''}${isLoadingThisExperiment ? ' loading' : ''}${isWorld ? ' is-world' : ''}`}
       onClick={() => {
         const enrichedExp = {
           ...experiment,
           experiment_id: expId,
           chat_id: expId,
+          is_world: isWorld,
           project_slug: projectSlug || experiment.project_slug || experiment.slug,
           slug: projectSlug || experiment.project_slug || experiment.slug,
         }
@@ -49,6 +54,12 @@ const ExperimentItem = memo(function ExperimentItem({
         <div className="sidebar-spinner" title="Generating..." />
       ) : isLoadingThisExperiment ? (
         <div className="sidebar-spinner" title="Loading..." />
+      ) : isWorld ? (
+        <svg className="chat-row-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" title="World Setup">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+          <line x1="12" y1="22.08" x2="12" y2="12" />
+        </svg>
       ) : (
         <svg className="chat-row-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M10 2v7.31L4.15 19.34A2 2 0 0 0 5.86 22h12.28a2 2 0 0 0 1.71-2.66L14 9.32V2" />
@@ -56,9 +67,9 @@ const ExperimentItem = memo(function ExperimentItem({
           <path d="M7 16h10" />
         </svg>
       )}
-      <span className="chat-row-title" title={experiment.prompt || expId}>{title}</span>
+      <span className="chat-row-title" title={experiment.prompt || title}>{title}</span>
       {relTime && <span className="chat-row-time">{relTime}</span>}
-      {onDeleteExperiment && !isActuallyGenerating && (
+      {onDeleteExperiment && !isActuallyGenerating && !isWorld && (
         <button
           type="button"
           className="chat-row-delete"

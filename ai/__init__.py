@@ -671,6 +671,22 @@ class ToolCollection:
             # Used with parentheses: @tools(description="...")
             return decorator
 
+    @property
+    def funcs(self) -> dict[str, Callable]:
+        """Dictionary of {tool_name: callable} for all tools in this collection."""
+        return {fn.__name__: fn for fn, _ in self._tools}
+
+    def get(self, name: str, default: Any = None) -> Callable | None:
+        """Retrieve a tool function by name."""
+        for fn, _ in self._tools:
+            if fn.__name__ == name:
+                return fn
+        return default
+
+    def list(self) -> list[str]:
+        """List all tool names in this collection."""
+        return [fn.__name__ for fn, _ in self._tools]
+
     def __add__(self, other: ToolCollection) -> ToolCollection:
         """Combine two collections: tools1 + tools2"""
         if not isinstance(other, ToolCollection):
@@ -988,7 +1004,7 @@ class ToolKit:
         required = []
 
         for param_name, param in sig.parameters.items():
-            if param_name in ('self', 'cls'):
+            if param_name in ('self', 'cls') or param.kind in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD):
                 continue
 
             # Get type from hints or annotation

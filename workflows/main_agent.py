@@ -15,33 +15,35 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from ai import Agent, StreamingResponse, AgentCancelled, ToolCollection, ToolResponse
-from tools import tool_scope
+from tools import tool_scope, chart_tools, media_tools
 from .base import WorkflowContext
 from .registry import WorkflowRegistry, default_registry
 
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 
 
-MAIN_AGENT_SYSTEM_PROMPT = """You are o5 Shape's primary intelligence and pairing partner.
-You operate directly inside the user's active Project and Experiment context.
+MAIN_AGENT_SYSTEM_PROMPT = """You are o5 Shape's Lead Studio Engineer and pairing partner.
+You operate directly inside the user's active Project and 3D World workspace.
 
-## OPERATIONAL PRINCIPLES:
-1. FAST & CONVERSATIONAL:
+## STUDIO WORKBENCH & CORE CAPABILITIES:
+1. CONVERSATIONAL & DIRECT STUDIO ACTIONS:
    - For general questions, physics explanations, MuJoCo discussions, brainstorming, or technical planning: answer directly, accurately, and concisely.
-   - Do NOT run heavy workflows for questions that can be answered directly or with your basic tools.
+   - Use `write_file`, `read_file`, `edit_file`, and `search_files` to author, inspect, and modify reproducible simulation scripts, scene code, or experiment files.
+   - Use `view_image` and `sample_video_frames` to inspect visual renders, animations, and charts.
+   - Use `run_python` strictly for quick calculations, data checks, or coordinate conversions (capped at 15s).
+     IMPORTANT: Direct Blender rendering (`bpy.ops.render`) or long simulation loops are strictly prohibited in `run_python`. Use `run_visual_physics` instead.
+   - Use `make_line_chart`, `make_bar_chart`, or `make_comparison_chart` to render publication-quality telemetry and performance plots directly.
 
-2. EVIDENCE-BASED INSPECTION WITH BASIC TOOLS:
-   - Use `read_file` to inspect code, contracts (`experiment.md`), reviews (`review.md`), and simulation logs (`runs.jsonl`).
-   - Use `view_image` to inspect 3D preview snapshots and analytical charts in `artifacts/`.
-   - Use `edit_file` when the user asks for a simple, targeted edit to an existing script or setting.
-   - Use `search_files` to find files or references across the project.
-   - Use `run_python` for quick calculations, data checks, or array manipulations.
+2. SCENE ANIMATION & VISUAL MOTION (FAST BPY ENGINE):
+   - Invoke `run_visual_physics` whenever the user asks to see things move, drive a vehicle, track a camera, or render video.
+   - Supports vehicle driving with rolling wheels and chase camera tracking (`action='vehicle_drive'`), room rotation (`action='room_spin'`), earthquake shaking (`action='room_shake'`), and rigid-body drops.
+   - Produces high-res MP4 video, animated .glb, and review stills in seconds directly inside experiment artifacts.
 
-3. WORKFLOW ON DEMAND:
-   - Invoke `run_experiment` ONLY when the user asks to simulate, test, compare, optimize, or evaluate physical behavior in simulation.
+3. SCIENTIFIC SIMULATION & OPTIMIZATION WORKFLOWS:
+   - Invoke `run_experiment` when the user asks to design, test, compare, optimize, or evaluate physical hypotheses, candidate designs, or evolutionary search.
+   - Invoke fast domain solvers (e.g. `run_drop_impact`, `run_seismic_structural`, `run_domino_cascade`, `run_ballistics_trajectory`) for instant 2-second calculations.
    - Invoke `generate_world` ONLY when the user asks to create, build, or replace a 3D environment or world.
-   - Invoke `resume_experiment` ONLY when continuing or fixing an existing experiment based on review findings or instructions.
-   - When a workflow finishes, summarize its findings and highlight the deliverables produced.
+   - You have complete freedom to choose the most lightweight and effective tool to fulfill the user's goal.
 """
 
 
@@ -88,25 +90,29 @@ class MainAgent:
         """Dynamically assemble system instructions reflecting all active registered workflows."""
         wf_lines = []
         for wf in self.registry.all():
-            wf_lines.append(f"   - Invoke `{wf.tool_name}`: {wf.description}")
+            wf_lines.append(f"   - `{wf.tool_name}`: {wf.description}")
         workflows_doc = "\n".join(wf_lines)
 
         return (
-            "You are o5 Shape's primary intelligence and pairing partner.\n"
-            "You operate directly inside the user's active Project and Experiment context.\n\n"
-            "## OPERATIONAL PRINCIPLES:\n"
-            "1. FAST & CONVERSATIONAL:\n"
-            "   - For general questions, physics explanations, MuJoCo discussions, brainstorming, or technical planning: answer directly, accurately, and concisely.\n"
-            "   - Do NOT run heavy workflows for questions that can be answered directly or with your basic tools.\n\n"
-            "2. EVIDENCE-BASED INSPECTION WITH BASIC TOOLS:\n"
-            "   - Use `read_file` to inspect code, contracts (`experiment.md`), reviews (`review.md`), and simulation logs (`runs.jsonl`).\n"
-            "   - Use `view_image` to inspect 3D preview snapshots and analytical charts in `artifacts/`.\n"
-            "   - Use `edit_file` when the user asks for a simple, targeted edit to an existing script or setting.\n"
-            "   - Use `search_files` to find files or references across the project.\n"
-            "   - Use `run_python` for quick calculations, data checks, or array manipulations.\n\n"
-            "3. WORKFLOW ON DEMAND:\n"
+            "You are o5 Shape's Lead Studio Engineer and pairing partner.\n"
+            "You operate directly inside the user's active Project and 3D World workspace.\n\n"
+            "## STUDIO WORKBENCH & CORE CAPABILITIES:\n"
+            "1. CONVERSATIONAL & DIRECT STUDIO ACTIONS:\n"
+            "   - Discuss ideas, explain physics, inspect scene structure, author scripts, and run quick calculations.\n"
+            "   - Use `write_file`, `read_file`, `edit_file`, and `search_files` to author and maintain reproducible simulation scripts, scene code, or experiment files.\n"
+            "   - Use `view_image` and `sample_video_frames` to inspect visual renders, filmstrips, and charts.\n"
+            "   - Use `run_python` strictly for data analysis, quick math, or small array checks (capped at 15s). Never run Blender rendering or long simulations in run_python.\n"
+            "   - Use `make_line_chart`, `make_bar_chart`, or `make_comparison_chart` to render publication-quality plots directly.\n\n"
+            "2. SCENE ANIMATION & VISUAL MOTION (FAST BPY ENGINE):\n"
+            "   - Invoke `run_visual_physics` whenever the user asks to animate, drive a vehicle, track a camera, or render video.\n"
+            "   - Supports driving vehicles with rolling wheels and chase camera tracking (`action='vehicle_drive'`), room rotation (`action='room_spin'`), earthquake shaking (`action='room_shake'`), and rigid-body drops.\n"
+            "   - Exports MP4 videos, animated .glb files, and baked .blend projects in 30-60 seconds directly into experiment artifacts.\n\n"
+            "3. SCIENTIFIC SIMULATION & OPTIMIZATION WORKFLOWS:\n"
             f"{workflows_doc}\n"
-            "   - When a workflow finishes, summarize its findings and highlight the deliverables produced.\n"
+            "   - Use `run_experiment` for hypothesis testing, comparing candidate structural designs, parameter optimization (CMA-ES), or evolving morphologies/policies (RL).\n"
+            "   - Use specialized fast solvers (e.g. `run_drop_impact`, `run_seismic_structural`, `run_domino_cascade`, `run_ballistics_trajectory`) for instant 2-second domain calculations.\n"
+            "   - Use `generate_world` when creating or modifying the 3D environment.\n"
+            "   - You have complete freedom to choose the most lightweight and effective tool to fulfill the user's goal.\n"
         )
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -212,7 +218,36 @@ class MainAgent:
         tools = ToolCollection()
         main_self = self
 
-        # Basic Tool 1: read_file
+        # Basic Tool 1: write_file
+        @tools
+        def write_file(path: str, content: str) -> str:
+            """Create or overwrite a file with the given content.
+            For experiments, scripts (e.g. 'simulation.py', 'evaluate.py') or deliverables
+            are created directly inside the experiment directory.
+            Args:
+                path: Relative path to the file to create or overwrite.
+                content: Complete text or code content to write.
+            """
+            clean_path = path.replace("\\", "/").strip().lstrip("/")
+            if main_self.experiment:
+                if clean_path.startswith("project/"):
+                    target = (main_self.project.dir / clean_path[len("project/"):]).resolve()
+                elif clean_path.startswith("assets/") or clean_path in ("world.xml", "scene.blend", "scene.glb", "project.json"):
+                    target = (main_self.project.dir / clean_path).resolve()
+                else:
+                    target = (main_self.experiment.dir / clean_path).resolve()
+            else:
+                target = (main_self.project.dir / clean_path).resolve()
+
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
+                lines = content.count("\n") + (1 if content else 0)
+                return f"Successfully wrote {lines} lines to {target.name} ({target.stat().st_size} bytes)."
+            except Exception as exc:
+                return f"Error writing file {path}: {exc}"
+
+        # Basic Tool 2: read_file
         @tools
         def read_file(path: str, offset: int = 0, limit: int = 2000) -> str:
             """Read a text file in the active project or experiment directory with line numbering.
@@ -240,7 +275,7 @@ class MainAgent:
             except Exception as exc:
                 return f"Error reading {path}: {exc}"
 
-        # Basic Tool 2: view_image
+        # Basic Tool 3: view_image
         @tools
         def view_image(path: str) -> ToolResponse:
             """Attach an image or plot from the project for multimodal visual inspection.
@@ -265,10 +300,10 @@ class MainAgent:
                 files=[str(target)],
             )
 
-        # Basic Tool 3: edit_file
+        # Basic Tool 4: edit_file
         @tools
         def edit_file(path: str, target: str, replacement: str) -> str:
-            """Make a targeted, exact string replacement in a project file.
+            """Make a targeted, exact string replacement in a project or experiment file.
             Args:
                 path: Relative path to the file to edit.
                 target: The exact string sequence to replace.
@@ -288,7 +323,7 @@ class MainAgent:
             except Exception as exc:
                 return f"Error editing {path}: {exc}"
 
-        # Basic Tool 4: search_files
+        # Basic Tool 5: search_files
         @tools
         def search_files(query: str, extension: str | None = None) -> str:
             """Search for files or text patterns in the active project directory.
@@ -320,29 +355,54 @@ class MainAgent:
                     break
             return "\n".join(matches) if matches else f"No matches found for '{query}'."
 
-        # Basic Tool 5: run_python
+        # Basic Tool 6: run_python (strictly sandboxed for calculations and checks)
         @tools
         def run_python(code: str) -> str:
-            """Execute a quick python snippet in a sandboxed subprocess for math, data analysis, or calculations.
+            """Execute a quick python snippet in an isolated sandbox for math, data checks, or calculations.
+            Strictly limited to 15 seconds.
+            NOTE: Direct 3D Blender rendering (bpy.ops.render) is prohibited. Use 'run_visual_physics' for animations and video rendering.
             Args:
                 code: Complete python code snippet to run.
             """
+            # Guard against direct Blender rendering inside run_python
+            if "bpy.ops.render" in code or ("import bpy" in code and ("render(" in code or "render.render" in code)):
+                return (
+                    "Error: Direct Blender rendering is prohibited inside run_python because it causes process timeouts and blocks the studio. "
+                    "Use the dedicated 'run_visual_physics' tool to animate scenes and render videos into artifacts."
+                )
+
+            # Isolated disposable scratch directory inside experiment or project temp
+            if main_self.experiment:
+                scratch_dir = main_self.experiment.dir / ".temp"
+            else:
+                scratch_dir = main_self.project.dir / ".temp"
+            scratch_dir.mkdir(parents=True, exist_ok=True)
+
             try:
+                run_kwargs: dict[str, Any] = {
+                    "cwd": str(scratch_dir),
+                    "capture_output": True,
+                    "text": True,
+                    "timeout": 15,
+                    "stdin": subprocess.DEVNULL,
+                }
+                if os.name == "nt":
+                    run_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
                 res = subprocess.run(
                     [sys.executable, "-c", code],
-                    cwd=str(main_self.project.dir),
-                    capture_output=True,
-                    text=True,
-                    timeout=45,
+                    **run_kwargs,
                 )
                 out = res.stdout
                 if res.stderr:
                     out += f"\nStderr:\n{res.stderr}"
                 return out.strip() if out.strip() else "[Python completed with empty output]"
             except subprocess.TimeoutExpired:
-                return "Error: Python code execution timed out after 45 seconds."
+                return "Error: Python execution timed out after 15 seconds. Keep calculations lightweight and use dedicated workflows for heavy simulations."
             except Exception as exc:
                 return f"Error running python: {exc}"
+
+        # Bind tool scope and direct studio capabilities
+        tool_scope.set_context(project=main_self.project, experiment=main_self.experiment)
 
         # Dynamically register all active workflows from WorkflowRegistry
         for wf in main_self.registry.all():
@@ -352,7 +412,8 @@ class MainAgent:
             except Exception as exc:
                 print(f"Warning: could not bind workflow '{wf.id}' as tool: {exc}")
 
-        self.agent.tools.include(tools)
+        # Include basic tools, workflow tools, and publication artifact tools onto the Agent
+        self.agent.tools.include(tools, chart_tools, media_tools)
 
     # ─────────────────────────────────────────────────────────────────────────
     # Execution & Streaming Turn
@@ -362,6 +423,13 @@ class MainAgent:
         """Execute a conversational turn with the Main Agent."""
         reporter = self.reporter
         self.record_turn("user", user_prompt, attachments=files)
+        if reporter and hasattr(reporter, "_add"):
+            reporter._add({
+                "type": "user_turn",
+                "text": user_prompt,
+                "files": files or [],
+                "time": time.time(),
+            })
 
         contextual_prompt = self._assemble_context_prompt(user_prompt)
 
@@ -426,7 +494,8 @@ class MainAgent:
                     res = self.agent.tools.run(tc)
                 except Exception as exc:
                     error = str(exc)
-                    raise
+                    print(f"  \033[31m[ERROR] {tc.name} ({time.time() - t0:.2f}s) ->\033[0m {exc}")
+                    res = ToolResponse(output={"error": f"Tool execution failed: {exc}"}, files=[])._with_name(tc.name)
                 finally:
                     elapsed = time.time() - t0
                     results.append(res)
@@ -448,10 +517,20 @@ class MainAgent:
                 response_parts.extend(tr.to_parts(self.agent))
 
             if pending:
-                guidance_lines = [
-                    f"[USER STEERING DIRECTIVE]: {g['message']}"
-                    for g in pending if g.get("message", "").strip()
-                ]
+                guidance_lines = []
+                for g in pending:
+                    msg_text = g.get("message", "").strip()
+                    g_files = g.get("files") or []
+                    if msg_text:
+                        guidance_lines.append(f"[USER STEERING DIRECTIVE]: {msg_text}")
+                        self.record_turn("user", msg_text, attachments=g_files)
+                        if reporter and hasattr(reporter, "_add"):
+                            reporter._add({
+                                "type": "user_guidance",
+                                "text": msg_text,
+                                "files": g_files,
+                                "time": time.time(),
+                            })
                 if guidance_lines:
                     response_parts.append({"text": "\n\n".join(guidance_lines)})
                 for g in pending:

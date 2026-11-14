@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import math
 import os
@@ -49,10 +50,9 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
     @property
     def description(self) -> str:
         return (
-            "Execute cinematic 3D physics, rigid-body multi-object dynamics, room rotation/centrifuging ('room_spin'), "
-            "earthquake shaking ('room_shake'), or building collapse ('tower_collapse') directly inside Blender (bpy). "
-            "Works on any .blend world scene or procedural setup. Exports animated .glb, baked .blend, review stills, "
-            "optional preview MP4 videos, and telemetry reports."
+            "Execute cinematic 3D motion, vehicle driving with wheel spin and camera tracking ('vehicle_drive', 'camera_follow'), "
+            "room rotation/centrifuging ('room_spin'), earthquake shaking ('room_shake'), or rigid-body physics directly in Blender (bpy). "
+            "Works on any .blend world scene or procedural setup. Exports high-res MP4 video, animated .glb, baked .blend, and telemetry."
         )
 
     @property
@@ -62,15 +62,18 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
     def run(
         self,
         ctx: WorkflowContext,
-        action: str = "room_spin",
+        action: str = "vehicle_drive",
         source_blend: str | None = None,
+        subject: str = "auto",
+        speed: float = 10.0,
+        camera_mode: str = "chase",
         pivot: list[float] | tuple[float, float, float] | str = "auto",
         axis: str = "Y",
         revolutions: float = 3.0,
         frames: int = 120,
         fps: int = 24,
         gravity: float = -9.81,
-        render_mode: str = "preview_stills",
+        render_mode: str = "preview_video",
         object_count: int = 12,
         shape: str = "cube",
         **kwargs,
@@ -81,6 +84,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
 
         project = ctx.project
         reporter = ctx.reporter
+        self.reporter = reporter
 
         if ctx.experiment is None:
             ctx.experiment = project.experiment()
@@ -128,7 +132,19 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         # -------------------------------------------------------------
         # 2. Dispatch Action
         # -------------------------------------------------------------
-        if action in ("room_spin", "centrifuge", "enclosure_rotation", "room_shake", "seismic_shake"):
+        if action in ("vehicle_drive", "car_run", "drive", "camera_follow", "path_follow"):
+            return self._run_vehicle_kinematics(
+                ctx=ctx,
+                blend_source=blend_source,
+                action=action,
+                subject=subject,
+                speed=float(speed),
+                camera_mode=camera_mode,
+                frames=frames,
+                fps=fps,
+                render_mode=render_mode,
+            )
+        elif action in ("room_spin", "centrifuge", "enclosure_rotation", "room_shake", "seismic_shake"):
             return self._run_enclosure_kinematics(
                 ctx=ctx,
                 blend_source=blend_source,
@@ -162,6 +178,213 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 gravity=gravity,
                 render_mode=render_mode,
             )
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # Vehicle Drive & Camera Follow Kinematics Solver
+    # ─────────────────────────────────────────────────────────────────────────
+
+    def _run_vehicle_kinematics(
+        self,
+        ctx: WorkflowContext,
+        blend_source: Path | None,
+        action: str,
+        subject: str,
+        speed: float,
+        camera_mode: str,
+        frames: int,
+        fps: int,
+        render_mode: str,
+    ) -> dict[str, Any]:
+        """Animate vehicle motion along a road/path with rolling wheels and smooth camera chase tracking."""
+        import bpy
+        from mathutils import Matrix, Vector, Euler
+        import math
+
+        project = ctx.project
+        experiment = ctx.experiment
+        reporter = ctx.reporter
+
+        if blend_source and blend_source.is_file():
+            bpy.ops.wm.open_mainfile(filepath=str(blend_source))
+        else:
+            self._build_procedural_room_scene()
+
+        scene = bpy.context.scene
+        scene.frame_start = 1
+        scene.frame_end = frames
+        scene.render.fps = fps
+
+        if reporter and hasattr(reporter, "thought"):
+            reporter.thought(f"Configuring vehicle drive motion ({action}) across {frames} frames...")
+
+        # 1. Locate Vehicle / Subject Object
+        vehicle_candidates = []
+        car_patterns = re.compile(r"(camper|car|vehicle|chassis|van|truck|body)", re.I)
+        wheel_patterns = re.compile(r"(wheel|tire|hubcap)", re.I)
+
+        for obj in scene.objects:
+            if obj.type != "MESH":
+                continue
+            name = obj.name
+            if subject != "auto" and subject.lower() in name.lower():
+                vehicle_candidates.insert(0, obj)
+            elif car_patterns.search(name) and not wheel_patterns.search(name):
+                vehicle_candidates.append(obj)
+
+        vehicle = vehicle_candidates[0] if vehicle_candidates else None
+        if not vehicle:
+            non_ground = [
+                obj for obj in scene.objects
+                if obj.type == "MESH" and not re.search(r"(ground|road|terrain|sky|plane)", obj.name, re.I)
+            ]
+            if non_ground:
+                non_ground.sort(key=lambda o: float(o.dimensions.x * o.dimensions.y * o.dimensions.z), reverse=True)
+                vehicle = non_ground[0]
+
+        if not vehicle:
+            bpy.ops.mesh.primitive_cube_add(size=2.0, location=(0, 0, 1))
+            vehicle = bpy.context.active_object
+            vehicle.name = "Vehicle_Subject"
+
+        # 2. Locate Wheels
+        wheels = []
+        for obj in scene.objects:
+            if obj.type == "MESH" and wheel_patterns.search(obj.name):
+                wheels.append(obj)
+
+        # 3. Determine Road / Drive Direction Vector
+        drive_dir = Vector((0.0, 1.0, 0.0))
+        road_obj = next((o for o in scene.objects if re.search(r"(road|highway|street|asphalt)", o.name, re.I)), None)
+        if road_obj:
+            dim = road_obj.dimensions
+            if dim.x > dim.y * 1.5:
+                drive_dir = Vector((1.0, 0.0, 0.0))
+            else:
+                drive_dir = Vector((0.0, 1.0, 0.0))
+
+        # Clear existing animation on vehicle
+        vehicle.animation_data_clear()
+        start_pos = vehicle.location.copy()
+
+        # Telemetry record
+        telemetry_rows = [["frame", "time_s", "pos_x", "pos_y", "pos_z", "velocity_mps", "wheel_rot_deg"]]
+        wheel_radius = 0.36
+
+        # Keyframe vehicle forward travel
+        accel_frames = max(1, int(frames * 0.15))
+        dist_traveled = 0.0
+
+        for f in range(1, frames + 1):
+            dt = 1.0 / fps
+            if f <= accel_frames:
+                v = speed * (f / accel_frames)
+            else:
+                v = speed
+            dist_traveled += v * dt
+            new_pos = start_pos + (drive_dir * dist_traveled)
+
+            vehicle.location = new_pos
+            vehicle.keyframe_insert(data_path="location", frame=f)
+
+            # Wheel roll rotation
+            rot_rad = dist_traveled / wheel_radius
+            rot_deg = math.degrees(rot_rad) % 360.0
+            for w in wheels:
+                w.rotation_euler.x = -rot_rad
+                w.keyframe_insert(data_path="rotation_euler", frame=f)
+
+            t_sec = round((f - 1) / fps, 3)
+            telemetry_rows.append([f, t_sec, round(new_pos.x, 3), round(new_pos.y, 3), round(new_pos.z, 3), round(v, 2), round(rot_deg, 1)])
+
+        # 4. Configure Camera Follow Rig
+        cam = scene.camera
+        if not cam:
+            bpy.ops.object.camera_add(location=(0, -6, 2), rotation=(math.radians(75), 0, 0))
+            cam = bpy.context.active_object
+            scene.camera = cam
+
+        cam.animation_data_clear()
+        cam_offset = Vector((0.0, -8.5, 2.8)) if drive_dir.y != 0 else Vector((-8.5, 0.0, 2.8))
+        if drive_dir.y < 0:
+            cam_offset = Vector((0.0, 8.5, 2.8))
+
+        for f in range(1, frames + 1):
+            scene.frame_set(f)
+            v_pos = vehicle.location
+            c_pos = v_pos + cam_offset
+            cam.location = c_pos
+            cam.keyframe_insert(data_path="location", frame=f)
+
+            direction = (v_pos + Vector((0, 0, 1.0))) - c_pos
+            rot_quat = direction.to_track_quat("-Z", "Y")
+            cam.rotation_euler = rot_quat.to_euler()
+            cam.keyframe_insert(data_path="rotation_euler", frame=f)
+
+        # 5. Export deliverables
+        artifacts_created = []
+
+        telemetry_path = experiment.artifacts_dir / "telemetry.csv"
+        with open(telemetry_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerows(telemetry_rows)
+        artifacts_created.append("telemetry.csv")
+
+        glb_path = experiment.artifacts_dir / "animated_scene.glb"
+        try:
+            bpy.ops.export_scene.gltf(filepath=str(glb_path), export_format="GLB", export_animations=True)
+            if glb_path.is_file():
+                artifacts_created.append("animated_scene.glb")
+        except Exception as exc:
+            print(f"Notice: GLB export: {exc}")
+
+        blend_path = experiment.artifacts_dir / "animated_physics_scene.blend"
+        try:
+            bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
+            if blend_path.is_file():
+                artifacts_created.append("animated_physics_scene.blend")
+        except Exception as exc:
+            print(f"Notice: Blend save: {exc}")
+
+        stills = self._render_review_stills(scene, experiment.artifacts_dir, frames)
+        artifacts_created.extend(stills)
+
+        video_filename = f"{action}.mp4" if action in ("vehicle_drive", "camper_highway_drive") else "simulation_preview.mp4"
+        video_name = self._render_preview_video(scene, experiment.artifacts_dir, frames, fps, video_name=video_filename)
+        if video_name:
+            artifacts_created.append(video_name)
+
+        report_path = experiment.artifacts_dir / "report.md"
+        report_content = (
+            f"# Vehicle Drive & Camera Follow Simulation\n\n"
+            f"- **Subject**: `{vehicle.name}`\n"
+            f"- **Distance Traveled**: `{round(dist_traveled, 2)} meters`\n"
+            f"- **Cruising Velocity**: `{speed} m/s` ({round(speed * 3.6, 1)} km/h)\n"
+            f"- **Duration**: `{round(frames / fps, 2)}s` ({frames} frames @ {fps} fps)\n"
+            f"- **Camera Rig**: Chase Camera with dynamic look-at tracking\n"
+            f"- **Wheels Synchronized**: {len(wheels)} wheel bodies rolled kinematically ($\omega = v/R$)\n\n"
+            f"### Deliverables\n"
+            + "\n".join(f"- `{a}`" for a in artifacts_created)
+        )
+        report_path.write_text(report_content, encoding="utf-8")
+        artifacts_created.append("report.md")
+
+        return {
+            "success": True,
+            "workflow_id": self.id,
+            "experiment_id": experiment.id,
+            "action": action,
+            "vehicle": vehicle.name,
+            "distance_m": round(dist_traveled, 2),
+            "cruising_speed_mps": speed,
+            "frames": frames,
+            "artifacts": artifacts_created,
+            "summary": (
+                f"Vehicle drive and camera follow simulation completed: animated '{vehicle.name}' "
+                f"forward {round(dist_traveled, 2)}m at {speed} m/s with synchronized wheel roll "
+                f"and smooth chase camera tracking across {frames} frames ({round(frames/fps, 1)}s). "
+                f"Exported MP4 video, animated GLB, telemetry CSV, and stills."
+            ),
+        }
 
     # ─────────────────────────────────────────────────────────────────────────
     # General Enclosure Kinematics Solver (Room Spin / Shake)
@@ -518,7 +741,15 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
 
         # Execute the script in python with bpy
         cmd = [sys.executable, str(script_path), mode_arg]
-        proc = subprocess.run(cmd, cwd=str(script_path.parent), capture_output=True, text=True)
+        run_kwargs: dict[str, Any] = {
+            "cwd": str(script_path.parent),
+            "capture_output": True,
+            "text": True,
+            "stdin": subprocess.DEVNULL,
+        }
+        if os.name == "nt":
+            run_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        proc = subprocess.run(cmd, **run_kwargs)
 
         artifacts = []
         for ext in ("*.mp4", "*.blend", "*.glb", "*.png", "*.md"):
@@ -855,8 +1086,26 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         scene.render.resolution_y = 540
         scene.render.resolution_percentage = 100
 
+        # Fast preview render configuration
+        try:
+            engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
+            if "BLENDER_EEVEE_NEXT" in engines:
+                scene.render.engine = "BLENDER_EEVEE_NEXT"
+            elif "BLENDER_EEVEE" in engines:
+                scene.render.engine = "BLENDER_EEVEE"
+            elif "BLENDER_WORKBENCH" in engines:
+                scene.render.engine = "BLENDER_WORKBENCH"
+            elif getattr(scene.render, "engine", None) == "CYCLES" and hasattr(scene, "cycles"):
+                scene.cycles.samples = 8
+        except Exception:
+            pass
+
         rendered = []
-        for f, filename in milestones:
+        total_stills = len(milestones)
+        for idx, (f, filename) in enumerate(milestones):
+            if getattr(self, "reporter", None) and hasattr(self.reporter, "step_progress"):
+                pct = int((idx / max(1, total_stills)) * 100)
+                self.reporter.step_progress(name="run_visual_physics", detail=f"Still {idx + 1} of {total_stills}", progress=pct)
             scene.frame_set(f)
             bpy.context.view_layer.update()
             filepath = out_dir / filename
@@ -869,7 +1118,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 print(f"Warning: could not render still {filename}: {exc}")
         return rendered
 
-    def _render_preview_video(self, scene: Any, out_dir: Path, frames: int, fps: int) -> str | None:
+    def _render_preview_video(self, scene: Any, out_dir: Path, frames: int, fps: int, video_name: str = "simulation_preview.mp4") -> str | None:
         """Render video frames and encode to MP4 via ffmpeg."""
         import bpy
         import math
@@ -898,11 +1147,34 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         scene.render.resolution_percentage = 100
         scene.render.filepath = str(temp_frames_dir / "frame_")
 
+        # Fast preview video engine
+        try:
+            engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
+            if "BLENDER_EEVEE_NEXT" in engines:
+                scene.render.engine = "BLENDER_EEVEE_NEXT"
+            elif "BLENDER_EEVEE" in engines:
+                scene.render.engine = "BLENDER_EEVEE"
+            elif "BLENDER_WORKBENCH" in engines:
+                scene.render.engine = "BLENDER_WORKBENCH"
+            elif getattr(scene.render, "engine", None) == "CYCLES" and hasattr(scene, "cycles"):
+                scene.cycles.samples = 8
+        except Exception:
+            pass
+
+        def _on_frame(s):
+            cf = getattr(s, "frame_current", 0)
+            pct = min(98, max(1, int((cf / max(1, frames)) * 100)))
+            if getattr(self, "reporter", None) and hasattr(self.reporter, "step_progress"):
+                self.reporter.step_progress(name="run_visual_physics", detail=f"Frame {cf} of {frames}", progress=pct)
+
+        if hasattr(bpy.app.handlers, "render_post"):
+            bpy.app.handlers.render_post.append(_on_frame)
+
         try:
             bpy.ops.render.render(animation=True)
-            out_video = out_dir / "simulation_preview.mp4"
+            out_video = out_dir / video_name
             cmd = [
-                ffmpeg, "-y", "-hide_banner", "-loglevel", "warning",
+                ffmpeg, "-y", "-nostdin", "-hide_banner", "-loglevel", "warning",
                 "-framerate", str(fps), "-start_number", "1",
                 "-i", str(temp_frames_dir / "frame_%04d.png"),
                 "-frames:v", str(frames),
@@ -910,14 +1182,17 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                 str(out_video),
             ]
-            subprocess.run(cmd, check=True)
+            subprocess.run(cmd, stdin=subprocess.DEVNULL, check=True)
             for p in temp_frames_dir.glob("frame_*.png"):
                 p.unlink()
             temp_frames_dir.rmdir()
-            return "simulation_preview.mp4" if out_video.is_file() else None
+            return video_name if out_video.is_file() else None
         except Exception as exc:
             print(f"Warning: could not compile preview video: {exc}")
             return None
+        finally:
+            if hasattr(bpy.app.handlers, "render_post") and _on_frame in bpy.app.handlers.render_post:
+                bpy.app.handlers.render_post.remove(_on_frame)
 
     def _export_deliverables(self, experiment: Any, scene: Any, frames: int, render_mode: str) -> list[str]:
         """Export basic GLB and blend deliverables for procedural actions."""
@@ -1010,38 +1285,45 @@ The following verification assets were exported to the experiment directory:
         wf_self = self
 
         def run_visual_physics(
-            action: str = "room_spin",
+            action: str = "vehicle_drive",
             source_blend: str | None = None,
+            subject: str = "auto",
+            speed: float = 10.0,
+            camera_mode: str = "chase",
             pivot: list[float] | str = "auto",
             axis: str = "Y",
             revolutions: float = 3.0,
             frames: int = 120,
             fps: int = 24,
             gravity: float = -9.81,
-            render_mode: str = "preview_stills",
+            render_mode: str = "preview_video",
             object_count: int = 12,
             shape: str = "cube",
         ) -> str:
-            """Apply visual 3D physics, kinematic room rotation, centrifuge chaos, or destruction in Blender (bpy).
+            """Apply visual 3D motion, vehicle driving with camera tracking, room rotation, or physics in Blender (bpy).
 
             Bakes animation keyframes and exports an interactive animated 3D .glb file, baked .blend scene,
-            review stills, and summary reports.
+            preview MP4 video, review stills, and motion telemetry.
 
             Args:
                 action: Physical scenario:
-                        - 'room_spin' (default): Rotates the room/enclosure around a pivot axis, creating multi-body tumbling chaos.
+                        - 'vehicle_drive' (default): Drives the vehicle forward with synchronized rolling wheels and smooth chase camera tracking.
+                        - 'room_spin': Rotates the room/enclosure around a pivot axis, creating multi-body tumbling chaos.
                         - 'room_shake': Sinusoidal ground/room earthquake shaking.
                         - 'tower_collapse': Stacked structure destruction by a bowling projectile.
                         - 'rigid_body_drop': Procedural falling and scattering shapes.
                         - 'classroom_spin': Dedicated Japanese classroom roll showcase.
                 source_blend: Optional path to a .blend file (defaults to project's 'scene.blend').
+                subject: Target vehicle or moving object name (or 'auto' to auto-detect).
+                speed: Vehicle cruising speed in m/s (default: 10.0 m/s = 36 km/h).
+                camera_mode: Camera tracking rig: 'chase' (smooth chase camera) or 'orbit'.
                 pivot: Rotation pivot point [x, y, z] or 'auto' to use the room's geometric centerline.
                 axis: Rotation axis: 'Y' (lengthwise), 'X' (crosswise), or 'Z' (vertical). Default is 'Y'.
                 revolutions: Number of complete 360-degree room turns (default: 3.0).
                 frames: Duration in animation frames (default: 120 frames = 5s @ 24fps).
                 fps: Animation framerate (default: 24 fps).
                 gravity: Downward gravity in m/s² (default: -9.81).
-                render_mode: Review rendering level: 'preview_stills' (5 milestone images), 'preview_video' (fast MP4), or 'none'.
+                render_mode: Review rendering level: 'preview_video' (fast MP4 video), 'preview_stills' (5 milestone images), or 'none'.
                 object_count: Number of physics bodies for procedural drop/tower actions (default: 12).
                 shape: Shape geometry for procedural drop: 'cube', 'sphere', or 'cylinder'.
             """
@@ -1050,6 +1332,9 @@ The following verification assets were exported to the experiment directory:
                 ctx,
                 action=action,
                 source_blend=source_blend,
+                subject=subject,
+                speed=speed,
+                camera_mode=camera_mode,
                 pivot=pivot,
                 axis=axis,
                 revolutions=revolutions,

@@ -179,14 +179,16 @@ def _normalize_image_path(file_path: Path | str, project_dir: Path | None) -> st
         return None
 
 
-def _snapshot_image(p: Path, project_dir: Path | None, prefix: str = "snap") -> str | None:
+def _snapshot_image(p: Path, project_dir: Path | None, prefix: str = "snap", exp_dir: Path | None = None) -> str | None:
     """
-    Saves a persistent copy of an image into `project_dir / ".snapshots"` so that
+    Saves a persistent copy of an image into `.snapshots` so that
     subsequent iterations overwriting the same filename (e.g. preview_perspective.png)
     do not overwrite historical log renders or trigger stale browser cache collisions.
-    Returns the normalized relative path (e.g. '.snapshots/snap_12_preview_perspective.png').
+    When exp_dir is provided, saves inside exp_dir / ".snapshots" and returns the path
+    relative to project_dir (e.g. 'experiments/<id>/.snapshots/snap_...').
     """
-    if not project_dir:
+    target_dir = exp_dir if (exp_dir and Path(exp_dir).is_dir()) else project_dir
+    if not target_dir:
         return _normalize_image_path(p, project_dir)
     try:
         if not p.is_file() or p.stat().st_size == 0:
@@ -194,14 +196,19 @@ def _snapshot_image(p: Path, project_dir: Path | None, prefix: str = "snap") -> 
 
         # If it's already inside .snapshots or snapshots, don't duplicate
         try:
-            rel = p.resolve().relative_to(project_dir.resolve())
+            rel = p.resolve().relative_to(target_dir.resolve())
             rel_str = str(rel).replace("\\", "/")
             if rel_str.startswith(".snapshots/") or rel_str.startswith("snapshots/"):
+                if project_dir and target_dir != project_dir:
+                    try:
+                        return str(p.resolve().relative_to(project_dir.resolve())).replace("\\", "/")
+                    except ValueError:
+                        pass
                 return rel_str
         except ValueError:
             pass
 
-        snapshots_dir = project_dir / ".snapshots"
+        snapshots_dir = target_dir / ".snapshots"
         snapshots_dir.mkdir(parents=True, exist_ok=True)
 
         clean_prefix = re.sub(r'[^a-zA-Z0-9_-]', '_', str(prefix))
@@ -213,7 +220,13 @@ def _snapshot_image(p: Path, project_dir: Path | None, prefix: str = "snap") -> 
 
         try:
             shutil.copy2(p, snap_path)
-            rel_path = snap_path.resolve().relative_to(project_dir.resolve())
+            if project_dir:
+                try:
+                    rel_proj = snap_path.resolve().relative_to(project_dir.resolve())
+                    return str(rel_proj).replace("\\", "/")
+                except ValueError:
+                    pass
+            rel_path = snap_path.resolve().relative_to(target_dir.resolve())
             return str(rel_path).replace("\\", "/")
         except Exception as exc:
             log(f"Failed to copy snapshot for {p.name}: {exc}")
@@ -223,8 +236,8 @@ def _snapshot_image(p: Path, project_dir: Path | None, prefix: str = "snap") -> 
         return _normalize_image_path(p, project_dir)
 
 
-def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: Path | None, call_id: str | None = None) -> list[str]:
-    """Find any image paths in tool args/results and return normalized/snapshotted path strings."""
+def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: Path | None, call_id: str | None = None, exp_dir: Path | None = None) -> list[str]:
+    """Find any image/media paths in tool args/results and return normalized/snapshotted path strings."""
     urls = []
     candidates = []
 
@@ -244,26 +257,47 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
             candidates.append(output["snapshot"])
         if "images" in output and isinstance(output["images"], (list, tuple)):
             candidates.extend(output["images"])
+        if "video" in output and isinstance(output["video"], str):
+            candidates.append(output["video"])
+        if "video_path" in output and isinstance(output["video_path"], str):
+            candidates.append(output["video_path"])
+        if "rendered_video" in output and isinstance(output["rendered_video"], str):
+            candidates.append(output["rendered_video"])
+        if "path" in output and isinstance(output["path"], str):
+            candidates.append(output["path"])
 
-    # 3. Check view_image args
-    if name in ("view_image", "inspect_image", "read_image"):
-        if isinstance(args, dict):
-            for k in ("path", "image_path", "file_path", "filepath"):
-                if k in args and isinstance(args[k], str):
-                    candidates.append(args[k])
+    # 3. Check tool args
+    if isinstance(args, dict):
+        for k in ("path", "image_path", "video_path", "file_path", "filepath", "source_blend", "source", "file"):
+            if k in args and isinstance(args[k], str):
+                candidates.append(args[k])
+        if "files" in args and isinstance(args["files"], (list, tuple)):
+            for f in args["files"]:
+                if isinstance(f, str):
+                    candidates.append(f)
 
     prefix = f"tool_{call_id}" if call_id else f"tool_{int(time.time() * 1000)}"
     image_exts = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".avif", ".tif", ".tiff"}
+    video_exts = {".mp4", ".webm", ".mov", ".mkv", ".avi"}
+
     for c in candidates:
         if not c or not isinstance(c, (str, Path)):
             continue
         p = Path(c)
-        if not p.is_absolute() and project_dir:
-            p = (project_dir / p).resolve()
-        if p.exists() and p.is_file() and p.suffix.lower() in image_exts:
-            snap_path = _snapshot_image(p, project_dir, prefix=prefix)
-            if snap_path and snap_path not in urls:
-                urls.append(snap_path)
+        if not p.is_absolute():
+            base_dir = exp_dir if (exp_dir and Path(exp_dir).is_dir()) else project_dir
+            if base_dir:
+                p = (base_dir / p).resolve()
+        if p.exists() and p.is_file():
+            ext = p.suffix.lower()
+            if ext in image_exts:
+                snap_path = _snapshot_image(p, project_dir, prefix=prefix, exp_dir=exp_dir)
+                if snap_path and snap_path not in urls:
+                    urls.append(snap_path)
+            elif ext in video_exts:
+                norm_path = _normalize_image_path(p, project_dir)
+                if norm_path and norm_path not in urls:
+                    urls.append(norm_path)
 
     return urls
 
@@ -293,6 +327,7 @@ class JsonReporter(Reporter):
         self._blend_emitted = False
         self.project_slug: str | None = None
         self.experiment_id: str | None = None
+        self.experiment_dir: Path | None = None
         self.experiment_chat = False
         self.workflow_id: str | None = None
         self.run_id: str | None = None
@@ -317,6 +352,8 @@ class JsonReporter(Reporter):
 
     def bind_experiment(self, experiment):
         """Scope the activity stream to the experiment that is currently running."""
+        self.experiment_dir = Path(experiment.dir)
+        self.experiment_id = getattr(experiment, 'id', None)
         self._experiment_log_path = Path(experiment.dir) / "activity.json"
         try:
             previous = None
@@ -391,10 +428,12 @@ class JsonReporter(Reporter):
                 previews = [previews]
             for c in previews:
                 p = Path(c)
-                if not p.is_absolute() and self.project_dir:
-                    p = (self.project_dir / p).resolve()
+                if not p.is_absolute():
+                    base = self.experiment_dir if (self.experiment_dir and self.experiment_dir.is_dir()) else self.project_dir
+                    if base:
+                        p = (base / p).resolve()
                 if p.exists() and p.is_file():
-                    snap_path = _snapshot_image(p, self.project_dir, prefix=f"design_{kind}_{attempt}")
+                    snap_path = _snapshot_image(p, self.project_dir, prefix=f"design_{kind}_{attempt}", exp_dir=self.experiment_dir)
                     if snap_path and snap_path not in images:
                         images.append(snap_path)
 
@@ -418,16 +457,23 @@ class JsonReporter(Reporter):
         preview = {key: format_arg(value) for key, value in args.items()}
         input_detail = _activity_detail(args)
         started_at = time.time()
-        self._add({'type': 'tool', 'call_id': call_id, 'name': name,
-                   'args': preview, 'input': input_detail,
-                   'status': 'running', 'time': started_at}, call_id=call_id)
-        self._emit('tool_call', {'call_id': call_id, 'name': name, 'args': preview,
-                                 'input': input_detail, 'time': started_at})
+        media_paths = _extract_images_from_tool(name, dict(args), None, self.project_dir, call_id=call_id, exp_dir=self.experiment_dir)
+        entry_data = {'type': 'tool', 'call_id': call_id, 'name': name,
+                      'args': preview, 'input': input_detail,
+                      'status': 'running', 'time': started_at}
+        if media_paths:
+            entry_data['images'] = media_paths
+        self._add(entry_data, call_id=call_id)
+        emit_payload = {'call_id': call_id, 'name': name, 'args': preview,
+                        'input': input_detail, 'time': started_at}
+        if media_paths:
+            emit_payload['images'] = media_paths
+        self._emit('tool_call', emit_payload)
 
     def tool_finished(self, call_id, name, *, elapsed=None, result=None,
                       error=None, skipped=False):
         raw_args = self._raw_args_map.pop(call_id, {})
-        images = _extract_images_from_tool(name, raw_args, result, self.project_dir, call_id=call_id)
+        images = _extract_images_from_tool(name, raw_args, result, self.project_dir, call_id=call_id, exp_dir=self.experiment_dir)
 
         if skipped:
             self._update(call_id, elapsed=0.0, skipped=True, status='skipped')
@@ -484,9 +530,24 @@ class JsonReporter(Reporter):
         self._add({'type': 'phase', 'phase': phase, 'note': note, 'time': time.time()})
         self._emit('phase_started', {'phase': phase, 'note': note})
 
+    def phase_progress(self, phase, note="", detail="", progress=None):
+        payload = {'phase': phase, 'note': note, 'detail': detail, 'progress': progress, 'time': time.time()}
+        self._emit('phase_progress', payload)
+
+    def step_progress(self, call_id=None, name="", detail="", progress=None, eta_s=None):
+        payload = {'call_id': call_id, 'name': name, 'detail': detail, 'progress': progress, 'eta_s': eta_s, 'time': time.time()}
+        self._emit('step_progress', payload)
+
     def review_updated(self, review_data: dict):
         self._add({'type': 'review', 'review': review_data, 'time': time.time()})
         self._emit('review_updated', {'review': review_data})
+
+    def user_turn(self, prompt: str, files: list[str] | None = None):
+        entry = {'type': 'user_turn', 'text': prompt, 'time': time.time()}
+        if files:
+            entry['files'] = files
+        self._add(entry)
+        self._emit('user_turn', {'prompt': prompt, 'files': files or [], 'time': time.time()})
 
     def user_guidance(self, message: str, files: list[str] | None = None):
         entry = {'type': 'user_guidance', 'text': message, 'time': time.time()}
@@ -871,12 +932,14 @@ class Server:
                         self.store.update(exp_dir, filename="experiment.json", status="generating")
                         self.store.update(exp_dir, filename="chat.json", status="generating")
 
+                effective_exp_id = experiment_id or 'world_setup'
+
                 reporter = JsonReporter(req_id, self.store)
                 reporter.project_dir = project_dir
                 reporter.project_slug = project_slug
                 reporter.workflow_id = workflow_id
                 reporter.run_id = run_id
-                reporter.experiment_id = experiment_id
+                reporter.experiment_id = effective_exp_id
                 reporter.experiment_chat = from_experiment_chat
 
                 blend_file = self.store.blend_for(project_dir)
@@ -888,8 +951,9 @@ class Server:
                 emit({'id': req_id, 'event': 'build_started',
                       'data': {'slug': project_slug,
                                'name': project_slug,
-                               'experiment_id': experiment_id,
-                               'chat_id': experiment_id,  # backward-compat alias
+                               'experiment_id': effective_exp_id,
+                               'chat_id': effective_exp_id,  # backward-compat alias
+                               'is_world': not is_exp,
                                'prompt': prompt,
                                'experiment_prompt': prompt,
                                'project_dir': str(project_dir),
@@ -1115,7 +1179,7 @@ class Server:
             if experiment is None and getattr(env, '_active_experiment', None) is not None:
                 experiment = env._active_experiment
 
-            exp_id = experiment.id if experiment else getattr(reporter, 'experiment_id', None)
+            exp_id = experiment.id if experiment else (getattr(reporter, 'experiment_id', None) or 'world_setup')
             artifacts = []
             if experiment and experiment.artifacts_dir.is_dir():
                 artifacts = [f.name for f in experiment.artifacts_dir.iterdir() if f.is_file()]
@@ -1129,6 +1193,7 @@ class Server:
                 'slug': slug,
                 'chat_id': exp_id,
                 'experiment_id': exp_id,
+                'is_world': not bool(experiment),
                 'project_dir': str(project_dir),
                 'has_scene': has_scene,
                 'scene_path': scene_path,
@@ -1448,7 +1513,10 @@ class Server:
         exp_id = params.get('experiment_id') or params.get('chat_id', '')
         data = None
         if project:
-            data = self.store.load_experiment(project, exp_id)
+            if exp_id in ('world_setup', 'base_world', 'world') or not exp_id:
+                data = self.store.load_world(project)
+            if not data:
+                data = self.store.load_experiment(project, exp_id)
         if not data and exp_id:
             for p in self.store.list_summaries():
                 p_slug = p.get('slug')

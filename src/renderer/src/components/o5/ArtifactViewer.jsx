@@ -1016,8 +1016,73 @@ Rigid-body trajectory evaluation and multibody contact dynamics analysis.
 
 Run \`python simulation.py\` to reproduce the run.`
 
-export function MarkdownArtifactViewer({ content = '', activeTab = 0 }) {
+export function MarkdownArtifactViewer({
+  content = '',
+  activeTab = 0,
+  projectPath,
+  resolveMediaSrc,
+  artifacts = [],
+  onOpenMedia,
+}) {
   const text = content || DEFAULT_MD
+
+  const resolveImage = (src) => {
+    if (!src || typeof src !== 'string') return ''
+    if (src.startsWith('blob:') || src.startsWith('data:') || src.startsWith('http:') || src.startsWith('https:') || src.startsWith('media:')) {
+      return src
+    }
+    const cleanName = src.split('?')[0].split(/[/\\]/).pop()
+    const matchedArt = (artifacts || []).find((a) => a.name === cleanName || a.path?.endsWith(cleanName))
+    if (matchedArt?.path) {
+      return resolveMediaSrc ? resolveMediaSrc(matchedArt.path, projectPath) : matchedArt.path
+    }
+    return resolveMediaSrc ? resolveMediaSrc(src, projectPath) : src
+  }
+
+  const markdownComponents = useMemo(() => ({
+    img({ src, alt, ...props }) {
+      const resolved = resolveImage(src)
+      const fileName = typeof src === 'string' ? src.split('?')[0].split(/[/\\]/).pop() : ''
+      const title = alt || fileName || 'Image'
+
+      return (
+        <figure className="cg med-img" style={{ margin: '18px 0 28px' }}>
+          <div
+            className="med"
+            onClick={() => onOpenMedia?.({ src: resolved, type: 'image', name: title })}
+            style={{ cursor: 'zoom-in' }}
+            title={`Click to view ${title} full screen`}
+          >
+            <img
+              src={resolved}
+              alt={alt || ''}
+              loading="lazy"
+              style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+              onError={(e) => {
+                e.currentTarget.style.opacity = '0.5'
+              }}
+              {...props}
+            />
+            <i className="bar" />
+          </div>
+          <figcaption>
+            <b>{title}</b>
+            {fileName && title !== fileName && <span>{fileName}</span>}
+            <span className="r">
+              <button
+                type="button"
+                onClick={() => onOpenMedia?.({ src: resolved, type: 'image', name: title })}
+                aria-label="Full screen"
+                title="Full screen"
+              >
+                <Icon name="full" />
+              </button>
+            </span>
+          </figcaption>
+        </figure>
+      )
+    },
+  }), [resolveMediaSrc, projectPath, artifacts, onOpenMedia])
 
   if (activeTab === 1) {
     const lines = text.split('\n')
@@ -1035,7 +1100,7 @@ export function MarkdownArtifactViewer({ content = '', activeTab = 0 }) {
 
   return (
     <div className="mdv">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
         {smart(text)}
       </ReactMarkdown>
     </div>
@@ -2116,7 +2181,14 @@ export default function ArtifactDetailViewer({
         ) : kind === 'html' ? (
           <HtmlArtifactViewer code={content} activeTab={activeTab} />
         ) : kind === 'md' ? (
-          <MarkdownArtifactViewer content={content} activeTab={activeTab} />
+          <MarkdownArtifactViewer
+            content={content}
+            activeTab={activeTab}
+            projectPath={projectPath}
+            resolveMediaSrc={resolveMediaSrc}
+            artifacts={artifacts}
+            onOpenMedia={onOpenMedia}
+          />
         ) : kind === 'json' ? (
           <JsonArtifactViewer content={content} json={artifact.json} activeTab={activeTab} />
         ) : kind === 'csv' ? (

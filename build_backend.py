@@ -364,7 +364,7 @@ def main():
     cfg_content = f"""home = .
 include-system-site-packages = false
 version = {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}
-executable = python.exe if IS_WIN else python3
+executable = {"python.exe" if IS_WIN else "python3"}
 command = python
 """
     with open(python_dst / "pyvenv.cfg", "w", encoding="utf-8") as f:

@@ -91,7 +91,7 @@ class WorldGenerationWorkflow(BaseWorkflow):
             result = BlendToMuJoCo(
                 imported_blend,
                 project.dir,
-                quality="precise",
+                quality="fast",
                 xml_name=project.world_xml.name,
                 metadata_dir=project.source_dir / "blend-to-mujoco",
             ).convert()

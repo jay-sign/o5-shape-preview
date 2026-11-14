@@ -93,7 +93,7 @@ file: continuation:arrow user_guidance:edit
 eye: attach_file:plus view_image: inspect_image:search
 web: fetch_url:down post_url:up scrape_page:search fetch_json:list
 flask: validate_experiment_design:check
-cube: run_evaluations:play read_run_records:list
+cube: run_evaluations:play read_run_records:list run_experiment:play run_drop_impact:play run_seismic_structural:play run_domino_cascade:play run_ballistics_trajectory:play generate_world:plus
 sur: fit_surrogate:edit predict_surrogate:play screen_candidates:search acquire_next_experiments:arrow generate_candidate_space:plus benchmark_surrogates:check get_feature_sensitivity:info find_pareto_front:down solve_inverse_target:undo inspect_surrogate:search list_surrogates:list delete_surrogate:x
 book: get_toolkit_catalog:list describe_tool:info
 pal: list_design_options:list get_design_tokens:info make_theme:plus check_palette:check
@@ -110,7 +110,7 @@ table: make_markdown_table:plus make_table_image:down
 deck: create_deck:plus add_bullets_slide:plus add_image_slide:plus add_split_slide:plus add_metrics_slide:plus add_table_slide:plus add_compare_slide:plus add_steps_slide:plus add_statement_slide:plus add_section_slide:plus add_quote_slide:plus add_custom_slide:plus remove_slide:minus get_deck_outline:list build_deck:play
 story: build_results_deck:play
 report: build_report_html:play
-vid: make_contact_sheet:list make_before_after:arrow make_video_from_images:plus sample_video_frames:down
+vid: make_contact_sheet:list make_before_after:arrow make_video_from_images:plus sample_video_frames:down run_visual_physics:play
 qa: check_numbers: check_file_numbers:search check_contrast:info`
 
 export const TM = {}

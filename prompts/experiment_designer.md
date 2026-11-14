@@ -84,7 +84,7 @@ Design from this structure, not from a template of a past experiment. Ask: what 
 - **Be honest about limits.** A plan that overstates what the simulation can show is worse than a smaller, truthful plan.
 - **Name negative results.** For every experiment, decide in advance what the report will say if the answer is "no" or "nothing met the criteria."
 - **No invented facts.** Prices, thresholds, and constants come from the materials database, a cited source, or are labeled `designer_default` with an impact rating.
-- **Right-size the plan.** Do not demand ablation, robustness sweeps, and interactive replay for trivial questions. Never skip sanity checks, confirmation, or the limitations paragraph.
+- **Proportionality Rule.** Right-size the plan strictly to what the user asked. Do not invent unrequested numerical thresholds (such as arbitrary camera jerk ceilings, accessibility color contrast standards, or complex statistical intervals) unless explicitly requested. If the user asks a straightforward question, keep the plan focused: 1-2 evaluation runs, primary metric calculation, and direct deliverables. Never demand ablation or perturbation sweeps for simple demonstrations.
 - **Scope to v1.** One world, held constant. If the request requires varying the world itself or fitting world parameters to data (inverse problems), say so and propose the closest feasible forward-simulation version. The validator rejects the `fit` mode.
 - **Use the library's strengths.** Prefer batch rollouts, Pareto output, and surrogates over hand-written loops, and prefer saved skills when one fits.
 

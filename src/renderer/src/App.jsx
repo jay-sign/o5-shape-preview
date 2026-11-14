@@ -225,6 +225,16 @@ export default function App() {
             setProjects((prev) =>
               prev.map((p) => (p.slug === projData.slug ? { ...p, ...projData } : p))
             )
+            if (targetProjectSlugRef.current === projData.slug && !openChatRef.current) {
+              const exps = projData.experiments || projData.chats || []
+              if (exps.length > 0) {
+                const targetExp = exps[0]
+                const expId = targetExp.experiment_id || targetExp.chat_id || targetExp.id || 'world_setup'
+                setActiveChatId(expId)
+                activeChatIdRef.current = expId
+                window.api.send('get_chat', { project: projData.slug, experiment_id: expId, chat_id: expId })
+              }
+            }
           }
         } else if (msg.result?.type === 'chat' || msg.result?.type === 'experiment') {
           const chatData = msg.result.data || msg.result.experiment || msg.result.chat
@@ -415,6 +425,19 @@ export default function App() {
           break
         }
 
+        case 'user_turn':
+          setLiveLog((prev) => [
+            ...prev,
+            {
+              id: nextLogId(),
+              type: 'user_turn',
+              text: msg.data?.prompt || '',
+              files: msg.data?.files || [],
+              time: msg.data?.time || Date.now() / 1000,
+            },
+          ])
+          break
+
         case 'user_guidance':
           setLiveLog((prev) => [
             ...prev,
@@ -475,9 +498,59 @@ export default function App() {
               type: 'phase',
               phase: msg.data?.phase,
               text: msg.data?.note ? `${msg.data.phase}: ${msg.data.note}` : msg.data?.phase,
+              progress: 0,
+              detail: msg.data?.note || '',
               time: Date.now() / 1000,
             },
           ])
+          break
+
+        case 'phase_progress':
+          setLiveLog((prev) => {
+            const list = [...prev]
+            const idx = list.slice().reverse().findIndex((e) => e.type === 'phase')
+            if (idx !== -1) {
+              const actual = list.length - 1 - idx
+              list[actual] = {
+                ...list[actual],
+                progress: msg.data?.progress != null ? msg.data.progress : list[actual].progress,
+                detail: msg.data?.detail || list[actual].detail,
+                text: msg.data?.note || list[actual].text,
+              }
+              return list
+            }
+            return [
+              ...prev,
+              {
+                id: nextLogId(),
+                type: 'phase',
+                phase: msg.data?.phase || 'Setup',
+                text: msg.data?.note || msg.data?.phase,
+                progress: msg.data?.progress != null ? msg.data.progress : 0,
+                detail: msg.data?.detail || '',
+                time: Date.now() / 1000,
+              },
+            ]
+          })
+          break
+
+        case 'step_progress':
+          setLiveLog((prev) => {
+            const list = [...prev]
+            const idx = list.slice().reverse().findIndex((e) =>
+              e.status === 'running' && (msg.data?.call_id ? (e.callId === msg.data.call_id || e.id === msg.data.call_id) : true)
+            )
+            if (idx !== -1) {
+              const actual = list.length - 1 - idx
+              list[actual] = {
+                ...list[actual],
+                progress: msg.data?.progress != null ? msg.data.progress : list[actual].progress,
+                detail: msg.data?.detail || list[actual].detail,
+              }
+              return list
+            }
+            return prev
+          })
           break
 
         case 'review_updated':
@@ -536,7 +609,7 @@ export default function App() {
               args: msg.data.args,
               input: msg.data.input || '',
               status: 'running',
-              images: [],
+              images: msg.data.images || [],
               time: msg.data?.time || Date.now() / 1000,
             },
           ])
@@ -601,10 +674,10 @@ export default function App() {
 
         case 'complete': {
           const finishedSlug = msg.data?.slug || generatingSlugRef.current
-          const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current
+          const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current || 'world_setup'
           const isWatchingRun = Boolean(
             targetProjectSlugRef.current === finishedSlug &&
-            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current)
+            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current || !generatingChatIdRef.current)
           )
 
           setIsGenerating(false)
@@ -681,10 +754,10 @@ export default function App() {
 
         case 'cancelled': {
           const finishedSlug = msg.data?.slug || generatingSlugRef.current || targetProjectSlug
-          const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current
+          const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current || 'world_setup'
           const isWatchingRun = Boolean(
             targetProjectSlugRef.current === finishedSlug &&
-            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current)
+            (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current || !generatingChatIdRef.current)
           )
 
           setIsGenerating(false)
@@ -937,6 +1010,16 @@ export default function App() {
     const latestId = latestExp?.experiment_id || latestExp?.chat_id || latestExp?.id
     if (latestId) {
       handleOpenChat(latestExp, slug)
+    } else if (projObj?.has_world || projObj?.has_scene || projObj?.has_blend || projObj?.prompt) {
+      handleOpenChat({
+        experiment_id: 'world_setup',
+        chat_id: 'world_setup',
+        id: 'world_setup',
+        title: projObj.world_name || 'World Setup',
+        prompt: projObj.prompt,
+        project_slug: slug,
+        slug: slug,
+      }, slug)
     } else {
       setActiveChatId(null)
       activeChatIdRef.current = null

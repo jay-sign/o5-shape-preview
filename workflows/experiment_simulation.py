@@ -48,9 +48,11 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
     @property
     def description(self) -> str:
         return (
-            "Design and execute a simulation, comparison, evaluation, or other evidence-producing experiment. "
-            "Use this when the user asks to run, test, simulate, drop, compare, evaluate, optimize, or measure something in physics. "
-            "Do NOT use this for conversational questions or simple file inspections."
+            "Design and execute a formal scientific experiment, multi-candidate comparison, structural stress test, "
+            "parametric optimization, or evolutionary policy search (Design → Worker → Reviewer pipeline). "
+            "Produces experiment.md, simulation rollouts, telemetry, and evidence reports. "
+            "Use this for engineering evaluations, evolutionary search, or hypothesis testing. "
+            "Do NOT use this for simple 3D animations or video requests (use run_visual_physics for those)."
         )
 
     @property
@@ -153,7 +155,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
                 result = tool_kit.run(tc)
             except Exception as exc:
                 error = str(exc)
-                raise
+                result = ToolResponse(output={"error": f"Tool execution failed: {exc}"}, files=[])._with_name(tc.name)
             finally:
                 elapsed = time.time() - t0
                 if result is not None:
@@ -200,8 +202,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
                 if ctx:
                     self._render_stream(response, ctx)
 
-            elif ctx and ctx.drain_guidance():
-                pending = ctx.drain_guidance()
+            elif ctx and (pending := ctx.drain_guidance()):
                 user_parts = []
                 guidance_lines = [
                     f"[USER STEERING DIRECTIVE]: {g['message']}"
@@ -354,7 +355,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
         )
         reviewer.response_format = Review
 
-        max_reviews_turns = 10
+        max_reviews_turns = 2
         review: Review | None = None
         for round_num in range(1, max_reviews_turns + 1):
             if ctx.is_cancelled():
@@ -434,11 +435,11 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
 
         def run_experiment(goal: str, references: list[str] | None = None) -> str:
             """Launch the 3-stage physics simulation and design optimization workflow (Designer → Worker → Reviewer).
-            Use this when the user asks to design, run, simulate, compare, optimize, or evaluate physical phenomena in simulation.
-            Do NOT use this for conversational questions or simple file inspections.
+            Use this when the user asks to design, test, compare, optimize, or evaluate physical phenomena, candidate designs, or evolutionary policies in simulation.
+            Do NOT use this for direct 3D animation, vehicle driving, or video generation (use run_visual_physics instead).
 
             Args:
-                goal: The simulation goal or experiment question.
+                goal: The scientific simulation goal, optimization target, or experiment question.
                 references: Optional list of reference files or attachments.
             """
             print(f"\033[1;35m[WORKFLOW DISPATCH]\033[0m Invoking ExperimentSimulationWorkflow for goal: {goal}")
