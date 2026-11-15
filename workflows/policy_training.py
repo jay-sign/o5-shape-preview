@@ -63,13 +63,8 @@ class PolicyTrainingWorkflow(BaseWorkflow):
         morph = Morphology()
         if morphology_json:
             try:
-                given = json.loads(morphology_json)
-                valid = {f.name for f in fields(Morphology)}
-                bad = sorted(set(given) - valid)
-                if bad:
-                    return s.finish(f"Unknown morphology fields {bad}; valid: {sorted(valid)}.", success=False)
-                morph = Morphology(**given)
-            except (json.JSONDecodeError, TypeError) as exc:
+                morph = Morphology.from_dict(json.loads(morphology_json))
+            except (json.JSONDecodeError, ValueError, TypeError) as exc:
                 return s.finish(f"morphology_json invalid: {exc}", success=False)
         make_env = lambda sd: LocomotionEnv(morph, rough=roughness, seed=sd, horizon_s=5.0, gravity=gravity)
         probe = make_env(0)

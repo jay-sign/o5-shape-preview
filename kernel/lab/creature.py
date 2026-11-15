@@ -37,6 +37,15 @@ class Morphology:
     phase_off: float = 1.57
 
     @classmethod
+    def from_dict(cls, d: dict) -> "Morphology":
+        """Build from a dict such as `describe()` output; derived keys (est_mass_kg, leg_span_m) are ignored."""
+        valid = {f.name for f in fields(cls)}
+        unknown = sorted(set(d) - valid - {"est_mass_kg", "leg_span_m"})
+        if unknown:
+            raise ValueError(f"unknown morphology fields {unknown}; valid: {sorted(valid)}")
+        return cls(**{k: d[k] for k in d if k in valid})
+
+    @classmethod
     def from_vector(cls, x) -> "Morphology":
         """Decode a vector in [0,1]^12 into a legal morphology."""
         x = np.clip(np.asarray(x, float), 0, 1)
@@ -186,23 +195,36 @@ class LocomotionEnv:
             a[2 * i + 1] = m.amp_knee * math.sin(ph + math.pi / 2 + 0.6)
         return a
 
-    def rollout_gait(self, record: bool = False, width: int = 640, height: int = 360, every: int = 2, label: str = ""):
+    def rollout_gait(self, record: bool = False, width: int = 640, height: int = 360, every: int = 2, label: str = "",
+                     record_traj: bool = False, max_seconds: float | None = None):
         obs = self.reset()
         frames, xs = [], []
+        trec = None
+        if record_traj:
+            from .trajectory import TrajectoryRecorder
+            trec = TrajectoryRecorder(self.model); trec.capture(self.data)
         rec = None
         if record:
             from .cinema import Recorder
             rec = Recorder(self.model, width, height, label=label)
         total_energy, done, info, k = 0.0, False, {"x": 0.0, "fallen": False}, 0
+        step_dt = self.sub * self.model.opt.timestep
         while not done:
+            if max_seconds is not None and k * step_dt >= max_seconds:
+                break
             obs, r, done, info = self.step(self.gait_action(self.t * self.sub * self.model.opt.timestep))
             total_energy += info["energy"]
             xs.append(info["x"])
+            if trec is not None and (k + 1) % every == 0:
+                trec.capture(self.data)
             if record and k % every == 0:
                 frames.append(rec.frame(self.data, self.x0, self.horizon // every))
             k += 1
         if rec:
             rec.close()
         dist = info["x"] - self.x0
-        return {"distance": dist, "fallen": info["fallen"], "energy": total_energy / max(k, 1),
-                "steps": k, "frames": frames, "xs": xs}
+        out = {"distance": dist, "fallen": info["fallen"], "energy": total_energy / max(k, 1),
+               "steps": k, "frames": frames, "xs": xs}
+        if trec is not None:
+            out["trajectory"] = trec.finish(1.0 / (step_dt * every))
+        return out

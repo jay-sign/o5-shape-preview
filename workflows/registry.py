@@ -21,6 +21,7 @@ from .creature_evolution import CreatureEvolutionWorkflow
 from .policy_training import PolicyTrainingWorkflow
 from .society_simulation import SocietySimulationWorkflow
 from .planet_survival import PlanetSurvivalWorkflow
+from .cinematic_replay import CinematicReplayWorkflow
 
 
 class WorkflowRegistry:
@@ -69,6 +70,7 @@ def default_registry() -> WorkflowRegistry:
         PolicyTrainingWorkflow(),
         SocietySimulationWorkflow(),
         PlanetSurvivalWorkflow(),
+        CinematicReplayWorkflow(),
     ))
 
 
