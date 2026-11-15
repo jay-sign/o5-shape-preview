@@ -95,6 +95,7 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | `run_creature_evolution` | Evolve bodies and gaits for any terrain/gravity | CMA-ES / GA / MAP-Elites + MuJoCo |
 | `run_policy_training` | Train a locomotion controller | Evolution-strategies RL |
 | `run_society_simulation` | Compare rule sets in an agent-based society | Stylised agent model |
+| `run_origin_of_life` | Autocatalytic chemistry + protocell-to-colony evolution with a film, charts and replicated with/without-grazer worlds | Stylised toy models (numpy/Pillow) |
 | `run_planet_survival` | Screen human survivability across worlds | Threshold model (proxy) |
 | `run_surrogate_optimization`, `generate_executive_deck` | Surrogate search (needs PyTorch) and slide deck | — |
 

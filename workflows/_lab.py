@@ -15,7 +15,38 @@ from kernel.run import RunLedger, RunRecord, RunStatus
 from tools.tool_scope import tool_scope
 
 # one consistent, readable chart style
-PALETTE = ["#2f6fdb", "#e8743b", "#2aa876", "#9b59b6", "#d6a516", "#d94f70", "#5c6b7a"]
+PALETTE = ["#3b6cf6", "#f08a3c", "#25a88a", "#8b5cf6", "#e3b23c", "#e5486f", "#5b6b7d"]
+
+# chart themes shared by every engine workflow: "light" (reports) and "deep" (matches the cinematic dark films)
+THEMES = {
+    "light": dict(fig="#ffffff", ax="#ffffff", ink="#101828", muted="#667085", grid="#e9edf2", spine="#d0d5dd",
+                  palette=PALETTE),
+    "paper": dict(fig="#f6f3ec", ax="#f6f3ec", ink="#1f2937", muted="#707680", grid="#e4dfd3", spine="#cfc8b8",
+                  palette=["#34738a", "#b07a16", "#963824", "#6b7a99", "#7a8f5b", "#9c6b8f", "#5b6b7d"]),
+    "deep": dict(fig="#050b14", ax="#050b14", ink="#e8f1f8", muted="#8ca5b9", grid="#14263a", spine="#24405a",
+                 palette=["#4fe3d0", "#ffb347", "#ff5d8f", "#8f9bff", "#7ae0aa", "#ffd166", "#60cdf0"]),
+}
+
+
+def _mpl_style(theme: str):
+    """matplotlib rc dict for a theme, using the bundled Figtree face when available."""
+    t = THEMES.get(theme, THEMES["paper"])
+    family = "sans-serif"
+    try:
+        from tools.artifacts import fonts
+        if "Figtree" in fonts.register_matplotlib():
+            family = "Figtree"
+    except Exception:
+        pass
+    return {
+        "font.family": family, "font.size": 11.5, "text.color": t["ink"], "axes.labelcolor": t["muted"],
+        "axes.edgecolor": t["spine"], "axes.facecolor": t["ax"], "figure.facecolor": t["fig"], "savefig.facecolor": t["fig"],
+        "xtick.color": t["muted"], "ytick.color": t["muted"], "axes.spines.top": False, "axes.spines.right": False,
+        "axes.grid": True, "axes.grid.axis": "y", "grid.color": t["grid"], "grid.linewidth": 0.9, "axes.axisbelow": True,
+        "axes.titleweight": "bold", "axes.titlesize": 15, "axes.titlelocation": "left", "axes.titlepad": 14,
+        "legend.frameon": False, "xtick.major.size": 0, "ytick.major.size": 0, "lines.solid_capstyle": "round",
+        "axes.prop_cycle": __import__("cycler").cycler(color=t["palette"]),
+    }
 
 
 class Cancelled(Exception):
@@ -82,29 +113,44 @@ class Session:
             lines.append("| " + " | ".join(_fmt(c) for c in r) + " |")
         return self.save_text(name, "\n".join(lines) + "\n")
 
-    def figure(self, name: str, draw, size=(9, 5), title: str = "", xlabel: str = "", ylabel: str = "") -> str | None:
-        """`draw(ax)` paints on a styled axes; returns artifact name (None if matplotlib failed)."""
+    def figure(self, name: str, draw, size=(9, 5), title: str = "", xlabel: str = "", ylabel: str = "",
+               subtitle: str = "", theme: str = "paper") -> str | None:
+        """`draw(ax)` paints on a themed axes; returns artifact name (None if matplotlib failed)."""
+        return self.figure_grid(name, lambda fig, axs: draw(axs[0, 0]), 1, 1, size=size, title=title, xlabel=xlabel,
+                                ylabel=ylabel, subtitle=subtitle, theme=theme)
+
+    def figure_grid(self, name: str, draw, nrows: int = 1, ncols: int = 1, size=(9, 5), title: str = "", xlabel: str = "",
+                    ylabel: str = "", subtitle: str = "", theme: str = "paper", sharex: bool = False) -> str | None:
+        """`draw(fig, axs)` with axs a 2-D array of themed axes. A multi-panel figure with one consistent look."""
         try:
             import matplotlib
             matplotlib.use("Agg")
             import matplotlib.pyplot as plt
-            fig, ax = plt.subplots(figsize=size, dpi=140)
-            ax.set_facecolor("#fbfbfd"); fig.patch.set_facecolor("white")
-            for s in ("top", "right"):
-                ax.spines[s].set_visible(False)
-            ax.grid(alpha=0.25)
-            draw(ax)
-            if title:
-                ax.set_title(title, fontsize=13, fontweight="bold", loc="left")
-            if xlabel:
-                ax.set_xlabel(xlabel)
-            if ylabel:
-                ax.set_ylabel(ylabel)
-            if ax.get_legend_handles_labels()[0]:
-                ax.legend(frameon=False)
-            fig.tight_layout()
-            fig.savefig(self.path(name))
-            plt.close(fig)
+            t = THEMES.get(theme, THEMES["paper"])
+            with plt.rc_context(_mpl_style(theme)):
+                fig, axs = plt.subplots(nrows, ncols, figsize=size, dpi=170, squeeze=False, sharex=sharex)
+                draw(fig, axs)
+                for ax in axs.ravel():
+                    if ax.get_title() and (nrows > 1 or ncols > 1):
+                        ax.set_title(ax.get_title(), fontsize=12.5)
+                    if ax.get_legend_handles_labels()[0]:
+                        ax.legend(loc="best", fontsize=10, labelcolor=t["ink"])
+                top = 0.93
+                if title and nrows == 1 and ncols == 1:
+                    axs[0, 0].set_title(title, pad=32 if subtitle else 14)
+                elif title:
+                    fig.text(0.02, 0.975, title, fontsize=16, fontweight="bold", va="top", ha="left")
+                    top = 0.88 if subtitle else 0.9
+                if subtitle:
+                    fig.text(0.02, 0.975 - (0.0 if nrows == 1 and ncols == 1 else 0.055), subtitle, fontsize=11, color=t["muted"], va="top", ha="left") \
+                        if (nrows > 1 or ncols > 1) else axs[0, 0].text(0, 1.035, subtitle, transform=axs[0, 0].transAxes, fontsize=10.5, color=t["muted"], va="bottom")
+                if xlabel and nrows * ncols == 1:
+                    axs[0, 0].set_xlabel(xlabel)
+                if ylabel and nrows * ncols == 1:
+                    axs[0, 0].set_ylabel(ylabel)
+                fig.tight_layout(rect=(0, 0, 1, top if (nrows > 1 or ncols > 1) else 1))
+                fig.savefig(self.path(name))
+                plt.close(fig)
             return self._note(name)
         except Exception as exc:                      # a chart failure must not kill the science
             print(f"Warning: chart {name} failed: {exc}")
