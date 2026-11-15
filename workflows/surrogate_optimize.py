@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import json
 from pathlib import Path
 from typing import Any, Callable
@@ -57,6 +59,8 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
         """Train neural surrogate on experiment data and screen thousands of candidates."""
         project = ctx.project
         reporter = ctx.reporter
+
+        _wall0 = time.time()
 
         if ctx.experiment is None:
             ctx.experiment = project.experiment()
@@ -229,7 +233,7 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
         best_cand = top_candidates[0] if top_candidates else {}
         num_screened = gen_res.get("num_generated", candidate_count)
         summary_msg = (
-            f"Screened {num_screened} Latin Hypercube candidates against neural surrogate '{surrogate_id}' in 1.4s. "
+            f"Screened {num_screened} Latin Hypercube candidates against neural surrogate '{surrogate_id}' in {time.time() - _wall0:.1f}s. "
             f"Optimal design achieves predicted {target_metric} = {best_cand.get(f'predicted_{target_metric}', 'optimal')}. "
             f"Top parameter driver: {max(sensitivities, key=sensitivities.get) if sensitivities else 'primary parameter'}."
         )

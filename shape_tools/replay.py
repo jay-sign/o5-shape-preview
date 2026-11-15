@@ -200,7 +200,7 @@ def render_replay(manifest_path: str, out_dir: str, quality: str = "fast", width
         _build_terrain(bpy, man["terrain"], hfield, mats)
     bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, -0.02))
     ground = bpy.context.active_object; ground.name = "Ground"
-    _assign(ground, _material(bpy, mats, (0.55, 0.48, 0.33, 1), roughness=1.0))
+    _assign(ground, _material(bpy, mats, (0.72, 0.64, 0.48, 1), roughness=1.0))
 
     body_objs = []
     for b in man["bodies"]:
@@ -223,8 +223,14 @@ def render_replay(manifest_path: str, out_dir: str, quality: str = "fast", width
 
     print("[replay] camera", flush=True)
     # --- camera: smoothed follow + slow orbit, tracking an animated target ---------------------
-    subject = poses[:, 0, :3]
-    look = _smooth(subject, 1 - (1 - 0.12) ** step) + np.array([0, 0, 0.1])
+    if man.get("camera") == "frame_all":
+        allp = poses[:, :, :3].reshape(-1, 3)
+        lo, hi = allp.min(0), allp.max(0)
+        look = np.tile((lo + hi) / 2 + np.array([0, 0, 0.1]), (n, 1))
+        cam_distance = max(cam_distance, float(np.max(hi[:2] - lo[:2])) * 0.55 + 0.8)
+    else:
+        subject = poses[:, 0, :3]
+        look = _smooth(subject, 1 - (1 - 0.12) ** step) + np.array([0, 0, 0.1])
     target = bpy.data.objects.new("CamTarget", None)
     bpy.context.collection.objects.link(target)
     bpy.ops.object.camera_add()

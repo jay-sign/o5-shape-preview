@@ -143,6 +143,10 @@ class DominoCascadeWorkflow(BaseWorkflow):
         # Give the first domino an initial push
         kick(model, data, domino_names[0], [0.8 * math.cos(headings[0]), 0.8 * math.sin(headings[0]), 0.0])
 
+        from kernel.lab.trajectory import TrajectoryRecorder, save_trajectory
+        trec = TrajectoryRecorder(model)
+        trec.capture(data)
+        next_frame = 0.04              # 25 fps replay
         time_points = []
         fallen_counts = []
         bell_rang = False
@@ -155,6 +159,9 @@ class DominoCascadeWorkflow(BaseWorkflow):
                 raise AgentCancelled("Domino cascade simulation cancelled by user.")
 
             mujoco.mj_step(model, data)
+            if data.time - t0 >= next_frame:
+                trec.capture(data)
+                next_frame += 0.04
 
             if data.time >= next_sample:
                 time_points.append(round(float(data.time - t0), 2))
@@ -239,13 +246,22 @@ class DominoCascadeWorkflow(BaseWorkflow):
 
         summary_msg = (
             f"Domino cascade simulation completed: {final_fallen}/{num_dominoes} ({success_rate_pct}%) dominoes toppled along "
-            f"{trajectory} path. Terminal bell was {'successfully rung' if bell_rang else 'not triggered'}."
+            f"{trajectory} path. Terminal bell was {'successfully rung' if bell_rang else 'not triggered'}. "
+            "A replay was recorded: film it with render_cinematic_replay(source='trajectory_file', "
+            "trajectory_file='replay_data/domino_trajectory.json')."
         )
+
+        replay_path = None
+        try:
+            replay_path = save_trajectory(trec.finish(25.0, camera="frame_all"), experiment.dir / "replay_data", "domino_trajectory")
+        except Exception as exc:
+            print(f"Warning: could not save replay trajectory: {exc}")
 
         return {
             "success": True,
             "workflow_id": self.id,
             "experiment_id": experiment.id,
+            "replay_trajectory": "replay_data/domino_trajectory.json" if replay_path else None,
             "num_dominoes": num_dominoes,
             "fallen_count": final_fallen,
             "success_rate_pct": success_rate_pct,

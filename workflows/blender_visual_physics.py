@@ -1089,7 +1089,11 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         # Fast preview render configuration
         try:
             engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
-            if "BLENDER_EEVEE_NEXT" in engines:
+            override = os.environ.get("O5_SHAPE_BLENDER_ENGINE", "").strip()
+            if override:
+                # e.g. BLENDER_WORKBENCH on machines without a GPU, where EEVEE falls back to very slow software rendering
+                scene.render.engine = override
+            elif "BLENDER_EEVEE_NEXT" in engines:
                 scene.render.engine = "BLENDER_EEVEE_NEXT"
             elif "BLENDER_EEVEE" in engines:
                 scene.render.engine = "BLENDER_EEVEE"
@@ -1150,7 +1154,11 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         # Fast preview video engine
         try:
             engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
-            if "BLENDER_EEVEE_NEXT" in engines:
+            override = os.environ.get("O5_SHAPE_BLENDER_ENGINE", "").strip()
+            if override:
+                # e.g. BLENDER_WORKBENCH on machines without a GPU, where EEVEE falls back to very slow software rendering
+                scene.render.engine = override
+            elif "BLENDER_EEVEE_NEXT" in engines:
                 scene.render.engine = "BLENDER_EEVEE_NEXT"
             elif "BLENDER_EEVEE" in engines:
                 scene.render.engine = "BLENDER_EEVEE"

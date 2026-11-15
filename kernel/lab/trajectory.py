@@ -53,8 +53,9 @@ class TrajectoryRecorder:
         pose = np.concatenate([data.xpos[ids], data.xquat[ids]], axis=1)       # (B, 7): xyz + wxyz
         self.poses.append(pose.astype(np.float32))
 
-    def finish(self, fps: float) -> dict:
-        return {"manifest": {**self.manifest, "fps": float(fps), "frames": len(self.poses)},
+    def finish(self, fps: float, camera: str = "follow") -> dict:
+        """camera: 'follow' tracks the first body (a walker); 'frame_all' keeps the whole scene in view (dominoes, towers)."""
+        return {"manifest": {**self.manifest, "fps": float(fps), "frames": len(self.poses), "camera": camera},
                 "poses": np.stack(self.poses) if self.poses else np.zeros((0, len(self.manifest["bodies"]), 7), np.float32),
                 "hfield": np.array(self.model.hfield_data, np.float32).reshape(
                     int(self.model.hfield_nrow[0]), int(self.model.hfield_ncol[0])) if self.model.nhfield else None}

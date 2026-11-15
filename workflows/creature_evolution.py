@@ -65,7 +65,7 @@ class CreatureEvolutionWorkflow(BaseWorkflow):
             scores = []
             for k in range(2):                       # two terrains per body so winners generalise, not memorise
                 r = LocomotionEnv(m, rough=roughness, seed=train_seed + k, gravity=gravity).rollout_gait()
-                scores.append(r["distance"] - (4.0 if r["fallen"] else 0.0) - 0.2 * r["energy"])
+                scores.append(r["distance"] - (4.0 if r["fallen"] else 0.0) - 0.2 * r["energy"] - 0.01 * m.mass_estimate())   # mild cost for heavy bodies
             return float(np.mean(scores))
 
         s.phase("Evolution", f"{algorithm.upper()}: {generations} generations x {population} bodies, roughness {roughness}, gravity {gravity:g} m/s^2")

@@ -61,6 +61,8 @@ class DropImpactWorkflow(BaseWorkflow):
         project = ctx.project
         reporter = ctx.reporter
 
+        _wall0 = time.time()
+
         if ctx.experiment is None:
             ctx.experiment = project.experiment()
         experiment = ctx.experiment
@@ -244,7 +246,7 @@ class DropImpactWorkflow(BaseWorkflow):
             print(f"Warning: could not generate results table: {exc}")
 
         summary_msg = (
-            f"Drop test simulation from {drop_height_m}m completed across {len(records)} candidates in 1.8s. "
+            f"Drop test simulation from {drop_height_m}m completed across {len(records)} candidates in {time.time() - _wall0:.1f}s. "
             f"Optimal design is k={best['stiffness_N_m']} N/m with peak deceleration of {best['peak_deceleration_g']}g "
             f"(stroke capacity used: {best['stroke_capacity_used_pct']}%)."
         )

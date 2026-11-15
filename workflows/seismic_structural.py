@@ -62,6 +62,8 @@ class SeismicStructuralWorkflow(BaseWorkflow):
         project = ctx.project
         reporter = ctx.reporter
 
+        _wall0 = time.time()
+
         if ctx.experiment is None:
             ctx.experiment = project.experiment()
         experiment = ctx.experiment
@@ -191,7 +193,7 @@ class SeismicStructuralWorkflow(BaseWorkflow):
             print(f"Warning: could not generate seismic table: {exc}")
 
         summary_msg = (
-            f"Simulated {floors}-story building under {motion_type} ground excitation ({amplitude_m}m @ {freq_hz} Hz) in 2.1s. "
+            f"Simulated {floors}-story building under {motion_type} ground excitation ({amplitude_m}m @ {freq_hz} Hz) in {time.time() - _wall0:.1f}s. "
             f"Maximum drift ratio was {max_drift_ratio:.4f} (Status: {'SURVIVED' if survived else 'EXCEEDED COLLAPSE LIMIT'})."
         )
 

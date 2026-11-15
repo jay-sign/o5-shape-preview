@@ -78,6 +78,32 @@ The current design assumes one world at a time and centers on reusable 3D worlds
 
 ---
 
+## 🧰 Workflows
+
+The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) picks from independent, pluggable workflows registered in `workflows/registry.py`. Adding one is a `BaseWorkflow` subclass plus one registry line; the agent's prompt is built from the registry automatically.
+
+| Tool | What it does | Engine |
+|---|---|---|
+| `generate_world` | Build or import a 3D world | Blender + MuJoCo compile |
+| `run_experiment` / `resume_experiment` | Reviewed Designer → Worker → Reviewer study | agents + any engine |
+| `run_drop_impact`, `run_seismic_analysis`, `run_domino_cascade`, `run_ballistics_trajectory` | Fast rigid-body studies (seconds) | MuJoCo |
+| `run_visual_physics` | Cinematic Blender physics (room spin/shake, vehicle, collapse) | Blender |
+| `render_cinematic_replay` | Re-render any recorded MuJoCo rollout as a Blender video + stills + `.glb` | MuJoCo → Blender |
+| `run_flood_mitigation` | Compare levees / drainage | 2D shallow water (proxy) |
+| `run_outbreak_simulation` | Rank interventions or fit an outbreak curve | SEIR + contact network (proxy) |
+| `run_traffic_comparison` | Compare road layouts | Static user equilibrium (proxy) |
+| `run_creature_evolution` | Evolve bodies and gaits for any terrain/gravity | CMA-ES / GA / MAP-Elites + MuJoCo |
+| `run_policy_training` | Train a locomotion controller | Evolution-strategies RL |
+| `run_society_simulation` | Compare rule sets in an agent-based society | Stylised agent model |
+| `run_planet_survival` | Screen human survivability across worlds | Threshold model (proxy) |
+| `run_surrogate_optimization`, `generate_executive_deck` | Surrogate search (needs PyTorch) and slide deck | — |
+
+The self-contained engines live in `kernel/lab/` (numpy/scipy/MuJoCo only: no `agentic_rl`, `urbansim` or PyTorch required). Proxy models are labelled as such in their summaries.
+
+> On machines without a GPU, set `O5_SHAPE_BLENDER_ENGINE=BLENDER_WORKBENCH` to make `run_visual_physics` render quickly (EEVEE falls back to very slow software rendering there).
+
+> `design.md` was written for the headless library and describes the original roadmap; this section reflects what is implemented in this app.
+
 ## 🏗️ Architecture & Tech Stack
 
 | Layer | Technologies | Description |

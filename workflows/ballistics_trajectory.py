@@ -100,13 +100,16 @@ class BallisticsTrajectoryWorkflow(BaseWorkflow):
             name="launch_ramp",
         )
 
-        # Place ball at high end of ramp
-        high_end = ramp_info["high_end"]
+        # Place the ball ON the ramp surface, a little inward from the high end (it used to start beyond the end and fall off the back).
+        high_end = np.array(ramp_info["high_end"])
+        direction = np.array(ramp_info["direction"])
+        normal = np.array(ramp_info["normal"])
+        start = high_end - direction * min(0.12, ramp_length_m * 0.15) + normal * (ball_radius_m + 0.003)
         ball_name = "test_sphere"
         ball(
             spec,
             name=ball_name,
-            pos=[high_end[0] + 0.05, high_end[1], high_end[2] + ball_radius_m + 0.01],
+            pos=start.tolist(),
             radius=ball_radius_m,
             mass=ball_mass_kg,
             friction=(friction, 0.005, 0.0001),
@@ -116,13 +119,31 @@ class BallisticsTrajectoryWorkflow(BaseWorkflow):
         data = mujoco.MjData(model)
 
         t0 = data.time
+        wall0 = time.time()
         trajectory_x = []
         trajectory_z = []
-        launch_speed = 0.0
-        max_height = 0.0
-        landing_x = 0.0
-        airborne = False
+        ramp_bid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "launch_ramp")
+        ball_bid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, ball_name)
+        down = -np.array(ramp_info["direction"][:2])          # the ball rolls toward the ramp's low end
+        down = down / (np.linalg.norm(down) or 1.0)
+        low_xy = np.array(ramp_info["low_end"][:2])
+
+        def on_ramp() -> bool:
+            for i in range(data.ncon):
+                c = data.contact[i]
+                bodies = {int(model.geom_bodyid[c.geom1]), int(model.geom_bodyid[c.geom2])}
+                if bodies == {ramp_bid, ball_bid}:
+                    return True
+            return False
+
+        was_on_ramp = False
+        launched = False
         landed = False
+        launch_speed = 0.0
+        launch_pos = None
+        apex = None                                          # highest point reached AFTER leaving the ramp
+        landing_x = None
+        landing_xy = (0.0, 0.0)
 
         while (data.time - t0) < duration_s:
             if ctx.is_cancelled():
@@ -136,22 +157,31 @@ class BallisticsTrajectoryWorkflow(BaseWorkflow):
             trajectory_x.append(round(float(pos[0]), 3))
             trajectory_z.append(round(float(pos[2]), 3))
 
-            if pos[2] > max_height:
-                max_height = pos[2]
+            touching = on_ramp()
+            past_end = float(np.dot(np.array(pos[:2]) - low_xy, down)) > 0.0
+            if not launched:
+                was_on_ramp = was_on_ramp or touching
+                # Launch = the ball was on the ramp, is now past its low end, and no longer touches it.
+                if was_on_ramp and past_end and not touching:
+                    launched = True
+                    launch_speed = float(v)
+                    launch_pos = [float(pos[0]), float(pos[1]), float(pos[2])]
+                    apex = float(pos[2])
+            elif not landed:
+                apex = max(apex, float(pos[2]))
+                if pos[2] <= ball_radius_m + 0.005:
+                    landed = True
+                    landing_x = float(pos[0])
+                    landing_xy = (float(pos[0]), float(pos[1]))
 
-            # Detect ramp departure (x past ramp low end)
-            if pos[0] > ramp_info["low_end"][0] and not airborne:
-                airborne = True
-                launch_speed = v
-
-            # Detect ground impact
-            if airborne and not landed and pos[2] <= ball_radius_m + 0.005:
-                landed = True
-                landing_x = pos[0]
-
+        wall_s = time.time() - wall0
         launch_speed = round(launch_speed, 2)
-        landing_x = round(landing_x if landing_x > 0 else (trajectory_x[-1] if trajectory_x else 0.0), 2)
-        max_height = round(max_height, 2)
+        max_height = round(apex if apex is not None else 0.0, 2)
+        landing_x = round(landing_x, 2) if landing_x is not None else None
+        # Range is measured along the ramp's downhill direction from the ramp end, not from the world origin.
+        range_m = None
+        if landed and launch_pos is not None:
+            range_m = round(float(np.hypot(landing_xy[0] - launch_pos[0], landing_xy[1] - launch_pos[1])), 2)
 
         # Save to runs.jsonl
         ledger = RunLedger(experiment.runs_path)
@@ -167,12 +197,14 @@ class BallisticsTrajectoryWorkflow(BaseWorkflow):
             status=RunStatus.SUCCEEDED,
             started_at=t_iso,
             finished_at=t_iso,
-            duration_s=round(duration_s, 2),
-            metrics={
-                "launch_speed_m_s": launch_speed,
-                "landing_distance_m": landing_x,
-                "max_altitude_m": max_height,
-            },
+            duration_s=round(wall_s, 3),
+            metrics={k: v for k, v in {
+                "launch_speed_m_s": launch_speed if launched else None,
+                "landing_x_m": landing_x,
+                "range_from_ramp_end_m": range_m,
+                "apex_altitude_m": max_height if launched else None,
+                "launched": 1.0 if launched else 0.0,
+            }.items() if v is not None},
             error=None,
         )
         ledger.append(run_rec)
@@ -201,38 +233,40 @@ class BallisticsTrajectoryWorkflow(BaseWorkflow):
 
         # Deliverable 2: Summary Table
         try:
-            headers = ["Metric", "Value"]
+            fmt = lambda v, u: "did not leave the ramp" if not launched else ("n/a" if v is None else f"{v} {u}")
             rows_tbl = [
-                ["Ramp Incline Angle", f"{ramp_angle_deg}°"],
-                ["Ramp Length", f"{ramp_length_m} m"],
-                ["Takeoff Velocity", f"{launch_speed} m/s"],
-                ["Max Altitude (Apex)", f"{max_height} m"],
-                ["Landing Distance X", f"{landing_x} m"],
+                ("Ramp incline angle", f"{ramp_angle_deg}°"),
+                ("Ramp length", f"{ramp_length_m} m"),
+                ("Takeoff speed", fmt(launch_speed, "m/s")),
+                ("Apex altitude (after takeoff)", fmt(max_height, "m")),
+                ("Range from ramp end", fmt(range_m, "m") if landed or not launched else "did not land within the simulated time"),
             ]
-            tbl_fn = table_tools.get("make_markdown_table")
-            if tbl_fn:
-                tbl_res = tbl_fn(
-                    header_json=json.dumps(headers),
-                    rows_json=json.dumps(rows_tbl),
-                )
-                tbl_path = experiment.artifacts_dir / "trajectory_summary.md"
-                tbl_path.write_text(tbl_res.get("table", ""), encoding="utf-8")
-                artifacts_created.append("trajectory_summary.md")
+            md = "| Metric | Value |\n| --- | --- |\n" + "\n".join(f"| {k} | {v} |" for k, v in rows_tbl) + "\n"
+            (experiment.artifacts_dir / "trajectory_summary.md").write_text(md, encoding="utf-8")
+            artifacts_created.append("trajectory_summary.md")
         except Exception as exc:
             print(f"Warning: could not generate trajectory table: {exc}")
 
-        summary_msg = (
-            f"Ramp projectile simulation completed in 1.6s. Takeoff velocity: {launch_speed} m/s, "
-            f"apex altitude: {max_height} m, final landing distance: {landing_x} m."
-        )
+        if not launched:
+            summary_msg = (f"The ball never left the ramp within {duration_s:g} s of simulated time "
+                           f"(angle {ramp_angle_deg}°, friction {friction}): it may be stuck, too slow, or the ramp too short. "
+                           f"Simulated in {wall_s:.1f} s.")
+        elif not landed:
+            summary_msg = (f"Launched at {launch_speed} m/s and reached {max_height} m, but did not land within {duration_s:g} s "
+                           f"of simulated time; increase duration_s. Simulated in {wall_s:.1f} s.")
+        else:
+            summary_msg = (f"Launched at {launch_speed} m/s, apex {max_height} m, landed {range_m} m from the ramp end "
+                           f"(simulated in {wall_s:.1f} s).")
 
         return {
             "success": True,
             "workflow_id": self.id,
             "experiment_id": experiment.id,
-            "launch_speed_m_s": launch_speed,
-            "landing_distance_m": landing_x,
-            "max_altitude_m": max_height,
+            "launched": launched,
+            "landed": landed,
+            "launch_speed_m_s": launch_speed if launched else None,
+            "range_from_ramp_end_m": range_m,
+            "apex_altitude_m": max_height if launched else None,
             "artifacts": artifacts_created,
             "summary": summary_msg,
         }
@@ -246,6 +280,7 @@ class BallisticsTrajectoryWorkflow(BaseWorkflow):
             ramp_height_m: float = 1.0,
             ball_mass_kg: float = 0.15,
             friction: float = 0.2,
+            duration_s: float = 3.0,
         ) -> str:
             """Simulate object roll-down, takeoff velocity, and airborne projectile flight in high-speed MuJoCo physics.
 
@@ -257,6 +292,7 @@ class BallisticsTrajectoryWorkflow(BaseWorkflow):
                 ramp_height_m: Height of the ramp bottom takeoff lip above ground (default: 1.0m).
                 ball_mass_kg: Mass of the sphere in kg (default: 0.15kg).
                 friction: Coulomb friction coefficient on the ramp (default: 0.2).
+                duration_s: Simulated time in seconds (default: 3.0).
             """
             print(f"\033[1;35m[WORKFLOW DISPATCH]\033[0m Invoking BallisticsTrajectoryWorkflow ({ramp_angle_deg}°, m={ball_mass_kg}kg)")
             result = wf_self.run(
@@ -266,6 +302,7 @@ class BallisticsTrajectoryWorkflow(BaseWorkflow):
                 ramp_height_m=ramp_height_m,
                 ball_mass_kg=ball_mass_kg,
                 friction=friction,
+                duration_s=duration_s,
             )
             return json.dumps(result, indent=2)
 
