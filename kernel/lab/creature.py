@@ -107,13 +107,13 @@ def build_xml(m: Morphology, rough: float = 0.0, gravity: float = 9.81) -> str:
     return f"""<mujoco model="creature">
   <compiler angle="radian"/>
   <option timestep="0.004" integrator="implicitfast" gravity="0 0 -{gravity:.3f}"/>
-  <visual><global offwidth="1280" offheight="720"/><headlight ambient="0.45 0.45 0.45" diffuse="0.8 0.8 0.8"/></visual>
+  <visual><global offwidth="1280" offheight="720"/><quality shadowsize="8192"/><map shadowclip="1.5" znear="0.02"/><headlight ambient="0.45 0.45 0.45" diffuse="0.8 0.8 0.8"/></visual>
   <asset>
     <texture type="skybox" builtin="gradient" rgb1="0.55 0.7 0.9" rgb2="0.1 0.12 0.2" width="256" height="256"/>
     {hf_asset}
   </asset>
   <worldbody>
-    <light pos="0 0 6" dir="0 0 -1" directional="true"/>
+    <light pos="2 -3 6" dir="-0.3 0.5 -1" directional="true" diffuse="0.9 0.9 0.85"/>
     {hf_geom}
     <body name="torso" pos="-9 0 {z0:.3f}">
       <freejoint name="root"/>
@@ -186,26 +186,23 @@ class LocomotionEnv:
             a[2 * i + 1] = m.amp_knee * math.sin(ph + math.pi / 2 + 0.6)
         return a
 
-    def rollout_gait(self, record: bool = False, width: int = 640, height: int = 360, every: int = 2):
+    def rollout_gait(self, record: bool = False, width: int = 640, height: int = 360, every: int = 2, label: str = ""):
         obs = self.reset()
         frames, xs = [], []
-        renderer = None
+        rec = None
         if record:
-            renderer = mujoco.Renderer(self.model, height, width)
-            cam = mujoco.MjvCamera(); cam.type = mujoco.mjtCamera.mjCAMERA_FREE
-            cam.distance, cam.elevation, cam.azimuth = 3.2, -18, 150
+            from .cinema import Recorder
+            rec = Recorder(self.model, width, height, label=label)
         total_energy, done, info, k = 0.0, False, {"x": 0.0, "fallen": False}, 0
         while not done:
             obs, r, done, info = self.step(self.gait_action(self.t * self.sub * self.model.opt.timestep))
             total_energy += info["energy"]
             xs.append(info["x"])
             if record and k % every == 0:
-                cam.lookat[:] = [self.data.qpos[0], 0, 0.3]
-                renderer.update_scene(self.data, cam)
-                frames.append(renderer.render().copy())
+                frames.append(rec.frame(self.data, self.x0, self.horizon // every))
             k += 1
-        if renderer:
-            renderer.close()
+        if rec:
+            rec.close()
         dist = info["x"] - self.x0
         return {"distance": dist, "fallen": info["fallen"], "energy": total_energy / max(k, 1),
                 "steps": k, "frames": frames, "xs": xs}

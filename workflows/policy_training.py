@@ -16,18 +16,16 @@ from ._lab import Session, PALETTE
 from .base import BaseWorkflow, WorkflowContext
 
 
-def _record(env: LocomotionEnv, policy: MLPPolicy, width=640, height=360, every=2) -> list:
-    renderer = mujoco.Renderer(env.model, height, width)
-    cam = mujoco.MjvCamera(); cam.type = mujoco.mjtCamera.mjCAMERA_FREE
-    cam.distance, cam.elevation, cam.azimuth = 3.2, -18, 150
+def _record(env: LocomotionEnv, policy: MLPPolicy, label: str = "", width=640, height=360, every=2) -> list:
+    from kernel.lab.cinema import Recorder
+    rec = Recorder(env.model, width, height, label=label)
     obs, done, frames, k = env.reset(), False, [], 0
     while not done:
         obs, _, done, _ = env.step(policy(obs))
         if k % every == 0:
-            cam.lookat[:] = [env.data.qpos[0], 0, 0.3]
-            renderer.update_scene(env.data, cam); frames.append(renderer.render().copy())
+            frames.append(rec.frame(env.data, env.x0, env.horizon // every))
         k += 1
-    renderer.close()
+    rec.close()
     return frames
 
 
@@ -83,7 +81,7 @@ class PolicyTrainingWorkflow(BaseWorkflow):
             return [evaluate(make_env(7000 + k), policy) for k in range(6)]
         before = untrained_eval()
         theta0 = policy.theta.copy(); mean0, std0 = policy.obs_mean.copy(), policy.obs_std.copy()
-        frames_before = _record(make_env(7000), policy) if render else []
+        frames_before = _record(make_env(7000), policy, "UNTRAINED") if render else []
         res = train_es(make_env, policy, iterations=iterations, pop=population, seed=seed,
                        on_iteration=lambda i, r: s.progress(f"Iteration {i}/{iterations}: distance {r['distance']:.2f} m, falls {r['falls']}"),
                        cancelled=lambda: s.ctx.is_cancelled() or (time.time() - t0 > budget_s))
@@ -103,7 +101,7 @@ class PolicyTrainingWorkflow(BaseWorkflow):
         if render:
             s.phase("Rendering", "Filming untrained vs trained policy")
             try:
-                frames_after = _record(make_env(7000), policy)
+                frames_after = _record(make_env(7000), policy, "TRAINED")
                 n = max(len(frames_before), len(frames_after))
                 pad = lambda fr: fr + [fr[-1]] * (n - len(fr))
                 side = [np.concatenate([a, b], axis=1) for a, b in zip(pad(frames_before), pad(frames_after))]
