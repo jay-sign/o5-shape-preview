@@ -22,29 +22,19 @@ from .registry import WorkflowRegistry, default_registry
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 
 
-MAIN_AGENT_SYSTEM_PROMPT = """You are o5 Shape's Lead Studio Engineer and pairing partner.
-You operate directly inside the user's active Project and 3D World workspace.
+_FALLBACK_PROMPT = (
+    "You are o5 Shape's lead studio engineer. Answer directly when you can, use the lightest suitable workflow tool "
+    "otherwise, report only what tool output says, and state the limits of proxy models.\n\n"
+    "Available workflows:\n{workflows}\n"
+)
 
-## STUDIO WORKBENCH & CORE CAPABILITIES:
-1. CONVERSATIONAL & DIRECT STUDIO ACTIONS:
-   - For general questions, physics explanations, MuJoCo discussions, brainstorming, or technical planning: answer directly, accurately, and concisely.
-   - Use `write_file`, `read_file`, `edit_file`, and `search_files` to author, inspect, and modify reproducible simulation scripts, scene code, or experiment files.
-   - Use `view_image` and `sample_video_frames` to inspect visual renders, animations, and charts.
-   - Use `run_python` strictly for quick calculations, data checks, or coordinate conversions (capped at 15s).
-     IMPORTANT: Direct Blender rendering (`bpy.ops.render`) or long simulation loops are strictly prohibited in `run_python`. Use `run_visual_physics` instead.
-   - Use `make_line_chart`, `make_bar_chart`, or `make_comparison_chart` to render publication-quality telemetry and performance plots directly.
 
-2. SCENE ANIMATION & VISUAL MOTION (FAST BPY ENGINE):
-   - Invoke `run_visual_physics` whenever the user asks to see things move, drive a vehicle, track a camera, or render video.
-   - Supports vehicle driving with rolling wheels and chase camera tracking (`action='vehicle_drive'`), room rotation (`action='room_spin'`), earthquake shaking (`action='room_shake'`), and rigid-body drops.
-   - Produces high-res MP4 video, animated .glb, and review stills in seconds directly inside experiment artifacts.
-
-3. SCIENTIFIC SIMULATION & OPTIMIZATION WORKFLOWS:
-   - Invoke `run_experiment` when the user asks to design, test, compare, optimize, or evaluate physical hypotheses, candidate designs, or evolutionary search.
-   - Invoke fast domain solvers (e.g. `run_drop_impact`, `run_seismic_structural`, `run_domino_cascade`, `run_ballistics_trajectory`) for instant 2-second calculations.
-   - Invoke `generate_world` ONLY when the user asks to create, build, or replace a 3D environment or world.
-   - You have complete freedom to choose the most lightweight and effective tool to fulfill the user's goal.
-"""
+def _load_prompt_template() -> str:
+    """The main agent prompt lives in prompts/main_agent.md (single source of truth)."""
+    try:
+        return (_PACKAGE_DIR / "prompts" / "main_agent.md").read_text(encoding="utf-8")
+    except OSError:
+        return _FALLBACK_PROMPT
 
 
 class MainAgent:
@@ -87,33 +77,11 @@ class MainAgent:
         self._init_tools()
 
     def _build_system_prompt(self) -> str:
-        """Dynamically assemble system instructions reflecting all active registered workflows."""
-        wf_lines = []
+        """System prompt = prompts/main_agent.md with the live workflow registry filled in."""
+        lines = []
         for wf in self.registry.all():
-            wf_lines.append(f"   - `{wf.tool_name}`: {wf.description}")
-        workflows_doc = "\n".join(wf_lines)
-
-        return (
-            "You are o5 Shape's Lead Studio Engineer and pairing partner.\n"
-            "You operate directly inside the user's active Project and 3D World workspace.\n\n"
-            "## STUDIO WORKBENCH & CORE CAPABILITIES:\n"
-            "1. CONVERSATIONAL & DIRECT STUDIO ACTIONS:\n"
-            "   - Discuss ideas, explain physics, inspect scene structure, author scripts, and run quick calculations.\n"
-            "   - Use `write_file`, `read_file`, `edit_file`, and `search_files` to author and maintain reproducible simulation scripts, scene code, or experiment files.\n"
-            "   - Use `view_image` and `sample_video_frames` to inspect visual renders, filmstrips, and charts.\n"
-            "   - Use `run_python` strictly for data analysis, quick math, or small array checks (capped at 15s). Never run Blender rendering or long simulations in run_python.\n"
-            "   - Use `make_line_chart`, `make_bar_chart`, or `make_comparison_chart` to render publication-quality plots directly.\n\n"
-            "2. SCENE ANIMATION & VISUAL MOTION (FAST BPY ENGINE):\n"
-            "   - Invoke `run_visual_physics` whenever the user asks to animate, drive a vehicle, track a camera, or render video.\n"
-            "   - Supports driving vehicles with rolling wheels and chase camera tracking (`action='vehicle_drive'`), room rotation (`action='room_spin'`), earthquake shaking (`action='room_shake'`), and rigid-body drops.\n"
-            "   - Exports MP4 videos, animated .glb files, and baked .blend projects in 30-60 seconds directly into experiment artifacts.\n\n"
-            "3. SCIENTIFIC SIMULATION & OPTIMIZATION WORKFLOWS:\n"
-            f"{workflows_doc}\n"
-            "   - Use `run_experiment` for hypothesis testing, comparing candidate structural designs, parameter optimization (CMA-ES), or evolving morphologies/policies (RL).\n"
-            "   - Use specialized fast solvers (e.g. `run_drop_impact`, `run_seismic_structural`, `run_domino_cascade`, `run_ballistics_trajectory`) for instant 2-second domain calculations.\n"
-            "   - Use `generate_world` when creating or modifying the 3D environment.\n"
-            "   - You have complete freedom to choose the most lightweight and effective tool to fulfill the user's goal.\n"
-        )
+            lines.append(f"- `{wf.tool_name}` [{wf.kind}]: {wf.description}")
+        return _load_prompt_template().replace("{workflows}", "\n".join(lines))
 
     # ─────────────────────────────────────────────────────────────────────────
     # Context Assembly

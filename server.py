@@ -141,23 +141,6 @@ def _activity_detail(value, max_chars: int = 32000) -> str:
     return text
 
 
-class JsonReporter(Reporter):
-    """
-    Sends the workflow's progress to Electron, and saves it to project.json.
-
-    Two destinations per event:
-
-        emit()     live, for the UI to render as it happens
-        _log_*()   buffered, so reopening a finished project replays it
-
-    The buffer matters: every thought and tool call used to trigger a full
-    read-parse-serialize-write of project.json on the build thread, which is
-    O(n^2) disk churn as the log grows — and real builds reach 250+ entries.
-
-    Tool calls get one log entry each, updated in place when the result lands, so
-    the saved log shows each tool once rather than as a call/result pair.
-    """
-
 def _normalize_image_path(file_path: Path | str, project_dir: Path | None) -> str | None:
     """Validate that the image exists and return its normalized path string."""
     try:
@@ -304,7 +287,19 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
 
 class JsonReporter(Reporter):
     """
-    Feeds build events over JSON-RPC to Electron and writes project.json.
+    Sends the workflow's progress to Electron, and saves it to project.json.
+
+    Two destinations per event:
+
+        emit()     live, for the UI to render as it happens
+        _log_*()   buffered, so reopening a finished project replays it
+
+    The buffer matters: every thought and tool call used to trigger a full
+    read-parse-serialize-write of project.json on the build thread, which is
+    O(n^2) disk churn as the log grows, and real builds reach 250+ entries.
+
+    Tool calls get one log entry each, updated in place when the result lands, so
+    the saved log shows each tool once rather than as a call/result pair.
     """
 
     FLUSH_INTERVAL = 2.0        # seconds between disk writes

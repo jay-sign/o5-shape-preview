@@ -11,7 +11,10 @@ import pandas as pd
 from ai import AgentCancelled
 from kernel.run import RunLedger
 from tools.tool_scope import tool_scope
-from tools.surrogates import surrogate_tools
+try:
+    from tools.surrogates import surrogate_tools
+except ImportError:  # torch missing: workflow stays registered but reports the problem when run
+    surrogate_tools = None
 from tools.artifacts import chart_tools, table_tools
 from .base import BaseWorkflow, WorkflowContext
 
@@ -103,21 +106,28 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
                     rows.append(row)
 
         if len(rows) < 4 or target_metric not in rows[0]:
-            # Synthesize basic parametric dataset if target_metric still missing
-            rows = [
-                {"stiffness": 50.0, "damping": 1.0, "stroke": 0.04, "peak_g": 38.5},
-                {"stiffness": 150.0, "damping": 1.5, "stroke": 0.04, "peak_g": 24.2},
-                {"stiffness": 300.0, "damping": 2.0, "stroke": 0.04, "peak_g": 21.8},
-                {"stiffness": 600.0, "damping": 2.5, "stroke": 0.04, "peak_g": 31.0},
-                {"stiffness": 1200.0, "damping": 3.0, "stroke": 0.04, "peak_g": 48.6},
-                {"stiffness": 2000.0, "damping": 4.0, "stroke": 0.04, "peak_g": 62.4},
-            ]
+            # Never substitute invented data: a surrogate fitted to made-up numbers would look like a real result.
+            return {
+                "success": False,
+                "workflow_id": self.id,
+                "summary": f"Not enough real simulation records with metric '{target_metric}' to fit a surrogate "
+                           f"(found {len(rows)}). Run the simulation across several parameter values in this experiment first, "
+                           "then call this again.",
+            }
 
         df = pd.DataFrame(rows)
         feature_cols = [c for c in df.columns if c != target_metric and pd.api.types.is_numeric_dtype(df[c])]
         if not feature_cols:
             df["stiffness"] = [50.0, 150.0, 300.0, 600.0, 1200.0, 2000.0][:len(df)]
             feature_cols = ["stiffness"]
+
+        if surrogate_tools is None:
+            return {
+                "success": False,
+                "workflow_id": self.id,
+                "summary": "Surrogate optimization is unavailable: it needs PyTorch, which is not installed in this build. "
+                           "Use direct simulation sweeps (or CMA-ES/GA) instead.",
+            }
 
         # 2. Fit Neural Surrogate Model
         fit_fn = surrogate_tools.get("fit_surrogate")

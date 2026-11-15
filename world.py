@@ -6,7 +6,7 @@ from project import Project, Experiment
 from review import Review
 from shape.environment import Environment
 from shape.utils.blend_to_mujoco import BlendToMuJoCo
-from ai import Agent, StreamingResponse, AgentCancelled
+from ai import Agent, StreamingResponse, AgentCancelled, ToolResponse
 from uuid import uuid4
 from tools import (
     file_tools,

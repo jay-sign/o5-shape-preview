@@ -672,6 +672,9 @@ export default function App() {
           ])
           break
 
+        // 'needs_attention' = finished, but the reviewer did not approve. It carries the
+        // same payload as 'complete', so the UI closes the run the same way.
+        case 'needs_attention':
         case 'complete': {
           const finishedSlug = msg.data?.slug || generatingSlugRef.current
           const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current || 'world_setup'

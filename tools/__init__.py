@@ -21,7 +21,12 @@ from .experiment_design import (
     validate_experiment_design,
 )
 from .execution_tools import execution_tools
-from .surrogates import surrogate_tools
+try:
+    from .surrogates import surrogate_tools
+except ImportError as _exc:  # torch is optional: surrogate tools are simply unavailable without it
+    from ai import ToolCollection as _ToolCollection
+    surrogate_tools = _ToolCollection()
+    print(f"[tools] surrogate tools disabled ({_exc})", file=__import__("sys").stderr)
 from .artifacts import (
     catalog_tools,
     design_tools,

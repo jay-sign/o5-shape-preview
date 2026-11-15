@@ -14,6 +14,13 @@ from .seismic_structural import SeismicStructuralWorkflow
 from .domino_cascade import DominoCascadeWorkflow
 from .ballistics_trajectory import BallisticsTrajectoryWorkflow
 from .blender_visual_physics import BlenderVisualPhysicsWorkflow
+from .outbreak_response import OutbreakResponseWorkflow
+from .flood_mitigation import FloodMitigationWorkflow
+from .traffic_layout import TrafficLayoutWorkflow
+from .creature_evolution import CreatureEvolutionWorkflow
+from .policy_training import PolicyTrainingWorkflow
+from .society_simulation import SocietySimulationWorkflow
+from .planet_survival import PlanetSurvivalWorkflow
 
 
 class WorkflowRegistry:
@@ -55,6 +62,13 @@ def default_registry() -> WorkflowRegistry:
         DominoCascadeWorkflow(),
         BallisticsTrajectoryWorkflow(),
         BlenderVisualPhysicsWorkflow(),
+        OutbreakResponseWorkflow(),
+        FloodMitigationWorkflow(),
+        TrafficLayoutWorkflow(),
+        CreatureEvolutionWorkflow(),
+        PolicyTrainingWorkflow(),
+        SocietySimulationWorkflow(),
+        PlanetSurvivalWorkflow(),
     ))
 
 

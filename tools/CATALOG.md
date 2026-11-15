@@ -1,6 +1,6 @@
 # o5 Shape Capability & Tool Catalog
 
-This catalog defines what **o5 Shape Preview Headless** can simulate, build, and deliver. Use this as your reference when drafting `experiment.md`.
+This catalog defines what **o5 Shape Preview** can simulate, build, and deliver. Use this as your reference when drafting `experiment.md`.
 
 ---
 
@@ -9,12 +9,16 @@ This catalog defines what **o5 Shape Preview Headless** can simulate, build, and
 | Backend | Kind | Status / Validity Range | Typical Use Cases |
 | :--- | :--- | :--- | :--- |
 | **MuJoCo (Native)** | `mujoco` | **Native**. High-fidelity rigid-body dynamics, contact friction cones, joint constraints, actuator limits, gyroscopes/accelerometers. | Drop tests, domino chains, robotics locomotion, structural shaking, projectile impact, mechanical linkages. |
-| **Deep Reinforcement Learning (Native)** | `kernel.sim` / `rl` | **Native**. State-of-the-art continuous PPO and Soft Actor-Critic (SAC) with automatic space deduction, twin Q-critics, auto-alpha tuning, and parallel vectorized rollouts (`make_vec`). | Quadruped/biped locomotion, obstacle traversal, terrain navigation, continuous robotic control. |
-| **Evolutionary Morphology Engine (Native)** | `kernel.sim` / `evolve` | **Native**. CMA-ES continuous parameter adaptation, Genetic Algorithms, and MAP-Elites Quality-Diversity search with procedural MuJoCo creature morphology compiler (`MorphologyGenome`). | Body-brain co-evolution, structural topology optimization, diverse behavioral niche exploration. |
-| **Agent-Based & Cognitive Simulation (Native)** | `kernel.sim` / `agents` | **Native**. Deliberative cognitive agents with working and episodic memory (with recency decay and reflection), multi-agent communication bus (whispers, spatial broadcasts, bulletin boards), and Gemini/heuristic policies. | Traffic flow, market dynamics, emergent societies, evacuation, resource distribution. |
-| **Urban & Geospatial Network Simulator (Native)** | `kernel.sim` / `urban` | **Native**. High-speed static user equilibrium (Frank-Wolfe with BPR curves), IDM microscopic vehicle simulation, OpenStreetMap ingestion, what-if layout comparisons, and automated 3D MuJoCo MJCF export (`to_mujoco_xml`). | City layout comparisons (design.md Ex. 8), emergency evacuation clearance (Ex. 4), bottleneck relief, real-world geospatial network interventions. |
-| **Heightmap Shallow-Water (Proxy)** | `proxy_solver` | **Proxy**. 2D grid shallow-water flow over terrain heightfields. Valid for surface inundation, flow routing, barrier overtopping; *cannot* model 3D turbulence, spray, or non-hydrostatic pressures. | Flood protection, levee placement, drainage design, terrain runoff. |
-| **Compartmental SIR/SEIR (Proxy)** | `proxy_solver` | **Proxy**. Differential equation solver for transmission curves and population compartments. | Infection outbreak modeling, contagion curve parameter fitting. |
+| **Policy learning (in-repo)** | `kernel.lab.policy` | **Native, short-run.** Evolution-strategies RL with a small tanh MLP (no torch). `MLPPolicy`, `train_es(make_env, policy, iterations, pop, ...)`, `evaluate`. Works with any env exposing `reset()`, `step(a) -> (obs, r, done, info)`, `obs_dim`, `n_act`. Expect minutes of training, modest skill. | Legged locomotion, terrain traversal, simple continuous control. |
+| **Creature bodies & locomotion** | `kernel.lab.creature` | **Native.** `Morphology` (12-gene legged body, 2-6 legs, gait parameters) compiled to MJCF by `build_xml(m, rough, gravity)`; `LocomotionEnv(m, rough, seed, horizon_s, gravity)` with `rollout_gait(record=True)` for video. Open-loop gaits and closed-loop policies, heightfield terrain, any gravity. | Body evolution, alien-world creatures, locomotion benchmarks. |
+| **Optimisers** | `kernel.lab.evolution` | **Native.** `cma_es`, `genetic_algorithm` (both maximise, unit-cube genomes), `map_elites` (2-D quality-diversity archive). | Parameter search, body-plan search, diverse design galleries. |
+| **Agent-based society** | `kernel.lab.society` | **Native, stylised.** `Rules` (tax, wealth tax, redistribution, punishment, inheritance, mobility, voting), `run(rules, n, steps, seed)`, `replicate(rules, seeds)`. Rule-based agents with a public-goods game and imitation dynamics; no LLM agents. | Comparing rule sets, inequality and cooperation mechanisms. |
+| **Traffic network (static)** | `kernel.lab.traffic` | **Native, static.** `grid_city`, `Network` (`add_road`, `remove_road`, `set_lanes`, `fork`), `assign` (Frank-Wolfe user equilibrium, BPR), `compare`. No signals, queue spillback, time of day or OSM import. | Layout comparison, bottleneck relief. |
+| **Heightmap shallow-water (Proxy)** | `kernel.lab.flood` | **Proxy.** `make_valley_terrain`, `simulate(z, dx, inflow_m3s, duration_s, source, barriers, drain_mask, ...)`, `damage_metrics`. Local-inertial 2D scheme: valid for inundation, routing, barrier overtopping; NOT waves, turbulence, sediment or structural failure. Walls can trap water and make flooding worse; check mass balance. | Flood protection, levee placement, drainage. |
+| **Compartmental SEIR & network outbreak (Proxy)** | `kernel.lab.epidemic` | **Proxy.** `SEIRParams`, `seir`, `intervention_beta`, `fit_curve` (inverse problem with approximate CI), `NetworkOutbreak` (stochastic contact network with masks, contact reduction, vaccination, isolation). Well-mixed, no age or geography. | Outbreak response comparison, R0 fitting. |
+| **Human-on-planet screening (Proxy)** | `kernel.lab.planets` | **Proxy.** `SOLAR_SYSTEM`, `World`, `assess(world, suit=False)`: threshold hazards for oxygen, pressure, CO2, temperature, toxicity, radiation and gravity. Screening only; not a physiological simulation or medical guidance. | Comparing worlds, explaining dominant hazards. |
+
+**Not available:** `agentic_rl`, `urbansim`, PyTorch, LLM-driven agents, OpenStreetMap import, IDM microsimulation, 3D fluid/crowd/soft-body/crash-deformation solvers, cell or origin-of-life chemistry. If an experiment needs one of these, shrink the question or build and validate a stated proxy.
 
 ---
 
@@ -55,10 +59,10 @@ The Worker has access to powerful mathematical and ML search engines:
   - `find_pareto_front`: Non-dominated sorting across multi-objective trade-offs (e.g. cost vs safety).
   - `get_feature_sensitivity`: Global variance-based sensitivity analysis (identifies dominant physical parameters).
   - `solve_inverse_target`: Solves for the parameter combination that hits an exact target output.
-- **CMA-ES, GA & MAP-Elites (`kernel.sim`)**:
-  - Covariance Matrix Adaptation Evolution Strategy, Genetic Algorithms, and Quality-Diversity archives for continuous and structural design spaces.
+- **CMA-ES, GA & MAP-Elites (`kernel.lab.evolution`)**:
+  - Covariance Matrix Adaptation Evolution Strategy, Genetic Algorithm and a 2-D Quality-Diversity archive for continuous and structural design spaces (all maximise).
 - **Pure Python Code Execution**:
-  - Vectorized rollouts, SciPy solvers, PyTorch training loops.
+  - Vectorized rollouts, NumPy/SciPy solvers. PyTorch is not guaranteed to be installed.
 
 ---
 
@@ -66,10 +70,8 @@ The Worker has access to powerful mathematical and ML search engines:
 
 The Worker can produce professional deliverables:
 
-- **Cinematic Film Director & Visual Replays (`kernel.artifacts.video` & `kernel.sim.record_rollout_replay`)**:
-  - Automatic action-tracking camera follow shot.
-  - Headless 1080p 60fps MP4 video compilation with telemetry HUD overlay.
-  - Standalone interactive HTML5 video replays with play/pause, scrub slider, 0.5x/1x/2x speed controls, and live telemetry.
+- **Video:**
+  - MuJoCo frames via `mujoco.Renderer` (`MUJOCO_GL=egl`) written to MP4 with `imageio`; follow-camera and side-by-side comparisons are done by the Worker. Cinematic Blender video comes only from the `run_visual_physics` workflow.
 - **Visuals & Architecture Diagrams (`visuals_tools` in `tools.artifacts`)**:
   - `make_diagram`: Automatic Sugiyama layout for system architecture, pipeline, flow, and hierarchy diagrams (SVG + PNG).
   - `make_sequence_diagram`: Sequence diagram of communication across services or agent tool loops.
