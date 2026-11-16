@@ -18,7 +18,10 @@ def _world_path(experiment_dir: Path, explicit: str | Path | None) -> Path:
     else:
         # Standard visible location: <project>/experiments/<experiment-id>/.
         try:
-            path = experiment_dir.parents[1] / "world.xml"
+            from .world_bundle import world_xml as _pinned
+            path = _pinned(experiment_dir, experiment_dir.parents[1])
+            if path is None:
+                raise ValueError("this project has no world yet")
         except IndexError as exc:
             raise ValueError("world_xml_path is required outside a normal project experiment directory") from exc
     if not path.is_file():

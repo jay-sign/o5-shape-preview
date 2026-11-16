@@ -75,7 +75,7 @@ def run_evaluations(evaluations_json: str) -> dict[str, Any]:
             experiment.dir,
             _evaluations(evaluations_json),
             plan=plan,
-            world_xml_path=experiment.project.world_xml,
+            world_xml_path=experiment.ensure_world(),
         )
         return {
             "success": True,

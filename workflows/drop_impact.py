@@ -101,8 +101,9 @@ class DropImpactWorkflow(BaseWorkflow):
             cand_id = f"cand_{idx}_k{int(k)}"
 
             # Build MuJoCo scene
-            if project.world_xml.is_file():
-                spec = mujoco.MjSpec.from_file(str(project.world_xml))
+            pinned_world = experiment.ensure_world()      # this experiment's own pinned copy, never the project file
+            if pinned_world is not None:
+                spec = mujoco.MjSpec.from_file(str(pinned_world))
             else:
                 spec = mujoco.MjSpec()
                 spec.option.timestep = 0.002

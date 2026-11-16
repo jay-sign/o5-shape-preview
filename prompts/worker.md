@@ -14,7 +14,7 @@ A Designer has written an experiment contract at `{experiment_design_path}`. You
 
 (world, subject, scenario, seed) -> evaluator -> traces -> metrics -> answer
 
-- The world (`world.xml`) is **immutable**. Never edit it. Every experiment object is an overlay, stored under the experiment's `overlays/` directory and composed on top of the world at run time.
+- The world is **immutable**. Your experiment has its own pinned, read-only copy in `world/` (`world/world.xml`, hash-locked by `world.lock`); the project world is never touched. Read it, never edit it, and load `world/world.xml` (not the project file). Every experiment object is an overlay, stored under the experiment's `overlays/` directory and composed on top of the world at run time.
 - A **candidate** (subject) is a serializable spec (plain parameters) plus a builder that turns it into overlays. Optimizers, the ledger, and the report only ever handle the spec.
 - The **evaluator** maps (candidate, scenario, seed) to traces. It never knows about the search that called it.
 - **Metrics** are computed from traces exactly as the contract defines them.

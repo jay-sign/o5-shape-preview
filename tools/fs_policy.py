@@ -87,6 +87,12 @@ class FsPolicy:
         target = candidate.resolve() if candidate.is_absolute() else (self.experiment_dir / candidate).resolve()
         if not any(_inside(target, root) for root in self.write_roots):
             raise PolicyError(f"path is outside the active experiment: {path}")
+        pinned = self.experiment_dir / "world"
+        if _inside(target, pinned) or target == pinned:
+            raise PolicyError(
+                f"'{path}' is this experiment's pinned world (read-only, hash-locked). "
+                "Describe what this experiment adds or changes under overlays/ instead."
+            )
         return target
 
     # ------------------------------------------------------------------- reads

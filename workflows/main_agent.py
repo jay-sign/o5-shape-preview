@@ -313,6 +313,30 @@ class MainAgent:
             """
             return fs_run_script(_policy(), path, args, timeout_s)
 
+        # Basic Tool 8: promote_world (the only way an experiment changes the project world; user must confirm)
+        @tools
+        def promote_world() -> str:
+            """Make this experiment's pinned world the project's world, for all future experiments.
+            Asks the user to confirm first; old experiments keep their own pinned copies and the previous
+            project world is kept in history. Use only when the user wants the experiment's world to become the project's world.
+            """
+            exp = main_self.experiment
+            if exp is None:
+                return "Error: no active experiment."
+            ask = main_self.ask_user
+            if ask is None:
+                return "Error: promotion needs the user's confirmation and no interactive channel is available. Nothing was changed."
+            yes, no = "Yes, make it the project world", "No, keep the project world"
+            answer = ask("Replace the project's world with this experiment's world? Existing experiments are unaffected and the old world is kept in history.",
+                         options=[yes, no], default=no)
+            if str(answer).strip() != yes:
+                return "Not promoted: the user did not confirm."
+            try:
+                result = exp.promote_world(confirmed=True)
+            except Exception as exc:
+                return f"Error: {exc}"
+            return f"Promoted. Changed: {result['changed']}, added: {result['added']}. Previous world kept at {result['previous_world']}."
+
         # Bind tool scope and direct studio capabilities
         tool_scope.set_context(project=main_self.project, experiment=main_self.experiment)
 

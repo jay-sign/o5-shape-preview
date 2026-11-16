@@ -330,6 +330,16 @@ class Project:
         return self.dir / "world.xml"
 
     @property
+    def world_blobs_dir(self) -> Path:
+        """Content-addressed store for large world files shared by experiment snapshots (app data)."""
+        return self.app_data.resolve("world_blobs")
+
+    @property
+    def world_history_dir(self) -> Path:
+        """Previous project worlds kept when an experiment's world is promoted (app data)."""
+        return self.app_data.resolve("world_history")
+
+    @property
     def assets_dir(self) -> Path:
         """Meshes, textures, and other reusable world assets."""
         return self.dir / "assets"
@@ -515,6 +525,26 @@ class Experiment:
     def references_dir(self) -> Path:
         """Copied reference material used by this experiment."""
         return self.dir / "references"
+
+    @property
+    def world_dir(self) -> Path:
+        """This experiment's pinned, read-only copy of the project world (see kernel/world_bundle.py)."""
+        return self.dir / "world"
+
+    @property
+    def world_xml(self) -> Path:
+        """Path of the pinned world.xml (may not exist yet; call ensure_world())."""
+        return self.world_dir / "world.xml"
+
+    def ensure_world(self) -> Path | None:
+        """Pin the project world into this experiment if it is not pinned yet. Returns the pinned world.xml or None."""
+        from kernel.world_bundle import world_xml
+        return world_xml(self.dir, self.project.dir, blob_dir=self.project.world_blobs_dir)
+
+    def promote_world(self, *, confirmed: bool) -> dict:
+        """Make this experiment's world the project world. Requires explicit user confirmation."""
+        from kernel.world_bundle import promote_world
+        return promote_world(self.project.dir, self.dir, confirmed=confirmed, history_dir=self.project.world_history_dir)
 
     @property
     def overlays_dir(self) -> Path:

@@ -275,6 +275,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
 
         experiment = project.experiment(experiment_id)
         ctx.experiment = experiment
+        experiment.ensure_world()      # pin the project world into this experiment; the project file is never edited from here
         if reporter and hasattr(reporter, "bind_experiment"):
             reporter.bind_experiment(experiment)
 
