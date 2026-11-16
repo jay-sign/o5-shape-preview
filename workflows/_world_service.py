@@ -55,6 +55,7 @@ def create_world(ctx: WorkflowContext, prompt: str | None = None, references: li
         shutil.copy2(blend_path, imported_blend)
         BlendToMuJoCo(imported_blend, project.dir, quality="fast", xml_name=project.world_xml.name,
                       metadata_dir=project.source_dir / "blend-to-mujoco").convert()
+        _refresh_manifest(project)
         return {"success": True, "world_xml": str(project.world_xml), "blend_path": str(imported_blend),
                 "summary": f"Imported 3D scene from {blend_path.name} into MuJoCo world."}
 
@@ -79,6 +80,7 @@ def create_world(ctx: WorkflowContext, prompt: str | None = None, references: li
             used_fallback = True
 
     blend_path, glb_path = project.dir / "scene.blend", project.dir / "scene.glb"
+    _refresh_manifest(project)
     return {
         "success": project.world_xml.is_file(),
         "world_xml": str(project.world_xml),
@@ -87,6 +89,18 @@ def create_world(ctx: WorkflowContext, prompt: str | None = None, references: li
         "used_fallback": used_fallback,
         "summary": f"3D World generation completed for prompt: '{effective_prompt}'.",
     }
+
+
+def _refresh_manifest(project) -> None:
+    """Keep world.json in step with the world that was just (re)created."""
+    try:
+        from kernel.world_manifest import derive_from_mjcf, write_manifest, ensure_manifest
+        if project.world_xml.is_file():
+            write_manifest(derive_from_mjcf(project.world_xml), project.dir)
+        else:
+            ensure_manifest(project.dir)
+    except Exception:
+        pass
 
 
 def ensure_project_world(ctx: WorkflowContext, prompt: str) -> bool:

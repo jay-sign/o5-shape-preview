@@ -248,3 +248,36 @@ Something in biology: the origins of life, how single cells became complex multi
 
 **10. Chain reaction**  
 Building a domino chain from a starting point to a bell on a peak, with the chain reaction as the payoff. It's the simplest to define and the most satisfying to watch.
+---
+
+## How the app works (storage, edits and the world)
+
+This section is the rule book the code enforces. Each rule has a test in `tests/`.
+
+### Two trees
+
+| Tree | Holds | Who may write |
+|---|---|---|
+| **Visible** (`<project>/`) | `world.xml`, `world.json`, `scene.blend`, `scene.glb`, `assets/`, and `experiments/<id>/{experiment.md, world/, overlays/, references/, artifacts/, runs.jsonl, script_runs.jsonl, ...}` | Project files: only the world workflows and a confirmed `promote_world`. Experiment files: that experiment only. |
+| **App data** (platform dir, keyed by the project's stable id) | `experiments/<id>/{temp, cache, jobs, backups, locks}`, `world_blobs/`, `world_history/` | The app. Temp is disposable and pruned on open. |
+
+### Edits stay inside the experiment; reads go anywhere
+
+`tools/fs_policy.py` is the single policy: read anywhere, write only inside the active experiment and its own app-data directories. `..`, symlinks and absolute paths outside are rejected. With no active experiment there are no writes.
+
+### The world is a project asset; each experiment pins its own copy
+
+- The project holds the canonical world bundle (`world.xml` and/or `scene.blend`/`scene.glb`, plus `world.json` and `assets/`). The forms depend on the project: 3D (MJCF, Blender, glTF) or 2D.
+- `world.json` (`kernel/world_manifest.py`) says what the world is: dimension, units, gravity, bounds, which forms exist, and named entities with roles.
+- When an experiment first needs the world, `kernel/world_bundle.py` pins it into `experiments/<id>/world/` with a hash-locked `world.lock`. Large files live once in a content-addressed blob store and are linked in.
+- Solvers load the pinned copy. Later project changes never alter an old experiment; tampering is detected.
+- The pinned `world/` is read-only to the agent. What an experiment adds or changes goes under `overlays/`.
+- `promote_world` is the only way an experiment changes the project world: it asks the user (default No) and keeps the previous world in history.
+
+### No scratch code, no stray temp
+
+There is no inline Python tool. Code is a file in the experiment (or `temp/`), run with `run_script`, and every run is recorded. `calc` handles pure arithmetic. All temporary work goes through `tools/scratch.py` into the experiment's app-data temp.
+
+### Workflows are fast paths
+
+A workflow serves a domain or experiment type, reads the pinned world, and writes only to its `artifacts_dir`. Workflows never import each other; shared code lives in libraries (`_lab`, `_world_service`, `kernel/`). Each declares a one-line `routing` hint, and the main agent's routing guide is generated from the registry.

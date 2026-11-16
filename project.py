@@ -541,6 +541,12 @@ class Experiment:
         from kernel.world_bundle import world_xml
         return world_xml(self.dir, self.project.dir, blob_dir=self.project.world_blobs_dir)
 
+    def world_manifest(self):
+        """The pinned world's semantic description (world.json), or None."""
+        from kernel.world_manifest import load_manifest
+        self.ensure_world()
+        return load_manifest(self.world_dir)
+
     def promote_world(self, *, confirmed: bool) -> dict:
         """Make this experiment's world the project world. Requires explicit user confirmation."""
         from kernel.world_bundle import promote_world
