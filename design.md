@@ -271,12 +271,12 @@ This section is the rule book the code enforces. Each rule has a test in `tests/
 - `world.json` (`kernel/world_manifest.py`) says what the world is: dimension, units, gravity, bounds, which forms exist, and named entities with roles.
 - When an experiment first needs the world, `kernel/world_bundle.py` pins it into `experiments/<id>/world/` with a hash-locked `world.lock`. Large files live once in a content-addressed blob store and are linked in.
 - Solvers load the pinned copy. Later project changes never alter an old experiment; tampering is detected.
-- The pinned `world/` is read-only to the agent. What an experiment adds or changes goes under `overlays/`.
+- The pinned `world/` is read-only to the agent. What an experiment adds or changes goes in `overlays/*.json` (`gravity`, `set`, `add`, `remove`); `kernel/world_overlay.py` composes pinned world + overlays into the file a solver loads (`Experiment.world_for_run()`).
 - `promote_world` is the only way an experiment changes the project world: it asks the user (default No) and keeps the previous world in history.
 
 ### No scratch code, no stray temp
 
-There is no inline Python tool. Code is a file in the experiment (or `temp/`), run with `run_script`, and every run is recorded. `calc` handles pure arithmetic. All temporary work goes through `tools/scratch.py` into the experiment's app-data temp.
+There is no inline Python tool. Code is a file in the experiment (or `temp/`), run with `run_script`, and every run is recorded. Scripts run under `tools/script_guard.py`: writes only inside the experiment (never the pinned world), no process spawning, no network. This stops accidents; it is not a hostile-code sandbox. `calc` handles pure arithmetic. All temporary work goes through `tools/scratch.py` into the experiment's app-data temp.
 
 ### Workflows are fast paths
 

@@ -607,7 +607,7 @@ def download_file(url: str, save_path: str, max_bytes: int = 100_000_000) -> dic
     Result with file path and size
     """
     try:
-        safe_path = str(tool_scope.resolve(save_path))
+        safe_path = str(tool_scope.resolve(save_path, write=True))
     except ValueError as exc:
         return {"success": False, "error_type": "invalid_path", "error": str(exc)}
     return _client.download(url, safe_path, max_bytes=max_bytes)

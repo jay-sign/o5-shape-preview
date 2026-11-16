@@ -1,0 +1,69 @@
+"""Launcher that runs an experiment script with a write/spawn/network guard.
+
+Usage (internal): ``python script_guard.py <script.py> [args...]`` with
+  O5_WRITE_ROOTS  os.pathsep-joined directories the script may write in
+  O5_DENY_ROOTS   os.pathsep-joined directories inside those that stay read-only (the pinned world)
+
+A ``sys.addaudithook`` hook refuses file writes, deletes, renames, permission changes and links
+outside the allowed roots, and refuses spawning processes and network access. Reads are unrestricted.
+This stops accidents and sloppy generated code from touching the project, other experiments or the
+system. It is not a hostile-code sandbox (ctypes and native extensions can bypass audit hooks).
+"""
+from __future__ import annotations
+
+import os
+import runpy
+import sys
+
+_roots = [os.path.realpath(p) for p in os.environ.get("O5_WRITE_ROOTS", "").split(os.pathsep) if p]
+_deny = [os.path.realpath(p) for p in os.environ.get("O5_DENY_ROOTS", "").split(os.pathsep) if p]
+_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
+
+
+def _under(path: str, root: str) -> bool:
+    return path == root or path.startswith(root + os.sep)
+
+
+def _check(target, action: str) -> None:
+    if isinstance(target, int) or target is None:
+        return
+    try:
+        real = os.path.realpath(os.fsdecode(target))
+    except (TypeError, ValueError):
+        return
+    if any(_under(real, d) for d in _deny):
+        raise PermissionError(f"[o5-guard] {action} denied: {real} is the pinned world (read-only). Put changes under overlays/.")
+    if not any(_under(real, r) for r in _roots):
+        raise PermissionError(f"[o5-guard] {action} denied: {real} is outside this experiment. Write inside the experiment folder or temp/.")
+
+
+def _hook(event: str, args: tuple) -> None:
+    if event == "open":
+        path, mode, flags = args[0], args[1], args[2]
+        writing = bool(flags & _WRITE_FLAGS) if isinstance(flags, int) else any(c in str(mode or "") for c in "wax+")
+        if writing:
+            _check(path, "write")
+    elif event in ("os.remove", "os.rmdir", "os.mkdir", "os.chmod", "os.chown", "os.truncate", "os.utime", "os.mkfifo", "shutil.rmtree"):
+        _check(args[0], event.split(".")[-1])
+    elif event in ("os.rename", "os.symlink", "os.link", "shutil.copyfile", "shutil.move", "shutil.copytree"):
+        if event in ("os.rename", "shutil.move"):
+            _check(args[0], "move from")
+        _check(args[1], "write")
+    elif event in ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty"):
+        raise PermissionError(f"[o5-guard] starting processes is not allowed in run_script ({event}). Use the dedicated workflows for rendering and heavy compute.")
+    elif event in ("socket.connect", "socket.getaddrinfo", "socket.bind"):
+        raise PermissionError("[o5-guard] network access is not allowed in run_script. Use the web tools to fetch data first.")
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        sys.exit("usage: script_guard.py <script.py> [args...]")
+    script = os.path.abspath(sys.argv[1])
+    sys.argv = [script, *sys.argv[2:]]
+    sys.path.insert(0, os.path.dirname(script))
+    sys.addaudithook(_hook)
+    runpy.run_path(script, run_name="__main__")
+
+
+if __name__ == "__main__":
+    main()

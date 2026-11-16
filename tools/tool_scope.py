@@ -164,7 +164,7 @@ class ToolScope:
             self._bound_temp_dir.set(self._default_temp_dir)
             self._bound_plan_path.set(self._default_plan_path)
 
-    def resolve(self, path: str | Path = ".", *, must_exist: bool = False, temp: bool = False) -> Path:
+    def resolve(self, path: str | Path = ".", *, must_exist: bool = False, temp: bool = False, write: bool = False) -> Path:
         """Resolve a visible-project or disposable temp path without allowing escape.
 
         If temp=True or the path starts with 'temp/' or 'scratch/', it resolves inside
@@ -200,7 +200,14 @@ class ToolScope:
         try:
             resolved.relative_to(root)
         except ValueError as exc:
-            raise ValueError(f"path escapes the project: {path}") from exc
+            # Reads may reach the rest of the project and this experiment's app data; writes never leave the experiment.
+            if write or not self._in_read_roots(resolved):
+                raise ValueError(f"path escapes the experiment: {path}") from exc
+            if must_exist and not resolved.exists():
+                raise ValueError(f"path does not exist: {path}")
+            return resolved
+        if write:
+            self._check_write_target(resolved, path)
 
         # Seamless inspection fallback: if looking for an existing file not in root, check temp_dir
         if must_exist and not resolved.exists() and self.temp_dir:
@@ -211,6 +218,33 @@ class ToolScope:
         if must_exist and not resolved.exists():
             raise ValueError(f"path does not exist: {path}")
         return resolved
+
+    def _in_read_roots(self, resolved: Path) -> bool:
+        roots = []
+        project = self.active_project
+        if project is not None and hasattr(project, "dir"):
+            roots.append(Path(project.dir).resolve())
+        if self.temp_dir is not None:
+            roots.append(self.temp_dir.parent)
+        for r in roots:
+            try:
+                resolved.relative_to(r)
+                return True
+            except ValueError:
+                continue
+        return False
+
+    def _check_write_target(self, resolved: Path, original: str | Path) -> None:
+        """Writes may not touch the pinned world or, when no experiment is bound, project-level files."""
+        root = self.root
+        pinned = root / "world"
+        if resolved == pinned or pinned in resolved.parents:
+            raise ValueError(f"'{original}' is this experiment's pinned world (read-only). Put changes under overlays/ instead.")
+        project = self.active_project
+        if project is not None and hasattr(project, "dir") and root == Path(project.dir).resolve():
+            rel = resolved.relative_to(root).as_posix()
+            if rel in ("world.xml", "world.json", "scene.blend", "scene.glb", "project.json") or rel.startswith(("assets/", "project/")):
+                raise ValueError(f"'{original}' is a project-level file; experiments cannot modify it.")
 
     @contextmanager
     def bind(

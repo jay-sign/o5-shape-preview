@@ -754,8 +754,13 @@ _fs_manager = FileSystemManager()
 
 
 def _path(path: str, *, must_exist: bool = False) -> str:
-    """Resolve a public tool path inside the bound project."""
+    """Resolve a path for reading: the experiment first, then the rest of the project."""
     return str(tool_scope.resolve(path, must_exist=must_exist))
+
+
+def _wpath(path: str, *, must_exist: bool = False) -> str:
+    """Resolve a path that will be changed: it must stay inside the experiment (and not in its pinned world)."""
+    return str(tool_scope.resolve(path, must_exist=must_exist, write=True))
 
 
 def _error(exc: ValueError) -> dict[str, Any]:
@@ -805,7 +810,7 @@ def create_directory(path: str, parents: bool = True) -> dict:
     Result with created path
     """
     try:
-        return _fs_manager.create_directory(_path(path), parents)
+        return _fs_manager.create_directory(_wpath(path), parents)
     except ValueError as exc:
         return _error(exc)
 
@@ -822,7 +827,7 @@ def delete_directory(path: str, recursive: bool = False) -> dict:
     Deletion result
     """
     try:
-        return _fs_manager.delete_directory(_path(path, must_exist=True), recursive)
+        return _fs_manager.delete_directory(_wpath(path, must_exist=True), recursive)
     except ValueError as exc:
         return _error(exc)
 
@@ -856,7 +861,7 @@ def copy_file(src: str, dst: str, overwrite: bool = False) -> dict:
     Result with destination path
     """
     try:
-        return _fs_manager.copy_file(_path(src, must_exist=True), _path(dst), overwrite)
+        return _fs_manager.copy_file(_path(src, must_exist=True), _wpath(dst), overwrite)
     except ValueError as exc:
         return _error(exc)
 
@@ -874,7 +879,7 @@ def copy_directory(src: str, dst: str, overwrite: bool = False) -> dict:
     Result with file counts
     """
     try:
-        return _fs_manager.copy_directory(_path(src, must_exist=True), _path(dst), overwrite)
+        return _fs_manager.copy_directory(_path(src, must_exist=True), _wpath(dst), overwrite)
     except ValueError as exc:
         return _error(exc)
 
@@ -892,7 +897,7 @@ def move_file(src: str, dst: str, overwrite: bool = False) -> dict:
     Result with new path
     """
     try:
-        return _fs_manager.move(_path(src, must_exist=True), _path(dst), overwrite)
+        return _fs_manager.move(_wpath(src, must_exist=True), _wpath(dst), overwrite)
     except ValueError as exc:
         return _error(exc)
 
@@ -908,7 +913,7 @@ def delete_file(path: str) -> dict:
     Deletion result
     """
     try:
-        return _fs_manager.delete_file(_path(path, must_exist=True))
+        return _fs_manager.delete_file(_wpath(path, must_exist=True))
     except ValueError as exc:
         return _error(exc)
 
@@ -925,7 +930,7 @@ def rename_file(path: str, new_name: str) -> dict:
     Result with old and new paths
     """
     try:
-        return _fs_manager.rename(_path(path, must_exist=True), new_name)
+        return _fs_manager.rename(_wpath(path, must_exist=True), new_name)
     except ValueError as exc:
         return _error(exc)
 

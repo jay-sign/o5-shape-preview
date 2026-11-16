@@ -81,3 +81,32 @@ def test_calc():
     assert calculate("__import__('os')").startswith("Error")
     assert calculate("(1).__class__").startswith("Error")
     assert calculate("9**9**9").startswith("Error")
+
+
+def _run(pol, name, body):
+    write_text(pol, f"scripts/{name}.py", body)
+    return run_script(pol, f"scripts/{name}.py")
+
+
+def test_guard_allows_normal_work(env):
+    pol, proj, exp, app = env
+    out = _run(pol, "ok", "import json, tempfile, math\nopen('out.json','w').write(json.dumps({'x': math.pi}))\n"
+                          "open('temp_probe.txt','w').write('x')\nwith tempfile.TemporaryFile() as f: f.write(b'1')\nprint(open('" + str(proj / 'world.xml') + "').read())")
+    assert "succeeded" in out and "<mujoco/>" in out
+    assert (exp / "out.json").is_file()
+
+
+def test_guard_blocks_escape_attempts(env):
+    pol, proj, exp, app = env
+    for name, body in {
+        "w_project": f"open(r'{proj / 'world.xml'}','w').write('x')",
+        "w_rel": "open('../../world.xml','w').write('x')",
+        "rm": f"import os; os.remove(r'{proj / 'world.xml'}')",
+        "mv": f"import shutil; shutil.move(r'{proj / 'world.xml'}', 'stolen.xml')",
+        "sub": "import subprocess; subprocess.run(['echo','hi'])",
+        "net": "import socket; socket.create_connection(('example.com', 80), 1)",
+        "pinned": "open('world/world.xml','w').write('x')",
+    }.items():
+        out = _run(pol, name, body)
+        assert "failed" in out and "o5-guard" in out, (name, out)
+    assert (proj / "world.xml").read_text() == "<mujoco/>"

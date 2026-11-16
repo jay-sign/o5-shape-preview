@@ -24,7 +24,7 @@ def validate_experiment_design(plan_path: str | None = None) -> dict:
             the plan for the currently active experiment.
     """
     if plan_path:
-        target = tool_scope.resolve(plan_path)
+        target = tool_scope.resolve(plan_path, write=True)
     else:
         target = tool_scope.active_plan_path
 

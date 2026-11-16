@@ -103,7 +103,7 @@ class DropImpactWorkflow(BaseWorkflow):
             cand_id = f"cand_{idx}_k{int(k)}"
 
             # Build MuJoCo scene
-            pinned_world = experiment.ensure_world()      # this experiment's own pinned copy, never the project file
+            pinned_world = experiment.world_for_run()      # this experiment's pinned copy plus its overlays, never the project file
             if pinned_world is not None:
                 spec = mujoco.MjSpec.from_file(str(pinned_world))
             else:

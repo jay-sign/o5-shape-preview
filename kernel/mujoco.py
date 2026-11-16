@@ -22,6 +22,10 @@ def _world_path(experiment_dir: Path, explicit: str | Path | None) -> Path:
             path = _pinned(experiment_dir, experiment_dir.parents[1])
             if path is None:
                 raise ValueError("this project has no world yet")
+            from .world_overlay import compose, overlay_files
+            if overlay_files(experiment_dir / "overlays"):
+                from tools.scratch import make_scratch
+                path = compose(path, experiment_dir / "overlays", make_scratch("world_composed_") / "world.xml")
         except IndexError as exc:
             raise ValueError("world_xml_path is required outside a normal project experiment directory") from exc
     if not path.is_file():

@@ -541,6 +541,14 @@ class Experiment:
         from kernel.world_bundle import world_xml
         return world_xml(self.dir, self.project.dir, blob_dir=self.project.world_blobs_dir)
 
+    def world_for_run(self) -> Path | None:
+        """The world.xml a solver should load: the pinned world with this experiment's overlays applied (composed in app-data)."""
+        from kernel.world_overlay import compose
+        pinned = self.ensure_world()
+        if pinned is None:
+            return None
+        return compose(pinned, self.overlays_dir, self.cache_dir / "world_composed.xml")
+
     def world_manifest(self):
         """The pinned world's semantic description (world.json), or None."""
         from kernel.world_manifest import load_manifest

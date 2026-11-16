@@ -165,7 +165,7 @@ class ShellEngine:
         return tool_scope.root
 
     def _resolve(self, path: str | Path | None, *, want: str = "dir") -> Path:
-        resolved = tool_scope.resolve("." if path in (None, "", ".") else path)
+        resolved = tool_scope.resolve("." if path in (None, "", ".") else path, write=True)   # commands run inside the experiment
         if want == "dir" and not resolved.is_dir():
             raise ValueError(f"not an existing directory: {path}")
         if want == "any" and not resolved.exists():

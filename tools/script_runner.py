@@ -16,13 +16,23 @@ from pathlib import Path
 from .fs_policy import FsPolicy, PolicyError
 
 LEDGER_NAME = "script_runs.jsonl"
+GUARD = Path(__file__).with_name("script_guard.py")
 _ENV_DROP = ("KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "COOKIE")
 
 
-def _clean_env() -> dict[str, str]:
+def _clean_env(policy: FsPolicy) -> dict[str, str]:
     import os
     env = {k: v for k, v in os.environ.items() if not any(w in k.upper() for w in _ENV_DROP)}
-    env.update({"PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", "MPLBACKEND": "Agg"})
+    policy.temp_dir.mkdir(parents=True, exist_ok=True)
+    env.update({
+        "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", "MPLBACKEND": "Agg",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "TMPDIR": str(policy.temp_dir), "TEMP": str(policy.temp_dir), "TMP": str(policy.temp_dir),
+        "MPLCONFIGDIR": str(policy.temp_dir / "mpl"), "XDG_CACHE_HOME": str(policy.temp_dir / "cache"),
+        "O5_TEMP_DIR": str(policy.temp_dir),
+        "O5_WRITE_ROOTS": os.pathsep.join(str(r) for r in policy.write_roots),
+        "O5_DENY_ROOTS": str(policy.experiment_dir / "world"),
+    })
     return env
 
 
@@ -47,9 +57,9 @@ def run_script(policy: FsPolicy | None, path: str, args: list[str] | None = None
     status, code, out, err = "succeeded", 0, "", ""
     try:
         res = subprocess.run(
-            [sys.executable, str(script), *[str(a) for a in (args or [])]],
+            [sys.executable, str(GUARD), str(script), *[str(a) for a in (args or [])]],
             cwd=str(cwd), capture_output=True, text=True, timeout=timeout_s,
-            stdin=subprocess.DEVNULL, env=_clean_env(),
+            stdin=subprocess.DEVNULL, env=_clean_env(policy),
         )
         code, out, err = res.returncode, res.stdout, res.stderr
         status = "succeeded" if code == 0 else "failed"

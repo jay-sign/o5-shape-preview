@@ -1679,9 +1679,9 @@ class CodeEditor:
 _editor = CodeEditor()
 
 
-def _tool_path(path: str, *, must_exist: bool = False, temp: bool = False) -> str:
-    """Resolve an agent-requested edit path inside the bound project or temp directory."""
-    return str(tool_scope.resolve(path, must_exist=must_exist, temp=temp))
+def _tool_path(path: str, *, must_exist: bool = False, temp: bool = False, write: bool = True) -> str:
+    """Resolve an agent-requested edit path inside the experiment or its app-data temp (never its pinned world)."""
+    return str(tool_scope.resolve(path, must_exist=must_exist, temp=temp, write=write))
 
 
 def _path_error(exc: ValueError) -> dict:
@@ -1893,7 +1893,7 @@ def validate_syntax(path: str, content: str = None) -> dict:
     Dict with 'valid' boolean and 'error' message if invalid
     """
     try:
-        safe_path = _tool_path(path, must_exist=content is None)
+        safe_path = _tool_path(path, must_exist=content is None, write=False)
     except ValueError as exc:
         return {"valid": False, "error": str(exc)}
     if content is None:
