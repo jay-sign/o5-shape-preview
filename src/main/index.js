@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell, Menu, protocol, net, dialog } from 'electron'
+import { app, BrowserWindow, ipcMain, shell, Menu, protocol, net, dialog, session } from 'electron'
 import { join, resolve, sep, dirname } from 'path'
 import { pathToFileURL } from 'url'
 import { readFile } from 'fs/promises'
@@ -90,7 +90,7 @@ function createWindow() {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
     },
@@ -145,7 +145,27 @@ function createWindow() {
   }, 3000)
 }
 
+// Content-Security-Policy for the packaged app (dev keeps the Vite HMR channel open).
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: media:",
+  "media-src 'self' blob: media:",
+  "connect-src 'self' data: blob: media:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ')
+
 app.whenReady().then(() => {
+  if (!isDev) {
+    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+      callback({ responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [CSP] } })
+    })
+  }
   addApprovedFileRoot(dataDir)
   addApprovedFileRoot(join(dataDir, 'projects'))
   addApprovedFileRoot(join(process.resourcesPath, 'starters'))

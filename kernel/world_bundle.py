@@ -89,6 +89,25 @@ def _writable(path: Path) -> None:
         pass
 
 
+def _unlock_tree(root: Path) -> None:
+    for p in [root, *root.rglob("*")]:
+        if p.is_symlink():
+            continue
+        try:
+            p.chmod(0o755 if p.is_dir() else 0o644)
+        except OSError:
+            pass
+
+
+def _lock_dirs(root: Path) -> None:
+    """Read-only directories too, so new files cannot be slipped into the pinned world (defence in depth; the agent policy blocks it first)."""
+    for d in sorted([root, *[p for p in root.rglob("*") if p.is_dir()]], key=lambda x: -len(x.parts)):
+        try:
+            d.chmod(0o555)
+        except OSError:
+            pass
+
+
 def snapshot_world(project_dir: str | Path, experiment_dir: str | Path, *, blob_dir: str | Path | None = None,
                    refresh: bool = False, large_bytes: int = LARGE_BYTES) -> Path | None:
     """Pin the project's world into the experiment. Returns the snapshot dir, or None if the project has no world.
@@ -104,9 +123,7 @@ def snapshot_world(project_dir: str | Path, experiment_dir: str | Path, *, blob_
     if not sources:
         return None
     if target.exists():
-        for p in target.rglob("*"):
-            if p.is_file() and not p.is_symlink():
-                _writable(p)
+        _unlock_tree(target)
         shutil.rmtree(target)
     target.mkdir(parents=True)
     files: dict[str, dict[str, Any]] = {}
@@ -138,6 +155,7 @@ def snapshot_world(project_dir: str | Path, experiment_dir: str | Path, *, blob_
     lock = {"version": 1, "pinned_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "files": files,
             "bundle_sha256": hashlib.sha256(json.dumps({k: v["sha256"] for k, v in sorted(files.items())}).encode()).hexdigest()}
     (target / LOCK_NAME).write_text(json.dumps(lock, indent=2, sort_keys=True), encoding="utf-8")
+    _lock_dirs(target)
     return target
 
 
