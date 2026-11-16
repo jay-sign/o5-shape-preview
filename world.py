@@ -14,7 +14,6 @@ from tools import (
     search_tools,
     shell_tools,
     vision_tools,
-    python_tools,
     experiment_design_tools,
     execution_tools,
     surrogate_tools,

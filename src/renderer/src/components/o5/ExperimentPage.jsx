@@ -69,7 +69,7 @@ const STEP_TOOL_NAMES = {
   'cube:down': 'export_model',
   'cube:play': 'run_evaluations',
   'vid:play': 'run_visual_physics',
-  'py:play': 'run_python',
+  'py:play': 'run_script',
   'cube': 'world_setup',
 }
 

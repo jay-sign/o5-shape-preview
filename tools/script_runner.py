@@ -1,0 +1,78 @@
+"""Run a Python script that lives inside the experiment, and keep a record of it.
+
+Replaces inline ``run_python(code)``: code must be written to a file first, so
+every run is reproducible and the path policy can check where it lives.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .fs_policy import FsPolicy, PolicyError
+
+LEDGER_NAME = "script_runs.jsonl"
+_ENV_DROP = ("KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "COOKIE")
+
+
+def _clean_env() -> dict[str, str]:
+    import os
+    env = {k: v for k, v in os.environ.items() if not any(w in k.upper() for w in _ENV_DROP)}
+    env.update({"PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", "MPLBACKEND": "Agg"})
+    return env
+
+
+def _clip(text: str, limit: int = 12_000) -> str:
+    return text if len(text) <= limit else text[: limit // 2] + "\n…[clipped]…\n" + text[-limit // 2:]
+
+
+def run_script(policy: FsPolicy | None, path: str, args: list[str] | None = None, timeout_s: int = 120) -> str:
+    if policy is None:
+        return "Error: no active experiment. Start or open an experiment before running scripts."
+    try:
+        script = policy.resolve_write(path)  # must be inside the experiment or its app-data
+    except PolicyError as exc:
+        return f"Error: {exc}"
+    if script.suffix != ".py" or not script.is_file():
+        return f"Error: '{path}' is not an existing .py file inside the experiment. Write the script first with write_file."
+    timeout_s = max(1, min(int(timeout_s), 1800))
+    in_temp = policy.temp_dir in script.parents
+    cwd = policy.temp_dir if in_temp else policy.experiment_dir
+    cwd.mkdir(parents=True, exist_ok=True)
+    started = time.time()
+    status, code, out, err = "succeeded", 0, "", ""
+    try:
+        res = subprocess.run(
+            [sys.executable, str(script), *[str(a) for a in (args or [])]],
+            cwd=str(cwd), capture_output=True, text=True, timeout=timeout_s,
+            stdin=subprocess.DEVNULL, env=_clean_env(),
+        )
+        code, out, err = res.returncode, res.stdout, res.stderr
+        status = "succeeded" if code == 0 else "failed"
+    except subprocess.TimeoutExpired as exc:
+        status, code = "timed_out", -1
+        out = (exc.stdout or b"").decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        err = f"Timed out after {timeout_s}s."
+    record = {
+        "script": str(script.relative_to(policy.experiment_dir)) if not in_temp else f"temp/{script.relative_to(policy.temp_dir)}",
+        "sha256": hashlib.sha256(script.read_bytes()).hexdigest(),
+        "args": [str(a) for a in (args or [])],
+        "status": status, "exit_code": code,
+        "started_at": datetime.fromtimestamp(started, timezone.utc).isoformat(),
+        "duration_s": round(time.time() - started, 3),
+    }
+    try:
+        with (policy.experiment_dir / LEDGER_NAME).open("a", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps(record, sort_keys=True) + "\n")
+    except OSError:
+        pass
+    parts = [f"[{status}, exit {code}, {record['duration_s']}s]"]
+    if out.strip():
+        parts.append(_clip(out.strip()))
+    if err.strip():
+        parts.append("Stderr:\n" + _clip(err.strip()))
+    return "\n".join(parts)

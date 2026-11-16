@@ -48,7 +48,6 @@ untrusted code needs a container or equivalent OS-level isolation.
 | `edit_tools` | `tools/code_editor.py` | Creating/modifying code with syntax checks, atomic write, and automatic companion AppData backups. |
 | `search_tools` | `tools/code_search.py` | Regex search, symbol lookup, structural outlines, line-chunk reader. |
 | `shell_tools` | `tools/shell_tools.py` | Supervised command execution and async background jobs. Output logs route to companion AppData. |
-| `python_tools` | `tools/python_tools.py` | Run short Python scripts in fresh supervised subprocesses. |
 | `vision_tools` | `tools/vision_tools.py` | Multi-modal media attachment (images, PDFs, video). |
 | `web_tools` | `tools/web_tools.py` | Web search and safe scraping (rejects private LANs, enforces size limits). |
 | `experiment_design_tools` | `tools/experiment_design/` | Experiment contract verification (`validate_experiment_design`). |

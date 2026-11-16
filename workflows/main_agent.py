@@ -16,6 +16,9 @@ from uuid import uuid4
 
 from ai import Agent, StreamingResponse, AgentCancelled, ToolCollection, ToolResponse
 from tools import tool_scope, chart_tools, media_tools
+from tools.fs_policy import FsPolicy, write_text as fs_write_text, edit_text as fs_edit_text, read_text as fs_read_text
+from tools.calc import calculate
+from tools.script_runner import run_script as fs_run_script
 from .base import WorkflowContext
 from .registry import WorkflowRegistry, default_registry
 
@@ -186,62 +189,42 @@ class MainAgent:
         tools = ToolCollection()
         main_self = self
 
+        def _policy() -> FsPolicy | None:
+            exp = main_self.experiment
+            return FsPolicy.for_experiment(exp, main_self.project) if exp else None
+
+        def _read_policy() -> FsPolicy:
+            exp = main_self.experiment
+            if exp:
+                return FsPolicy.for_experiment(exp, main_self.project)
+            return FsPolicy(
+                experiment_dir=Path(main_self.project.dir).resolve(),
+                temp_dir=Path(main_self.project.app_data.resolve("temp")).resolve(),
+                project_dir=Path(main_self.project.dir).resolve(),
+            )
+
         # Basic Tool 1: write_file
         @tools
         def write_file(path: str, content: str) -> str:
-            """Create or overwrite a file with the given content.
-            For experiments, scripts (e.g. 'simulation.py', 'evaluate.py') or deliverables
-            are created directly inside the experiment directory.
+            """Create or overwrite a file inside the active experiment.
+            Writes are confined to the experiment folder; use 'temp/...' for disposable scratch files.
+            Project-level files (world, assets, project.json) cannot be written from an experiment.
             Args:
-                path: Relative path to the file to create or overwrite.
+                path: Path relative to the experiment folder.
                 content: Complete text or code content to write.
             """
-            clean_path = path.replace("\\", "/").strip().lstrip("/")
-            if main_self.experiment:
-                if clean_path.startswith("project/"):
-                    target = (main_self.project.dir / clean_path[len("project/"):]).resolve()
-                elif clean_path.startswith("assets/") or clean_path in ("world.xml", "scene.blend", "scene.glb", "project.json"):
-                    target = (main_self.project.dir / clean_path).resolve()
-                else:
-                    target = (main_self.experiment.dir / clean_path).resolve()
-            else:
-                target = (main_self.project.dir / clean_path).resolve()
-
-            try:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(content, encoding="utf-8")
-                lines = content.count("\n") + (1 if content else 0)
-                return f"Successfully wrote {lines} lines to {target.name} ({target.stat().st_size} bytes)."
-            except Exception as exc:
-                return f"Error writing file {path}: {exc}"
+            return fs_write_text(_policy(), path, content)
 
         # Basic Tool 2: read_file
         @tools
         def read_file(path: str, offset: int = 0, limit: int = 2000) -> str:
-            """Read a text file in the active project or experiment directory with line numbering.
+            """Read a text file with line numbers. Reading is allowed anywhere in the project.
             Args:
-                path: Relative path to the file.
+                path: Path to the file (experiment first, then project, or absolute).
                 offset: Starting line number (0-indexed).
                 limit: Maximum lines to return.
             """
-            target = (main_self.experiment.dir / path).resolve() if main_self.experiment and (main_self.experiment.dir / path).exists() else (main_self.project.dir / path).resolve()
-            if not target.is_file():
-                # Check absolute
-                candidate = Path(path).resolve()
-                if candidate.is_file():
-                    target = candidate
-                else:
-                    return f"Error: File not found: {path}"
-            try:
-                lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
-                total = len(lines)
-                selected = lines[offset : offset + limit]
-                output = [f"--- File: {path} (Lines {offset+1}-{min(offset+limit, total)} of {total}) ---"]
-                for i, line in enumerate(selected, start=offset + 1):
-                    output.append(f"{i:4d} | {line}")
-                return "\n".join(output)
-            except Exception as exc:
-                return f"Error reading {path}: {exc}"
+            return fs_read_text(_read_policy(), path, offset, limit)
 
         # Basic Tool 3: view_image
         @tools
@@ -250,13 +233,9 @@ class MainAgent:
             Args:
                 path: Relative or absolute path to the image file (png, jpg, jpeg, webp).
             """
-            target = (main_self.experiment.dir / path).resolve() if main_self.experiment and (main_self.experiment.dir / path).exists() else (main_self.project.dir / path).resolve()
+            target = _read_policy().resolve_read(path)
             if not target.is_file():
-                candidate = Path(path).resolve()
-                if candidate.is_file():
-                    target = candidate
-                else:
-                    return ToolResponse(output={"error": f"Image file not found: {path}"}, files=[])
+                return ToolResponse(output={"error": f"Image file not found: {path}"}, files=[])
             mime_type, _ = mimetypes.guess_type(target.name)
             return ToolResponse(
                 output={
@@ -271,30 +250,18 @@ class MainAgent:
         # Basic Tool 4: edit_file
         @tools
         def edit_file(path: str, target: str, replacement: str) -> str:
-            """Make a targeted, exact string replacement in a project or experiment file.
+            """Make a targeted, exact string replacement in a file inside the active experiment.
             Args:
-                path: Relative path to the file to edit.
+                path: Path relative to the experiment folder.
                 target: The exact string sequence to replace.
                 replacement: The new string sequence.
             """
-            fpath = (main_self.experiment.dir / path).resolve() if main_self.experiment and (main_self.experiment.dir / path).exists() else (main_self.project.dir / path).resolve()
-            if not fpath.is_file():
-                return f"Error: File not found: {path}"
-            try:
-                content = fpath.read_text(encoding="utf-8")
-                if target not in content:
-                    return f"Error: Target text not found in {path}. Make sure whitespace and casing match exactly."
-                count = content.count(target)
-                new_content = content.replace(target, replacement)
-                fpath.write_text(new_content, encoding="utf-8")
-                return f"Successfully replaced {count} occurrence(s) of target in {path}."
-            except Exception as exc:
-                return f"Error editing {path}: {exc}"
+            return fs_edit_text(_policy(), path, target, replacement)
 
         # Basic Tool 5: search_files
         @tools
         def search_files(query: str, extension: str | None = None) -> str:
-            """Search for files or text patterns in the active project directory.
+            """Search for files or text patterns in the active project directory (read-only).
             Args:
                 query: Text substring to find in filenames or file contents.
                 extension: Optional file extension filter (e.g. '.py', '.md').
@@ -323,51 +290,28 @@ class MainAgent:
                     break
             return "\n".join(matches) if matches else f"No matches found for '{query}'."
 
-        # Basic Tool 6: run_python (strictly sandboxed for calculations and checks)
+        # Basic Tool 6: calc (pure arithmetic, no I/O)
         @tools
-        def run_python(code: str) -> str:
-            """Execute a quick python snippet in an isolated sandbox for math, data checks, or calculations.
-            Strictly limited to 15 seconds.
-            NOTE: Direct 3D Blender rendering (bpy.ops.render) is prohibited. Use 'run_visual_physics' for animations and video rendering.
+        def calc(expression: str) -> str:
+            """Evaluate a pure arithmetic expression (numbers, + - * / ** %, math functions, pi, e).
+            For anything else, write a script with write_file and run it with run_script.
             Args:
-                code: Complete python code snippet to run.
+                expression: e.g. "sqrt(2) * 3.5 ** 2 / 7".
             """
-            # Guard against direct Blender rendering inside run_python
-            if "bpy.ops.render" in code or ("import bpy" in code and ("render(" in code or "render.render" in code)):
-                return (
-                    "Error: Direct Blender rendering is prohibited inside run_python because it causes process timeouts and blocks the studio. "
-                    "Use the dedicated 'run_visual_physics' tool to animate scenes and render videos into artifacts."
-                )
+            return calculate(expression)
 
-            # Isolated disposable scratch directory inside experiment or project temp
-            if main_self.experiment:
-                scratch_dir = main_self.experiment.dir / ".temp"
-            else:
-                scratch_dir = main_self.project.dir / ".temp"
-            scratch_dir.mkdir(parents=True, exist_ok=True)
-
-            try:
-                run_kwargs: dict[str, Any] = {
-                    "cwd": str(scratch_dir),
-                    "capture_output": True,
-                    "text": True,
-                    "timeout": 15,
-                    "stdin": subprocess.DEVNULL,
-                }
-                if os.name == "nt":
-                    run_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-                res = subprocess.run(
-                    [sys.executable, "-c", code],
-                    **run_kwargs,
-                )
-                out = res.stdout
-                if res.stderr:
-                    out += f"\nStderr:\n{res.stderr}"
-                return out.strip() if out.strip() else "[Python completed with empty output]"
-            except subprocess.TimeoutExpired:
-                return "Error: Python execution timed out after 15 seconds. Keep calculations lightweight and use dedicated workflows for heavy simulations."
-            except Exception as exc:
-                return f"Error running python: {exc}"
+        # Basic Tool 7: run_script (a .py file inside the experiment; every run is recorded)
+        @tools
+        def run_script(path: str, args: list[str] | None = None, timeout_s: int = 120) -> str:
+            """Run a Python script that exists inside the active experiment (or in temp/).
+            Write the script first with write_file. Runs are recorded in script_runs.jsonl.
+            Long simulations and Blender rendering belong in the dedicated workflows, not here.
+            Args:
+                path: Script path relative to the experiment folder (e.g. 'scripts/analyse.py' or 'temp/probe.py').
+                args: Optional command-line arguments.
+                timeout_s: Timeout in seconds (default 120, max 1800).
+            """
+            return fs_run_script(_policy(), path, args, timeout_s)
 
         # Bind tool scope and direct studio capabilities
         tool_scope.set_context(project=main_self.project, experiment=main_self.experiment)

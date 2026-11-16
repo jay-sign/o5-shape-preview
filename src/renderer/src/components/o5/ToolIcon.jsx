@@ -87,7 +87,7 @@ file: copy_file:copy move_file:arrow delete_file:x rename_file:edit find_files:s
 code: replace_in_file:edit replace_lines:edit insert_at_line:plus delete_lines:minus replace_symbol:edit delete_symbol:x insert_into_class:plus validate_syntax:check get_symbol_definition:search read_file_chunk:list
 search: search_code: get_file_outline:list
 term: run_command:play run_shell:play start_command:play start_shell:plus wait_command:clock get_command_output:down get_command_status:info write_command_input:edit cancel_command:x list_commands:list search_files:search list_files:list kill_all_jobs:x
-py: run_python:play
+py: run_script:play
 book: thought: thinking:
 file: continuation:arrow user_guidance:edit
 eye: attach_file:plus view_image: inspect_image:search

@@ -117,7 +117,8 @@ const TOOL_LABELS = {
   // o5 Shape studio workflows & tools
   run_visual_physics: 'Simulating Visual Physics',
   run_experiment: 'Running Simulation Experiment',
-  run_python: 'Running Python Calculation',
+  run_script: 'Running Script',
+  calc: 'Calculating',
   run_drop_impact: 'Simulating Drop Impact',
   run_seismic_structural: 'Running Seismic Analysis',
   run_domino_cascade: 'Simulating Domino Cascade',

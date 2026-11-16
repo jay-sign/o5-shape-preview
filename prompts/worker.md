@@ -55,7 +55,7 @@ Work in these stages. Keep `progress.json` in the experiment directory updated a
 
 - Keep a run ledger, `runs.jsonl`, with one line per evaluation: candidate spec, scenario, seed, stage (search or validation), metrics, and status. Every number in the report must be traceable to this ledger or to a data file in `artifacts/`.
 - Use batch or parallel rollouts and the optimizers in your toolset rather than hand-written loops.
-- **Scratch & disposable files**: For exploratory inspection scripts, camera sweeps, and trial renders, pass `temp=True` to `write_file`, `run_command`, or `run_python` (or write to `temp/`). These are automatically routed to AppData temp storage to keep the project root clean. All required deliverables must go to {artifacts_rel}.
+- **Scratch & disposable files**: For exploratory inspection scripts, camera sweeps, and trial renders, pass `temp=True` to `write_file`, or `run_command` (or write to `temp/`). These are automatically routed to AppData temp storage to keep the project root clean. All required deliverables must go to {artifacts_rel}.
 - Respect the budget (`max_runs`, `max_wall_clock_min`). Budget is by runs and wall-clock time only; ignore LLM or API cost. If the budget is at risk, cut things in the order the contract names. Never silently drop a requirement.
 - Seeds come from the contract. Do not invent new seeds for validation, and do not reuse search seeds for confirmation.
 - Run long jobs in the background and poll them. Do not block on a job that may exceed the shell timeout.
