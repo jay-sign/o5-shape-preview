@@ -300,8 +300,12 @@ def render_replay(manifest_path: str, out_dir: str, quality: str = "fast", width
     if ff is None:
         warnings.append("ffmpeg not found; video not encoded")
     else:
-        tmp = out / "_frames"
-        tmp.mkdir(exist_ok=True)
+        import os, tempfile
+        base = Path(os.environ["O5_TEMP_DIR"]) if os.environ.get("O5_TEMP_DIR") else None   # set by run_bpy: the app-data temp
+        if base is None:
+            raise RuntimeError("O5_TEMP_DIR is not set; refusing to write frames into the visible tree")
+        base.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix="replay_frames_", dir=base))
         scene.render.filepath = str(tmp / "f_")
         bpy.ops.render.render(animation=True)
         cmd = [ff, "-y", "-nostdin", "-hide_banner", "-loglevel", "warning", "-framerate", str(fps), "-start_number", "1",

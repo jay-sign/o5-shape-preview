@@ -447,6 +447,16 @@ class Experiment:
                 directory.mkdir(parents=True, exist_ok=True)
             for directory in (self.jobs_dir, self.backups_dir, self.temp_dir, self.cache_dir, self.locks_dir):
                 directory.mkdir(parents=True, exist_ok=True)
+        else:
+            self._prune_app_data()
+
+    def _prune_app_data(self) -> None:
+        """Retention on open: stale temp, old job logs and editor backups. Never touches the visible record or the cache."""
+        try:
+            from tools.scratch import prune_experiment
+            prune_experiment(self)
+        except Exception:
+            pass
 
     @property
     def dir(self) -> Path:

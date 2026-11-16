@@ -176,7 +176,8 @@ class ToolScope:
         if is_temp_target:
             base = self.temp_dir
             if base is None:
-                base = self.root / ".temp"
+                from .scratch import temp_base
+                base = temp_base()
             base.mkdir(parents=True, exist_ok=True)
             rel = (
                 p_str[p_str.index("/") + 1:]

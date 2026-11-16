@@ -17,6 +17,7 @@ from typing import Any, Callable
 
 from ai import AgentCancelled
 from tools.tool_scope import tool_scope
+from tools.scratch import make_scratch
 from tools.artifacts import table_tools
 from .base import BaseWorkflow, WorkflowContext
 
@@ -1142,8 +1143,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         if not ffmpeg:
             return None
 
-        temp_frames_dir = out_dir / "_temp_video_frames"
-        temp_frames_dir.mkdir(exist_ok=True)
+        temp_frames_dir = make_scratch("video_frames_")
 
         scene.render.image_settings.file_format = "PNG"
         scene.render.resolution_x = 640
@@ -1191,9 +1191,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 str(out_video),
             ]
             subprocess.run(cmd, stdin=subprocess.DEVNULL, check=True)
-            for p in temp_frames_dir.glob("frame_*.png"):
-                p.unlink()
-            temp_frames_dir.rmdir()
+            shutil.rmtree(temp_frames_dir, ignore_errors=True)
             return video_name if out_video.is_file() else None
         except Exception as exc:
             print(f"Warning: could not compile preview video: {exc}")

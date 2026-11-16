@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import math
 import subprocess
-import tempfile
 from dataclasses import dataclass
 from multiprocessing import get_context
 from pathlib import Path
@@ -470,7 +469,11 @@ def render_film(cine: Cinematic, out_mp4: str | Path, workers: int = 2, progress
     """Render every frame (parallel) and encode H.264. ``only`` renders just those frame indices (for previews/stills)."""
     import imageio_ffmpeg
     out_mp4 = Path(out_mp4)
-    tmp = Path(frames_dir) if frames_dir else Path(tempfile.mkdtemp(prefix="origin_frames_"))
+    if frames_dir:
+        tmp = Path(frames_dir)
+    else:
+        from tools.scratch import make_scratch    # app-data temp, never the system temp
+        tmp = make_scratch("origin_frames_")
     tmp.mkdir(parents=True, exist_ok=True)
     _G["cine"] = cine
     todo = list(only) if only is not None else list(range(cine.total))

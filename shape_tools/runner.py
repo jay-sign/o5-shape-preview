@@ -234,6 +234,12 @@ def run_bpy(
     if existing:
         pp_parts.append(existing)
     child_env["PYTHONPATH"] = os.pathsep.join(pp_parts)
+    if "O5_TEMP_DIR" not in child_env:
+        try:
+            from tools.scratch import temp_base
+            child_env["O5_TEMP_DIR"] = str(temp_base())     # children write scratch to app data only
+        except Exception:
+            pass
     if env:
         child_env.update(env)
 

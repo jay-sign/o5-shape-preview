@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from tools.scratch import make_scratch
+
 import json
 import shutil
-import tempfile
 from typing import Any, Callable
 
 import numpy as np
@@ -165,7 +166,7 @@ class OriginOfLifeWorkflow(BaseWorkflow):
             sim = simulate(params, steps=steps, seed=0, record_every=3)
             s.check_cancel()
             cine = Cinematic(sim, stats=stats, size=(W, H), ss=ss)
-            tmp = tempfile.mkdtemp(prefix="origin_frames_")
+            tmp = str(make_scratch("origin_frames_"))
             try:
                 film_info = _render(cine, s.path("origin_of_life.mp4"), workers=workers, poster=s.path("origin_poster.jpg"),
                                     frames_dir=tmp, progress=lambda d, n: s.progress(f"Rendering frames {d}/{n}"))
