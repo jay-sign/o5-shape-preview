@@ -23,6 +23,8 @@ from .base import BaseWorkflow, WorkflowContext
 class SeismicStructuralWorkflow(BaseWorkflow):
     """Executes high-speed seismic shake table and building resonance simulations."""
 
+    routing = 'Earthquake, tower or building survival'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "seismic_structural"

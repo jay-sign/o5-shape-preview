@@ -84,7 +84,8 @@ class MainAgent:
         lines = []
         for wf in self.registry.all():
             lines.append(f"- `{wf.tool_name}` [{wf.kind}]: {wf.description}")
-        return _load_prompt_template().replace("{workflows}", "\n".join(lines))
+        routing = [f"- {wf.routing} → `{wf.tool_name}`" for wf in self.registry.all() if wf.routing]
+        return _load_prompt_template().replace("{workflows}", "\n".join(lines)).replace("{routing}", "\n".join(routing))
 
     # ─────────────────────────────────────────────────────────────────────────
     # Context Assembly

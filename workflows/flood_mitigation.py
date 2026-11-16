@@ -36,6 +36,8 @@ def _layouts(t: dict) -> list[dict]:
 
 
 class FloodMitigationWorkflow(BaseWorkflow):
+    routing = 'Flood, levees, drainage'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "flood_mitigation"

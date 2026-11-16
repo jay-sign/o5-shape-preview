@@ -33,6 +33,8 @@ _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 class ExperimentSimulationWorkflow(BaseWorkflow):
     """Executes the full 3-stage experiment simulation pipeline."""
 
+    routing = 'Anything else that needs a reviewed, custom study'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "experiment_simulation"
@@ -268,10 +270,9 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             raise ValueError("An experiment goal/prompt is required.")
 
         # Ensure a base world exists before running the experiment
-        if not project.world_xml.is_file():
-            print("\033[1;33m[WORLD REQUIRED] No world.xml found; creating procedural environment first...\033[0m")
-            from .world_generation import WorldGenerationWorkflow
-            WorldGenerationWorkflow().run(ctx, prompt=f"Environment for experiment: {prompt}")
+        from ._world_service import ensure_project_world
+        if ensure_project_world(ctx, prompt):
+            print("\033[1;33m[WORLD REQUIRED] No world found; created a procedural environment first.\033[0m")
 
         experiment = project.experiment(experiment_id)
         ctx.experiment = experiment

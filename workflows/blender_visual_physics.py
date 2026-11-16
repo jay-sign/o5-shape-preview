@@ -36,6 +36,8 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
          If a scene has a dedicated custom simulation script (e.g. 'simulation.py'), executes it directly.
     """
 
+    routing = 'Cinematic Blender motion (room spinning/shaking, vehicle driving, collapse, drops)'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "blender_visual_physics"

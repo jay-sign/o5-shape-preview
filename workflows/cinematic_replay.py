@@ -13,6 +13,8 @@ from .base import BaseWorkflow, WorkflowContext
 
 
 class CinematicReplayWorkflow(BaseWorkflow):
+    routing = "Film a simulated creature walk (or an evolved winner) as a polished Blender video (use quality='fast' first; 'cinematic' is slow, warn the user)"   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "cinematic_replay"

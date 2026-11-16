@@ -23,6 +23,8 @@ PRESETS = {
 
 
 class SocietySimulationWorkflow(BaseWorkflow):
+    routing = 'Society, economy, rules, cooperation'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "society_simulation"

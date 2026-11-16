@@ -37,6 +37,8 @@ def _variants(base: Network, rows: int, cols: int) -> list[tuple[str, Network]]:
 
 
 class TrafficLayoutWorkflow(BaseWorkflow):
+    routing = 'City layout, traffic, bottlenecks'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "traffic_layout"

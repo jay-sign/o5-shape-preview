@@ -21,6 +21,8 @@ def _fmt_t(t: float) -> str:
 
 
 class PlanetSurvivalWorkflow(BaseWorkflow):
+    routing = 'Human body on other planets'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "planet_survival"

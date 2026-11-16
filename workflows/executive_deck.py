@@ -15,6 +15,8 @@ from .base import BaseWorkflow, WorkflowContext
 class ExecutiveDeckWorkflow(BaseWorkflow):
     """Generates an executive-ready multi-slide PowerPoint (.pptx) presentation from experiment results."""
 
+    routing = 'Slide deck summarising results'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "executive_deck"

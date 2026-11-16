@@ -23,6 +23,8 @@ from .base import BaseWorkflow, WorkflowContext
 class DominoCascadeWorkflow(BaseWorkflow):
     """Executes high-speed domino chain reaction and kinematic cascade propagation simulations."""
 
+    routing = 'Domino chain, bell, chain reaction'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "domino_cascade"

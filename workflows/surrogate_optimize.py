@@ -24,6 +24,8 @@ from .base import BaseWorkflow, WorkflowContext
 class SurrogateOptimizeWorkflow(BaseWorkflow):
     """Executes high-speed neural surrogate fitting, candidate space screening, and Pareto optimization."""
 
+    routing = 'Fit a surrogate and search a design space (may be unavailable; if it reports so, use a direct sweep instead)'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "surrogate_optimize"
@@ -92,23 +94,6 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
             if row:
                 rows.append(row)
 
-        # If insufficient data exists, run 5 initial simulations to seed the surrogate
-        if len(rows) < 4 or target_metric not in (rows[0] if rows else {}):
-            if reporter and hasattr(reporter, "thought"):
-                reporter.thought("Insufficient simulation data found; running 5 baseline drop evaluations to train surrogate...")
-            from .drop_impact import DropImpactWorkflow
-            DropImpactWorkflow().run(ctx, drop_height_m=1.5, sweep=True)
-            # Re-read records
-            records = [r.to_dict() for r in ledger.records()]
-            rows = []
-            for r in records:
-                row = {}
-                for k, v in r.get("metrics", {}).items():
-                    if isinstance(v, (int, float)):
-                        row[k] = float(v)
-                if row:
-                    rows.append(row)
-
         if len(rows) < 4 or target_metric not in rows[0]:
             # Never substitute invented data: a surrogate fitted to made-up numbers would look like a real result.
             return {
@@ -116,7 +101,7 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
                 "workflow_id": self.id,
                 "summary": f"Not enough real simulation records with metric '{target_metric}' to fit a surrogate "
                            f"(found {len(rows)}). Run the simulation across several parameter values in this experiment first, "
-                           "then call this again.",
+                           "then call this again (for example run_drop_impact with sweep=true).",
             }
 
         df = pd.DataFrame(rows)

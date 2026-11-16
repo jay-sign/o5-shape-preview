@@ -23,6 +23,8 @@ from .base import BaseWorkflow, WorkflowContext
 class DropImpactWorkflow(BaseWorkflow):
     """Executes high-speed payload drop, impact attenuation, and shock absorption simulations."""
 
+    routing = 'Egg/payload drop, shock, cushioning'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "drop_impact"

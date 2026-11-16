@@ -23,6 +23,8 @@ from .base import BaseWorkflow, WorkflowContext
 class BallisticsTrajectoryWorkflow(BaseWorkflow):
     """Executes high-speed ramp release, takeoff velocity, and projectile flight simulations."""
 
+    routing = 'Ball, ramp, projectile'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "ballistics_trajectory"

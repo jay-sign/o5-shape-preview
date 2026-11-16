@@ -19,6 +19,8 @@ class _OutOfBudget(Exception):
 
 
 class CreatureEvolutionWorkflow(BaseWorkflow):
+    routing = 'Evolve a body or creature, life on another world (set `gravity`)'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "creature_evolution"

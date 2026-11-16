@@ -64,6 +64,9 @@ class BaseWorkflow(ABC):
         """Detailed description used in LLM tool selection."""
         pass
 
+    routing: str = ""
+    """One line telling the main agent when to choose this workflow (feeds the generated routing guide)."""
+
     @property
     def kind(self) -> str:
         """Category kind (e.g. 'experiment', 'world')."""

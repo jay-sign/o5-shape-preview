@@ -34,6 +34,8 @@ _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 class ExperimentResumeWorkflow(BaseWorkflow):
     """Resumes an existing experiment by feeding previous findings and instructions into remediation."""
 
+    routing = 'Continue or repair a reviewed custom study'   # one line telling the main agent when to pick this workflow
+
     @property
     def id(self) -> str:
         return "experiment_resume"
