@@ -903,7 +903,7 @@ export function ImageArtifactViewer({ artifact, src }) {
       </div>
       <div className="vi">
         <span>
-          {artifact?.name || 'Image'} {artifact?.size ? `· ${artifact.size}` : ''}
+          {artifact?.name || 'Image'} {artifact?.size ? `· ${formatFileSize(artifact.size)}` : ''}
         </span>
       </div>
     </div>

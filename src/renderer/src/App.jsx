@@ -131,6 +131,28 @@ export default function App() {
 
   // Sidebar collapsed rail state (toggled via button or Cmd/Ctrl+B)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  // Auto-collapse: narrow windows, and mid-size windows while an artifact is open beside the chat.
+  // Expanding it by hand wins until the condition clears.
+  const [winW, setWinW] = useState(() => window.innerWidth)
+  const [viewerOpen, setViewerOpen] = useState(false)
+  const [autoDismissed, setAutoDismissed] = useState(false)
+  useEffect(() => {
+    const onResize = () => setWinW(window.innerWidth)
+    const onViewer = (e) => setViewerOpen(Boolean(e.detail))
+    window.addEventListener('resize', onResize)
+    window.addEventListener('o5:viewer', onViewer)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('o5:viewer', onViewer)
+    }
+  }, [])
+  const autoCollapseWanted = winW <= 900 || (viewerOpen && winW < 1700)
+  useEffect(() => { if (!autoCollapseWanted) setAutoDismissed(false) }, [autoCollapseWanted])
+  const sidebarIsCollapsed = sidebarCollapsed || (autoCollapseWanted && !autoDismissed)
+  const toggleSidebar = useCallback(() => {
+    if (autoCollapseWanted && !autoDismissed && !sidebarCollapsed) setAutoDismissed(true)
+    else setSidebarCollapsed((v) => !v)
+  }, [autoCollapseWanted, autoDismissed, sidebarCollapsed])
 
   // ── Backend message handler ──────────────────────────────────────────
 
@@ -1127,19 +1149,20 @@ export default function App() {
       // Cmd/Ctrl+B to toggle collapsed state of sidebar
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault()
-        setSidebarCollapsed((v) => !v)
+        toggleSidebar()
       }
       // Cmd/Ctrl+N to return to home screen to create new project (when not typing in an input/textarea)
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n' && !e.shiftKey) {
         if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return
         e.preventDefault()
         setSidebarCollapsed(false)
+        setAutoDismissed(true)
         handleReturnHome()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handleReturnHome])
+  }, [handleReturnHome, toggleSidebar])
 
   const handleExplore = useCallback((target) => {
     if (!target) return
@@ -1389,8 +1412,8 @@ export default function App() {
         generatingSlug={generatingSlug}
         generatingChatId={generatingChatId}
         isGenerating={isGenerating}
-        isCollapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+        isCollapsed={sidebarIsCollapsed}
+        onToggleCollapse={toggleSidebar}
         backendReady={backendReady}
         onNewProject={() => {
           setSidebarCollapsed(false)

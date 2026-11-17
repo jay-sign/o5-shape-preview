@@ -404,8 +404,10 @@ export function getArtifactSubtitle(art, info = {}) {
   if (info?.type === 'image') {
     if (name.includes('stability') || name.includes('comparison')) return `Stability comparison · ${size}`
     if (name.includes('curve') || name.includes('chart')) return `Performance chart · ${size}`
+    if (name.includes('poster')) return `Poster · ${size}`
+    if (name.includes('filmstrip')) return `Filmstrip · ${size}`
     if (name.includes('frame') || name.includes('render')) return `Camera render · ${size}`
-    return `Performance chart · ${size}`
+    return `Figure · ${size}`
   }
   if (info?.type === 'html') {
     return 'Interactive 3D replay'
@@ -472,9 +474,9 @@ function MediaThumb({ info, art, src }) {
       <div style={{ position: 'relative', width: '100%', height: '100%', background: '#0e0e0e', overflow: 'hidden' }}>
         {src && !imgError ? (
           <video
-            src={src}
+            src={src.includes('#') ? src : `${src}#t=0.1`}
             muted
-            preload="auto"
+            preload="metadata"
             playsInline
             onError={(e) => {
               const code = e.currentTarget?.error?.code
@@ -762,6 +764,11 @@ export default function ExperimentPage({
   })
   const [isMobilePanelOpen, setIsMobilePanelOpen] = useState(false)
   const [selectedArtifact, setSelectedArtifact] = useState(null)
+  // Tell the app shell when an artifact is open beside the chat so it can give the chat room (auto-collapses the sidebar).
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('o5:viewer', { detail: Boolean(selectedArtifact) }))
+    return () => window.dispatchEvent(new CustomEvent('o5:viewer', { detail: false }))
+  }, [selectedArtifact])
   const [panelMode, setPanelMode] = useState('normal')
   const [computePolicy, setComputePolicy] = useState(() => {
     try {
