@@ -29,6 +29,8 @@ from .base import BaseWorkflow, WorkflowContext
 
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 
+MAX_TOOL_ROUNDS = 300   # tool-call rounds per agent stage (designer, worker, reviewer) before it is stopped
+
 
 class ExperimentSimulationWorkflow(BaseWorkflow):
     """Executes the full 3-stage experiment simulation pipeline."""
@@ -175,8 +177,12 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
         if ctx:
             self._render_stream(response, ctx)
 
+        rounds = 0
         while True:
             if response.has_tool_calls:
+                rounds += 1
+                if rounds > MAX_TOOL_ROUNDS:
+                    raise RuntimeError(f"Agent stopped after {MAX_TOOL_ROUNDS} tool rounds without finishing.")
                 results = self._run_tools(agent_instance.tools, response.tool_calls, ctx) if ctx else []
                 pending = ctx.drain_guidance() if ctx else []
 

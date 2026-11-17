@@ -24,6 +24,10 @@ from .registry import WorkflowRegistry, default_registry
 
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 
+MEMORY_MESSAGES = 40          # recent conversation messages replayed to the model each turn
+MEMORY_MESSAGE_CHARS = 6000   # per replayed message
+MAX_TOOL_ROUNDS = 60          # tool-call rounds per user turn before the turn is stopped
+
 
 _FALLBACK_PROMPT = (
     "You are o5 Shape's lead studio engineer. Answer directly when you can, use the lightest suitable workflow tool "
@@ -150,7 +154,7 @@ class MainAgent:
             pass
         return []
 
-    def record_turn(self, role: str, content: str, attachments: list[str] | None = None) -> None:
+    def record_turn(self, role: str, content: str, attachments: list[str] | None = None, tools: list[str] | None = None) -> None:
         """Append a message turn to disk conversation.json."""
         cfile = self._conversation_file()
         cfile.parent.mkdir(parents=True, exist_ok=True)
@@ -164,6 +168,8 @@ class MainAgent:
         }
         if attachments:
             msg["attachments"] = attachments
+        if tools:
+            msg["tools"] = tools
 
         messages.append(msg)
         # Cap to recent 100 messages to prevent excessive file bloat
@@ -178,9 +184,42 @@ class MainAgent:
             "updated": time.time(),
         }
         try:
-            cfile.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            tmp = cfile.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            os.replace(tmp, cfile)
         except Exception as exc:
             print(f"Warning: could not save conversation: {exc}")
+
+    def _seed_history(self, before_current_turn: bool = True) -> list[dict[str, Any]]:
+        """Rebuild the model's memory from conversation.json (text turns only).
+
+        Tool calls and tool outputs are not replayed (they are large and may hold files);
+        each assistant turn carries a one-line note of which tools ran instead. Roles are
+        merged so the history strictly alternates user/model and starts with the user.
+        """
+        messages = self.load_conversation()
+        if before_current_turn and messages and messages[-1].get("role") == "user":
+            messages = messages[:-1]          # the turn being answered is added by chat()
+        messages = messages[-MEMORY_MESSAGES:]
+        merged: list[dict[str, Any]] = []
+        for m in messages:
+            role = "user" if m.get("role") == "user" else "model"
+            text = str(m.get("content") or "").strip()
+            if role == "model" and m.get("tools"):
+                text = (text + "\n" if text else "") + "[tools used: " + ", ".join(m["tools"]) + "]"
+            if not text:
+                continue
+            if len(text) > MEMORY_MESSAGE_CHARS:
+                text = text[:MEMORY_MESSAGE_CHARS] + " …[clipped]"
+            if merged and merged[-1]["role"] == role:
+                merged[-1]["parts"][0]["text"] += "\n\n" + text
+            else:
+                merged.append({"role": role, "parts": [{"text": text}]})
+        while merged and merged[0]["role"] != "user":
+            merged.pop(0)
+        if merged and merged[-1]["role"] != "model":
+            merged.pop()                       # chat() appends the next user message
+        return merged
 
     # ─────────────────────────────────────────────────────────────────────────
     # Tools Initialization
@@ -441,11 +480,24 @@ class MainAgent:
                         reporter.tool_finished(cid, tc.name, elapsed=elapsed, result=res, error=error)
             return results
 
-        response = self.agent.ask(contextual_prompt, files=files, stream=True)
+        # Memory: the agent's default session carries the history. Seed it from disk on a fresh
+        # agent so a follow-up message knows what was said and done earlier in this experiment.
+        if not self.agent.history:
+            self.agent.history = self._seed_history()
+        tools_used: list[str] = []
+        response = self.agent.chat(contextual_prompt, files=files, stream=True)
         _render_stream(response)
 
         # Agent loop for tool execution
+        rounds = 0
         while response.has_tool_calls:
+            rounds += 1
+            if rounds > MAX_TOOL_ROUNDS:
+                raise RuntimeError(
+                    f"Stopped after {MAX_TOOL_ROUNDS} tool rounds in one turn. "
+                    "Ask again with a narrower request or continue from the current state."
+                )
+            tools_used.extend(tc.name for tc in response.tool_calls)
             results = _run_tools(response.tool_calls)
             pending = self.ctx.drain_guidance()
 
@@ -483,7 +535,11 @@ class MainAgent:
             _render_stream(response)
 
         full_reply = response.text or ""
-        self.record_turn("assistant", full_reply)
+        seen: list[str] = []
+        for name in tools_used:
+            if name not in seen:
+                seen.append(name)
+        self.record_turn("assistant", full_reply, tools=seen or None)
 
         # Also emit turn_completed or append assistant text to reporter
         if reporter and hasattr(reporter, "_add"):
