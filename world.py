@@ -258,6 +258,11 @@ class World:
             kill_all_jobs()
         except Exception:
             pass
+        try:
+            from ai import cancel_all_agents
+            cancel_all_agents()   # also reaches the designer/worker/reviewer agents that workflows create themselves
+        except Exception:
+            pass
         if hasattr(self.agent, "cancel"):
             try:
                 self.agent.cancel()

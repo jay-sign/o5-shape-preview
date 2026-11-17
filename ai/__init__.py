@@ -15,6 +15,7 @@ import base64
 import mimetypes
 import inspect
 import threading
+import weakref
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections.abc import AsyncGenerator, Callable, Iterator
@@ -1433,6 +1434,18 @@ class ToolKit:
 # -----------------------------------------------------------------------------
 
 
+_LIVE_AGENTS: "weakref.WeakSet[Agent]" = weakref.WeakSet()
+
+
+def cancel_all_agents() -> None:
+    """Cancel every live agent (the host runs one build at a time), including sub-agents built by workflows."""
+    for agent in list(_LIVE_AGENTS):
+        try:
+            agent.cancel()
+        except Exception:
+            pass
+
+
 class AgentSession:
     """
     An isolated chat session for the Agent.
@@ -1793,6 +1806,7 @@ class Agent:
 
         # 6. Cancellation Support
         self._cancel_event = threading.Event()
+        _LIVE_AGENTS.add(self)
 
         # 7. Initialize ToolKit and Context (must be after self is fully set up)
         self.tools = ToolKit(self)
@@ -1857,9 +1871,19 @@ class Agent:
         clone._current_cred_index = 0
         clone._using_backup_model = False
         clone._cancel_event = threading.Event()
+        _LIVE_AGENTS.add(clone)
         clone._tools_pending_init = False
         clone.tools = ToolKit(clone)
         clone.context = ContextManager()
+
+        # Cancelling a parent must also stop its clones (designer/worker/reviewer sub-agents).
+        clone._children = weakref.WeakSet()
+        children = self.__dict__.get("_children")
+        if children is None:
+            children = self._children = weakref.WeakSet()
+        children.add(clone)
+        if self._cancel_event.is_set():
+            clone._cancel_event.set()
 
         return clone
 
@@ -3437,6 +3461,8 @@ class Agent:
                 print(chunk.text, end="")
         """
         self._cancel_event.set()
+        for child in list(self.__dict__.get("_children") or ()):
+            child.cancel()
 
     def _check_cancelled(self):
         """Check if cancellation was requested and raise if so."""
@@ -4318,7 +4344,8 @@ class Agent:
             if stream:
                 if auto_execute:
                     raise ValueError("auto_execute is not supported with stream=True")
-                iterator = self._sync_iterator(self._iterate_generator(prompt, files=files))
+                # Reuse the already-built trace so attachments are read and encoded once, not twice.
+                iterator = self._sync_iterator(self._iterate_generator(list(initial_trace), files=None))
 
                 # Callback to store model response in trace after stream is consumed
                 # This is necessary for tools.respond() to work correctly

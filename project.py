@@ -17,6 +17,8 @@ does not lose its application data.
 """
 from __future__ import annotations
 
+from atomic_io import write_text_atomic
+
 from datetime import datetime, timezone
 import json
 import os
@@ -413,7 +415,7 @@ class Project:
         return manifest
 
     def _write_manifest(self, manifest: dict) -> None:
-        self._manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        write_text_atomic(self._manifest_path, json.dumps(manifest, indent=2) + "\n")
 
 
 def _new_experiment_id(prompt: str = "", existing_ids: list[str] | None = None) -> str:

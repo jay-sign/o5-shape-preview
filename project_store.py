@@ -31,6 +31,7 @@ The two facts worth knowing before editing:
 """
 
 from pathlib import Path
+from atomic_io import write_text_atomic
 import json
 import os
 import re
@@ -1782,7 +1783,7 @@ class ProjectStore:
                     answer_data = safe_json_loads(raw_ans)
                     if ("NaN" in raw_ans or "Infinity" in raw_ans) and answer_data is not None:
                         try:
-                            answer_path.write_text(safe_json_dumps(answer_data, indent=2), encoding="utf-8")
+                            write_text_atomic(answer_path, safe_json_dumps(answer_data, indent=2))
                         except Exception:
                             pass
                     if isinstance(answer_data, dict):
@@ -1831,7 +1832,7 @@ class ProjectStore:
                     activity_data = safe_json_loads(raw_act)
                     if ("NaN" in raw_act or "Infinity" in raw_act) and activity_data is not None:
                         try:
-                            activity_path.write_text(safe_json_dumps(activity_data, indent=2), encoding="utf-8")
+                            write_text_atomic(activity_path, safe_json_dumps(activity_data, indent=2))
                         except Exception:
                             pass
                     if isinstance(activity_data, list):
@@ -1839,7 +1840,7 @@ class ProjectStore:
                         log_entries, mod = self._sanitize_log_images(log_entries, exp_dir)
                         if mod:
                             try:
-                                activity_path.write_text(safe_json_dumps(log_entries, indent=2), encoding="utf-8")
+                                write_text_atomic(activity_path, safe_json_dumps(log_entries, indent=2))
                             except Exception:
                                 pass
                 except Exception as exc:
@@ -1857,7 +1858,7 @@ class ProjectStore:
                             if mod:
                                 try:
                                     cdata["log"] = log_entries
-                                    (exp_dir / "chat.json").write_text(safe_json_dumps(cdata, indent=2), encoding="utf-8")
+                                    write_text_atomic(exp_dir / "chat.json", safe_json_dumps(cdata, indent=2))
                                 except Exception:
                                     pass
                     except Exception:
@@ -1874,7 +1875,7 @@ class ProjectStore:
                                 if mod:
                                     try:
                                         cdata["log"] = log_entries
-                                        chat_json_cand.write_text(safe_json_dumps(cdata, indent=2), encoding="utf-8")
+                                        write_text_atomic(chat_json_cand, safe_json_dumps(cdata, indent=2))
                                     except Exception:
                                         pass
                         except Exception:
@@ -2041,7 +2042,7 @@ class ProjectStore:
             data["log"], mod = self._sanitize_log_images(data["log"], chat_dir)
             if mod:
                 try:
-                    (chat_dir / "chat.json").write_text(safe_json_dumps(data, indent=2), encoding="utf-8")
+                    write_text_atomic(chat_dir / "chat.json", safe_json_dumps(data, indent=2))
                 except Exception:
                     pass
 

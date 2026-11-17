@@ -19,6 +19,7 @@ Where the rest lives:
 
 import os
 import sys
+import hashlib
 import json
 import re
 import shutil
@@ -125,7 +126,7 @@ def log(msg: str):
 # JsonReporter — build progress as JSON events + a saved activity log
 # ═══════════════════════════════════════════════════════════════════════════
 
-def _activity_detail(value, max_chars: int = 32000) -> str:
+def _activity_detail(value, max_chars: int = 12000) -> str:
     """Serialize one expanded tool input/result without letting a log explode."""
     if value is None:
         return ""
@@ -160,6 +161,36 @@ def _normalize_image_path(file_path: Path | str, project_dir: Path | None) -> st
     except Exception as exc:
         log(f"Failed to resolve image path: {exc}")
         return None
+
+
+_WORLD_REQUEST = re.compile(
+    r"^\s*(?:please\s+)?(?:create|build|make|generate|new|replace|rebuild|regenerate|redo|set\s*up)\s+"
+    r"(?:me\s+)?(?:a\s+|an\s+|the\s+|my\s+)?(?:new\s+|fresh\s+|different\s+)?"
+    r"(?:scene|world|environment)\b", re.I)
+
+
+def _is_world_request(prompt: str | None) -> bool:
+    """True when the prompt is asking to (re)build the project's world rather than run an experiment in it."""
+    return bool(_WORLD_REQUEST.match(prompt or ""))
+
+
+SNAPSHOT_KEEP = 300
+
+
+def _prune_snapshots(directory: Path, keep: int = SNAPSHOT_KEEP) -> None:
+    """Keep only the newest `keep` snapshots so the log's image history cannot grow without bound."""
+    try:
+        files = [f for f in directory.iterdir() if f.is_file()]
+        if len(files) <= keep:
+            return
+        files.sort(key=lambda f: f.stat().st_mtime)
+        for old in files[: len(files) - keep]:
+            try:
+                old.unlink()
+            except OSError:
+                pass
+    except OSError:
+        pass
 
 
 def _snapshot_image(p: Path, project_dir: Path | None, prefix: str = "snap", exp_dir: Path | None = None) -> str | None:
@@ -197,12 +228,20 @@ def _snapshot_image(p: Path, project_dir: Path | None, prefix: str = "snap", exp
         clean_prefix = re.sub(r'[^a-zA-Z0-9_-]', '_', str(prefix))
         stem = p.stem[:30]
         ext = p.suffix.lower()
-
-        snap_name = f"{clean_prefix}_{stem}{ext}"
+        # Unique per source file and version, so two long names sharing a 30-char stem never collide.
+        try:
+            st = p.stat()
+            ident = f"{p.resolve()}|{st.st_mtime_ns}|{st.st_size}"
+        except OSError:
+            ident = str(p)
+        digest = hashlib.sha1(ident.encode("utf-8", "replace")).hexdigest()[:8]
+        snap_name = f"{clean_prefix}_{stem}_{digest}{ext}"
         snap_path = snapshots_dir / snap_name
 
         try:
-            shutil.copy2(p, snap_path)
+            if not snap_path.exists():
+                shutil.copy2(p, snap_path)
+                _prune_snapshots(snapshots_dir)
             if project_dir:
                 try:
                     rel_proj = snap_path.resolve().relative_to(project_dir.resolve())
@@ -223,6 +262,7 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
     """Find any image/media paths in tool args/results and return normalized/snapshotted path strings."""
     urls = []
     candidates = []
+    arg_candidates: list[str] = []   # named by the model, so they must stay inside the project
 
     # 1. Check ToolResponse / object attributes
     if hasattr(result, "files") and isinstance(result.files, (list, tuple)):
@@ -253,17 +293,17 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
     if isinstance(args, dict):
         for k in ("path", "image_path", "video_path", "file_path", "filepath", "source_blend", "source", "file"):
             if k in args and isinstance(args[k], str):
-                candidates.append(args[k])
+                arg_candidates.append(args[k])
         if "files" in args and isinstance(args["files"], (list, tuple)):
             for f in args["files"]:
                 if isinstance(f, str):
-                    candidates.append(f)
+                    arg_candidates.append(f)
 
     prefix = f"tool_{call_id}" if call_id else f"tool_{int(time.time() * 1000)}"
     image_exts = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".avif", ".tif", ".tiff"}
     video_exts = {".mp4", ".webm", ".mov", ".mkv", ".avi"}
 
-    for c in candidates:
+    for c in [*candidates, *arg_candidates]:
         if not c or not isinstance(c, (str, Path)):
             continue
         p = Path(c)
@@ -271,6 +311,11 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
             base_dir = exp_dir if (exp_dir and Path(exp_dir).is_dir()) else project_dir
             if base_dir:
                 p = (base_dir / p).resolve()
+        if c in arg_candidates and c not in candidates and project_dir is not None:
+            try:
+                p.resolve().relative_to(Path(project_dir).resolve())
+            except ValueError:
+                continue
         if p.exists() and p.is_file():
             ext = p.suffix.lower()
             if ext in image_exts:
@@ -302,7 +347,8 @@ class JsonReporter(Reporter):
     the saved log shows each tool once rather than as a call/result pair.
     """
 
-    FLUSH_INTERVAL = 2.0        # seconds between disk writes
+    FLUSH_INTERVAL = 2.0        # base seconds between disk writes (grows with the log, see _interval)
+    PROJECT_LOG_LIMIT = 400     # project.json keeps a recent summary; the full log lives in the experiment's activity.json
     FLUSH_EVERY = 25            # ...or this many buffered changes, whichever first
 
     def __init__(self, request_id: int, store: ProjectStore):
@@ -637,13 +683,18 @@ class JsonReporter(Reporter):
         except Exception as exc:
             log(f"Failed to persist experiment activity log: {exc}")
 
+    def _interval(self) -> float:
+        """Rewriting the whole log gets costlier as it grows, so write less often: 2s, +1s per 150 entries, max 10s."""
+        size = len(self._experiment_entries if self._experiment_entries is not None else self._entries)
+        return min(10.0, self.FLUSH_INTERVAL + size / 150.0)
+
     def flush(self, force: bool = False):
         """Write the buffered log into project.json if it's time (or forced)."""
         with self._lock:
             if self._pending == 0 or self.project_dir is None:
                 return
             if not force and (self._pending < self.FLUSH_EVERY and
-                              time.time() - self._last_flush < self.FLUSH_INTERVAL):
+                              time.time() - self._last_flush < self._interval()):
                 return
             # Copy inside the lock; the build thread keeps mutating entries.
             project_activity_snapshot = [dict(entry) for entry in self._entries]
@@ -653,6 +704,8 @@ class JsonReporter(Reporter):
             )
             # Keep the project-wide log compact; full expanded tool details are
             # stored only in the experiment-scoped activity file.
+            if experiment_activity_snapshot is not None:
+                project_activity_snapshot = project_activity_snapshot[-self.PROJECT_LOG_LIMIT:]
             snapshot = [
                 {key: value for key, value in entry.items() if key not in ('input', 'result_detail')}
                 for entry in project_activity_snapshot
@@ -843,6 +896,7 @@ class Server:
     def _build(self, req_id, params):
         prompt = params.get('prompt', '').strip()
         model = params.get('model')
+        mode = str(params.get('mode') or '').strip().lower()   # optional 'world' | 'experiment' from the UI
         project_param = params.get('project', '').strip()
         files = self._resolve_files(params.get('files'))
         workflow_id = str(params.get('workflow_id') or '').strip() or None
@@ -885,6 +939,7 @@ class Server:
             from ai import AgentCancelled
             runner = None
             experiment = None
+            cleanup_dir = None
             try:
                 # Resolve world (project)
                 if project_param and self.store.dir_for(project_param).is_dir():
@@ -898,19 +953,16 @@ class Server:
                     world_name = project_slug
                     self.store.update(self.store.dir_for(project_slug), filename="project.json", status="generating")
                 project_dir = self.store.dir_for(project_slug)
+                cleanup_dir = project_dir
 
                 # Check if this is an experiment prompt
                 if workflow:
                     is_exp = workflow.kind == 'experiment'
                 elif project_param and self.store.dir_for(project_param).is_dir():
-                    p_lower = (prompt or '').lower().strip()
-                    explicit_world_regen = any(p_lower.startswith(pref) for pref in (
-                        'create scene', 'create world', 'create environment',
-                        'new scene', 'new world', 'new environment',
-                        'generate scene', 'generate world', 'generate environment',
-                        'replace scene', 'replace world', 'rebuild scene', 'rebuild world'
-                    ))
-                    is_exp = not explicit_world_regen
+                    if mode in ('world', 'experiment'):
+                        is_exp = mode == 'experiment'      # the UI said so explicitly
+                    else:
+                        is_exp = not _is_world_request(prompt)
                 else:
                     is_exp = False
 
@@ -999,6 +1051,17 @@ class Server:
                     traceback.print_exc(file=sys.stderr)
                     self._finalize(req_id, runner, 'error', error=exc, experiment=experiment or getattr(runner, '_active_experiment', None))
             finally:
+                if runner is None and cleanup_dir is not None:
+                    # Failed before the world existed: do not leave the project stuck in "generating".
+                    try:
+                        self.store.update(cleanup_dir, filename="project.json", status='error')
+                        if requested_experiment_id:
+                            exp_dir = cleanup_dir / "experiments" / requested_experiment_id
+                            if exp_dir.is_dir():
+                                self.store.update(exp_dir, filename="experiment.json", status='error')
+                                self.store.update(exp_dir, filename="chat.json", status='error')
+                    except Exception as exc:
+                        log(f"Could not reset status after failed start: {exc}")
                 self.current_env = None
                 if self.current_run_id == run_id:
                     self.current_run_id = None

@@ -348,7 +348,7 @@ class SyntaxValidator:
                     if len(error_text) > 15:
                         error_text = error_text[:15] + '...'
                     return (line, col, f"token '{error_text}'")
-                except:
+                except Exception:
                     return (line, col, "syntax")
             else:
                 return (line, col, f"missing {node.type}")
