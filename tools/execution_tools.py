@@ -2,14 +2,25 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 from ai import ToolCollection
-from kernel.execution import Evaluation, execute
+from kernel.execution import Evaluation
 from kernel.plan import PlanError, load_plan
 from kernel.run import RunLedger
 
+from .fs_policy import FsPolicy
+from .scratch import make_scratch
+from .script_runner import GUARD, _clean_env
 from .tool_scope import tool_scope
+
+_CLI = Path(__file__).resolve().parent.parent / "kernel" / "execute_cli.py"
+_ROOT = _CLI.parent.parent
+_GRACE_S = 120          # extra time beyond the contract's wall-clock budget before the child is killed
+_DEFAULT_LIMIT_S = 3600
 
 
 execution_tools = ToolCollection()
@@ -54,6 +65,73 @@ def _evaluations(value: str) -> list[Evaluation]:
     return evaluations
 
 
+def _run_in_child(experiment, plan, evaluations):
+    """Run the evaluations in a guarded child process. Returns (new ledger records, problem text or None)."""
+    from shape_tools.runner import register_active_process, unregister_active_process
+
+    ledger = RunLedger(experiment.runs_path)
+    before = len(ledger.records())
+    already_s = sum(r.duration_s for r in ledger.records())
+    budget_s = plan.budget.max_wall_clock_min * 60 if plan.budget.max_wall_clock_min else None
+    limit_s = max(_GRACE_S, budget_s - already_s + _GRACE_S) if budget_s else _DEFAULT_LIMIT_S
+
+    policy = FsPolicy.for_experiment(experiment, tool_scope.project)
+    policy.temp_dir.mkdir(parents=True, exist_ok=True)
+    workdir = make_scratch("evals_")
+    spec_path, result_path = workdir / "spec.json", workdir / "result.json"
+    spec_path.write_text(json.dumps({
+        "simulation": str(experiment.simulation_path),
+        "experiment_dir": str(experiment.dir),
+        "plan": str(experiment.design_path),
+        "world_xml": (str(wx) if (wx := experiment.world_for_run()) else None),
+        "evaluations": [e.__dict__ for e in evaluations],
+    }), encoding="utf-8")
+
+    env = _clean_env(policy)
+    env["O5_NO_SCRIPT_PATH"] = "1"
+    env["O5_ALLOW_SPAWN"] = "1"                      # evaluators may start ffmpeg or similar helpers
+    env["PYTHONPATH"] = str(_ROOT) + (__import__("os").pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    problem = None
+    proc = subprocess.Popen(
+        [sys.executable, str(GUARD), str(_CLI), str(spec_path), str(result_path)],
+        cwd=str(experiment.dir), env=env, stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+    )
+    register_active_process(proc)
+    try:
+        try:
+            _, err = proc.communicate(timeout=limit_s)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            _, err = proc.communicate()
+            problem = (f"simulation.py did not finish within {int(limit_s)}s and was stopped. Runs that finished are in runs.jsonl; "
+                       "make evaluate() faster or reduce the number of evaluations per call.")
+        else:
+            if proc.returncode and proc.returncode < 0:
+                problem = ("The evaluation process was stopped (cancelled) or crashed with signal "
+                           f"{-proc.returncode}. Finished runs are kept in runs.jsonl.")
+            elif proc.returncode:
+                problem = f"The evaluation process failed (exit {proc.returncode}): {(err or '').strip()[-1500:]}"
+    finally:
+        unregister_active_process(proc)
+
+    if problem is None and result_path.is_file():
+        result = json.loads(result_path.read_text(encoding="utf-8"))
+        if not result.get("success"):
+            problem = result.get("error", "evaluation failed")
+            tb = result.get("traceback")
+            if tb:
+                problem += "\n" + tb
+    elif problem is None:
+        problem = "The evaluation process produced no result."
+    try:
+        import shutil
+        shutil.rmtree(workdir, ignore_errors=True)
+    except Exception:
+        pass
+    return ledger.records()[before:], problem
+
+
 @execution_tools
 def run_evaluations(evaluations_json: str) -> dict[str, Any]:
     """Run recorded evaluations defined by the active experiment's simulation.py.
@@ -70,15 +148,10 @@ def run_evaluations(evaluations_json: str) -> dict[str, Any]:
     try:
         experiment = _experiment()
         plan = load_plan(experiment.design_path)
-        records = execute(
-            experiment.simulation_path,
-            experiment.dir,
-            _evaluations(evaluations_json),
-            plan=plan,
-            world_xml_path=experiment.world_for_run(),
-        )
-        return {
-            "success": True,
+        evaluations = _evaluations(evaluations_json)
+        records, problem = _run_in_child(experiment, plan, evaluations)
+        out: dict[str, Any] = {
+            "success": problem is None,
             "runs_path": str(experiment.runs_path.relative_to(tool_scope.root)).replace("\\", "/"),
             "records": [
                 {
@@ -94,6 +167,9 @@ def run_evaluations(evaluations_json: str) -> dict[str, Any]:
                 for record in records
             ],
         }
+        if problem:
+            out["error"] = problem
+        return out
     except (FileNotFoundError, PlanError, RuntimeError, TypeError, ValueError) as exc:
         return {"success": False, "error": str(exc)}
 

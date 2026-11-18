@@ -27,6 +27,8 @@ def _under(path: str, root: str) -> bool:
 def _check(target, action: str) -> None:
     if isinstance(target, int) or target is None:
         return
+    if os.fsdecode(target) == os.devnull:
+        return
     try:
         real = os.path.realpath(os.fsdecode(target))
     except (TypeError, ValueError):
@@ -62,7 +64,8 @@ def main() -> None:
         sys.exit("usage: script_guard.py <script.py> [args...]")
     script = os.path.abspath(sys.argv[1])
     sys.argv = [script, *sys.argv[2:]]
-    sys.path.insert(0, os.path.dirname(script))
+    if os.environ.get("O5_NO_SCRIPT_PATH") != "1":      # internal launchers must not shadow packages (kernel/mujoco.py vs mujoco)
+        sys.path.insert(0, os.path.dirname(script))
     sys.addaudithook(_hook)
     runpy.run_path(script, run_name="__main__")
 

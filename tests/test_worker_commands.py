@@ -11,8 +11,14 @@ from tools.tool_scope import tool_scope
 def exp(tmp_path):
     pr = Project(tmp_path / "proj")
     e = pr.experiment(prompt="t")
+    saved = dict(tool_scope.__dict__)
     tool_scope.set_context(project=pr, experiment=e)
-    return pr, e
+    yield pr, e
+    tool_scope.__dict__.clear()
+    tool_scope.__dict__.update(saved)
+    for name, value in list(tool_scope.__dict__.items()):
+        if name.startswith('_bound_'):
+            value.set(None)
 
 
 def test_shells_and_inline_python_refused(exp):
