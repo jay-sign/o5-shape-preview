@@ -1,4 +1,5 @@
 from __future__ import annotations
+import re
 from enum import Enum
 from pydantic import BaseModel, Field
 
@@ -120,3 +121,39 @@ class Review(BaseModel):
             lines.append("")
 
         return "\n".join(lines).strip() + "\n"
+
+
+_VERDICT_RE = re.compile(r"verdict\W{0,6}(pass|fail)\b", re.IGNORECASE)
+
+
+def parse_review(response, round_number: int) -> Review:
+    """Turn a reviewer response into a Review. Never raises; anything unreadable is a FAIL (fail closed)."""
+    data = getattr(response, "json", None)
+    if data:
+        try:
+            review = Review(**data)
+            review.round_number = round_number
+            return review
+        except Exception:
+            pass  # malformed structured output: fall back to the text
+    text = (getattr(response, "text", "") or "").strip()
+    match = _VERDICT_RE.search(text)
+    verdict = ReviewVerdict.PASS if match and match.group(1).lower() == "pass" else ReviewVerdict.FAIL
+    return Review(verdict=verdict, round_number=round_number, summary=text[:4000])
+
+
+def worker_feedback(review: Review, artifacts_rel: str) -> str:
+    """The message that sends a failed review back to the Worker."""
+    items: list[str] = []
+    for b in review.blockers:
+        items.append(f"- BLOCKER on [{b.target}]: {b.issue}\n  Action required: {b.fix}")
+    for m in review.majors:
+        items.append(f"- MAJOR on [{m.target}]: {m.issue}\n  Action required: {m.fix}")
+    if not items:
+        items.append(f"- The reviewer did not approve but listed no specific findings. Summary:\n  {review.summary or '(none)'}")
+    text = "The Reviewer audited your deliverables and reported the following issues:\n\n" + "\n".join(items)
+    if review.minors:
+        text += "\n\nOptional polish (fix only if cheap, do not break anything):\n" + "\n".join(f"- {m}" for m in review.minors)
+    if review.verified:
+        text += "\n\nAlready verified correct (leave unchanged):\n" + "\n".join(f"- {v}" for v in review.verified)
+    return text + f"\n\nAddress these issues, update the files in {artifacts_rel}, and confirm when complete."

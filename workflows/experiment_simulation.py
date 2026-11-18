@@ -12,7 +12,7 @@ from typing import Any
 from uuid import uuid4
 
 from ai import Agent, StreamingResponse, AgentCancelled, ToolResponse
-from review import Review
+from review import Review, parse_review, worker_feedback as build_worker_feedback
 from tools import (
     file_tools,
     edit_tools,
@@ -345,8 +345,6 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             vision_tools,
             artifact_tools,
         )
-        if ctx.ask_user:
-            worker.tools.add(ctx.ask_user)
 
         worker_prompt = (
             f"Execute the approved experiment contract at {experiment_design_path}. "
@@ -379,15 +377,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             )
             response = self._execute_agent_loop(reviewer, reviewer_prompt, files=resolved_references, ctx=ctx)
 
-            if response.json:
-                review = Review(**response.json)
-            else:
-                verdict = "PASS" if "verdict: pass" in response.text.lower() else "FAIL"
-                review = Review(
-                    verdict=verdict,
-                    round_number=round_num,
-                    summary=response.text,
-                )
+            review = parse_review(response, round_num)
 
             experiment.review_path.write_text(review.to_markdown(), encoding="utf-8")
             if reporter and hasattr(reporter, "review_updated"):
@@ -405,17 +395,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
                     f"Blockers: {len(review.blockers)}, Majors: {len(review.majors)}\033[0m"
                 )
                 if round_num < max_reviews_turns:
-                    feedback_items = []
-                    for b in review.blockers:
-                        feedback_items.append(f"- BLOCKER on [{b.target}]: {b.issue}\n  Action Required: {b.fix}")
-                    for m in review.majors:
-                        feedback_items.append(f"- MAJOR on [{m.target}]: {m.issue}\n  Action Required: {m.fix}")
-
-                    worker_feedback = (
-                        f"The Reviewer audited your deliverables and reported the following issues:\n\n"
-                        + "\n".join(feedback_items)
-                        + f"\n\nPlease address these issues, update the files in {artifacts_rel}, and confirm when complete."
-                    )
+                    worker_feedback = build_worker_feedback(review, artifacts_rel)
                     self._execute_agent_loop(worker, worker_feedback, ctx=ctx)
 
         approved = bool(review and review.is_approved)

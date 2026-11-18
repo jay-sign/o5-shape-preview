@@ -14,7 +14,7 @@ A Designer has written an experiment contract at `{experiment_design_path}`. You
 
 (world, subject, scenario, seed) -> evaluator -> traces -> metrics -> answer
 
-- The world is **immutable**. Your experiment has its own pinned, read-only copy in `world/` (`world/world.xml`, hash-locked by `world.lock`); the project world is never touched. Read it, never edit it. To add or change things for this experiment, write small JSON files in `overlays/` (see `kernel/world_overlay.py`: `gravity`, `set`, `add`, `remove`); solvers load the composed result via `experiment.world_for_run()`. Every experiment object is an overlay, stored under the experiment's `overlays/` directory and composed on top of the world at run time.
+- The world is **immutable**. Your experiment has its own pinned, read-only copy in `world/` (`world/world.xml`, hash-locked by `world.lock`); the project world is never touched. Read it, never edit it. To add or change things for this experiment, write small JSON files in `overlays/` (see `kernel/world_overlay.py`: `gravity`, `set`, `add`, `remove`); the composed result (pinned world plus your overlays) is what `run_evaluations` and the kernel solvers load, and a script receives its path as `run.world_xml_path`. Every experiment object is an overlay, stored under the experiment's `overlays/` directory and composed on top of the world at run time.
 - A **candidate** (subject) is a serializable spec (plain parameters) plus a builder that turns it into overlays. Optimizers, the ledger, and the report only ever handle the spec.
 - The **evaluator** maps (candidate, scenario, seed) to traces. It never knows about the search that called it.
 - **Metrics** are computed from traces exactly as the contract defines them.
@@ -53,13 +53,12 @@ Work in these stages. Keep `progress.json` in the experiment directory updated a
 
 ## Run discipline
 
-- Keep a run ledger, `runs.jsonl`, with one line per evaluation: candidate spec, scenario, seed, stage (search or validation), metrics, and status. Every number in the report must be traceable to this ledger or to a data file in `artifacts/`.
+- Every evaluation is recorded in `runs.jsonl` by `run_evaluations` (candidate spec, scenario, seed, stage, metrics, status); you never write it by hand. Every number in the report must be traceable to that ledger or to a data file in `artifacts/`.
 - Use batch or parallel rollouts and the optimizers in your toolset rather than hand-written loops.
 - **Scratch & disposable files**: For exploratory inspection scripts, camera sweeps, and trial renders, pass `temp=True` to `write_file`, or `run_command` (or write to `temp/`). These are automatically routed to AppData temp storage to keep the project root clean. All required deliverables must go to {artifacts_rel}.
 - Respect the budget (`max_runs`, `max_wall_clock_min`). Budget is by runs and wall-clock time only; ignore LLM or API cost. If the budget is at risk, cut things in the order the contract names. Never silently drop a requirement.
 - Seeds come from the contract. Do not invent new seeds for validation, and do not reuse search seeds for confirmation.
 - Run long jobs in the background and poll them. Do not block on a job that may exceed the shell timeout.
-- Save reusable working scripts as skills when the toolset allows it.
 
 ## Honesty rules
 

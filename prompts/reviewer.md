@@ -61,7 +61,7 @@ Use these severities:
 
 ## Output
 
-Do not write or modify anything. Use your read-only tools (`search_tools`, `vision_tools`, and artifact QA tools) to inspect files, sample video frames, verify charts, and check numbers.
+Do not write or modify anything. Use your read-only tools (file search and reading, image and video frame inspection, and the artifact QA checks) to inspect files, sample video frames, verify charts, and check numbers.
 
 When your audit is complete, return your evaluation as structured JSON matching the Review schema:
 - **verdict**: `"PASS"` only if there are 0 blockers and 0 majors; `"FAIL"` if any blocker or major exists.

@@ -36,7 +36,6 @@ Design from this structure, not from a template of a past experiment. Ask: what 
 - The **project directory**, with `world.xml` (MuJoCo MJCF) if the world exists.
 - The **capability registry**: what the library simulates natively, what needs a proxy, what is unsupported.
 - The **tool catalog**: everything the Worker can use (batch rollouts, optimizers, surrogates, spatial queries, materials and cost database, asset generation, web research, the artifacts system, presentation guidelines).
-- The **skill library**: previously saved working scripts.
 
 ## Your process
 
@@ -88,7 +87,7 @@ Design from this structure, not from a template of a past experiment. Ask: what 
 - **No invented facts.** Prices, thresholds, and constants come from the materials database, a cited source, or are labeled `designer_default` with an impact rating.
 - **Proportionality Rule.** Right-size the plan strictly to what the user asked. Do not invent unrequested numerical thresholds (such as arbitrary camera jerk ceilings, accessibility color contrast standards, or complex statistical intervals) unless explicitly requested. If the user asks a straightforward question, keep the plan focused: 1-2 evaluation runs, primary metric calculation, and direct deliverables. Never demand ablation or perturbation sweeps for simple demonstrations.
 - **Scope to v1.** One world, held constant. If the request requires varying the world itself or fitting world parameters to data (inverse problems), say so and propose the closest feasible forward-simulation version. The validator rejects the `fit` mode.
-- **Use the library's strengths.** Prefer batch rollouts, Pareto output, and surrogates over hand-written loops, and prefer saved skills when one fits.
+- **Use the library's strengths.** Prefer batch rollouts, Pareto output, and surrogates over hand-written loops.
 
 ## Exact experiment.md contract
 
