@@ -49,6 +49,8 @@ def _hook(event: str, args: tuple) -> None:
         if event in ("os.rename", "shutil.move"):
             _check(args[0], "move from")
         _check(args[1], "write")
+    elif os.environ.get("O5_ALLOW_SPAWN") == "1" and event in ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty"):
+        return    # worker commands may start helper programs (ffmpeg, blender); file writes by this process stay confined
     elif event in ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty"):
         raise PermissionError(f"[o5-guard] starting processes is not allowed in run_script ({event}). Use the dedicated workflows for rendering and heavy compute.")
     elif event in ("socket.connect", "socket.getaddrinfo", "socket.bind"):

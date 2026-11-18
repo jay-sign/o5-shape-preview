@@ -36,6 +36,37 @@ def _clean_env(policy: FsPolicy) -> dict[str, str]:
     return env
 
 
+_SHELLS = {"sh", "bash", "zsh", "dash", "fish", "ksh", "csh", "tcsh", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh"}
+_PY_NAMES = {"python", "python3", "py"}
+
+
+def guard_command(policy: FsPolicy, command: list[str]) -> tuple[list[str], dict[str, str]]:
+    """Make a worker's argv safe to run inside an experiment. Returns (argv, extra_env); raises ValueError with advice.
+
+    * shells are refused (they would run anything unchecked);
+    * ``python <script.py>`` is run through the write guard (processes such as ffmpeg may still be started);
+    * ``python -c`` and other inline forms are refused: write the script to a file first;
+    * every other program runs as given (git, ffmpeg, blender, pytest ...).
+    """
+    program = Path(command[0]).name.lower()
+    if program in _SHELLS:
+        raise ValueError("shells are not available. Run the program directly with run_command, or write a Python script and run it.")
+    is_python = program in _PY_NAMES or program.startswith("python3.") or Path(command[0]).resolve() == Path(sys.executable).resolve()
+    if not is_python:
+        return command, {}
+    rest = command[1:]
+    if rest and rest[0] == "-m" and len(rest) > 1 and rest[1] in ("pytest", "unittest"):
+        return command, {}
+    if not rest or rest[0].startswith("-"):
+        raise ValueError("inline Python (-c, -m, stdin) is not available. Write the code to a .py file in the experiment with write_file, then run it with run_script or run_command.")
+    script = policy.resolve_write(rest[0])        # PolicyError (a PermissionError) if outside the experiment
+    if script.suffix != ".py" or not script.is_file():
+        raise ValueError(f"'{rest[0]}' is not an existing .py file inside the experiment.")
+    env = {k: v for k, v in _clean_env(policy).items() if k in ("O5_WRITE_ROOTS", "O5_DENY_ROOTS", "O5_TEMP_DIR", "TMPDIR", "TEMP", "TMP", "MPLBACKEND", "MPLCONFIGDIR")}
+    env["O5_ALLOW_SPAWN"] = "1"
+    return [sys.executable, str(GUARD), str(script), *rest[1:]], env
+
+
 def _clip(text: str, limit: int = 12_000) -> str:
     return text if len(text) <= limit else text[: limit // 2] + "\n…[clipped]…\n" + text[-limit // 2:]
 

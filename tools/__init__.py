@@ -12,7 +12,7 @@ from .tool_scope import tool_scope, ToolScope
 from .file_tools import file_tools
 from .code_editor import edit_tools
 from .code_search import search_tools
-from .shell_tools import shell_tools, command_tools
+from .shell_tools import shell_tools, command_tools, worker_command_tools
 from .vision_tools import vision_tools
 from .web_tools import web_tools
 from .experiment_design import (
@@ -52,6 +52,7 @@ __all__ = [
     "edit_tools",
     "search_tools",
     "shell_tools",
+    "worker_command_tools",
     "command_tools",
     "vision_tools",
     "web_tools",

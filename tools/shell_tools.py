@@ -802,6 +802,21 @@ _engine = ShellEngine()
 command_tools = ToolCollection()
 
 
+def _checked(command: list[str], env: dict[str, str] | None):
+    """When an experiment is active, apply the agent path policy to the command (see script_runner.guard_command)."""
+    from .tool_scope import tool_scope
+    experiment = tool_scope.experiment
+    if experiment is None:
+        return command, env
+    from .fs_policy import FsPolicy, PolicyError
+    from .script_runner import guard_command
+    try:
+        argv, extra = guard_command(FsPolicy.for_experiment(experiment, tool_scope.project), command)
+    except PolicyError as exc:
+        raise ValueError(str(exc)) from exc
+    return argv, ({**(env or {}), **extra} if extra else env)
+
+
 def _guard(fn):
     """Turn bad input into a structured error the agent can read and fix, never an exception."""
     def wrapper(*a, **k):
@@ -836,6 +851,7 @@ def run_command(command: list[str], cwd: str = ".", timeout_s: int = 120, wait_s
         success is True only for exit code 0 (None while still running). Also state, exit_code, summary, stdout, stderr, log_path, job_id.
     """
     target_cwd = "temp" if temp and cwd == "." else cwd
+    command, env = _checked(command, env)
     return _engine.run(command, shell=False, cwd=target_cwd, timeout_s=timeout_s, wait_s=wait_s, env=env, stdin=stdin, max_chars=max_chars)
 
 
@@ -879,6 +895,7 @@ def start_command(command: list[str], cwd: str = ".", timeout_s: int = 600, env:
         temp: If True, executes inside the experiment's temporary AppData directory (keeps project root clean).
     """
     target_cwd = "temp" if temp and cwd == "." else cwd
+    command, env = _checked(command, env)
     return _engine.start(command, shell=False, cwd=target_cwd, timeout_s=timeout_s, env=env, stdin=stdin, interactive=interactive)
 
 
@@ -1035,5 +1052,7 @@ def kill_all_jobs() -> None:
 
 
 shell_tools = command_tools
+# What the Worker gets: no free-form shell text (run_shell / start_shell); everything else is the same.
+worker_command_tools = command_tools - "run_shell" - "start_shell"
 
-__all__ = ["ShellConfig", "ShellEngine", "command_tools", "shell_tools", "clean_text", "kill_all_jobs"]
+__all__ = ["ShellConfig", "ShellEngine", "command_tools", "shell_tools", "worker_command_tools", "clean_text", "kill_all_jobs"]

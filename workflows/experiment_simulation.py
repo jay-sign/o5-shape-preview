@@ -12,12 +12,13 @@ from typing import Any
 from uuid import uuid4
 
 from ai import Agent, StreamingResponse, AgentCancelled, ToolResponse
+from tools.worker_toolset import agent_artifact_tools, agent_command_tools, agent_edit_tools, agent_file_tools
 from review import Review, parse_review, worker_feedback as build_worker_feedback
 from tools import (
     file_tools,
     edit_tools,
     search_tools,
-    shell_tools,
+    worker_command_tools,
     vision_tools,
     experiment_design_tools,
     execution_tools,
@@ -309,8 +310,8 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             experiment_design_path=experiment_design_path,
         )
         designer.tools.include(
-            file_tools,
-            edit_tools,
+            agent_file_tools,
+            agent_edit_tools,
             search_tools,
             vision_tools,
             experiment_design_tools,
@@ -337,13 +338,13 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             artifacts_rel=artifacts_rel,
         )
         worker.tools.include(
-            file_tools,
-            edit_tools,
+            agent_file_tools,
+            agent_edit_tools,
             search_tools,
-            shell_tools,
+            agent_command_tools,
             execution_tools,
             vision_tools,
-            artifact_tools,
+            agent_artifact_tools,
         )
 
         worker_prompt = (

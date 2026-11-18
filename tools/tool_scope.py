@@ -41,6 +41,17 @@ class ToolScope:
             return self._default_root
 
     @property
+    def experiment(self) -> Any:
+        """The active experiment object, if one is bound."""
+        with self._lock:
+            return self._default_experiment
+
+    @property
+    def project(self) -> Any:
+        with self._lock:
+            return self._default_project
+
+    @property
     def jobs_dir(self) -> Path | None:
         """The active experiment's command-job directory, when bound."""
         bound = self._bound_jobs_dir.get()
