@@ -63,3 +63,8 @@ cryptography>=41.0
 
 # Image & Texture Processing
 pillow>=10.0
+
+# Deliverables (decks, Word QA, chart fonts)
+python-pptx>=1.0
+python-docx>=1.1
+fonttools>=4.50

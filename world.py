@@ -1,4 +1,8 @@
 from __future__ import annotations
+
+from model_config import DEFAULT_MODEL
+
+from typing import Any
 import os
 import shutil
 from pathlib import Path
@@ -108,7 +112,7 @@ class World:
         self._guidance_queue = queue.Queue()
 
         self.agent = Agent(
-            model="gemini-3.8-flash-high",
+            model=DEFAULT_MODEL,
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None
         )

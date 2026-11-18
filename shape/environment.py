@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from model_config import DEFAULT_MODEL
+
 import json
 import os
 import queue
@@ -34,7 +36,7 @@ class BuildConfig:
     """Tunables for a 3D world environment build."""
 
     # -- Model --
-    model: str = "gemini-3.8-flash-high"
+    model: str = DEFAULT_MODEL
     client_type: str = "ANTIGRAVITY"
 
     # -- Prompts --

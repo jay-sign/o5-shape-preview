@@ -43,13 +43,13 @@ BLACKLIST = {
     "nvidia", "triton", "functorch",
     "transformers", "tokenizers", "safetensors", "sentencepiece",
     "tensorflow", "keras", "jax", "flax",
-    "matplotlib", "mpl_toolkits", "kiwisolver", "contourpy", "cycler",
+    # matplotlib (+ kiwisolver, contourpy, cycler, fontTools) is NOT skipped: the lab workflows, chart tools and
+    # artifact fonts import it. Skipping it silently dropped every figure from the packaged app.
     "sympy", "mpmath",
     "playwright",
     "botocore", "boto3", "s3transfer", "aiobotocore",
     "Cython",
     "thinc", "blis", "srsly", "spacy", "cymem", "preshed", "murmurhash",
-    "fontTools",
     "setuptools", "pip", "wheel", "_distutils_hack", "pkg_resources",
     "distutils-precedence.pth",
     "pyinstaller", "PyInstaller", "pyinstaller_hooks_contrib",

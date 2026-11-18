@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from model_config import DEFAULT_MODEL
+
 import json
 import mimetypes
 import os
@@ -75,7 +77,7 @@ class MainAgent:
         )
 
         self.agent = Agent(
-            model="gemini-3.8-flash-high",
+            model=DEFAULT_MODEL,
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
         )
