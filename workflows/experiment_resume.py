@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from ai import Agent, StreamingResponse, AgentCancelled
 from tools.worker_toolset import agent_artifact_tools, agent_command_tools, agent_edit_tools, agent_file_tools
+from . import _contract
 from review import Review, parse_review, worker_feedback as build_worker_feedback
 from tools import (
     file_tools,
@@ -102,6 +103,7 @@ class ExperimentResumeWorkflow(BaseWorkflow):
         artifacts_rel = str(experiment.artifacts_dir.relative_to(project.dir))
 
         # If contract is somehow missing, run Designer stage first
+        designer = None
         if not experiment.design_path.is_file():
             print(f"\n\033[1;36m[RESUMING] Contract '{experiment.design_path.name}' not found. Running Designer first...\033[0m\n")
             if reporter and hasattr(reporter, "phase_started"):
@@ -118,6 +120,11 @@ class ExperimentResumeWorkflow(BaseWorkflow):
         print(f"\n\033[1;36m[RESUMING] Resuming experiment {experiment.id}: {experiment.title}...\033[0m\n")
         if reporter and hasattr(reporter, "phase_started"):
             reporter.phase_started("Resuming", "Executing remediation with previous review findings...")
+
+        if designer is not None:       # a contract written just now is validated; an older one is taken as it is
+            _contract.ensure_valid(
+                experiment, lambda text: sim_workflow._execute_agent_loop(designer, text, files=resolved_references, ctx=ctx))
+        _contract.freeze(experiment, refresh=True)   # a resume starts from the contract as it is on disk now
 
         # Worker
         worker = base_agent("worker.md", experiment_design_path=experiment_design_path, artifacts_rel=artifacts_rel)
@@ -153,6 +160,7 @@ class ExperimentResumeWorkflow(BaseWorkflow):
             if ctx.is_cancelled():
                 raise AgentCancelled("Execution cancelled by user.")
 
+            _contract.restore_if_changed(experiment, getattr(reporter, "warn", None))
             if reporter and hasattr(reporter, "phase_started"):
                 reporter.phase_started(f"Review Round {round_num}", f"Auditing deliverables (Round {round_num})")
 

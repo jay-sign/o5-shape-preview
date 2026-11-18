@@ -4,7 +4,7 @@ A Designer has written an experiment contract at `{experiment_design_path}`. You
 
 ## Source of truth
 
-`{experiment_design_path}` is frozen. Read it completely before doing anything else, including every YAML block (modes, anchors, overlays, subject, scenario, components, metrics, success_criteria, answer_rule, budget, seeds, deliverables).
+`{experiment_design_path}` is frozen (the file is read-only, and an altered copy is replaced by the original before every review). Read it completely before doing anything else, including every YAML block (modes, anchors, overlays, subject, scenario, components, metrics, success_criteria, answer_rule, budget, seeds, deliverables).
 
 - Never edit the contract.
 - If you must depart from it (a component cannot be built, a library is missing, the budget will not fit), log it in `deviations.md` in the experiment directory: what the plan said, what you did instead, why, and the likely effect on the answer. Silent deviations are the worst failure.

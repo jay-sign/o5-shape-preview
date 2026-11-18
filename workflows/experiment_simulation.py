@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from ai import Agent, StreamingResponse, AgentCancelled, ToolResponse
 from tools.worker_toolset import agent_artifact_tools, agent_command_tools, agent_edit_tools, agent_file_tools
+from . import _contract
 from review import Review, parse_review, worker_feedback as build_worker_feedback
 from tools import (
     file_tools,
@@ -329,6 +330,11 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
                 f"The Designer stage ended without saving the experiment contract."
             )
 
+        # The Worker never runs on an invalid plan, and the plan is frozen from here on.
+        _contract.ensure_valid(
+            experiment, lambda text: self._execute_agent_loop(designer, text, files=resolved_references, ctx=ctx))
+        _contract.freeze(experiment)
+
         # ── Stage 2: Worker ──────────────────────────────────────────────────
         print("\n\033[1;36m[EXPERIMENTING] Executing the experiment plan...\033[0m\n")
         if reporter and hasattr(reporter, "phase_started"):
@@ -370,6 +376,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             if ctx.is_cancelled():
                 raise AgentCancelled("Execution cancelled by user.")
 
+            _contract.restore_if_changed(experiment, getattr(reporter, "warn", None))
             if reporter and hasattr(reporter, "phase_started"):
                 reporter.phase_started(f"Review Round {round_num}", f"Auditing deliverables (Round {round_num})")
 
