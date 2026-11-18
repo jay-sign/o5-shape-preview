@@ -18,9 +18,11 @@ export class PythonBridge extends EventEmitter {
     this.process = null
     this.requestId = 0
     this.buffer = '' // partial-line buffer for stdout
+    this.stopping = false
   }
 
   start() {
+    this.stopping = false
     let command, args, cwd, customEnv = {}
 
     if (this.isDev) {
@@ -136,7 +138,8 @@ export class PythonBridge extends EventEmitter {
 
     this.process.on('exit', (code) => {
       console.log(`[PythonBridge] Exited (code ${code})`)
-      this.emit('exit', code)
+      this.process = null
+      this.emit('exit', code, this.stopping)
     })
 
     this.process.on('error', (err) => {
@@ -162,6 +165,7 @@ export class PythonBridge extends EventEmitter {
   }
 
   stop() {
+    this.stopping = true
     if (this.process) {
       try {
         this.process.stdin.end()

@@ -1,5 +1,5 @@
 import { app, BrowserWindow, ipcMain, shell, Menu, protocol, net, dialog, session } from 'electron'
-import { join, resolve, sep, dirname } from 'path'
+import { join, resolve, sep, dirname, extname } from 'path'
 import { pathToFileURL } from 'url'
 import { readFile } from 'fs/promises'
 import { existsSync, readdirSync } from 'fs'
@@ -45,6 +45,12 @@ function addApprovedFileRoot(candidate) {
     }
   } catch {}
 }
+
+const OPENABLE_EXTENSIONS = new Set([
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.mp4', '.webm', '.mov', '.mp3', '.wav',
+  '.pdf', '.txt', '.md', '.json', '.csv', '.log', '.docx', '.pptx', '.xlsx',
+  '.blend', '.glb', '.gltf', '.obj', '.stl', '.xml', '.usd', '.usda', '.usdz',
+])
 
 function isInsideApprovedRoot(candidate) {
   try {
@@ -313,6 +319,26 @@ app.whenReady().then(() => {
   bridge = new PythonBridge(isDev)
   bridge.start()
 
+  // If the backend dies (a crashed solver, an out-of-memory kill), tell the UI instead of leaving it waiting
+  // forever, and restart it a few times. A build that was running is lost; its status shows as interrupted.
+  let backendRestarts = 0
+  bridge.on('exit', (code, intentional) => {
+    if (intentional) return
+    isBackendReady = false
+    const willRestart = backendRestarts < 3
+    mainWindow?.webContents.send('backend-message', {
+      event: 'error',
+      data: {
+        message: `The backend stopped unexpectedly (exit ${code}). ` +
+          (willRestart ? 'Restarting it now; the run that was in progress was interrupted.' : 'Please restart the app.'),
+      },
+    })
+    if (willRestart) {
+      backendRestarts += 1
+      setTimeout(() => bridge.start(), 1000 * backendRestarts)
+    }
+  })
+
   // Forward every backend message to the renderer and track lifecycle
   bridge.on('message', (msg) => {
     rememberProjectPaths(msg?.data)
@@ -365,7 +391,11 @@ app.whenReady().then(() => {
 
   // Open a file (e.g. .blend) with the system default application
   ipcMain.handle('open-file', (_event, filePath) => {
-    if (filePath && isInsideApprovedRoot(filePath)) shell.openPath(filePath)
+    if (!filePath || !isInsideApprovedRoot(filePath)) return
+    // Only open known document, media and 3D types. Anything else (a script or program an experiment wrote)
+    // is revealed in the file manager instead of being launched.
+    if (OPENABLE_EXTENSIONS.has(extname(String(filePath)).toLowerCase())) shell.openPath(filePath)
+    else shell.showItemInFolder(filePath)
   })
 
   // Open an external URL in the user's default browser
