@@ -53,8 +53,8 @@ class BuildConfig:
 
     # -- Sub-agent iterations --
     design_iterations: int = 5      # iterations per design_* sub-agent
-    max_tool_iterations: int = 0    # 0 = unlimited, natural convergence
-    max_build_seconds: int = 0      # 0 = unlimited wall-clock budget
+    max_tool_iterations: int = 300  # per phase; 0 = unlimited. A stuck sub-agent must not run forever
+    max_build_seconds: int = 5400   # wall-clock budget for the whole build; 0 = unlimited
 
 
 # ═══════════════════════════════════════════════════════════════════════════

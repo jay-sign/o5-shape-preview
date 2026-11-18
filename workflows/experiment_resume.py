@@ -14,7 +14,7 @@ from typing import Any
 from uuid import uuid4
 
 from ai import Agent, StreamingResponse, AgentCancelled
-from tools.worker_toolset import agent_artifact_tools, agent_command_tools, agent_edit_tools, agent_file_tools
+from tools.worker_toolset import reviewer_extra_tools, agent_artifact_tools, agent_command_tools, agent_edit_tools, agent_file_tools
 from . import _contract
 from review import Review, parse_review, worker_feedback as build_worker_feedback
 from tools import (
@@ -151,7 +151,7 @@ class ExperimentResumeWorkflow(BaseWorkflow):
 
         # Reviewer Loop
         reviewer = base_agent("reviewer.md", experiment_design_path=experiment_design_path)
-        reviewer.tools.include(search_tools, vision_tools, qa_tools)
+        reviewer.tools.include(search_tools, vision_tools, qa_tools, reviewer_extra_tools)
         reviewer.response_format = Review
 
         max_reviews_turns = 2

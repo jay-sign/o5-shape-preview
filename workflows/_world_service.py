@@ -38,10 +38,34 @@ def create_default_world_xml(project) -> None:
     project.world_xml.write_text(DEFAULT_WORLD_XML, encoding="utf-8")
 
 
+def backup_world(project) -> Path | None:
+    """Keep the world that is about to be replaced, so regenerating is never a one-way door."""
+    import time
+    from kernel.world_bundle import _bundle_files
+    files = _bundle_files(project.dir)
+    if not files:
+        return None
+    dest = Path(project.world_history_dir) / f"before-{time.strftime('%Y%m%d-%H%M%S')}"
+    for src in files:
+        target = dest / src.relative_to(project.dir)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, target)
+    return dest
+
+
+def restore_world(project, backup: Path) -> None:
+    """Put a backed-up world bundle back (used when regeneration fails after it started overwriting files)."""
+    for src in sorted(p for p in Path(backup).rglob("*") if p.is_file()):
+        target = project.dir / src.relative_to(backup)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, target)
+
+
 def create_world(ctx: WorkflowContext, prompt: str | None = None, references: list[str] | None = None,
                  source_blend: str | Path | None = None) -> dict[str, Any]:
     """Create or replace the project's world from a .blend import or a visual description."""
     project, reporter = ctx.project, ctx.reporter
+    previous_world = backup_world(project)
 
     if source_blend:
         blend_path = Path(source_blend).resolve()
@@ -63,6 +87,7 @@ def create_world(ctx: WorkflowContext, prompt: str | None = None, references: li
     from shape.environment import Environment
 
     used_fallback = False
+    failure: str | None = None
     try:
         env = Environment(project, reporter=reporter)
         if hasattr(ctx, "extra") and ctx.extra.get("world"):
@@ -73,6 +98,12 @@ def create_world(ctx: WorkflowContext, prompt: str | None = None, references: li
         if not project.world_xml.is_file():
             create_default_world_xml(project)
     except Exception as exc:
+        failure = f"{type(exc).__name__}: {exc}"
+        if previous_world is not None:
+            try:
+                restore_world(project, previous_world)     # keep the user's last good world rather than a half-written one
+            except OSError:
+                pass
         if reporter and hasattr(reporter, "log_warning"):
             reporter.log_warning(f"Procedural world generation encountered error: {exc}")
         if not project.world_xml.is_file():
@@ -81,14 +112,21 @@ def create_world(ctx: WorkflowContext, prompt: str | None = None, references: li
 
     blend_path, glb_path = project.dir / "scene.blend", project.dir / "scene.glb"
     _refresh_manifest(project)
-    return {
-        "success": project.world_xml.is_file(),
+    ok = project.world_xml.is_file() and failure is None
+    result = {
+        "success": ok,
         "world_xml": str(project.world_xml),
         "blend_path": str(blend_path) if blend_path.is_file() else None,
         "glb_path": str(glb_path) if glb_path.is_file() else None,
         "used_fallback": used_fallback,
-        "summary": f"3D World generation completed for prompt: '{effective_prompt}'.",
+        "previous_world": str(previous_world) if previous_world else None,
+        "summary": (f"3D World generation completed for prompt: '{effective_prompt}'." if ok else
+                    f"World generation failed ({failure}). "
+                    + ("A plain default world was created instead." if used_fallback else "The previous world was kept." if previous_world else "No world was created.")),
     }
+    if failure:
+        result["error"] = failure
+    return result
 
 
 def _refresh_manifest(project) -> None:

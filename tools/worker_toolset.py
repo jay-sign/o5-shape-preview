@@ -34,4 +34,16 @@ agent_artifact_tools = _without(
     "add_table_slide", "add_compare_slide", "add_steps_slide", "add_statement_slide", "add_section_slide",
     "add_quote_slide", "add_custom_slide", "remove_slide", "get_deck_outline", "build_deck")
 
-__all__ = ["agent_file_tools", "agent_edit_tools", "agent_command_tools", "agent_artifact_tools"]
+def _only(collection, *names: str):
+    from ai import ToolCollection
+    picked = ToolCollection()
+    for fn, meta in collection._tools:
+        if fn.__name__ in names:
+            picked._tools.append((fn, meta))
+    return picked
+
+
+# The Reviewer reads and inspects; it needs to list and find files and to look at video frames, nothing that edits.
+reviewer_extra_tools = _only(_file, "list_directory", "find_files") + _only(_artifact, "sample_video_frames")
+
+__all__ = ["reviewer_extra_tools", "agent_file_tools", "agent_edit_tools", "agent_command_tools", "agent_artifact_tools"]
