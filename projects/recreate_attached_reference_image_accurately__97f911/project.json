@@ -1,0 +1,10 @@
+{
+  "kind": "o5-shape-preview-project",
+  "format_version": 1,
+  "id": "project_73cd45d6fafe404ca1411be3359d1ef3",
+  "name": "Ultra-Luxury Living Space",
+  "created_at": "2026-08-24T14:54:11.654255+00:00",
+  "created": 1787583251.654255,
+  "slug": "recreate_attached_reference_image_accurately__97f911",
+  "prompt": "Recreate the attached reference image as accurately as possible. Match the exact architecture, layout, proportions, furniture, materials, lighting, composition, and overall appearance. Make it extremely photorealistic and physically believable, like a real photograph of an actual luxury mountain home. Do not stylize, simplify, cartoonize, or make it anime/game-like. Preserve all visible details and relationships from the reference, and intelligently create any unseen geometry or details necessary to complete the environment realistically."
+}

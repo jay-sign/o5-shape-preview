@@ -1,0 +1,12 @@
+{
+  "blend_path": "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\o5-shape-preview\\projects\\tree_anime_style_noon__070a54\\source\\world.blend",
+  "out_dir": "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\o5-shape-preview\\projects\\tree_anime_style_noon__070a54",
+  "quality": "fast",
+  "dynamic": [],
+  "terrain": "auto",
+  "validate": true,
+  "cache": true,
+  "verbose": true,
+  "xml_name": "world.xml",
+  "metadata_dir": "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\o5-shape-preview\\projects\\tree_anime_style_noon__070a54\\source\\blend-to-mujoco"
+}

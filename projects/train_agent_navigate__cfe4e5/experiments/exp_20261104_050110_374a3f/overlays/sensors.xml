@@ -1,0 +1,5 @@
+<mujoco model="sensors">
+  <worldbody>
+    <site name="o_navigation_beacon" pos="0 20 9.1" size="0.3" rgba="1 0.3 0.2 0.8"/>
+  </worldbody>
+</mujoco>

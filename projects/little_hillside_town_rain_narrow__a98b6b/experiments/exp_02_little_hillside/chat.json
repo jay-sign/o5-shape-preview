@@ -1,0 +1,17 @@
+{
+  "id": "exp_02_little_hillside",
+  "experiment_id": "exp_02_little_hillside",
+  "chat_id": "exp_02_little_hillside",
+  "prompt": "A little hillside town after rain, narrow stone streets, warm windows, flower-covered balconies, wet rooftops, and misty green hills in the distance, cozy hand-painted anime style.",
+  "project_slug": "little_hillside_town_rain_narrow__a98b6b",
+  "status": "cancelled",
+  "created": 1795013224.9717903,
+  "completed": 1795013366.7800567,
+  "duration": 123.3,
+  "run_id": "run_1e7baaeaa2af4833",
+  "scene_path": "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\o5-shape-preview\\projects\\little_hillside_town_rain_narrow__a98b6b\\scene.blend",
+  "blend_path": "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\o5-shape-preview\\projects\\little_hillside_town_rain_narrow__a98b6b\\scene.blend",
+  "has_scene": false,
+  "has_blend": true,
+  "has_glb": false
+}

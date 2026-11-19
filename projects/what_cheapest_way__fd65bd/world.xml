@@ -1,0 +1,54 @@
+<mujoco model="two_story_building">
+  <compiler angle="radian" coordinate="local" autolimits="true"/>
+  <option integrator="RK4" timestep="0.002" gravity="0 0 -9.81"/>
+  <visual>
+    <headlight ambient="0.45 0.45 0.45" diffuse="0.8 0.8 0.8" specular="0.1 0.1 0.1"/>
+    <rgba fog="0.12 0.14 0.18 1"/>
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.35 0.55 0.75" rgb2="0.05 0.08 0.12" width="512" height="512"/>
+    <texture name="ground_tex" type="2d" builtin="checker" rgb1="0.22 0.22 0.25" rgb2="0.16 0.16 0.19" width="512" height="512" mark="cross" markrgb="0.7 0.7 0.7"/>
+    <material name="ground_mat" texture="ground_tex" texrepeat="20 20" reflectance="0.08"/>
+    <material name="concrete" rgba="0.65 0.67 0.70 1" specular="0.2" roughness="0.7"/>
+    <material name="roof_slab" rgba="0.45 0.48 0.52 1" specular="0.15" roughness="0.8"/>
+    <material name="pillar" rgba="0.55 0.58 0.62 1" specular="0.2"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 16" dir="0 0 -1" directional="true" diffuse="0.9 0.9 0.9"/>
+    <light pos="8 10 12" dir="-0.5 -0.6 -0.8" directional="false" diffuse="0.4 0.4 0.5"/>
+    <!-- Ground plane -->
+    <geom name="ground" type="plane" size="60 60 0.1" material="ground_mat"/>
+    <site name="ground_target" pos="0 0 0.01" size="0.6 0.01 0.01" rgba="0.9 0.3 0.2 0.8"/>
+
+    <!-- Two-story building structure (Story height = 3.5m, 2 stories = 7.0m roof) -->
+    <body name="building" pos="0 0 0">
+      <!-- Ground floor foundation slab -->
+      <geom name="foundation" type="box" size="5.0 5.0 0.2" pos="0 0 0.2" material="concrete"/>
+
+      <!-- Story 1 columns -->
+      <geom name="col1_nw" type="cylinder" size="0.25 1.6" pos="-4.2 4.2 1.8" material="pillar"/>
+      <geom name="col1_ne" type="cylinder" size="0.25 1.6" pos="4.2 4.2 1.8" material="pillar"/>
+      <geom name="col1_sw" type="cylinder" size="0.25 1.6" pos="-4.2 -4.2 1.8" material="pillar"/>
+      <geom name="col1_se" type="cylinder" size="0.25 1.6" pos="4.2 -4.2 1.8" material="pillar"/>
+      <geom name="floor1_slab" type="box" size="5.0 5.0 0.18" pos="0 0 3.5" material="concrete"/>
+
+      <!-- Story 2 columns -->
+      <geom name="col2_nw" type="cylinder" size="0.25 1.6" pos="-4.2 4.2 5.2" material="pillar"/>
+      <geom name="col2_ne" type="cylinder" size="0.25 1.6" pos="4.2 4.2 5.2" material="pillar"/>
+      <geom name="col2_sw" type="cylinder" size="0.25 1.6" pos="-4.2 -4.2 5.2" material="pillar"/>
+      <geom name="col2_se" type="cylinder" size="0.25 1.6" pos="4.2 -4.2 5.2" material="pillar"/>
+      <geom name="roof_slab_geom" type="box" size="5.2 5.2 0.2" pos="0 0 7.0" material="roof_slab"/>
+
+      <!-- Roof edge parapets -->
+      <geom name="parapet_n" type="box" size="5.2 0.1 0.25" pos="0 5.1 7.35" material="concrete"/>
+      <geom name="parapet_s" type="box" size="5.2 0.1 0.25" pos="0 -5.1 7.35" material="concrete"/>
+      <geom name="parapet_w" type="box" size="0.1 5.0 0.25" pos="-5.1 0 7.35" material="concrete"/>
+      <geom name="parapet_e" type="box" size="0.1 5.0 0.25" pos="5.1 0 7.35" material="concrete"/>
+
+      <!-- Explicit anchor sites -->
+      <site name="roof_site" pos="0 0 7.2" size="0.3 0.3 0.05" rgba="0.2 0.8 0.3 0.9"/>
+      <site name="roof_edge_site" pos="0 4.8 7.2" size="0.2 0.2 0.05" rgba="0.9 0.8 0.2 0.9"/>
+      <site name="second_floor_site" pos="0 0 3.7" size="0.2 0.2 0.05" rgba="0.3 0.5 0.9 0.7"/>
+    </body>
+  </worldbody>
+</mujoco>

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "name": "open_world",
+  "dimension": "3d",
+  "units": {
+    "length": "m",
+    "mass": "kg",
+    "time": "s"
+  },
+  "gravity": [
+    0.0,
+    0.0,
+    -9.81
+  ],
+  "bounds": {
+    "min": [
+      -50.0,
+      -50.0
+    ],
+    "max": [
+      50.0,
+      50.0
+    ]
+  },
+  "forms": {
+    "mjcf": "world.xml",
+    "blender": "scene.blend"
+  },
+  "entities": [
+    {
+      "id": "ground",
+      "kind": "geom",
+      "role": "ground",
+      "tags": [
+        "plane"
+      ]
+    },
+    {
+      "id": "origin_site",
+      "kind": "site",
+      "role": "object",
+      "tags": []
+    }
+  ],
+  "description": ""
+}

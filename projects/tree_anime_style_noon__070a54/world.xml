@@ -1,0 +1,335 @@
+<mujoco model="world">
+  <compiler assetdir="assets" autolimits="true" balanceinertia="true" />
+  <option timestep="0.002" integrator="implicitfast" />
+  <visual>
+    <headlight ambient="0.35 0.35 0.35" diffuse="0.3 0.3 0.3" specular="0 0 0" />
+    <global offwidth="1920" offheight="1080" />
+    <map znear="0.0005" />
+  </visual>
+  <default>
+    <default class="visual">
+      <geom group="2" contype="0" conaffinity="0" density="0" />
+    </default>
+    <default class="collision">
+      <geom group="3" />
+    </default>
+  </default>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="1 1 1" rgb2="0.543799 0.543799 0.543799" width="512" height="3072" />
+    <material name="default_gray" rgba="0.75 0.75 0.75 1" />
+    <material name="m_M_Anime_Grass_Meadow" rgba="0.906332 0.906332 0.906332 1" specular="0.125" shininess="0.25" />
+    <material name="m_M_Anime_Bark_Trunk" rgba="0.906332 0.906332 0.906332 1" specular="0.075" shininess="0.15" />
+    <material name="m_M_Anime_Leaf_Hero" rgba="0.906332 0.906332 0.906332 1" specular="0.075" shininess="0.15" />
+    <material name="m_M_Anime_Grass_Blades" rgba="0.906332 0.906332 0.906332 1" specular="0.2" shininess="0.4" />
+    <material name="m_M_Anime_Flower_Stem" rgba="0.219608 0.556863 0.235294 1" specular="0.25" shininess="0.5" />
+    <material name="m_M_Anime_Poppy_Red" rgba="0.980392 0.14902 0.0862745 1" specular="0.31" shininess="0.62" />
+    <material name="m_M_Anime_Poppy_Center" rgba="0.133333 0.0392157 0.0392157 1" specular="0.2" shininess="0.4" />
+    <material name="m_M_Anime_Dandelion_Yellow" rgba="0.980392 0.784314 0.117647 1" specular="0.275" shininess="0.55" />
+    <material name="m_M_Anime_Seed_Clock" rgba="0.972549 0.980392 0.984314 1" specular="0.075" shininess="0.15" />
+    <material name="m_M_Anime_Clover_Leaf" rgba="0.180392 0.494118 0.172549 1" specular="0.25" shininess="0.5" />
+    <material name="m_M_Anime_Clover_Bloom" rgba="0.980392 0.992157 0.988235 1" specular="0.225" shininess="0.45" />
+    <material name="m_M_Anime_Limestone_Rock" rgba="0.906332 0.906332 0.906332 1" specular="0.075" shininess="0.15" />
+    <material name="m_M_Anime_Cedar_Bench" rgba="0.721569 0.678431 0.619608 1" specular="0.14" shininess="0.28" />
+    <material name="m_M_Anime_Straw_Hat" rgba="0.972549 0.878431 0.509804 1" specular="0.275" shininess="0.55" />
+    <material name="m_M_Anime_Crimson_Ribbon" rgba="0.847059 0.14902 0.14902 1" specular="0.325" shininess="0.65" />
+    <material name="m_M_Anime_Cloud_NPR" rgba="0.906332 0.906332 0.906332 1" specular="0.025" shininess="0.05" />
+    <material name="m_M_Anime_Airborne_Motes" rgba="1 0.972549 0.870588 1" specular="0.25" shininess="0.5" />
+    <mesh name="v_Terrain_Knoll_Mesh__1_0000_1_0000_1_0000_0" file="visual/v_Terrain_Knoll_Mesh__1_0000_1_0000_1_0000_0.obj" inertia="shell" />
+    <mesh name="v_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_1" file="visual/v_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_1.obj" inertia="shell" />
+    <mesh name="v_Canopy_Clump_A_Apex__1_0000_1_0000_1_0000_2" file="visual/v_Canopy_Clump_A_Apex__1_0000_1_0000_1_0000_2.obj" inertia="shell" />
+    <mesh name="v_Canopy_Clump_B_MidEast__1_0000_1_0000_1_0000_2" file="visual/v_Canopy_Clump_B_MidEast__1_0000_1_0000_1_0000_2.obj" inertia="shell" />
+    <mesh name="v_Canopy_Clump_C_MidWest__1_0000_1_0000_1_0000_2" file="visual/v_Canopy_Clump_C_MidWest__1_0000_1_0000_1_0000_2.obj" inertia="shell" />
+    <mesh name="v_Canopy_Clump_D_LowWest__1_0000_1_0000_1_0000_2" file="visual/v_Canopy_Clump_D_LowWest__1_0000_1_0000_1_0000_2.obj" inertia="shell" />
+    <mesh name="v_Canopy_Clump_E_LowEast__1_0000_1_0000_1_0000_2" file="visual/v_Canopy_Clump_E_LowEast__1_0000_1_0000_1_0000_2.obj" inertia="shell" />
+    <mesh name="v_Canopy_Clump_F_BackNorth__1_0000_1_0000_1_0000_2" file="visual/v_Canopy_Clump_F_BackNorth__1_0000_1_0000_1_0000_2.obj" inertia="shell" />
+    <mesh name="v_Canopy_Clump_G_FrontSouth__1_0000_1_0000_1_0000_2" file="visual/v_Canopy_Clump_G_FrontSouth__1_0000_1_0000_1_0000_2.obj" inertia="shell" />
+    <mesh name="v_Meadow_Turf_Instances__1_0000_1_0000_1_0000_3" file="visual/v_Meadow_Turf_Instances__1_0000_1_0000_1_0000_3.obj" inertia="shell" />
+    <mesh name="v_Meadow_Fescue_Instances__1_0000_1_0000_1_0000_3" file="visual/v_Meadow_Fescue_Instances__1_0000_1_0000_1_0000_3.obj" inertia="shell" />
+    <mesh name="v_Meadow_Flower_Stems_Instances__1_0000_1_0000_1_0000_4" file="visual/v_Meadow_Flower_Stems_Instances__1_0000_1_0000_1_0000_4.obj" inertia="shell" />
+    <mesh name="v_Meadow_Poppies_Instances__1_0000_1_0000_1_0000_5" file="visual/v_Meadow_Poppies_Instances__1_0000_1_0000_1_0000_5.obj" inertia="shell" />
+    <mesh name="v_Meadow_Poppy_Centers_Instances__1_0000_1_0000_1_0000_6" file="visual/v_Meadow_Poppy_Centers_Instances__1_0000_1_0000_1_0000_6.obj" inertia="shell" />
+    <mesh name="v_Meadow_Dandelions_Instances__1_0000_1_0000_1_0000_7" file="visual/v_Meadow_Dandelions_Instances__1_0000_1_0000_1_0000_7.obj" inertia="shell" />
+    <mesh name="v_Meadow_Seed_Clocks_Instances__1_0000_1_0000_1_0000_8" file="visual/v_Meadow_Seed_Clocks_Instances__1_0000_1_0000_1_0000_8.obj" inertia="shell" />
+    <mesh name="v_Meadow_Clover_Leaves_Instances__1_0000_1_0000_1_0000_9" file="visual/v_Meadow_Clover_Leaves_Instances__1_0000_1_0000_1_0000_9.obj" inertia="shell" />
+    <mesh name="v_Meadow_Clover_Blooms_Instances__1_0000_1_0000_1_0000_10" file="visual/v_Meadow_Clover_Blooms_Instances__1_0000_1_0000_1_0000_10.obj" inertia="shell" />
+    <mesh name="v_Anchor_Boulder_Mesh__1_0000_1_0000_1_0000_11" file="visual/v_Anchor_Boulder_Mesh__1_0000_1_0000_1_0000_11.obj" inertia="shell" />
+    <mesh name="v_Bench_Cedar_Mesh__1_0000_1_0000_1_0000_12" file="visual/v_Bench_Cedar_Mesh__1_0000_1_0000_1_0000_12.obj" inertia="shell" />
+    <mesh name="v_Straw_Hat_Mesh__1_0000_1_0000_1_0000_13" file="visual/v_Straw_Hat_Mesh__1_0000_1_0000_1_0000_13.obj" inertia="shell" />
+    <mesh name="v_Crimson_Ribbon_Mesh__1_0000_1_0000_1_0000_14" file="visual/v_Crimson_Ribbon_Mesh__1_0000_1_0000_1_0000_14.obj" inertia="shell" />
+    <mesh name="v_Sky_Anime_Cumulus_Tower__1_0000_1_0000_1_0000_15" file="visual/v_Sky_Anime_Cumulus_Tower__1_0000_1_0000_1_0000_15.obj" inertia="shell" />
+    <mesh name="v_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_16" file="visual/v_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_16.obj" inertia="shell" />
+    <hfield name="hf_Terrain_Midsummer_Knoll" file="hf_Terrain_Midsummer_Knoll.bin" size="50 50 7.1401 1.78503" nrow="128" ncol="128" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_0" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_0.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_1" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_1.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_2" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_2.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_3" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_3.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_4" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_4.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_5" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_5.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_6" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_6.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_7" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_7.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_8" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_8.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_9" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_9.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_10" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_10.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_11" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_11.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_12" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_12.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_13" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_13.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_14" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_14.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_15" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_15.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_16" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_16.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_17" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_17.stl" maxhullvert="64" />
+    <mesh name="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_18" file="collision/c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_18.stl" maxhullvert="64" />
+    <mesh name="c_Meadow_Dandelions_Instances__1_0000_1_0000_1_0000_auto_0" file="collision/c_Meadow_Dandelions_Instances__1_0000_1_0000_1_0000_auto_0.stl" maxhullvert="64" />
+    <mesh name="c_Meadow_Seed_Clocks_Instances__1_0000_1_0000_1_0000_auto_0" file="collision/c_Meadow_Seed_Clocks_Instances__1_0000_1_0000_1_0000_auto_0.stl" maxhullvert="64" />
+    <mesh name="c_Anchor_Boulder_Mesh__1_0000_1_0000_1_0000_auto_0" file="collision/c_Anchor_Boulder_Mesh__1_0000_1_0000_1_0000_auto_0.stl" maxhullvert="64" />
+    <mesh name="c_Crimson_Ribbon_Mesh__1_0000_1_0000_1_0000_auto_0" file="collision/c_Crimson_Ribbon_Mesh__1_0000_1_0000_1_0000_auto_0.stl" maxhullvert="64" />
+    <mesh name="c_Crimson_Ribbon_Mesh__1_0000_1_0000_1_0000_auto_1" file="collision/c_Crimson_Ribbon_Mesh__1_0000_1_0000_1_0000_auto_1.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_0" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_0.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_1" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_1.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_2" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_2.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_3" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_3.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_4" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_4.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_5" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_5.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_6" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_6.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_7" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_7.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_8" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_8.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_9" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_9.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_10" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_10.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_11" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_11.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_12" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_12.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_13" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_13.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_14" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_14.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_15" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_15.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_16" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_16.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_17" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_17.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_18" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_18.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_19" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_19.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_20" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_20.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_21" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_21.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_22" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_22.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_23" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_23.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_24" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_24.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_25" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_25.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_26" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_26.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_27" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_27.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_28" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_28.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_29" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_29.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_30" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_30.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_31" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_31.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_32" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_32.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_33" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_33.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_34" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_34.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_35" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_35.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_36" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_36.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_37" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_37.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_38" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_38.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_39" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_39.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_40" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_40.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_41" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_41.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_42" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_42.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_43" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_43.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_44" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_44.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_45" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_45.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_46" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_46.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_47" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_47.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_48" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_48.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_49" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_49.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_50" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_50.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_51" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_51.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_52" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_52.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_53" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_53.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_54" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_54.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_55" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_55.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_56" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_56.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_57" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_57.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_58" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_58.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_59" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_59.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_60" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_60.stl" maxhullvert="64" />
+    <mesh name="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_61" file="collision/c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_61.stl" maxhullvert="64" />
+  </asset>
+  <worldbody>
+    <body name="Terrain_Midsummer_Knoll" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Terrain_Knoll_Mesh__1_0000_1_0000_1_0000_0" material="m_M_Anime_Grass_Meadow" />
+    </body>
+    <body name="Terrain_Midsummer_Knoll_collision">
+      <geom class="collision" type="hfield" hfield="hf_Terrain_Midsummer_Knoll" pos="0 0 -2.97226" />
+    </body>
+    <body name="Hero_Tree_Trunk" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_1" material="m_M_Anime_Bark_Trunk" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_0" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_1" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_2" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_3" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_4" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_5" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_6" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_7" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_8" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_9" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_10" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_11" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_12" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_13" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_14" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_15" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_16" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_17" class="collision" />
+      <geom type="mesh" mesh="c_Hero_Tree_Trunk_Mesh__1_0000_1_0000_1_0000_auto_18" class="collision" />
+    </body>
+    <body name="Canopy_Clump_A_Apex" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Canopy_Clump_A_Apex__1_0000_1_0000_1_0000_2" material="m_M_Anime_Leaf_Hero" />
+      <geom type="box" size="1.6176 2.04012 2.33487" pos="-0.0259851 -0.0707927 9.81137" quat="0.527093 0.721075 0.295168 -0.339263" class="collision" />
+    </body>
+    <body name="Canopy_Clump_B_MidEast" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Canopy_Clump_B_MidEast__1_0000_1_0000_1_0000_2" material="m_M_Anime_Leaf_Hero" />
+      <geom type="box" size="1.8118 2.02617 2.40342" pos="2.44632 -0.446891 8.74265" quat="0.793989 0.356635 -0.490686 -0.0402386" class="collision" />
+    </body>
+    <body name="Canopy_Clump_C_MidWest" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Canopy_Clump_C_MidWest__1_0000_1_0000_1_0000_2" material="m_M_Anime_Leaf_Hero" />
+      <geom type="box" size="1.71131 1.99335 2.31893" pos="-1.79372 -0.236495 8.53008" quat="0.48661 0.0313126 0.797183 0.35599" class="collision" />
+    </body>
+    <body name="Canopy_Clump_D_LowWest" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Canopy_Clump_D_LowWest__1_0000_1_0000_1_0000_2" material="m_M_Anime_Leaf_Hero" />
+      <geom type="box" size="1.42259 1.79168 2.20881" pos="-2.75655 -1.01818 7.62002" quat="-0.251851 0.743987 0.159336 -0.598052" class="collision" />
+    </body>
+    <body name="Canopy_Clump_E_LowEast" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Canopy_Clump_E_LowEast__1_0000_1_0000_1_0000_2" material="m_M_Anime_Leaf_Hero" />
+      <geom type="box" size="1.53019 1.76237 2.31093" pos="2.33234 -1.01747 7.70958" quat="0.737728 0.283025 0.583655 0.187085" class="collision" />
+    </body>
+    <body name="Canopy_Clump_F_BackNorth" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Canopy_Clump_F_BackNorth__1_0000_1_0000_1_0000_2" material="m_M_Anime_Leaf_Hero" />
+      <geom type="box" size="1.87539 1.99631 2.40125" pos="0.430332 1.86455 8.61596" quat="0.791947 0.381045 -0.474304 -0.0515726" class="collision" />
+    </body>
+    <body name="Canopy_Clump_G_FrontSouth" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Canopy_Clump_G_FrontSouth__1_0000_1_0000_1_0000_2" material="m_M_Anime_Leaf_Hero" />
+      <geom type="box" size="1.45901 1.85195 2.25815" pos="-0.175337 -1.55235 8.16339" quat="0.753855 0.245932 0.592874 0.140429" class="collision" />
+    </body>
+    <body name="Flora_Turf_Field" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Meadow_Turf_Instances__1_0000_1_0000_1_0000_3" material="m_M_Anime_Grass_Blades" />
+    </body>
+    <body name="Flora_Tall_Fescue" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Meadow_Fescue_Instances__1_0000_1_0000_1_0000_3" material="m_M_Anime_Grass_Blades" />
+    </body>
+    <body name="Flora_Flower_Stems" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Meadow_Flower_Stems_Instances__1_0000_1_0000_1_0000_4" material="m_M_Anime_Flower_Stem" />
+    </body>
+    <body name="Flora_Scarlet_Poppies" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Meadow_Poppies_Instances__1_0000_1_0000_1_0000_5" material="m_M_Anime_Poppy_Red" />
+    </body>
+    <body name="Flora_Poppy_Centers" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Meadow_Poppy_Centers_Instances__1_0000_1_0000_1_0000_6" material="m_M_Anime_Poppy_Center" />
+    </body>
+    <body name="Flora_Golden_Dandelions" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Meadow_Dandelions_Instances__1_0000_1_0000_1_0000_7" material="m_M_Anime_Dandelion_Yellow" />
+      <geom type="mesh" mesh="c_Meadow_Dandelions_Instances__1_0000_1_0000_1_0000_auto_0" class="collision" />
+    </body>
+    <body name="Flora_Seed_Clocks" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Meadow_Seed_Clocks_Instances__1_0000_1_0000_1_0000_8" material="m_M_Anime_Seed_Clock" />
+      <geom type="mesh" mesh="c_Meadow_Seed_Clocks_Instances__1_0000_1_0000_1_0000_auto_0" class="collision" />
+    </body>
+    <body name="Flora_Clover_Blooms" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Meadow_Clover_Blooms_Instances__1_0000_1_0000_1_0000_10" material="m_M_Anime_Clover_Bloom" />
+    </body>
+    <body name="Rock_RootAnchor_Boulder" pos="-1.55 -1.05 4.63811" quat="0.942144 0.113979 -0.0732466 0.306609">
+      <geom class="visual" type="mesh" mesh="v_Anchor_Boulder_Mesh__1_0000_1_0000_1_0000_11" material="m_M_Anime_Limestone_Rock" />
+      <geom type="mesh" mesh="c_Anchor_Boulder_Mesh__1_0000_1_0000_1_0000_auto_0" class="collision" />
+    </body>
+    <body name="Prop_Weathered_Bench" pos="1.6 -1.15 4.09366" quat="0.991445 0 0 -0.130526">
+      <geom class="visual" type="mesh" mesh="v_Bench_Cedar_Mesh__1_0000_1_0000_1_0000_12" material="m_M_Anime_Cedar_Bench" />
+      <geom type="box" size="0.0175 0.0566667 0.775" pos="-3.89846e-17 0.27 0.636667" quat="-0.444997 0.549525 0.444997 -0.549525" class="collision" />
+      <geom type="box" size="0.0175 0.0566667 0.775" pos="-4.70264e-17 0.27 0.768" quat="-0.444997 0.549525 0.444997 -0.549525" class="collision" />
+      <geom type="box" size="0.0175 0.0566667 0.775" pos="-5.50683e-17 0.27 0.899333" quat="-0.444997 0.549525 0.444997 -0.549525" class="collision" />
+      <geom type="box" size="0.0175 0.0525 0.775" pos="-3.06162e-17 -0.0675 0.5" quat="-0.707107 6.49467e-17 0.707107 -6.49467e-17" class="collision" />
+      <geom type="box" size="0.0175 0.0525 0.775" pos="-3.06162e-17 0.0525 0.5" quat="-0.707107 6.49467e-17 0.707107 -6.49467e-17" class="collision" />
+      <geom type="box" size="0.0175 0.0525 0.775" pos="-3.06162e-17 -0.1875 0.5" quat="-0.707107 6.49467e-17 0.707107 -6.49467e-17" class="collision" />
+      <geom type="box" size="0.0175 0.0525 0.775" pos="-3.06162e-17 0.1725 0.5" quat="-0.707107 6.49467e-17 0.707107 -6.49467e-17" class="collision" />
+      <geom type="box" size="0.024 0.024 0.585" pos="-0.651 0.22 0.46" quat="0 9.18485e-17 1 0" class="collision" />
+      <geom type="box" size="0.024 0.024 0.585" pos="0.651 0.22 0.46" quat="0 9.18485e-17 1 0" class="collision" />
+      <geom type="box" size="0.024 0.024 0.375" pos="-0.651 -0.21 0.15" quat="0 9.18485e-17 1 0" class="collision" />
+      <geom type="box" size="0.024 0.024 0.375" pos="0.651 -0.21 0.15" quat="0 9.18485e-17 1 0" class="collision" />
+      <geom type="box" size="0.024 0.0264 0.216" pos="-0.651 8.56445e-18 0.47" quat="0.5 -0.5 0.5 0.5" class="collision" />
+      <geom type="box" size="0.024 0.0264 0.216" pos="0.651 -8.56445e-18 0.47" quat="0.5 -0.5 0.5 0.5" class="collision" />
+      <geom type="box" size="0.016 0.024 0.204" pos="-0.651 -0.05 0.74" quat="0.5 -0.5 0.5 0.5" class="collision" />
+      <geom type="box" size="0.016 0.024 0.204" pos="0.651 -0.05 0.74" quat="0.5 -0.5 0.5 0.5" class="collision" />
+    </body>
+    <body name="Prop_Straw_Boater_Hat" pos="1.84666 -1.19539 4.61616" quat="0.997079 0.0147408 0.0445958 0.0602213">
+      <geom class="visual" type="mesh" mesh="v_Straw_Hat_Mesh__1_0000_1_0000_1_0000_13" material="m_M_Anime_Straw_Hat" />
+      <geom type="box" size="0.01 0.248428 0.248428" pos="0 -0 0.005" quat="-0.118445 0.697116 0.118445 0.697116" class="collision" />
+      <geom type="cylinder" size="0.134151 0.0575" pos="-0 0 0.062" quat="0.666346 0 0 0.745642" class="collision" />
+    </body>
+    <body name="Prop_Crimson_Ribbon" pos="1.84666 -1.19539 4.61616" quat="0.997079 0.0147408 0.0445958 0.0602213">
+      <geom class="visual" type="mesh" mesh="v_Crimson_Ribbon_Mesh__1_0000_1_0000_1_0000_14" material="m_M_Anime_Crimson_Ribbon" />
+      <geom type="mesh" mesh="c_Crimson_Ribbon_Mesh__1_0000_1_0000_1_0000_auto_0" class="collision" />
+      <geom type="mesh" mesh="c_Crimson_Ribbon_Mesh__1_0000_1_0000_1_0000_auto_1" class="collision" />
+    </body>
+    <body name="Sky_Anime_Cumulus_Tower" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Sky_Anime_Cumulus_Tower__1_0000_1_0000_1_0000_15" material="m_M_Anime_Cloud_NPR" />
+    </body>
+    <body name="Env_Drifting_Pollen_Motes" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_16" material="m_M_Anime_Airborne_Motes" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_0" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_1" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_2" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_3" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_4" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_5" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_6" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_7" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_8" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_9" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_10" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_11" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_12" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_13" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_14" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_15" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_16" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_17" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_18" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_19" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_20" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_21" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_22" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_23" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_24" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_25" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_26" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_27" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_28" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_29" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_30" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_31" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_32" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_33" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_34" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_35" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_36" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_37" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_38" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_39" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_40" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_41" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_42" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_43" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_44" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_45" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_46" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_47" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_48" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_49" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_50" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_51" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_52" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_53" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_54" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_55" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_56" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_57" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_58" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_59" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_60" class="collision" />
+      <geom type="mesh" mesh="c_Airborne_Motes_Mesh__1_0000_1_0000_1_0000_auto_61" class="collision" />
+    </body>
+    <light name="light_Light_Sun_HighNoon" pos="0 0 25" dir="0.214866 0.30686 -0.927184" diffuse="0.7 0.663115 0.553909" castshadow="true" directional="true" />
+    <camera name="cam_Camera_Cinematic_Main" pos="-3.4 -14.2 3.35" quat="0.6219 0.774871 -0.0882854 -0.0708565" fovy="46.3972" />
+  </worldbody>
+</mujoco>

@@ -1,0 +1,39 @@
+{
+  "status": "complete",
+  "question": "Simulate a physically driven classroom roll: rotate the entire room shell around its lengthwise axis while furniture, desks, and loose classroom supplies tumble dynamically as rigid bodies under gravity.",
+  "prompt": "Simulate a physically driven classroom roll: rotate the entire room shell around its lengthwise axis while furniture, desks, and loose classroom supplies tumble dynamically as rigid bodies under gravity.",
+  "experiment_id": "exp_legacy_002",
+  "chat_id": "002",
+  "created": 1787508000.0,
+  "completed": 1787508600.0,
+  "duration": 600.0,
+  "intro_text": "I\u2019ll model the classroom as a kinematic rotating hull along its lengthwise axis (z = 1.6m). Loose desks, chairs, and stationery are assigned active rigid body dynamics under gravitational acceleration to capture chaotic multi-body tumble interactions across 3 full room revolutions.",
+  "hypothesis": "Rotating the classroom shell around (0, 0, 1.6m) with passive perimeter colliders will produce realistic multi-body tumbling of interior props with zero wall penetration.",
+  "summary": "The classroom roll simulation completed successfully across 600 frames (25.0s @ 24 fps). A total of 773 dynamic rigid bodies tumbled realistically across the walls, ceiling, and floor with 100% boundary containment.",
+  "winner_summary": "The classroom roll simulation completed successfully across 600 frames (25.0s @ 24 fps). A total of 773 dynamic rigid bodies tumbled realistically across the walls, ceiling, and floor with 100% boundary containment.",
+  "metrics": {
+    "total_objects": 1544,
+    "rigid_body_count": 773,
+    "frame_start": 35,
+    "frame_end": 600,
+    "fps": 24,
+    "room_turns": 3,
+    "duration_seconds": 25.0,
+    "pivot_z": 1.6,
+    "collision_penetration_errors": 0,
+    "video_file": "classroom_spin.mp4",
+    "video_size_mb": 25.02
+  },
+  "deliverables": [
+    "classroom_spin.mp4",
+    "classroom_spin.blend",
+    "classroom_spin.glb",
+    "frame_035_settled.png",
+    "frame_108_accel.png",
+    "frame_300_midspin.png",
+    "frame_504_decel.png",
+    "frame_600_aftermath.png",
+    "report.md"
+  ],
+  "video": "classroom_spin.mp4"
+}

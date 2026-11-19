@@ -1,0 +1,47 @@
+<mujoco model="winner_design_c_parachute_cone">
+  <!-- Material assets for winning candidate: HDPE plastic bag parachute + cardstock cone + egg -->
+  <asset>
+    <material name="hdpe_canopy_mat" rgba="0.2 0.7 0.9 0.7" specular="0.4" shininess="0.3"/>
+    <material name="paper_cone_mat" rgba="0.92 0.88 0.78 1" specular="0.1" roughness="0.9"/>
+    <material name="eggshell_mat" rgba="0.97 0.94 0.88 1" specular="0.3" roughness="0.6"/>
+    <material name="thread_mat" rgba="0.9 0.9 0.9 0.8"/>
+  </asset>
+
+  <worldbody>
+    <!-- Winning Candidate Apparatus Assembly: Parachute Canopy + Paper Crumple Cone + Egg -->
+    <body name="parachute_cone_assembly" pos="0 5.8 7.5">
+      <freejoint name="root_joint"/>
+
+      <!-- Parachute Canopy (HDPE bag, 42cm diameter) mounted 0.45m above payload -->
+      <body name="canopy_body" pos="0 0 0.45">
+        <geom name="canopy_disk" type="cylinder" size="0.21 0.002" mass="0.005" material="hdpe_canopy_mat"/>
+        <geom name="canopy_rim" type="cylinder" size="0.21 0.02" pos="0 0 -0.01" mass="0.003" material="hdpe_canopy_mat"/>
+      </body>
+
+      <!-- 4 Shroud lines connecting canopy to paper cone payload mount -->
+      <geom name="shroud_1" type="capsule" fromto="0.18 0.0 0.45 0.035 0.0 0.05" size="0.001" mass="0.0005" material="thread_mat"/>
+      <geom name="shroud_2" type="capsule" fromto="-0.18 0.0 0.45 -0.035 0.0 0.05" size="0.001" mass="0.0005" material="thread_mat"/>
+      <geom name="shroud_3" type="capsule" fromto="0.0 0.18 0.45 0.0 0.035 0.05" size="0.001" mass="0.0005" material="thread_mat"/>
+      <geom name="shroud_4" type="capsule" fromto="0.0 -0.18 0.45 0.0 -0.035 0.05" size="0.001" mass="0.0005" material="thread_mat"/>
+
+      <!-- Paper Crumple Cone Body: Inverted cone structure below egg with deformable tip -->
+      <body name="crumple_cone" pos="0 0 0">
+        <!-- Main cone support collar holding egg -->
+        <geom name="cone_collar" type="cylinder" size="0.035 0.02" pos="0 0 0.02" mass="0.004" material="paper_cone_mat"/>
+        <!-- Progressive paper cone crumple sections -->
+        <geom name="cone_mid" type="cylinder" size="0.025 0.03" pos="0 0 -0.02" mass="0.003" material="paper_cone_mat"
+              solref="0.02 1.0" solimp="0.8 0.95 0.001"/>
+        <geom name="cone_tip" type="cylinder" size="0.012 0.025" pos="0 0 -0.065" mass="0.002" material="paper_cone_mat"
+              solref="0.03 1.0" solimp="0.7 0.9 0.001"/>
+      </body>
+
+      <!-- USDA Grade A Large Hen Egg: mass 58.0g, semi-minor 22mm, semi-major 28.5mm -->
+      <body name="egg_payload" pos="0 0 0.035">
+        <geom name="eggshell" type="ellipsoid" size="0.022 0.022 0.0285" mass="0.058" material="eggshell_mat"
+              solref="0.004 1.0" solimp="0.95 0.99 0.0005"/>
+        <site name="egg_apex_site" pos="0 0 0.0285" size="0.005" rgba="1 0 0 0.5"/>
+        <site name="egg_equator_site" pos="0.022 0 0" size="0.005" rgba="0 1 0 0.5"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

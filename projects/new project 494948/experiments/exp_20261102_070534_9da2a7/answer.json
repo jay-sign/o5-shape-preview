@@ -1,0 +1,84 @@
+{
+  "question": "Which tower or building design survives severe earthquake ground excitation best?",
+  "winning_candidate": "c_base_isolated",
+  "winner_name": "Base-Isolated Tower (c_base_isolated)",
+  "is_negative_result": false,
+  "verdict_statement": "The recommended structural design is c_base_isolated (Base-Isolated Tower). It achieves the highest mean resilience score (81.72 points on Kobe MCE, 87.76 points pooled validation) while strictly maintaining inter-story drift ratio within the ASCE 7 life-safety limit (mean 0.69%, max 0.69%), zero plastic hinge damage (0.000), zero residual drift, and the lowest floor accelerations and base shear demand across all evaluated archetypes.",
+  "primary_metric": "m_resilience_score",
+  "winning_score_kobe_mean": 81.718,
+  "winning_score_pooled_mean": 87.761,
+  "statistical_significance": {
+    "paired_wilcoxon_vs_baseline_p": 0.001953125,
+    "paired_wilcoxon_vs_x_braced_p": 0.001953125,
+    "confidence_level": "p < 0.01 (statistically significant superiority)"
+  },
+  "candidate_rankings": [
+    "c_base_isolated",
+    "c_x_braced",
+    "c_outrigger_core",
+    "c_moment_frame",
+    "c_tuned_mass_damper"
+  ],
+  "candidate_summary": {
+    "c_moment_frame": {
+      "all_criteria_met": false,
+      "mean_resilience_val_all": 51.016,
+      "mean_resilience_kobe": 28.728,
+      "std_resilience_kobe": 13.922036345305237,
+      "mean_idr_kobe": 4.3802,
+      "max_idr_kobe": 5.537,
+      "mean_pfa_kobe": 2.3082000000000003,
+      "mean_base_shear_kobe": 1.7079999999999997,
+      "mean_plastic_damage_kobe": 0.44160000000000005,
+      "mean_residual_drift_kobe": 0.311
+    },
+    "c_x_braced": {
+      "all_criteria_met": true,
+      "mean_resilience_val_all": 63.480999999999995,
+      "mean_resilience_kobe": 73.478,
+      "std_resilience_kobe": 1.0843136077722182,
+      "mean_idr_kobe": 0.7744000000000001,
+      "max_idr_kobe": 0.871,
+      "mean_pfa_kobe": 1.2474,
+      "mean_base_shear_kobe": 0.9912000000000001,
+      "mean_plastic_damage_kobe": 0.0034000000000000002,
+      "mean_residual_drift_kobe": 0.003
+    },
+    "c_tuned_mass_damper": {
+      "all_criteria_met": false,
+      "mean_resilience_val_all": 51.967,
+      "mean_resilience_kobe": 28.522,
+      "std_resilience_kobe": 12.203839395862271,
+      "mean_idr_kobe": 4.6734,
+      "max_idr_kobe": 5.989,
+      "mean_pfa_kobe": 2.2784000000000004,
+      "mean_base_shear_kobe": 1.8192,
+      "mean_plastic_damage_kobe": 0.4798,
+      "mean_residual_drift_kobe": 0.16019999999999998
+    },
+    "c_base_isolated": {
+      "all_criteria_met": true,
+      "mean_resilience_val_all": 87.761,
+      "mean_resilience_kobe": 81.718,
+      "std_resilience_kobe": 1.1355949982278013,
+      "mean_idr_kobe": 0.6882,
+      "max_idr_kobe": 0.693,
+      "mean_pfa_kobe": 0.6954,
+      "mean_base_shear_kobe": 0.6851999999999999,
+      "mean_plastic_damage_kobe": 0.0,
+      "mean_residual_drift_kobe": 0.0
+    },
+    "c_outrigger_core": {
+      "all_criteria_met": true,
+      "mean_resilience_val_all": 64.86999999999999,
+      "mean_resilience_kobe": 64.246,
+      "std_resilience_kobe": 2.9718317583604885,
+      "mean_idr_kobe": 1.4984,
+      "max_idr_kobe": 1.671,
+      "mean_pfa_kobe": 1.3658000000000001,
+      "mean_base_shear_kobe": 1.1782000000000001,
+      "mean_plastic_damage_kobe": 0.0298,
+      "mean_residual_drift_kobe": 0.019799999999999998
+    }
+  }
+}

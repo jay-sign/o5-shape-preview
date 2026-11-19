@@ -1,0 +1,7 @@
+{
+  "status": "complete",
+  "migrated": true,
+  "chat_id": "001",
+  "created": 1787583251.654255,
+  "prompt": "Recreate the attached reference image as accurately as possible. Match the exact architecture, layout, proportions, furniture, materials, lighting, composition, and overall appearance. Make it extremely photorealistic and physically believable, like a real photograph of an actual luxury mountain home. Do not stylize, simplify, cartoonize, or make it anime/game-like. Preserve all visible details and relationships from the reference, and intelligently create any unseen geometry or details necessary to complete the environment realistically."
+}

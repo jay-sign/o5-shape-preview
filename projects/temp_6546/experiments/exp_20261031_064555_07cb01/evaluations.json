@@ -1,0 +1,2162 @@
+[
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 101,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_18deg_split_seed101",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 101,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_18deg_split_seed101",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 102,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_18deg_split_seed102",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 102,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_18deg_split_seed102",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 103,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_18deg_split_seed103",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 103,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_18deg_split_seed103",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 104,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_18deg_split_seed104",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 104,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_18deg_split_seed104",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 105,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_18deg_split_seed105",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 105,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_18deg_split_seed105",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 106,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_18deg_split_seed106",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 106,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_18deg_split_seed106",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 107,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_18deg_split_seed107",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 107,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_18deg_split_seed107",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 108,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_18deg_split_seed108",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 108,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_18deg_split_seed108",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 109,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_18deg_split_seed109",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 109,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_18deg_split_seed109",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 110,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_18deg_split_seed110",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 18.0,
+      "friction_min": 0.35,
+      "friction_max": 0.75,
+      "friction_type": "split",
+      "duration": 25.0,
+      "slope_id": "slope_18deg_split"
+    },
+    "seed": 110,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_18deg_split_seed110",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 101,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_24deg_trans_seed101",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 101,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_24deg_trans_seed101",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 102,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_24deg_trans_seed102",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 102,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_24deg_trans_seed102",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 103,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_24deg_trans_seed103",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 103,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_24deg_trans_seed103",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 104,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_24deg_trans_seed104",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 104,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_24deg_trans_seed104",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 105,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_24deg_trans_seed105",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 105,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_24deg_trans_seed105",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 106,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_24deg_trans_seed106",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 106,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_24deg_trans_seed106",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 107,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_24deg_trans_seed107",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 107,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_24deg_trans_seed107",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 108,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_24deg_trans_seed108",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 108,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_24deg_trans_seed108",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 109,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_24deg_trans_seed109",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 109,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_24deg_trans_seed109",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 110,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_24deg_trans_seed110",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "slope_id": "slope_24deg_trans"
+    },
+    "seed": 110,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_24deg_trans_seed110",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 101,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_30deg_uniform_seed101",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 101,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_30deg_uniform_seed101",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 102,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_30deg_uniform_seed102",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 102,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_30deg_uniform_seed102",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 103,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_30deg_uniform_seed103",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 103,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_30deg_uniform_seed103",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 104,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_30deg_uniform_seed104",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 104,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_30deg_uniform_seed104",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 105,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_30deg_uniform_seed105",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 105,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_30deg_uniform_seed105",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 106,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_30deg_uniform_seed106",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 106,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_30deg_uniform_seed106",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 107,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_30deg_uniform_seed107",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 107,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_30deg_uniform_seed107",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 108,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_30deg_uniform_seed108",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 108,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_30deg_uniform_seed108",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 109,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_30deg_uniform_seed109",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 109,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_30deg_uniform_seed109",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 110,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "slope_30deg_uniform_seed110",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 30.0,
+      "friction_min": 0.75,
+      "friction_max": 0.75,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "slope_id": "slope_30deg_uniform"
+    },
+    "seed": 110,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "slope_30deg_uniform_seed110",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 201,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_uniform_65_seed201",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 201,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_uniform_65_seed201",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 202,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_uniform_65_seed202",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 202,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_uniform_65_seed202",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 203,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_uniform_65_seed203",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 203,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_uniform_65_seed203",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 204,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_uniform_65_seed204",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 204,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_uniform_65_seed204",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 205,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_uniform_65_seed205",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 205,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_uniform_65_seed205",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 206,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_uniform_65_seed206",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 206,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_uniform_65_seed206",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 207,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_uniform_65_seed207",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 207,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_uniform_65_seed207",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 208,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_uniform_65_seed208",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 208,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_uniform_65_seed208",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 209,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_uniform_65_seed209",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 209,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_uniform_65_seed209",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 210,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_uniform_65_seed210",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.65,
+      "friction_max": 0.65,
+      "friction_type": "uniform",
+      "duration": 25.0,
+      "profile_id": "val_uniform_65"
+    },
+    "seed": 210,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_uniform_65_seed210",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 201,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_trans_80_45_seed201",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 201,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_trans_80_45_seed201",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 202,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_trans_80_45_seed202",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 202,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_trans_80_45_seed202",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 203,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_trans_80_45_seed203",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 203,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_trans_80_45_seed203",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 204,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_trans_80_45_seed204",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 204,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_trans_80_45_seed204",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 205,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_trans_80_45_seed205",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 205,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_trans_80_45_seed205",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 206,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_trans_80_45_seed206",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 206,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_trans_80_45_seed206",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 207,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_trans_80_45_seed207",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 207,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_trans_80_45_seed207",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 208,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_trans_80_45_seed208",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 208,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_trans_80_45_seed208",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 209,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_trans_80_45_seed209",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 209,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_trans_80_45_seed209",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_baseline_open_loop",
+      "id": "c_baseline_open_loop"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 210,
+    "candidate_id": "c_baseline_open_loop",
+    "scenario_id": "val_trans_80_45_seed210",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_reactive_torque_vectoring",
+      "id": "c_reactive_torque_vectoring"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "profile_id": "val_trans_80_45"
+    },
+    "seed": 210,
+    "candidate_id": "c_reactive_torque_vectoring",
+    "scenario_id": "val_trans_80_45_seed210",
+    "stage": "validation"
+  },
+  {
+    "candidate": {
+      "controller": "c_slip_only",
+      "id": "c_slip_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 101,
+    "candidate_id": "c_slip_only",
+    "scenario_id": "ablation_trans24_seed101",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_load_only",
+      "id": "c_load_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 101,
+    "candidate_id": "c_load_only",
+    "scenario_id": "ablation_trans24_seed101",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_slip_only",
+      "id": "c_slip_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 102,
+    "candidate_id": "c_slip_only",
+    "scenario_id": "ablation_trans24_seed102",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_load_only",
+      "id": "c_load_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 102,
+    "candidate_id": "c_load_only",
+    "scenario_id": "ablation_trans24_seed102",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_slip_only",
+      "id": "c_slip_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 103,
+    "candidate_id": "c_slip_only",
+    "scenario_id": "ablation_trans24_seed103",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_load_only",
+      "id": "c_load_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 103,
+    "candidate_id": "c_load_only",
+    "scenario_id": "ablation_trans24_seed103",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_slip_only",
+      "id": "c_slip_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 104,
+    "candidate_id": "c_slip_only",
+    "scenario_id": "ablation_trans24_seed104",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_load_only",
+      "id": "c_load_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 104,
+    "candidate_id": "c_load_only",
+    "scenario_id": "ablation_trans24_seed104",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_slip_only",
+      "id": "c_slip_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 105,
+    "candidate_id": "c_slip_only",
+    "scenario_id": "ablation_trans24_seed105",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_load_only",
+      "id": "c_load_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 105,
+    "candidate_id": "c_load_only",
+    "scenario_id": "ablation_trans24_seed105",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_slip_only",
+      "id": "c_slip_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 106,
+    "candidate_id": "c_slip_only",
+    "scenario_id": "ablation_trans24_seed106",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_load_only",
+      "id": "c_load_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 106,
+    "candidate_id": "c_load_only",
+    "scenario_id": "ablation_trans24_seed106",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_slip_only",
+      "id": "c_slip_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 107,
+    "candidate_id": "c_slip_only",
+    "scenario_id": "ablation_trans24_seed107",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_load_only",
+      "id": "c_load_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 107,
+    "candidate_id": "c_load_only",
+    "scenario_id": "ablation_trans24_seed107",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_slip_only",
+      "id": "c_slip_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 108,
+    "candidate_id": "c_slip_only",
+    "scenario_id": "ablation_trans24_seed108",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_load_only",
+      "id": "c_load_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 108,
+    "candidate_id": "c_load_only",
+    "scenario_id": "ablation_trans24_seed108",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_slip_only",
+      "id": "c_slip_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 109,
+    "candidate_id": "c_slip_only",
+    "scenario_id": "ablation_trans24_seed109",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_load_only",
+      "id": "c_load_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 109,
+    "candidate_id": "c_load_only",
+    "scenario_id": "ablation_trans24_seed109",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_slip_only",
+      "id": "c_slip_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 110,
+    "candidate_id": "c_slip_only",
+    "scenario_id": "ablation_trans24_seed110",
+    "stage": "search"
+  },
+  {
+    "candidate": {
+      "controller": "c_load_only",
+      "id": "c_load_only"
+    },
+    "scenario": {
+      "incline_deg": 24.0,
+      "friction_min": 0.45,
+      "friction_max": 0.8,
+      "friction_type": "transition",
+      "duration": 25.0,
+      "ablation": true
+    },
+    "seed": 110,
+    "candidate_id": "c_load_only",
+    "scenario_id": "ablation_trans24_seed110",
+    "stage": "search"
+  }
+]

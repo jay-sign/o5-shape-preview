@@ -1,0 +1,15 @@
+<mujoco model="rugged_terrain">
+  <compiler angle="radian" coordinate="local" autolimits="true"/>
+  <option integrator="RK4" timestep="0.002" gravity="0 0 -9.81"/>
+  <asset>
+    <material name="rock_mat" rgba="0.45 0.42 0.38 1" roughness="0.8"/>
+  </asset>
+  <worldbody>
+    <light pos="10 10 20" dir="-0.5 -0.5 -1" directional="true"/>
+    <geom name="floor" type="plane" size="50 50 0.1" rgba="0.3 0.35 0.25 1"/>
+    <geom name="hill1" type="sphere" size="8.0" pos="5 5 -4" material="rock_mat"/>
+    <geom name="hill2" type="sphere" size="12.0" pos="-8 -4 -6" material="rock_mat"/>
+    <geom name="slope" type="box" size="6 8 0.5" pos="0 10 2" euler="15 0 0" material="rock_mat"/>
+    <site name="start_site" pos="0 0 0.1" size="0.3 0.3 0.05" rgba="0.2 0.7 0.9 0.8"/>
+  </worldbody>
+</mujoco>

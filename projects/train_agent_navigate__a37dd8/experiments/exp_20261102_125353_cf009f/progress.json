@@ -1,0 +1,5 @@
+{
+  "current_stage": "baseline",
+  "stages_completed": ["preflight", "build_evaluator", "sanity_checks"],
+  "notes": "Evaluator built and tested; sanity checks verified (determinism, bounds, finite values, no NaN)."
+}

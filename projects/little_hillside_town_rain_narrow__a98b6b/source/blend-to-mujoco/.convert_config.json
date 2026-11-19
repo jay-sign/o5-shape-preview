@@ -1,0 +1,12 @@
+{
+  "blend_path": "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\o5-shape-preview\\projects\\little_hillside_town_rain_narrow__a98b6b\\source\\world.blend",
+  "out_dir": "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\o5-shape-preview\\projects\\little_hillside_town_rain_narrow__a98b6b",
+  "quality": "fast",
+  "dynamic": [],
+  "terrain": "auto",
+  "validate": true,
+  "cache": true,
+  "verbose": true,
+  "xml_name": "world.xml",
+  "metadata_dir": "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\o5-shape-preview\\projects\\little_hillside_town_rain_narrow__a98b6b\\source\\blend-to-mujoco"
+}

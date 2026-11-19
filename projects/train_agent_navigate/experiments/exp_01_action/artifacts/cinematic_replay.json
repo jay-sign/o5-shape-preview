@@ -1,0 +1,32 @@
+{
+  "quality": "fast",
+  "engine": "BLENDER_WORKBENCH",
+  "frames": 151,
+  "fps": 25,
+  "resolution": [
+    960,
+    540
+  ],
+  "render_seconds": 26.6,
+  "source": "creature_gait",
+  "physics": "MuJoCo (Blender renders only)",
+  "distance_m": 6.0224884829074465,
+  "fell": "False",
+  "morphology": {
+    "n_legs": 6,
+    "body_len": 0.5045,
+    "body_wid": 0.3461,
+    "body_hgt": 0.0649,
+    "thigh": 0.4298,
+    "shin": 0.1007,
+    "leg_thick": 0.06,
+    "gear": 80.0,
+    "freq": 3.5,
+    "amp_hip": 0.7304,
+    "amp_knee": 0.5319,
+    "phase_off": 0.9128,
+    "est_mass_kg": 50.66,
+    "leg_span_m": 0.53
+  },
+  "warnings": []
+}

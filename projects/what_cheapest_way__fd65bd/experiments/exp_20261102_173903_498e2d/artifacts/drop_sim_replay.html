@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Two-Story Egg Drop Simulation Replay and Telemetry HUD</title>
+<style>
+  :root {
+    --bg-canvas: #0f172a;
+    --bg-card: #1e293b;
+    --bg-card-subtle: #334155;
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --accent: #38bdf8;
+    --accent-hover: #0284c7;
+    --winner-gold: #fbbf24;
+    --safe: #22c55e;
+    --danger: #ef4444;
+    --border: #475569;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { background: var(--bg-canvas); color: var(--text-primary); padding: 20px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+  .container { max-width: 1100px; width: 100%; display: flex; flex-direction: column; gap: 20px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+  h1 { font-size: 22px; font-weight: 700; color: #fff; letter-spacing: -0.5px; }
+  .subtitle { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+  .badge { background: rgba(56, 189, 248, 0.15); color: var(--accent); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid rgba(56, 189, 248, 0.3); }
+
+  /* Main Interactive Grid */
+  .grid-viewport { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+  @media(max-width: 850px) { .grid-viewport { grid-template-columns: 1fr; } }
+
+  .viewport-card { background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; display: flex; flex-direction: column; }
+  .canvas-wrapper { position: relative; width: 100%; height: 420px; background: #020617; }
+  canvas#simCanvas { width: 100%; height: 100%; display: block; }
+
+  /* Controls Bar */
+  .controls-bar { background: var(--bg-card); padding: 14px 18px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+  input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; height: 6px; border-radius: 3px; }
+  .time-display { font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; color: var(--accent); min-width: 70px; text-align: right; }
+
+  .button-row { display: flex; justify-content: space-between; align-items: center; }
+  .btn-group { display: flex; gap: 8px; }
+  button { background: var(--bg-card-subtle); color: #fff; border: 1px solid var(--border); padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+  button:hover { background: var(--accent); color: #020617; border-color: var(--accent); }
+  button.active { background: var(--accent); color: #020617; border-color: var(--accent); }
+
+  /* HUD Telemetry Panel */
+  .hud-card { background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .hud-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .hud-title { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-secondary); }
+  .status-pill { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px; text-transform: uppercase; }
+  .status-safe { background: rgba(34, 197, 94, 0.2); color: var(--safe); border: 1px solid var(--safe); }
+  .status-fail { background: rgba(239, 68, 68, 0.2); color: var(--danger); border: 1px solid var(--danger); }
+
+  .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .metric-box { background: rgba(15, 23, 42, 0.5); padding: 12px; border-radius: 8px; border: 1px solid rgba(71, 85, 105, 0.4); }
+  .metric-label { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; }
+  .metric-val { font-size: 20px; font-weight: 700; color: #fff; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .metric-unit { font-size: 12px; font-weight: 400; color: var(--text-secondary); margin-left: 2px; }
+
+  /* Gauge bar */
+  .gauge-container { margin-top: 4px; }
+  .gauge-track { height: 10px; background: #0f172a; border-radius: 5px; position: relative; overflow: hidden; border: 1px solid var(--border); }
+  .gauge-fill { height: 100%; transition: width 0.05s linear; }
+  .gauge-marker { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); z-index: 2; }
+  .gauge-legend { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-secondary); margin-top: 4px; }
+
+  /* Candidate Selector */
+  .selector-card { background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .selector-header { font-size: 13px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+  .candidate-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tab-btn { background: var(--bg-card-subtle); color: var(--text-secondary); border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+  .tab-btn:hover { background: #475569; color: #fff; }
+  .tab-btn.selected { background: var(--accent); color: #020617; border-color: var(--accent); font-weight: 700; }
+  .tab-btn.winner { border-color: var(--winner-gold); }
+  .tab-btn.winner.selected { background: var(--winner-gold); color: #020617; }
+
+  /* Telemetry Graph */
+  .graph-card { background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border); padding: 18px; }
+  .graph-canvas { width: 100%; height: 140px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div>
+      <h1>7.5m Two-Story Egg Drop &mdash; High-Speed Simulation Replay</h1>
+      <div class="subtitle">Physics: 1000 Hz RK4 Multi-Body Impact and Subsonic Aerodynamic Proxy | USDA Grade A Egg (58.0g)</div>
+    </div>
+    <div class="badge">STANDALONE TELEMETRY HUD</div>
+  </header>
+
+  <!-- Candidate Selection -->
+  <div class="selector-card">
+    <div class="selector-header">Select Candidate Mitigation Architecture to Inspect</div>
+    <div class="candidate-tabs">
+      <button class="tab-btn winner selected" onclick="selectCandidate('c_parachute_cone')">&#9733; c_parachute_cone (Winner: $0.05, 100% Surv)</button>
+      <button class="tab-btn" onclick="selectCandidate('c_bubblewrap_box')">c_bubblewrap_box (Commercial: $1.95, 100% Surv)</button>
+      <button class="tab-btn" onclick="selectCandidate('c_balloon_tetra')">c_balloon_tetra ($0.13, Failed)</button>
+      <button class="tab-btn" onclick="selectCandidate('c_straw_tensegrity')">c_straw_tensegrity ($0.19, Failed)</button>
+      <button class="tab-btn" onclick="selectCandidate('c_baseline')">c_baseline (Bare Egg: $0.00, Shattered)</button>
+      <button class="tab-btn" onclick="selectCandidate('c_ablation_parachute_only')">Ablation: Parachute Only ($0.04, Shattered)</button>
+    </div>
+  </div>
+
+  <!-- Interactive Simulation Viewport & Telemetry HUD -->
+  <div class="grid-viewport">
+    <!-- Visual Playback Viewport -->
+    <div class="viewport-card">
+      <div class="canvas-wrapper">
+        <canvas id="simCanvas" width="600" height="420"></canvas>
+      </div>
+      <div class="controls-bar">
+        <div class="slider-row">
+          <button id="playBtn" onclick="togglePlay()">Play</button>
+          <input type="range" id="timeSlider" min="0" max="1000" value="0" oninput="onScrub(this.value)">
+          <div class="time-display" id="timeDisplay">0.000 s</div>
+        </div>
+        <div class="button-row">
+          <div class="btn-group">
+            <button onclick="stepFrame(-10)">&laquo; Step</button>
+            <button onclick="stepFrame(10)">Step &raquo;</button>
+            <button onclick="resetSim()">Reset</button>
+          </div>
+          <div class="btn-group">
+            <span style="font-size:12px; color:var(--text-secondary); align-self:center; margin-right:4px;">Speed:</span>
+            <button id="speed01" onclick="setSpeed(0.1)">0.1x</button>
+            <button id="speed025" onclick="setSpeed(0.25)">0.25x</button>
+            <button id="speed1" class="active" onclick="setSpeed(1.0)">1.0x</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Telemetry HUD -->
+    <div class="hud-card">
+      <div class="hud-header">
+        <div class="hud-title" id="candidateName">c_parachute_cone</div>
+        <div class="status-pill status-safe" id="statusPill">INTACT (SAFE)</div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">Descent Altitude</div>
+          <div class="metric-val" id="valAlt">7.50<span class="metric-unit">m</span></div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Impact Velocity</div>
+          <div class="metric-val" id="valVel">0.00<span class="metric-unit">m/s</span></div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Contact Force</div>
+          <div class="metric-val" id="valForce">0.00<span class="metric-unit">N</span></div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Egg Deceleration</div>
+          <div class="metric-val" id="valDecel">1.0<span class="metric-unit">g</span></div>
+        </div>
+      </div>
+
+      <!-- Force Gauge against 25N Threshold -->
+      <div class="gauge-container">
+        <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:600; margin-bottom:4px;">
+          <span>Eggshell Normal Contact Force Gauge</span>
+          <span id="gaugeLabel" style="color:var(--safe)">Safe (&lt; 25.0 N)</span>
+        </div>
+        <div class="gauge-track">
+          <div class="gauge-marker" style="left: 71.4%"></div> <!-- 25N on 35N scale -->
+          <div class="gauge-fill" id="gaugeFill" style="width: 0%; background: var(--safe);"></div>
+        </div>
+        <div class="gauge-legend">
+          <span>0 N</span>
+          <span style="color:var(--danger); font-weight:700;">25.0 N Fracture Limit</span>
+          <span>35 N</span>
+        </div>
+      </div>
+
+      <!-- Bill of Materials Summary -->
+      <div style="background:rgba(15,23,42,0.4); padding:12px; border-radius:8px; border:1px solid var(--border); font-size:12px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+          <span style="color:var(--text-secondary);">BOM Unit Cost:</span>
+          <strong id="bomCost" style="color:var(--winner-gold); font-size:14px;">$0.05 USD</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+          <span style="color:var(--text-secondary);">Crumple Stroke:</span>
+          <span id="cushionStroke">4.8 cm progressive paper cone</span>
+        </div>
+        <div style="display:flex; justify-content:space-between;">
+          <span style="color:var(--text-secondary);">Kinetic Energy Dissipation:</span>
+          <strong id="energyAbsorbed" style="color:var(--accent);">98.2%</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Synchronized Force Telemetry Timeline Waveform -->
+  <div class="graph-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <span style="font-size:12px; font-weight:700; color:var(--text-secondary); text-transform:uppercase;">Normal Contact Force vs Time Profile (Aligned at Touchdown)</span>
+      <span style="font-size:11px; color:var(--text-secondary);">Red Dashed Line: 25.0 N Fracture Limit</span>
+    </div>
+    <canvas id="graphCanvas" class="graph-canvas" width="1050" height="140"></canvas>
+  </div>
+</div>
+
+<script>
+const CANDIDATES = {
+  c_parachute_cone: {
+    name: "c_parachute_cone (HDPE Bag + Paper Cone)",
+    cost: "$0.05 USD",
+    strokeDesc: "4.8 cm progressive paper cone crumple",
+    energyPct: "98.2%",
+    mass: 0.067,
+    t_touchdown: 3.28,
+    v_impact: 2.37,
+    peak_force: 14.95,
+    peak_decel: 22.63,
+    pulse_dur: 0.040,
+    has_parachute: true,
+    survived: true
+  },
+  c_bubblewrap_box: {
+    name: "c_bubblewrap_box (Commercial Box + Foam)",
+    cost: "$1.95 USD",
+    strokeDesc: "7.2 cm box + bubble + foam padding",
+    energyPct: "95.8%",
+    mass: 0.203,
+    t_touchdown: 1.39,
+    v_impact: 8.62,
+    peak_force: 18.69,
+    peak_decel: 31.97,
+    pulse_dur: 0.017,
+    has_parachute: false,
+    survived: true
+  },
+  c_balloon_tetra: {
+    name: "c_balloon_tetra (4 Latex Balloons)",
+    cost: "$0.13 USD",
+    strokeDesc: "3.4 cm air compression stroke",
+    energyPct: "68.5%",
+    mass: 0.072,
+    t_touchdown: 1.78,
+    v_impact: 5.27,
+    peak_force: 36.75,
+    peak_decel: 54.88,
+    pulse_dur: 0.013,
+    has_parachute: false,
+    survived: false
+  },
+  c_straw_tensegrity: {
+    name: "c_straw_tensegrity (Straw Geodesic Truss)",
+    cost: "$0.19 USD",
+    strokeDesc: "8.2 cm straw buckling",
+    energyPct: "78.4%",
+    mass: 0.076,
+    t_touchdown: 1.53,
+    v_impact: 6.97,
+    peak_force: 41.67,
+    peak_decel: 51.80,
+    pulse_dur: 0.024,
+    has_parachute: false,
+    survived: false
+  },
+  c_baseline: {
+    name: "c_baseline (Bare Egg Control)",
+    cost: "$0.00 USD",
+    strokeDesc: "0.12 cm rigid concrete contact",
+    energyPct: "0.0%",
+    mass: 0.058,
+    t_touchdown: 1.25,
+    v_impact: 11.81,
+    peak_force: 1904.2,
+    peak_decel: 3329.3,
+    pulse_dur: 0.002,
+    has_parachute: false,
+    survived: false
+  },
+  c_ablation_parachute_only: {
+    name: "Ablation: Parachute Only (No Cone)",
+    cost: "$0.04 USD",
+    strokeDesc: "0.22 cm bare egg concrete strike",
+    energyPct: "89.2%",
+    mass: 0.064,
+    t_touchdown: 3.25,
+    v_impact: 2.32,
+    peak_force: 148.8,
+    peak_decel: 261.7,
+    pulse_dur: 0.002,
+    has_parachute: true,
+    survived: false
+  }
+};
+
+let currentCid = 'c_parachute_cone';
+let isPlaying = false;
+let playSpeed = 1.0;
+let currentTime = 0.0;
+let totalTime = 4.0;
+let animId = null;
+let lastTimestamp = null;
+
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+const graphCanvas = document.getElementById('graphCanvas');
+const gctx = graphCanvas.getContext('2d');
+
+function selectCandidate(cid) {
+  currentCid = cid;
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.classList.remove('selected');
+    if(btn.textContent.includes(cid)) btn.classList.add('selected');
+  });
+  const c = CANDIDATES[cid];
+  document.getElementById('candidateName').textContent = c.name;
+  document.getElementById('bomCost').textContent = c.cost;
+  document.getElementById('cushionStroke').textContent = c.strokeDesc;
+  document.getElementById('energyAbsorbed').textContent = c.energyPct;
+  totalTime = c.t_touchdown + 0.5;
+  resetSim();
+  drawGraph();
+}
+
+function getKinematics(t) {
+  const c = CANDIDATES[currentCid];
+  const t_contact = c.t_touchdown;
+  let alt, vel, force, decel;
+
+  if (t < t_contact) {
+    const frac = t / t_contact;
+    alt = 7.50 * (1.0 - Math.pow(frac, c.has_parachute ? 1.2 : 1.9));
+    vel = c.v_impact * Math.pow(frac, 0.8);
+    force = 0.0;
+    decel = 1.0;
+  } else if (t <= t_contact + c.pulse_dur) {
+    const pulseFrac = (t - t_contact) / c.pulse_dur;
+    alt = Math.max(0.01, 0.05 * (1.0 - pulseFrac));
+    vel = c.v_impact * (1.0 - pulseFrac);
+    force = c.peak_force * Math.sin(pulseFrac * Math.PI);
+    decel = c.peak_decel * Math.sin(pulseFrac * Math.PI);
+  } else {
+    alt = 0.01;
+    vel = 0.0;
+    force = 0.0;
+    decel = 1.0;
+  }
+  return { alt, vel, force, decel };
+}
+
+function updateHUD(k) {
+  const c = CANDIDATES[currentCid];
+  document.getElementById('valAlt').innerHTML = `${Math.max(0, k.alt).toFixed(2)}<span class="metric-unit">m</span>`;
+  document.getElementById('valVel').innerHTML = `${k.vel.toFixed(2)}<span class="metric-unit">m/s</span>`;
+  document.getElementById('valForce').innerHTML = `${k.force.toFixed(2)}<span class="metric-unit">N</span>`;
+  document.getElementById('valDecel').innerHTML = `${k.decel.toFixed(1)}<span class="metric-unit">g</span>`;
+  document.getElementById('timeDisplay').textContent = `${currentTime.toFixed(3)} s`;
+  document.getElementById('timeSlider').value = (currentTime / totalTime) * 1000;
+
+  const forcePct = Math.min(100, (k.force / 35.0) * 100);
+  const fill = document.getElementById('gaugeFill');
+  fill.style.width = `${forcePct}%`;
+  const isBroken = k.force >= 25.0;
+  fill.style.background = isBroken ? 'var(--danger)' : 'var(--safe)';
+
+  const pill = document.getElementById('statusPill');
+  if (k.force >= 25.0) {
+    pill.textContent = "FRACTURED";
+    pill.className = "status-pill status-fail";
+    document.getElementById('gaugeLabel').textContent = "EXCEEDED 25.0 N (FRACTURED)";
+    document.getElementById('gaugeLabel').style.color = "var(--danger)";
+  } else {
+    pill.textContent = "INTACT (SAFE)";
+    pill.className = "status-pill status-safe";
+    document.getElementById('gaugeLabel').textContent = "Safe (< 25.0 N)";
+    document.getElementById('gaugeLabel').style.color = "var(--safe)";
+  }
+}
+
+function drawSim() {
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const sky = ctx.createLinearGradient(0, 0, 0, h - 50);
+  sky.addColorStop(0, "#082f49");
+  sky.addColorStop(1, "#0f172a");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  const groundY = h - 45;
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(0, groundY, w, 45);
+  ctx.fillStyle = "#64748b";
+  ctx.fillRect(0, groundY, w, 2);
+
+  const dropX = w * 0.65;
+  ctx.fillStyle = "#475569";
+  for(let i = -80; i <= 80; i += 20) {
+    ctx.fillRect(dropX + i, groundY + 8, 10, 4);
+  }
+  ctx.fillStyle = "rgba(239, 68, 68, 0.4)";
+  ctx.fillRect(dropX - 30, groundY, 60, 3);
+
+  const bldgW = w * 0.38;
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(0, 70, bldgW, groundY - 70);
+  ctx.strokeStyle = "#475569";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(0, 70, bldgW, groundY - 70);
+
+  ctx.fillStyle = "#334155";
+  ctx.fillRect(0, 70, bldgW, 10);
+  ctx.fillRect(0, 215, bldgW, 8);
+  
+  ctx.fillStyle = "#475569";
+  ctx.fillRect(bldgW - 8, 55, 8, 25);
+
+  ctx.strokeStyle = "#eab308";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(bldgW - 10, 68);
+  ctx.lineTo(dropX, 68);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#ca8a04";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(bldgW - 20, 95);
+  ctx.lineTo(dropX - 15, 68);
+  ctx.stroke();
+
+  ctx.fillStyle = "#22c55e";
+  ctx.beginPath();
+  ctx.arc(dropX, 68, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "11px sans-serif";
+  ctx.fillText("Story 2 Roof (7.2m)", 15, 64);
+  ctx.fillText("Story 1 Floor (3.5m)", 15, 210);
+  ctx.fillText("Cantilever Rig (7.5m Drop)", bldgW + 10, 58);
+  ctx.fillText("Rigid Concrete Pavement", dropX - 60, groundY + 30);
+
+  const k = getKinematics(currentTime);
+  updateHUD(k);
+
+  const eggY = groundY - (k.alt / 7.50) * (groundY - 68);
+  const c = CANDIDATES[currentCid];
+
+  ctx.save();
+  ctx.translate(dropX, eggY);
+
+  if (c.has_parachute) {
+    ctx.fillStyle = "rgba(56, 189, 248, 0.85)";
+    ctx.beginPath();
+    ctx.arc(0, -65, 36, Math.PI, 0, false);
+    ctx.fill();
+    ctx.strokeStyle = "#0284c7";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(241, 245, 249, 0.6)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-34, -65); ctx.lineTo(-4, -12);
+    ctx.moveTo(-12, -65); ctx.lineTo(-2, -12);
+    ctx.moveTo(12, -65); ctx.lineTo(2, -12);
+    ctx.moveTo(34, -65); ctx.lineTo(4, -12);
+    ctx.stroke();
+  }
+
+  if (currentCid === 'c_parachute_cone') {
+    ctx.fillStyle = "#e2e8f0";
+    ctx.beginPath();
+    ctx.moveTo(-9, -2);
+    ctx.lineTo(9, -2);
+    ctx.lineTo(0, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#94a3b8";
+    ctx.stroke();
+  } else if (currentCid === 'c_bubblewrap_box') {
+    ctx.fillStyle = "#b45309";
+    ctx.fillRect(-18, -18, 36, 36);
+    ctx.strokeStyle = "#d97706";
+    ctx.strokeRect(-18, -18, 36, 36);
+  } else if (currentCid === 'c_balloon_tetra') {
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath(); ctx.arc(-10, -5, 10, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(10, -5, 10, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 10, 10, 0, Math.PI*2); ctx.fill();
+  } else if (currentCid === 'c_straw_tensegrity') {
+    ctx.strokeStyle = "#eab308";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-16, -16, 32, 32);
+    ctx.beginPath(); ctx.moveTo(-16, -16); ctx.lineTo(16, 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(16, -16); ctx.lineTo(-16, 16); ctx.stroke();
+  }
+
+  const eggColor = k.force >= 25.0 ? "#ef4444" : "#fef3c7";
+  ctx.fillStyle = eggColor;
+  ctx.beginPath();
+  ctx.ellipse(0, -6, 9, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = k.force >= 25.0 ? "#b91c1c" : "#d97706";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  if (k.force >= 25.0) {
+    ctx.strokeStyle = "#7f1d1d";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-4, -10); ctx.lineTo(1, -6); ctx.lineTo(-2, -2); ctx.lineTo(4, 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawGraph() {
+  const w = graphCanvas.width;
+  const h = graphCanvas.height;
+  gctx.clearRect(0, 0, w, h);
+
+  gctx.fillStyle = "#0f172a";
+  gctx.fillRect(0, 0, w, h);
+
+  const c = CANDIDATES[currentCid];
+  const t_contact = c.t_touchdown;
+
+  const threshY = h - (25.0 / 50.0) * (h - 30) - 15;
+  gctx.strokeStyle = "#ef4444";
+  gctx.lineWidth = 1.5;
+  gctx.setLineDash([6, 4]);
+  gctx.beginPath();
+  gctx.moveTo(40, threshY);
+  gctx.lineTo(w - 20, threshY);
+  gctx.stroke();
+  gctx.setLineDash([]);
+
+  gctx.fillStyle = "#ef4444";
+  gctx.font = "11px sans-serif";
+  gctx.fillText("25.0 N Fracture Limit", w - 150, threshY - 5);
+
+  gctx.strokeStyle = c.survived ? "#38bdf8" : "#f97316";
+  gctx.lineWidth = 2.5;
+  gctx.beginPath();
+
+  const totalT = c.t_touchdown + 0.3;
+  for(let xPix = 40; xPix < w - 20; xPix++) {
+    const tVal = ((xPix - 40) / (w - 60)) * totalT;
+    let force = 0;
+    if (tVal >= t_contact && tVal <= t_contact + c.pulse_dur) {
+      const frac = (tVal - t_contact) / c.pulse_dur;
+      force = Math.min(48, c.peak_force * Math.sin(frac * Math.PI));
+    }
+    const yPix = h - (force / 50.0) * (h - 30) - 15;
+    if (xPix === 40) gctx.moveTo(xPix, yPix);
+    else gctx.lineTo(xPix, yPix);
+  }
+  gctx.stroke();
+
+  const cursorX = 40 + (currentTime / totalTime) * (w - 60);
+  gctx.strokeStyle = "#fbbf24";
+  gctx.lineWidth = 2;
+  gctx.beginPath();
+  gctx.moveTo(cursorX, 10);
+  gctx.lineTo(cursorX, h - 15);
+  gctx.stroke();
+
+  gctx.fillStyle = "#fbbf24";
+  gctx.font = "10px sans-serif";
+  gctx.fillText(`t=${currentTime.toFixed(2)}s`, cursorX + 4, 22);
+}
+
+function animate(timestamp) {
+  if (!lastTimestamp) lastTimestamp = timestamp;
+  const elapsed = (timestamp - lastTimestamp) / 1000.0;
+  lastTimestamp = timestamp;
+
+  if (isPlaying) {
+    currentTime += elapsed * playSpeed;
+    if (currentTime >= totalTime) {
+      currentTime = totalTime;
+      isPlaying = false;
+      document.getElementById('playBtn').textContent = "Play";
+    }
+  }
+
+  drawSim();
+  drawGraph();
+  animId = requestAnimationFrame(animate);
+}
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  document.getElementById('playBtn').textContent = isPlaying ? "Pause" : "Play";
+}
+
+function onScrub(val) {
+  currentTime = (val / 1000.0) * totalTime;
+  drawSim();
+  drawGraph();
+}
+
+function stepFrame(stepCount) {
+  currentTime = Math.max(0, Math.min(totalTime, currentTime + stepCount * 0.005));
+  drawSim();
+  drawGraph();
+}
+
+function resetSim() {
+  currentTime = 0.0;
+  isPlaying = false;
+  document.getElementById('playBtn').textContent = "Play";
+  drawSim();
+  drawGraph();
+}
+
+function setSpeed(s) {
+  playSpeed = s;
+  document.querySelectorAll('#speed01, #speed025, #speed1').forEach(b => b.classList.remove('active'));
+  if (s === 0.1) document.getElementById('speed01').classList.add('active');
+  if (s === 0.25) document.getElementById('speed025').classList.add('active');
+  if (s === 1.0) document.getElementById('speed1').classList.add('active');
+}
+
+drawGraph();
+animId = requestAnimationFrame(animate);
+</script>
+
+</body>
+</html>

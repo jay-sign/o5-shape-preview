@@ -1,0 +1,25 @@
+{
+  "current_stage": "preflight",
+  "stages": {
+    "preflight": {
+      "status": "in_progress",
+      "timestamp": "2026-11-08T14:15:00",
+      "notes": "Starting preflight checks: anchors, overlays, deviations.md."
+    },
+    "search": {
+      "status": "pending",
+      "timestamp": null,
+      "notes": null
+    },
+    "validation": {
+      "status": "pending",
+      "timestamp": null,
+      "notes": null
+    },
+    "reporting": {
+      "status": "pending",
+      "timestamp": null,
+      "notes": null
+    }
+  }
+}

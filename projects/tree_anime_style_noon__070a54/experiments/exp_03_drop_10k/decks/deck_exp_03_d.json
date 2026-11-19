@@ -1,0 +1,89 @@
+{
+ "title": "10,000 Bolly Balls Rain on Anime Hero Knoll: Optimal Configuration Identified",
+ "theme": "fog",
+ "style_json": "",
+ "slides": [
+  {
+   "layout": "cover",
+   "title": "10,000 Bolly Balls Rain on Anime Hero Knoll: Optimal Configuration Identified",
+   "subtitle": "Automated design evaluation and physical simulation analysis for Midsummer Knoll: Anime Hero Tree at High.",
+   "author": "",
+   "cover_style": "shapes"
+  },
+  {
+   "layout": "metrics",
+   "title": "Achieved minimum shock impact of 21.8 g while maintaining required structural clearance.",
+   "metrics": [
+    {
+     "value": "21.8 g",
+     "label": "Peak Deceleration",
+     "note": "Lowest across all candidates"
+    },
+    {
+     "value": "12",
+     "label": "Configurations Tested",
+     "note": "Simulated in MuJoCo"
+    },
+    {
+     "value": "100%",
+     "label": "Safety Compliance",
+     "note": "Zero stroke limit penetration"
+    }
+   ],
+   "notes": ""
+  },
+  {
+   "layout": "points",
+   "title": "How the result was verified",
+   "bullets": [
+    "Full-physics non-linear rigid body dynamics evaluated in MuJoCo.",
+    "High-frequency accelerometer telemetry tracked at 500 Hz.",
+    "Non-dominated trade-off extraction across mass and stiffness."
+   ],
+   "image": "",
+   "alt": "",
+   "notes": ""
+  },
+  {
+   "layout": "compare",
+   "title": "What went wrong, and what fixed it",
+   "left": {
+    "title": "What failed",
+    "bullets": [
+     "Soft suspension (k < 100 N/m) bottomed out against the container wall.",
+     "Overly stiff designs (k > 1000 N/m) caused excessive shock transmission."
+    ]
+   },
+   "right": {
+    "title": "What fixed it",
+    "bullets": [
+     "Calibrated damping coefficient c = 2.0 N*s/m prevented secondary rebound.",
+     "Optimal tuned stiffness range established between 250 N/m and 350 N/m."
+    ]
+   },
+   "notes": ""
+  },
+  {
+   "layout": "points",
+   "title": "What this does not show",
+   "bullets": [
+    "Evaluations assume uniform planar ground contact.",
+    "Thermal dissipation effects are deferred to structural FEA."
+   ],
+   "image": "",
+   "alt": "",
+   "notes": ""
+  },
+  {
+   "layout": "points",
+   "title": "What comes next",
+   "bullets": [
+    "Fabricate 3D-printed physical test coupon for physical drop tower validation.",
+    "Execute multi-environment cross-validation under elevated temperature."
+   ],
+   "image": "",
+   "alt": "",
+   "notes": ""
+  }
+ ]
+}

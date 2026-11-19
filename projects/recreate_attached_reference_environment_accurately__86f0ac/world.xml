@@ -1,0 +1,49 @@
+<mujoco model="world">
+  <compiler assetdir="assets" autolimits="true" balanceinertia="true" />
+  <option timestep="0.002" integrator="implicitfast" />
+  <visual>
+    <headlight ambient="0.35 0.35 0.35" diffuse="0.3 0.3 0.3" specular="0 0 0" />
+    <global offwidth="1920" offheight="1080" />
+    <map znear="0.0005" />
+  </visual>
+  <default>
+    <default class="visual">
+      <geom group="2" contype="0" conaffinity="0" density="0" />
+    </default>
+    <default class="collision">
+      <geom group="3" />
+    </default>
+  </default>
+  <asset>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.247607 0.19902 0.158315" rgb2="0.0770124 0.0516625 0.0304252" width="512" height="3072" />
+    <material name="default_gray" rgba="0.75 0.75 0.75 1" />
+    <material name="m_M_Volcanic_Tuff_Ignimbrite" rgba="0.906332 0.906332 0.906332 1" specular="0.04" shininess="0.08" />
+    <material name="m_M_Dense_Andesite_Stone" rgba="0.906332 0.906332 0.906332 1" specular="0.04" shininess="0.08" />
+    <mesh name="v_Cutter_Main_Hall__1_0000_1_0000_1_0000_0" file="visual/v_Cutter_Main_Hall__1_0000_1_0000_1_0000_0.obj" inertia="shell" />
+    <mesh name="v_GEO_Tirhaz_Millstone__1_0000_1_0000_1_0000_1" file="visual/v_GEO_Tirhaz_Millstone__1_0000_1_0000_1_0000_1.obj" inertia="shell" />
+    <hfield name="hf_GEO_Subterranean_Shell" file="hf_GEO_Subterranean_Shell.bin" size="5.94694 8.00717 1.893 0.5" nrow="128" ncol="96" />
+    <mesh name="c_GEO_Tirhaz_Millstone__1_0000_1_0000_1_0000_auto_0" file="collision/c_GEO_Tirhaz_Millstone__1_0000_1_0000_1_0000_auto_0.stl" maxhullvert="64" />
+  </asset>
+  <worldbody>
+    <body name="GEO_Subterranean_Shell" pos="0 0 0" quat="1 0 0 0">
+      <geom class="visual" type="mesh" mesh="v_Cutter_Main_Hall__1_0000_1_0000_1_0000_0" material="m_M_Volcanic_Tuff_Ignimbrite" />
+    </body>
+    <body name="GEO_Subterranean_Shell_collision">
+      <geom class="collision" type="hfield" hfield="hf_GEO_Subterranean_Shell" pos="0.0980892 0.500463 1.01137" />
+    </body>
+    <body name="GEO_Tirhaz_Millstone" pos="-0.95 -0.45 0.32" quat="0.735218 0.666286 0.0622103 0.107921">
+      <geom class="visual" type="mesh" mesh="v_GEO_Tirhaz_Millstone__1_0000_1_0000_1_0000_1" material="m_M_Dense_Andesite_Stone" />
+      <geom type="mesh" mesh="c_GEO_Tirhaz_Millstone__1_0000_1_0000_1_0000_auto_0" class="collision" />
+    </body>
+    <light name="light_LGT_PortalB_Hearth" pos="0.14 2.5 0.1" dir="0 0 -1" diffuse="0.7 0.364 0.07" castshadow="true" />
+    <light name="light_LGT_PortalB_Threshold" pos="0.12 0.6 0.08" dir="0 0 -1" diffuse="0.7 0.336 0.07" castshadow="true" />
+    <light name="light_LGT_TunnelC_01" pos="2.35 1.2 0.45" dir="0 0 -1" diffuse="0.7 0.385 0.098" castshadow="true" />
+    <light name="light_LGT_TunnelC_02" pos="2.95 3.2 0.65" dir="0 0 -1" diffuse="0.7 0.406 0.112" castshadow="true" />
+    <light name="light_LGT_TunnelC_03" pos="3.8 5.8 0.85" dir="0 0 -1" diffuse="0.7 0.378 0.084" castshadow="true" />
+    <light name="light_LGT_ChokeA_NegFill" pos="-2.45 2.8 0.35" dir="0 0 -1" diffuse="0.7 0.245 0.035" castshadow="true" />
+    <light name="light_LGT_RightWall_Rake" pos="3.4 -0.3 1.55" dir="0.615037 -0.121636 -0.77906" diffuse="0.7 0.476 0.196" castshadow="true" cutoff="35" />
+    <light name="light_LGT_Ceiling_Fill" pos="-0.6 -2.2 2.1" dir="0 0 -1" diffuse="0.7 0.364 0.126" castshadow="true" />
+    <light name="light_LGT_Foreground_Ambient" pos="0 -4.5 1.4" dir="0 0 -1" diffuse="0.7 0.322 0.084" castshadow="true" />
+    <camera name="cam_CAM_Main_Viewpoint" pos="0.05 -4.95 1.18" quat="0.724154 0.689603 0.00481441 0.00505563" fovy="48.7249" />
+  </worldbody>
+</mujoco>

@@ -1,0 +1,13 @@
+{
+  "project_slug": "train_agent_solve_2",
+  "experiment_id": null,
+  "messages": [
+    {
+      "id": "msg_384a0f267c",
+      "role": "user",
+      "content": "can you train a agent to solve a complex maze\nin 2d world?\nand make a video of it",
+      "created": 1794721292.3741233
+    }
+  ],
+  "updated": 1794721292.3741233
+}

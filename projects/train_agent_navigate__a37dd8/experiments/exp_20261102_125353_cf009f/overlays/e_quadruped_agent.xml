@@ -1,0 +1,106 @@
+<mujocoinclude>
+  <!-- Quadruped Agent: 12-DoF agile rough-terrain locomotion robot (~12.5 kg) -->
+  <default>
+    <default class="quadruped">
+      <joint limited="true" damping="0.5" armature="0.01"/>
+      <geom contype="1" conaffinity="1" condim="3" friction="0.8 0.02 0.01" margin="0.001"/>
+      <motor ctrlrange="-33.5 33.5"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <body name="torso" pos="0 -5.0 0.38" childclass="quadruped">
+      <freejoint name="root"/>
+      <geom name="torso_geom" type="box" size="0.10 0.19 0.05" mass="5.9" rgba="0.22 0.32 0.44 1"/>
+      <geom name="torso_acc" type="box" size="0.08 0.15 0.03" pos="0 0 0.06" mass="0.5" rgba="0.75 0.35 0.25 1"/>
+      <site name="imu" pos="0 0 0" size="0.02" rgba="1 0 0 1"/>
+      
+      <!-- Front-Left (FL) Leg: x < 0, y > 0 -->
+      <body name="fl_hip" pos="-0.12 0.16 0">
+        <joint name="fl_roll" type="hinge" axis="0 1 0" range="-0.6 0.6"/>
+        <geom name="fl_hip_geom" type="sphere" size="0.04" mass="0.6" rgba="0.2 0.2 0.2 1"/>
+        <body name="fl_thigh" pos="-0.04 0 0">
+          <joint name="fl_pitch" type="hinge" axis="1 0 0" range="-1.2 1.5"/>
+          <geom name="fl_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.2" size="0.025" mass="0.8" rgba="0.35 0.45 0.55 1"/>
+          <body name="fl_calf" pos="0 0 -0.2">
+            <joint name="fl_knee" type="hinge" axis="1 0 0" range="-2.5 -0.5"/>
+            <geom name="fl_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.2" size="0.018" mass="0.2" rgba="0.25 0.25 0.25 1"/>
+            <geom name="fl_foot" type="sphere" pos="0 0 -0.2" size="0.026" mass="0.05" rgba="0.8 0.2 0.2 1"/>
+            <site name="fl_foot_site" pos="0 0 -0.2" size="0.01"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- Front-Right (FR) Leg: x > 0, y > 0 -->
+      <body name="fr_hip" pos="0.12 0.16 0">
+        <joint name="fr_roll" type="hinge" axis="0 1 0" range="-0.6 0.6"/>
+        <geom name="fr_hip_geom" type="sphere" size="0.04" mass="0.6" rgba="0.2 0.2 0.2 1"/>
+        <body name="fr_thigh" pos="0.04 0 0">
+          <joint name="fr_pitch" type="hinge" axis="1 0 0" range="-1.2 1.5"/>
+          <geom name="fr_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.2" size="0.025" mass="0.8" rgba="0.35 0.45 0.55 1"/>
+          <body name="fr_calf" pos="0 0 -0.2">
+            <joint name="fr_knee" type="hinge" axis="1 0 0" range="-2.5 -0.5"/>
+            <geom name="fr_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.2" size="0.018" mass="0.2" rgba="0.25 0.25 0.25 1"/>
+            <geom name="fr_foot" type="sphere" pos="0 0 -0.2" size="0.026" mass="0.05" rgba="0.8 0.2 0.2 1"/>
+            <site name="fr_foot_site" pos="0 0 -0.2" size="0.01"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- Rear-Left (RL) Leg: x < 0, y < 0 -->
+      <body name="rl_hip" pos="-0.12 -0.16 0">
+        <joint name="rl_roll" type="hinge" axis="0 1 0" range="-0.6 0.6"/>
+        <geom name="rl_hip_geom" type="sphere" size="0.04" mass="0.6" rgba="0.2 0.2 0.2 1"/>
+        <body name="rl_thigh" pos="-0.04 0 0">
+          <joint name="rl_pitch" type="hinge" axis="1 0 0" range="-1.2 1.5"/>
+          <geom name="rl_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.2" size="0.025" mass="0.8" rgba="0.35 0.45 0.55 1"/>
+          <body name="rl_calf" pos="0 0 -0.2">
+            <joint name="rl_knee" type="hinge" axis="1 0 0" range="-2.5 -0.5"/>
+            <geom name="rl_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.2" size="0.018" mass="0.2" rgba="0.25 0.25 0.25 1"/>
+            <geom name="rl_foot" type="sphere" pos="0 0 -0.2" size="0.026" mass="0.05" rgba="0.8 0.2 0.2 1"/>
+            <site name="rl_foot_site" pos="0 0 -0.2" size="0.01"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- Rear-Right (RR) Leg: x > 0, y < 0 -->
+      <body name="rr_hip" pos="0.12 -0.16 0">
+        <joint name="rr_roll" type="hinge" axis="0 1 0" range="-0.6 0.6"/>
+        <geom name="rr_hip_geom" type="sphere" size="0.04" mass="0.6" rgba="0.2 0.2 0.2 1"/>
+        <body name="rr_thigh" pos="0.04 0 0">
+          <joint name="rr_pitch" type="hinge" axis="1 0 0" range="-1.2 1.5"/>
+          <geom name="rr_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.2" size="0.025" mass="0.8" rgba="0.35 0.45 0.55 1"/>
+          <body name="rr_calf" pos="0 0 -0.2">
+            <joint name="rr_knee" type="hinge" axis="1 0 0" range="-2.5 -0.5"/>
+            <geom name="rr_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.2" size="0.018" mass="0.2" rgba="0.25 0.25 0.25 1"/>
+            <geom name="rr_foot" type="sphere" pos="0 0 -0.2" size="0.026" mass="0.05" rgba="0.8 0.2 0.2 1"/>
+            <site name="rr_foot_site" pos="0 0 -0.2" size="0.01"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <motor name="fl_roll" joint="fl_roll" gear="1" class="quadruped"/>
+    <motor name="fl_pitch" joint="fl_pitch" gear="1" class="quadruped"/>
+    <motor name="fl_knee" joint="fl_knee" gear="1" class="quadruped"/>
+    
+    <motor name="fr_roll" joint="fr_roll" gear="1" class="quadruped"/>
+    <motor name="fr_pitch" joint="fr_pitch" gear="1" class="quadruped"/>
+    <motor name="fr_knee" joint="fr_knee" gear="1" class="quadruped"/>
+    
+    <motor name="rl_roll" joint="rl_roll" gear="1" class="quadruped"/>
+    <motor name="rl_pitch" joint="rl_pitch" gear="1" class="quadruped"/>
+    <motor name="rl_knee" joint="rl_knee" gear="1" class="quadruped"/>
+    
+    <motor name="rr_roll" joint="rr_roll" gear="1" class="quadruped"/>
+    <motor name="rr_pitch" joint="rr_pitch" gear="1" class="quadruped"/>
+    <motor name="rr_knee" joint="rr_knee" gear="1" class="quadruped"/>
+  </actuator>
+
+  <sensor>
+    <gyro name="imu_gyro" site="imu"/>
+    <accelerometer name="imu_acc" site="imu"/>
+  </sensor>
+</mujocoinclude>

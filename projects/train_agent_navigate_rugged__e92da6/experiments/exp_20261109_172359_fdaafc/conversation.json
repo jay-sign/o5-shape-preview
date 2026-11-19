@@ -1,0 +1,16 @@
+{
+  "project_slug": "train_agent_navigate_rugged__e92da6",
+  "experiment_id": "exp_20261109_172359_fdaafc",
+  "messages": [
+    {
+      "id": "msg_94b6bf1550",
+      "role": "user",
+      "content": "Train an agent to navigate this rugged terrain with these selection criteria. Optimize locomotion stability.",
+      "created": 1794245040.5806339,
+      "attachments": [
+        "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\o5-shape-preview\\resources\\starters\\hillside_town.jpg"
+      ]
+    }
+  ],
+  "updated": 1794245040.5806339
+}

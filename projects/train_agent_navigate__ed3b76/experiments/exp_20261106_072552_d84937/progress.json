@@ -1,0 +1,10 @@
+{
+  "current_stage": "preflight",
+  "stages": {
+    "preflight": {
+      "status": "in_progress",
+      "timestamp": "2026-11-06T07:30:00",
+      "notes": "Validating anchors, world model, overlays, and stance height calibration."
+    }
+  }
+}

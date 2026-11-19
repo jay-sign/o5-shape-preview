@@ -1,0 +1,31 @@
+<mujoco model="c_sponge_capsule_overlay">
+  <asset>
+    <material name="eggshell_mat" rgba="0.96 0.93 0.88 1.0" specular="0.3" roughness="0.4"/>
+    <material name="sponge_yellow" rgba="0.92 0.82 0.25 1.0" specular="0.05" roughness="0.9"/>
+    <material name="sponge_green" rgba="0.15 0.55 0.30 1.0" specular="0.05" roughness="0.9"/>
+    <material name="rubber_band" rgba="0.75 0.35 0.20 1.0"/>
+  </asset>
+  <worldbody>
+    <!-- Candidate: Viscoelastic Dual-Sponge Clamshell ($0.62 BOM Cost) -->
+    <body name="egg_payload" pos="0 5.60 7.50">
+      <freejoint name="payload_freejoint"/>
+      
+      <!-- Core Egg: mass 0.057 kg sandwiched between sponges -->
+      <geom name="egg_shell" type="ellipsoid" size="0.022 0.022 0.0285" mass="0.057"
+            material="eggshell_mat" solref="0.004 1.0" solimp="0.9 0.95 0.001 0.5 2"/>
+      <site name="egg_com_sensor" pos="0 0 0" size="0.005" rgba="1 0 0 0"/>
+
+      <!-- Sponge Half 1 (Upper/Green Scrub Pad side): mass 0.022 kg -->
+      <geom name="sponge_top" type="box" size="0.055 0.038 0.018" pos="0 0 0.025" mass="0.022"
+            material="sponge_green" solref="0.01 1.0" solimp="0.8 0.9 0.002 0.5 2"/>
+
+      <!-- Sponge Half 2 (Lower/Yellow Cellulose side): mass 0.022 kg -->
+      <geom name="sponge_bottom" type="box" size="0.055 0.038 0.018" pos="0 0 -0.025" mass="0.022"
+            material="sponge_yellow" solref="0.01 1.0" solimp="0.8 0.9 0.002 0.5 2"/>
+
+      <!-- Binding rubber bands: mass 0.001 kg -->
+      <geom name="band_1" type="cylinder" size="0.002 0.036" pos="0.035 0 0" mass="0.0005" material="rubber_band" contype="0" conaffinity="0"/>
+      <geom name="band_2" type="cylinder" size="0.002 0.036" pos="-0.035 0 0" mass="0.0005" material="rubber_band" contype="0" conaffinity="0"/>
+    </body>
+  </worldbody>
+</mujoco>

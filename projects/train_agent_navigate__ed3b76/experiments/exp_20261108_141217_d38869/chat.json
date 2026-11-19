@@ -1,0 +1,17 @@
+{
+  "id": "exp_20261108_141217_d38869",
+  "experiment_id": "exp_20261108_141217_d38869",
+  "chat_id": "exp_20261108_141217_d38869",
+  "prompt": "Train an agent to navigate this rugged terrain with these selection criteria. Optimize locomotion stability.",
+  "project_slug": "train_agent_navigate__ed3b76",
+  "status": "error",
+  "created": 1794147137.8653119,
+  "completed": 1794147138.6743019,
+  "duration": 0.86,
+  "scene_path": "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\o5-shape-preview\\projects\\train_agent_navigate__ed3b76\\world.xml",
+  "blend_path": "C:\\Users\\91907\\Desktop\\o5 Shape\\experiments\\o5-shape-preview\\projects\\train_agent_navigate__ed3b76\\scene.blend",
+  "has_scene": true,
+  "has_blend": true,
+  "has_glb": false,
+  "error": "Stream error: [Stream Error: All credentials and models exhausted. Last error: Cannot connect to host daily-cloudcode-pa.sandbox.googleapis.com:443 ssl:default [getaddrinfo failed]]"
+}

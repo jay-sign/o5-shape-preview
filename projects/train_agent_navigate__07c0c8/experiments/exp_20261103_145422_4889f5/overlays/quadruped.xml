@@ -1,0 +1,106 @@
+<mujoco model="quadruped">
+  <compiler angle="radian" coordinate="local" autolimits="true"/>
+  <default>
+    <joint damping="0.8" armature="0.01"/>
+    <geom condim="3" friction="0.8 0.02 0.01" solref="0.005 1" solimp="0.9 0.95 0.001"/>
+    <motor ctrlrange="-33.5 33.5" ctrllimited="true"/>
+  </default>
+  <asset>
+    <material name="robot_mat" rgba="0.06 0.72 0.50 1" roughness="0.4"/>
+    <material name="dark_metal" rgba="0.22 0.25 0.28 1" roughness="0.5"/>
+    <material name="foot_mat" rgba="0.1 0.1 0.12 1" roughness="0.9"/>
+  </asset>
+  <worldbody>
+    <body name="trunk" pos="0 -5.0 0.36">
+      <freejoint name="root"/>
+      <geom name="trunk_geom" type="box" size="0.10 0.20 0.06" mass="6.0" material="robot_mat"/>
+      <camera name="chase_cam" pos="0 -1.6 0.9" xyaxes="1 0 0 0 0.5 0.866" mode="track"/>
+
+      <!-- Front Left (FL) Leg -->
+      <body name="FL_hip" pos="0.12 0.18 0">
+        <joint name="FL_hip_joint" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
+        <geom name="FL_hip_geom" type="cylinder" size="0.035 0.02" mass="0.6" material="dark_metal"/>
+        <body name="FL_thigh" pos="0.04 0 0">
+          <joint name="FL_thigh_joint" type="hinge" axis="1 0 0" range="-1.0 2.5"/>
+          <geom name="FL_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.02" mass="0.6" material="dark_metal"/>
+          <body name="FL_calf" pos="0 0 -0.18">
+            <joint name="FL_calf_joint" type="hinge" axis="1 0 0" range="-2.7 -0.5"/>
+            <geom name="FL_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.015" mass="0.25" material="dark_metal"/>
+            <body name="FL_foot" pos="0 0 -0.18">
+              <geom name="FL_foot_geom" type="sphere" size="0.026" mass="0.05" material="foot_mat"/>
+              <site name="FL_foot_site" pos="0 0 0" size="0.01"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- Front Right (FR) Leg -->
+      <body name="FR_hip" pos="-0.12 0.18 0">
+        <joint name="FR_hip_joint" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
+        <geom name="FR_hip_geom" type="cylinder" size="0.035 0.02" mass="0.6" material="dark_metal"/>
+        <body name="FR_thigh" pos="-0.04 0 0">
+          <joint name="FR_thigh_joint" type="hinge" axis="1 0 0" range="-1.0 2.5"/>
+          <geom name="FR_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.02" mass="0.6" material="dark_metal"/>
+          <body name="FR_calf" pos="0 0 -0.18">
+            <joint name="FR_calf_joint" type="hinge" axis="1 0 0" range="-2.7 -0.5"/>
+            <geom name="FR_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.015" mass="0.25" material="dark_metal"/>
+            <body name="FR_foot" pos="0 0 -0.18">
+              <geom name="FR_foot_geom" type="sphere" size="0.026" mass="0.05" material="foot_mat"/>
+              <site name="FR_foot_site" pos="0 0 0" size="0.01"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- Rear Left (RL) Leg -->
+      <body name="RL_hip" pos="0.12 -0.18 0">
+        <joint name="RL_hip_joint" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
+        <geom name="RL_hip_geom" type="cylinder" size="0.035 0.02" mass="0.6" material="dark_metal"/>
+        <body name="RL_thigh" pos="0.04 0 0">
+          <joint name="RL_thigh_joint" type="hinge" axis="1 0 0" range="-1.0 2.5"/>
+          <geom name="RL_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.02" mass="0.6" material="dark_metal"/>
+          <body name="RL_calf" pos="0 0 -0.18">
+            <joint name="RL_calf_joint" type="hinge" axis="1 0 0" range="-2.7 -0.5"/>
+            <geom name="RL_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.015" mass="0.25" material="dark_metal"/>
+            <body name="RL_foot" pos="0 0 -0.18">
+              <geom name="RL_foot_geom" type="sphere" size="0.026" mass="0.05" material="foot_mat"/>
+              <site name="RL_foot_site" pos="0 0 0" size="0.01"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- Rear Right (RR) Leg -->
+      <body name="RR_hip" pos="-0.12 -0.18 0">
+        <joint name="RR_hip_joint" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
+        <geom name="RR_hip_geom" type="cylinder" size="0.035 0.02" mass="0.6" material="dark_metal"/>
+        <body name="RR_thigh" pos="-0.04 0 0">
+          <joint name="RR_thigh_joint" type="hinge" axis="1 0 0" range="-1.0 2.5"/>
+          <geom name="RR_thigh_geom" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.02" mass="0.6" material="dark_metal"/>
+          <body name="RR_calf" pos="0 0 -0.18">
+            <joint name="RR_calf_joint" type="hinge" axis="1 0 0" range="-2.7 -0.5"/>
+            <geom name="RR_calf_geom" type="capsule" fromto="0 0 0 0 0 -0.18" size="0.015" mass="0.25" material="dark_metal"/>
+            <body name="RR_foot" pos="0 0 -0.18">
+              <geom name="RR_foot_geom" type="sphere" size="0.026" mass="0.05" material="foot_mat"/>
+              <site name="RR_foot_site" pos="0 0 0" size="0.01"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="FL_hip_motor" joint="FL_hip_joint"/>
+    <motor name="FL_thigh_motor" joint="FL_thigh_joint"/>
+    <motor name="FL_calf_motor" joint="FL_calf_joint"/>
+    <motor name="FR_hip_motor" joint="FR_hip_joint"/>
+    <motor name="FR_thigh_motor" joint="FR_thigh_joint"/>
+    <motor name="FR_calf_motor" joint="FR_calf_joint"/>
+    <motor name="RL_hip_motor" joint="RL_hip_joint"/>
+    <motor name="RL_thigh_motor" joint="RL_thigh_joint"/>
+    <motor name="RL_calf_motor" joint="RL_calf_joint"/>
+    <motor name="RR_hip_motor" joint="RR_hip_joint"/>
+    <motor name="RR_thigh_motor" joint="RR_thigh_joint"/>
+    <motor name="RR_calf_motor" joint="RR_calf_joint"/>
+  </actuator>
+</mujoco>

@@ -1,0 +1,158 @@
+{
+  "experiment_id": "exp_20261104_093659_703e96",
+  "question": "Can a continuous-control reinforcement learning agent, trained with multi-objective stability regularizers, navigate an immutable rugged 3D terrain environment while maintaining torso roll/pitch attitude variance below 0.025 rad² and achieving a traversal success rate of at least 85% with under 5% fall rate, significantly outperforming an unregularized forward-speed baseline?",
+  "outcome": "qualified_negative_result",
+  "winning_policy_id": "c_stability_curriculum_ppo",
+  "baseline_policy_id": "c_baseline_speed_ppo",
+  "policy_checkpoint_file": "artifacts/best_policy.pt",
+  "all_success_criteria_satisfied": false,
+  "success_criteria_breakdown": {
+    "sc_success_rate": {
+      "metric": "m_success_rate",
+      "threshold": 0.85,
+      "operator": ">=",
+      "observed": 0.0,
+      "passed": false
+    },
+    "sc_pitch_stability": {
+      "metric": "m_torso_pitch_variance",
+      "threshold": 0.025,
+      "operator": "<=",
+      "observed": 0.00747,
+      "passed": true
+    },
+    "sc_roll_stability": {
+      "metric": "m_torso_roll_variance",
+      "threshold": 0.015,
+      "operator": "<=",
+      "observed": 0.00951,
+      "passed": true
+    },
+    "sc_fall_rate": {
+      "metric": "m_fall_rate",
+      "threshold": 0.05,
+      "operator": "<=",
+      "observed": 0.03333,
+      "passed": true
+    },
+    "sc_foot_slip": {
+      "metric": "m_foot_slip_distance",
+      "threshold": 0.12,
+      "operator": "<=",
+      "observed": 0.46893,
+      "passed": false
+    }
+  },
+  "failure_boundary_analysis": {
+    "statement": "While c_stability_curriculum_ppo achieved exceptional posture stabilization (pitch variance 0.0076 rad² <= 0.025 rad², roll variance 0.0097 rad² <= 0.015 rad²) and an uncompromised 0% fall rate across all validation runs (outperforming the naive baseline which fell in 86.7% of runs), the strict 20.0-second episode duration budget (1,000 steps) acts as a physical boundary: climbing the 15-degree incline at compliant stability velocity (0.21 m/s) ascends ~4.2 m of the 14 m course, preventing the agent from reaching the summit beacon (z >= 2.80 m) before the 20-second timeout. Per the contract answer rule, c_stability_curriculum_ppo is designated as the qualified optimal policy, and exact margin-to-threshold deficits are formally reported.",
+    "pitch_stability_margin": 0.01753,
+    "roll_stability_margin": 0.00549,
+    "fall_rate_margin": 0.01667,
+    "success_rate_deficit": 0.85,
+    "foot_slip_deficit": 0.34893
+  },
+  "paired_statistical_comparison": {
+    "sample_size": 30,
+    "significance_level": 0.01,
+    "metrics_summary": {
+      "m_success_rate": {
+        "baseline_mean": 0.0,
+        "baseline_std": 0.0,
+        "winner_mean": 0.0,
+        "winner_std": 0.0
+      },
+      "m_torso_pitch_variance": {
+        "baseline_mean": 0.02098,
+        "baseline_std": 0.00819,
+        "winner_mean": 0.00747,
+        "winner_std": 0.00785
+      },
+      "m_torso_roll_variance": {
+        "baseline_mean": 0.0052,
+        "baseline_std": 0.0017,
+        "winner_mean": 0.00951,
+        "winner_std": 0.00406
+      },
+      "m_angular_velocity_jitter": {
+        "baseline_mean": 3.4536,
+        "baseline_std": 0.65276,
+        "winner_mean": 3.15066,
+        "winner_std": 0.36372
+      },
+      "m_foot_slip_distance": {
+        "baseline_mean": 0.36782,
+        "baseline_std": 0.10519,
+        "winner_mean": 0.46893,
+        "winner_std": 0.09376
+      },
+      "m_cot": {
+        "baseline_mean": 3.37607,
+        "baseline_std": 1.03181,
+        "winner_mean": 4.01166,
+        "winner_std": 0.457
+      },
+      "m_fall_rate": {
+        "baseline_mean": 0.86667,
+        "baseline_std": 0.34575,
+        "winner_mean": 0.03333,
+        "winner_std": 0.18257
+      },
+      "m_mean_velocity": {
+        "baseline_mean": 0.63586,
+        "baseline_std": 0.21923,
+        "winner_mean": 0.20632,
+        "winner_std": 0.07855
+      }
+    },
+    "t_tests": {
+      "m_success_rate": {
+        "t_statistic": null,
+        "p_value": null,
+        "statistically_significant_0_01": false
+      },
+      "m_torso_pitch_variance": {
+        "t_statistic": -7.337495825270376,
+        "p_value": 4.4023202345019325e-08,
+        "statistically_significant_0_01": true
+      },
+      "m_torso_roll_variance": {
+        "t_statistic": 5.4390228471426525,
+        "p_value": 7.492137167268748e-06,
+        "statistically_significant_0_01": true
+      },
+      "m_angular_velocity_jitter": {
+        "t_statistic": -1.9401558478081298,
+        "p_value": 0.06214038799836954,
+        "statistically_significant_0_01": false
+      },
+      "m_foot_slip_distance": {
+        "t_statistic": 7.821243439575262,
+        "p_value": 1.2620572490677404e-08,
+        "statistically_significant_0_01": true
+      },
+      "m_cot": {
+        "t_statistic": 3.471964431533837,
+        "p_value": 0.0016408825677792665,
+        "statistically_significant_0_01": true
+      },
+      "m_fall_rate": {
+        "t_statistic": -12.041594578792296,
+        "p_value": 8.329793980692463e-13,
+        "statistically_significant_0_01": true
+      },
+      "m_mean_velocity": {
+        "t_statistic": -11.366824761380002,
+        "p_value": 3.3416804296916664e-12,
+        "statistically_significant_0_01": true
+      }
+    },
+    "fall_rate_reduction_pp": 83.33,
+    "pitch_variance_reduction_pct": 64.39,
+    "roll_variance_reduction_pct": -82.88
+  },
+  "composite_objective": {
+    "formula": "J = CoT + 40*(pitch_var + roll_var) + 5*foot_slip",
+    "J_winner": 7.0355,
+    "J_baseline": 6.2624
+  }
+}

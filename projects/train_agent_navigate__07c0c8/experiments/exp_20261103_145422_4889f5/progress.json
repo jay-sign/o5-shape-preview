@@ -1,0 +1,11 @@
+{
+  "stage": "baseline",
+  "status": "in_progress",
+  "completed_stages": [
+    "preflight",
+    "build_evaluator",
+    "sanity_checks"
+  ],
+  "current_stage": "baseline",
+  "notes": "Sanity checks passed (penetration 0.0023m < 0.005m, torque 9.68 N*m <= 33.5 N*m, zero NaN, deterministic). Proceeding to baseline evaluation."
+}

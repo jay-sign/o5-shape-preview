@@ -1,0 +1,26 @@
+<mujoco model="c_cereal_box_crush_overlay">
+  <asset>
+    <material name="eggshell_mat" rgba="0.96 0.93 0.88 1.0" specular="0.3" roughness="0.4"/>
+    <material name="cardboard" rgba="0.76 0.60 0.42 1.0" specular="0.1" roughness="0.8"/>
+    <material name="shredded_paper" rgba="0.90 0.88 0.84 0.9" specular="0.05" roughness="0.9"/>
+  </asset>
+  <worldbody>
+    <!-- Candidate: Cardboard Carton with Shredded Paper Filler ($0.09 BOM Cost) -->
+    <body name="egg_payload" pos="0 5.60 7.50">
+      <freejoint name="payload_freejoint"/>
+      
+      <!-- Core Egg: mass 0.057 kg embedded inside filler -->
+      <geom name="egg_shell" type="ellipsoid" size="0.022 0.022 0.0285" mass="0.057"
+            material="eggshell_mat" solref="0.004 1.0" solimp="0.9 0.95 0.001 0.5 2"/>
+      <site name="egg_com_sensor" pos="0 0 0" size="0.005" rgba="1 0 0 0"/>
+
+      <!-- Shredded paper filler cushion: mass 0.050 kg -->
+      <geom name="filler_cushion" type="box" size="0.055 0.035 0.075" pos="0 0 0" mass="0.050"
+            material="shredded_paper" contype="0" conaffinity="0"/>
+
+      <!-- Outer Cardboard Carton: 12cm x 8cm x 16cm (size = 0.06 x 0.04 x 0.08m), mass 0.035 kg -->
+      <geom name="carton_hull" type="box" size="0.06 0.04 0.08" pos="0 0 0" mass="0.035"
+            material="cardboard" solref="0.015 1.0" solimp="0.75 0.85 0.005 0.5 2" friction="0.55 0.01 0.001"/>
+    </body>
+  </worldbody>
+</mujoco>

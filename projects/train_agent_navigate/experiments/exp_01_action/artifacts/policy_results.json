@@ -1,0 +1,226 @@
+{
+  "method": "OpenAI-style evolution strategies, tanh MLP (24 hidden)",
+  "iterations_run": 28,
+  "morphology": {
+    "n_legs": 4,
+    "body_len": 0.5,
+    "body_wid": 0.3,
+    "body_hgt": 0.1,
+    "thigh": 0.25,
+    "shin": 0.25,
+    "leg_thick": 0.03,
+    "gear": 40.0,
+    "freq": 2.0,
+    "amp_hip": 0.5,
+    "amp_knee": 0.6,
+    "phase_off": 1.57,
+    "est_mass_kg": 50.26,
+    "leg_span_m": 0.5
+  },
+  "untrained": {
+    "mean_m": -0.24463101716020694,
+    "falls": 0
+  },
+  "trained": {
+    "mean_m": 0.7381576543416286,
+    "falls": 0
+  },
+  "history": [
+    {
+      "iteration": 1,
+      "return": 2.7644029091309736,
+      "distance": 0.007422687953715368,
+      "falls": 0,
+      "pop_mean": -1.2783095508264297
+    },
+    {
+      "iteration": 2,
+      "return": 3.01724775879431,
+      "distance": 0.06338959330207672,
+      "falls": 0,
+      "pop_mean": 2.2916941265076494
+    },
+    {
+      "iteration": 3,
+      "return": 13.60127450026415,
+      "distance": 0.23990577154814474,
+      "falls": 0,
+      "pop_mean": 4.436532743148006
+    },
+    {
+      "iteration": 4,
+      "return": 2.86111034104029,
+      "distance": 0.028132833854533246,
+      "falls": 0,
+      "pop_mean": 6.922193370938274
+    },
+    {
+      "iteration": 5,
+      "return": 15.528603418424039,
+      "distance": 0.25303947728150433,
+      "falls": 0,
+      "pop_mean": 10.043882687835561
+    },
+    {
+      "iteration": 6,
+      "return": 19.580002393136898,
+      "distance": 0.3450118247265124,
+      "falls": 0,
+      "pop_mean": 15.02157830947695
+    },
+    {
+      "iteration": 7,
+      "return": 27.613493985341183,
+      "distance": 0.5312345285765065,
+      "falls": 0,
+      "pop_mean": 9.590131187527929
+    },
+    {
+      "iteration": 8,
+      "return": 46.67298930525652,
+      "distance": 0.9317787597498413,
+      "falls": 0,
+      "pop_mean": 16.451923323833054
+    },
+    {
+      "iteration": 9,
+      "return": 44.04782576345999,
+      "distance": 0.8778674872387349,
+      "falls": 0,
+      "pop_mean": 11.112077320312233
+    },
+    {
+      "iteration": 10,
+      "return": 29.448259061748455,
+      "distance": 0.6133122712269952,
+      "falls": 0,
+      "pop_mean": 19.421126487155185
+    },
+    {
+      "iteration": 11,
+      "return": 43.7526677022399,
+      "distance": 0.9053074409498407,
+      "falls": 0,
+      "pop_mean": 21.144259466227126
+    },
+    {
+      "iteration": 12,
+      "return": 15.764617457774174,
+      "distance": 0.335211673419856,
+      "falls": 0,
+      "pop_mean": 26.25250101721022
+    },
+    {
+      "iteration": 13,
+      "return": 17.83715361170333,
+      "distance": 0.3597256975834995,
+      "falls": 0,
+      "pop_mean": 17.47711456047504
+    },
+    {
+      "iteration": 14,
+      "return": 1.9883386157402285,
+      "distance": 0.09051520769979682,
+      "falls": 0,
+      "pop_mean": 28.61546424687712
+    },
+    {
+      "iteration": 15,
+      "return": 16.373125845225783,
+      "distance": 0.336466939846499,
+      "falls": 1,
+      "pop_mean": 18.888831391121336
+    },
+    {
+      "iteration": 16,
+      "return": 23.75580756562212,
+      "distance": 0.49484261186553624,
+      "falls": 1,
+      "pop_mean": 18.482583213952296
+    },
+    {
+      "iteration": 17,
+      "return": 26.027495346790904,
+      "distance": 0.5572537107685793,
+      "falls": 0,
+      "pop_mean": 16.86964699832492
+    },
+    {
+      "iteration": 18,
+      "return": 30.728872769734302,
+      "distance": 0.6359413684205624,
+      "falls": 0,
+      "pop_mean": 16.447564994009408
+    },
+    {
+      "iteration": 19,
+      "return": 22.928288681988068,
+      "distance": 0.5092828757555932,
+      "falls": 0,
+      "pop_mean": 22.900800469546578
+    },
+    {
+      "iteration": 20,
+      "return": 21.554917320022252,
+      "distance": 0.47483532131431794,
+      "falls": 0,
+      "pop_mean": 19.8282165876462
+    },
+    {
+      "iteration": 21,
+      "return": 17.454709875183305,
+      "distance": 0.37864783503522936,
+      "falls": 0,
+      "pop_mean": 23.862870640971476
+    },
+    {
+      "iteration": 22,
+      "return": 40.11047219401126,
+      "distance": 0.8460398284895767,
+      "falls": 0,
+      "pop_mean": 22.593916594825913
+    },
+    {
+      "iteration": 23,
+      "return": 35.58616831938204,
+      "distance": 0.764097327107093,
+      "falls": 0,
+      "pop_mean": 23.56179351857224
+    },
+    {
+      "iteration": 24,
+      "return": 54.4279066886294,
+      "distance": 1.1416423375507714,
+      "falls": 0,
+      "pop_mean": 20.657728706489507
+    },
+    {
+      "iteration": 25,
+      "return": 32.49428643211465,
+      "distance": 0.7287688837970467,
+      "falls": 0,
+      "pop_mean": 31.91005633115726
+    },
+    {
+      "iteration": 26,
+      "return": 26.11448799263156,
+      "distance": 0.5985673212542437,
+      "falls": 0,
+      "pop_mean": 32.47921031556103
+    },
+    {
+      "iteration": 27,
+      "return": 38.00829547729307,
+      "distance": 0.8546031045876514,
+      "falls": 0,
+      "pop_mean": 34.23233305183977
+    },
+    {
+      "iteration": 28,
+      "return": 30.206922327896237,
+      "distance": 0.6819383942562922,
+      "falls": 0,
+      "pop_mean": 22.248615879976388
+    }
+  ]
+}

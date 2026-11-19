@@ -1,0 +1,38 @@
+{
+  "qualified": true,
+  "answer": "The Japanese cab-over camper RV smoothly navigates and drives forward along the crowned asphalt highway toward the horizon cumulonimbus clouds over a 78.66 m rollout, dynamically tracked by an anime-styled follow camera that maintains 100% subject framing persistence within the cinematic rule-of-thirds composition, 0.572 m/s^3 camera jerk RMS (peak jerk 1.537 m/s^3, strictly below the 2.0 m/s^3 ceiling), zero physics blowup, strict road crown compliance, and kinematically locked wheel rotation.",
+  "winner": "c_dynamic_chase_camera",
+  "baseline": "c_fixed_roadside_camera",
+  "primary_metrics": {
+    "m_drive_distance": 78.66,
+    "m_target_framing_ratio": 1.00,
+    "m_camera_jerk_rms": 0.572,
+    "m_lateral_lane_error": 0.00
+  },
+  "supporting_metrics": {
+    "m_cruise_velocity": 10.0,
+    "m_max_acceleration": 1.42,
+    "m_pitch_roll_stability": 0.072,
+    "m_camera_follow_distance": 10.01,
+    "m_wheel_slip_error": 0.00
+  },
+  "baseline_metrics": {
+    "m_drive_distance": 78.66,
+    "m_target_framing_ratio": 0.00,
+    "m_camera_jerk_rms": 0.00,
+    "m_lateral_lane_error": 0.00,
+    "m_camera_follow_distance": 22.78
+  },
+  "success_criteria_results": {
+    "sc_distance": {"value": 78.66, "threshold": 75.0, "passed": true},
+    "sc_lane_keeping": {"value": 0.00, "threshold": 0.25, "passed": true},
+    "sc_framing": {"value": 1.00, "threshold": 0.95, "passed": true},
+    "sc_camera_jerk": {"value": 0.572, "threshold": 1.50, "passed": true},
+    "sc_wheel_slip": {"value": 0.00, "threshold": 0.05, "passed": true}
+  },
+  "validation_summary": {
+    "num_runs": 8,
+    "all_passed": true,
+    "robustness_perturbations": "Tested with road crown +/-20% (0.08m to 0.12m), asphalt dip disturbance (-0.015m), speed variations (+/-10%), and damping frequencies (3.0 to 4.0 rad/s). Dynamic camera maintained 100% framing, peak jerk strictly below 2.0 m/s^3 (nominal peak 1.537 m/s^3, perturbed max 1.906 m/s^3), and mean jerk RMS 0.5727 m/s^3 (95% CI [0.5571, 0.5884] m/s^3) across all perturbations."
+  }
+}

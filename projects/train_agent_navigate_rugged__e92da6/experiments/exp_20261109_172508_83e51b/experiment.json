@@ -1,0 +1,19 @@
+{
+  "id": "exp_20261109_172508_83e51b",
+  "experiment_id": "exp_20261109_172508_83e51b",
+  "chat_id": "exp_20261109_172508_83e51b",
+  "prompt": "Hi my name is jay",
+  "project_slug": "train_agent_navigate_rugged__e92da6",
+  "status": "complete",
+  "created": 1794245108.311229,
+  "completed": 1794245145.418439,
+  "duration": 11.72,
+  "run_id": "run_36fcd894eac649e7",
+  "text": "Your name is Jay! How can I help you today with the rugged navigation project?",
+  "answer": {
+    "summary": "Your name is Jay! How can I help you today with the rugged navigation project?"
+  },
+  "has_scene": false,
+  "has_blend": false,
+  "has_glb": false
+}

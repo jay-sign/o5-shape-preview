@@ -1,0 +1,38 @@
+<mujoco model="c_parachute_overlay">
+  <asset>
+    <material name="eggshell_mat" rgba="0.96 0.93 0.88 1.0" specular="0.3" roughness="0.4"/>
+    <material name="hdpe_canopy" rgba="0.05 0.65 0.42 0.75" specular="0.5" roughness="0.2"/>
+    <material name="cardstock" rgba="0.82 0.76 0.65 1.0" specular="0.1" roughness="0.8"/>
+    <material name="cotton_twine" rgba="0.92 0.90 0.85 1.0"/>
+  </asset>
+  <worldbody>
+    <!-- Winning Apparatus: 55cm Aerodynamic HDPE Drag Canopy + Cardstock Sling -->
+    <body name="egg_payload" pos="0 5.60 7.50">
+      <freejoint name="payload_freejoint"/>
+      
+      <!-- Core Egg: mass 0.057 kg -->
+      <geom name="egg_shell" type="ellipsoid" size="0.022 0.022 0.0285" mass="0.057"
+            material="eggshell_mat" solref="0.004 1.0" solimp="0.9 0.95 0.001 0.5 2"/>
+      <site name="egg_com_sensor" pos="0 0 0" size="0.005" rgba="1 0 0 0"/>
+
+      <!-- Cardstock protective sling cradle & landing bumper: mass 0.003 kg -->
+      <geom name="cradle_base" type="cylinder" size="0.032 0.008" pos="0 0 -0.028" mass="0.002"
+            material="cardstock" solref="0.008 1.0" solimp="0.85 0.9 0.002 0.5 2"/>
+      <geom name="retaining_strap" type="cylinder" size="0.025 0.004" pos="0 0 0.0" mass="0.001"
+            material="cardstock"/>
+
+      <!-- 4 Shroud twine lines: mass 0.001 kg -->
+      <geom name="shroud_1" type="cylinder" size="0.001 0.32" pos="0.02 0.02 0.32" material="cotton_twine" mass="0.00025" contype="0" conaffinity="0"/>
+      <geom name="shroud_2" type="cylinder" size="0.001 0.32" pos="-0.02 0.02 0.32" material="cotton_twine" mass="0.00025" contype="0" conaffinity="0"/>
+      <geom name="shroud_3" type="cylinder" size="0.001 0.32" pos="0.02 -0.02 0.32" material="cotton_twine" mass="0.00025" contype="0" conaffinity="0"/>
+      <geom name="shroud_4" type="cylinder" size="0.001 0.32" pos="-0.02 -0.02 0.32" material="cotton_twine" mass="0.00025" contype="0" conaffinity="0"/>
+
+      <!-- Parachute Canopy: Hemispherical dome disc (D = 0.55m, R = 0.275m, mass = 0.014 kg) -->
+      <geom name="canopy_disc" type="cylinder" size="0.275 0.002" pos="0 0 0.65" mass="0.0139"
+            material="hdpe_canopy" contype="0" conaffinity="0"/>
+      <geom name="canopy_dome" type="ellipsoid" size="0.275 0.275 0.08" pos="0 0 0.68" mass="0.0001"
+            material="hdpe_canopy" contype="0" conaffinity="0"/>
+      <site name="canopy_aero_center" pos="0 0 0.65" size="0.01" rgba="0 1 0 0"/>
+    </body>
+  </worldbody>
+</mujoco>

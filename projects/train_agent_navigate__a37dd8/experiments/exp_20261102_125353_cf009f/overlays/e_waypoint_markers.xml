@@ -1,0 +1,11 @@
+<mujocoinclude>
+  <!-- Overlay: Waypoint checkpoint markers -->
+  <worldbody>
+    <site name="waypoint_mid_marker" pos="0 9.25 6.1" size="0.35" rgba="0.9 0.8 0.2 0.9"/>
+    <geom name="waypoint_pole_mid" type="cylinder" size="0.04 0.6" pos="0 9.25 6.6" material="rock_mat" rgba="0.9 0.8 0.2 1" contype="0" conaffinity="0"/>
+    <geom name="waypoint_flag_mid" type="box" size="0.25 0.02 0.15" pos="0.25 9.25 7.05" material="rock_mat" rgba="0.9 0.4 0.2 1" contype="0" conaffinity="0"/>
+    <site name="waypoint_peak_marker" pos="0 20.0 9.1" size="0.35" rgba="0.2 0.9 0.3 0.9"/>
+    <geom name="waypoint_pole_peak" type="cylinder" size="0.04 0.6" pos="0 20.0 9.6" material="rock_mat" rgba="0.2 0.9 0.3 1" contype="0" conaffinity="0"/>
+    <geom name="waypoint_flag_peak" type="box" size="0.25 0.02 0.15" pos="0.25 20.0 10.05" material="rock_mat" rgba="0.2 0.8 0.3 1" contype="0" conaffinity="0"/>
+  </worldbody>
+</mujocoinclude>
