@@ -85,8 +85,17 @@ export function getStepCategory(key) {
   return 'tool'
 }
 
-export function getGroupSummary(steps) {
-  if (!steps || !steps.length) return 'Activity steps'
+export function getGroupSummary(allSteps) {
+  if (!allSteps || !allSteps.length) return 'Activity steps'
+  // Thoughts, warnings and errors are notes, not tool calls: do not count them as "tools used".
+  const steps = allSteps.filter((s) => !s.isNote)
+  if (!steps.length) {
+    const warnings = allSteps.filter((s) => s.noteKind === 'warning').length
+    const errors = allSteps.filter((s) => s.noteKind === 'error').length
+    if (errors) return errors > 1 ? `${errors} errors` : 'Error'
+    if (warnings) return warnings > 1 ? `${warnings} notes` : 'Note'
+    return 'Thinking'
+  }
   const counts = {}
   const order = []
   steps.forEach((s) => {
@@ -1792,16 +1801,24 @@ export default function ExperimentPage({
       if (typeof detail === 'string' && detail.length > 24) {
         detail = detail.slice(0, 24)
       }
-      const isError = entry.status === 'failed' || entry.error || false
+      const isNote = entry.type === 'warning' || entry.type === 'error' || entry.type === 'thought'
+      const isError = entry.status === 'failed' || entry.error || entry.type === 'error' || false
       const isJob = entry.isJob || entry.progress != null || ['fit_surrogate', 'make_video_from_images'].includes(rawTool)
       const progress = entry.progress != null ? entry.progress : isJob ? (entry.status === 'running' ? 65 : entry.status === 'done' ? 100 : null) : null
       const images = extractMediaFromEntry(entry)
+      // Warnings, errors and thoughts carry their message as text. It used to be cut to 24 characters (so a
+      // warning read just "Note"); keep it and show it under the row.
+      const rawNote = isNote || entry.type === 'design_step' ? (entry.text || formatted?.detail || '') : ''
+      const note = typeof rawNote === 'string' ? rawNote.replace(/\s+/g, ' ').trim().slice(0, 600) : ''
 
       return {
         isPhase: false,
         tool: rawTool,
         label,
         detail,
+        note,
+        noteKind: entry.type,
+        isNote,
         isError,
         isJob,
         progress,
@@ -2619,7 +2636,7 @@ export default function ExperimentPage({
                   const isLatestGroup = isRunning && blockIdx === lastActivityGroupIdx
                   const isOpen = openGroups[block.id] != null ? Boolean(openGroups[block.id]) : isLatestGroup
                   const uniqueTools = Array.from(
-                    new Set(block.steps.map((s) => s.tool || s.name))
+                    new Set((block.steps.some((s) => !s.isNote) ? block.steps.filter((s) => !s.isNote) : block.steps).map((s) => s.tool || s.name))
                   ).slice(0, 3)
                   const summaryText = getGroupSummary(block.steps)
 
@@ -2692,6 +2709,7 @@ export default function ExperimentPage({
                             )}
                             {s.detail && <em className={s.isError ? 'bad' : ''}>{s.detail}</em>}
                             <code className="tn">{STEP_TOOL_NAMES[s.tool] || (s.tool ? s.tool.replace(':', '_') : '')}</code>
+                            {s.note && <p className={`sn ${s.noteKind || ''}`} title={s.note}>{s.note}</p>}
                             {s.progress != null && (
                               <i className="pg">
                                 <b style={{ width: `${s.progress}%` }} />

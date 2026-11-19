@@ -861,6 +861,31 @@ export default function App() {
             setLiveBlendPath(msg.data.blend_path)
           }
           const errorMsg = msg.data?.message || 'Build failed'
+          if (isWatchingRun) {
+            // Show the failure at once. get_chat below can fail (the run may have died before it saved anything),
+            // and without this the page would sit on the loading spinner with the reason lost.
+            setOpenChat((prev) => {
+              const sameChat = Boolean(prev && finishedChatId &&
+                (prev.experiment_id === finishedChatId || prev.chat_id === finishedChatId || prev.id === finishedChatId))
+              if (sameChat) return { ...prev, status: 'error', error: errorMsg }
+              return {
+                id: finishedChatId || 'err_' + Date.now(),
+                experiment_id: finishedChatId,
+                chat_id: finishedChatId,
+                slug: finishedSlug,
+                project_slug: finishedSlug,
+                name: 'Build failed',
+                prompt: livePromptRef.current || 'Build failed',
+                status: 'error',
+                error: errorMsg,
+                created: Date.now() / 1000,
+                artifacts: [],
+                has_blend: false,
+                has_glb: false,
+                log: [],
+              }
+            })
+          }
           setLiveLog((prev) => [
             ...prev,
             { id: nextLogId(), type: 'error', text: errorMsg },

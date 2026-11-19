@@ -849,3 +849,20 @@ svg .lb {
   stroke-width: 4px;
   stroke-linejoin: round;
 }
+
+/* Notes under a step row: warnings, errors and thoughts keep their message (clamped to three lines) */
+.sr .sn {
+  flex-basis: 100%;
+  margin: 3px 0 5px 29px;
+  font: normal 12.5px/1.55 var(--sans, inherit);
+  color: #7f7b73;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.sr .sn.warning { color: #b79b6d; }
+.sr .sn.error { color: var(--bad); }
+.sr .sn.thought { font-style: italic; }
