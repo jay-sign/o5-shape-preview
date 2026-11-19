@@ -47,3 +47,15 @@ def test_composed_world_loads_in_mujoco(tmp_path):
         "children": [{"tag": "freejoint"}, {"tag": "geom", "attrs": {"type": "sphere", "size": ".1"}}]}]}))
     m = mujoco.MjModel.from_xml_path(str(compose(w / "world.xml", o, tmp_path / "c.xml")))
     assert m.nbody == 2
+
+
+def test_ambiguous_name_needs_a_tag(tmp_path):
+    import json
+    w = tmp_path / "world.xml"
+    w.write_text("<mujoco><worldbody><body name='floor'><geom name='floor' size='1'/></body></worldbody></mujoco>")
+    o = tmp_path / "overlays"; o.mkdir()
+    (o / "a.json").write_text(json.dumps({"set": [{"name": "floor", "attrs": {"friction": "1 0 0"}}]}))
+    with pytest.raises(OverlayError, match="tag"):
+        compose(w, o, tmp_path / "c.xml")
+    (o / "a.json").write_text(json.dumps({"set": [{"name": "floor", "tag": "geom", "attrs": {"friction": "1 0 0"}}]}))
+    assert "friction=\"1 0 0\"" in compose(w, o, tmp_path / "c.xml").read_text()

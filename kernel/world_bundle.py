@@ -57,7 +57,8 @@ def _bundle_files(project_dir: Path) -> list[Path]:
 
 
 def has_project_world(project_dir: str | Path) -> bool:
-    return bool(_bundle_files(Path(project_dir)))
+    """A simulation-ready world exists: world.xml is what every solver loads (a lone scene.blend is not enough)."""
+    return (Path(project_dir) / "world.xml").is_file()
 
 
 def world_dir(experiment_dir: str | Path) -> Path:
@@ -126,7 +127,9 @@ def snapshot_world(project_dir: str | Path, experiment_dir: str | Path, *, blob_
     if lock_path(experiment_dir).is_file() and not refresh:
         return target
     sources = _bundle_files(project_dir)
-    if not sources:
+    if not sources or not (project_dir / "world.xml").is_file():
+        # Nothing simulatable yet (for example a scene.blend whose conversion failed). Do not pin a world-less
+        # snapshot: the lock would keep it that way even after the project gets a real world.
         return None
     if target.exists():
         _unlock_tree(target)
@@ -184,7 +187,13 @@ def verify_world(experiment_dir: str | Path) -> list[str]:
 def world_xml(experiment_dir: str | Path, project_dir: str | Path | None = None, *, blob_dir: str | Path | None = None) -> Path | None:
     """The experiment's pinned world.xml, pinning it lazily from the project if needed. Verified on use."""
     exp = Path(experiment_dir)
-    if not lock_path(exp).is_file():
+    lock = read_lock(exp)
+    if lock is not None and "world.xml" not in lock.get("files", {}) and project_dir is not None \
+            and (Path(project_dir) / "world.xml").is_file():
+        # Pinned before the project had a world.xml (nothing could have run on it): pin the real world now.
+        snapshot_world(project_dir, exp, blob_dir=blob_dir, refresh=True)
+        lock = read_lock(exp)
+    if lock is None:
         if project_dir is None or snapshot_world(project_dir, exp, blob_dir=blob_dir) is None:
             return None
     problems = verify_world(exp)

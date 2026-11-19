@@ -115,6 +115,7 @@ def execute(
         provenance["world_xml_sha256"] = file_hash(world_xml_path) or ""
     started = time.monotonic()
     records: list[RunRecord] = []
+    evaluate_fn: Callable[..., Any] | None = None     # loaded once: re-running a broken module per run repeats its side effects
 
     for evaluation in evaluations:
         if limit.max_runs is not None and len(existing_records) + len(records) >= limit.max_runs:
@@ -136,14 +137,23 @@ def execute(
             provenance=provenance,
             world_xml_path=world_xml_path,
         )
+        loading = evaluate_fn is None
         try:
-            result = program.evaluate(evaluation.candidate, evaluation.scenario, evaluation.seed, run)
+            if loading:
+                evaluate_fn = program.evaluate
+            result = evaluate_fn(evaluation.candidate, evaluation.scenario, evaluation.seed, run)
             if isinstance(result, dict):
                 for name, value in result.items():
                     run.metric(name, value)
             records.append(run.finish())
-        except Exception as exc:
-            records.append(run.fail(f"{type(exc).__name__}: {exc}"))
+        except (Exception, SystemExit) as exc:
+            # SystemExit too: a stray sys.exit() in generated code must become a failed record, not end the executor.
+            message = f"{type(exc).__name__}: {exc}"
+            if loading and evaluate_fn is None:
+                message = f"simulation program could not be loaded: {message}"
+            records.append(run.fail(message))
+            if loading and evaluate_fn is None:
+                break                                    # every further run would fail the same way
     return records
 
 

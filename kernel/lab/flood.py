@@ -94,6 +94,9 @@ def simulate(z: np.ndarray, dx: float, inflow_m3s: float, duration_s: float,
         h = np.maximum(h, 0.0)
         res.volume_in += dt * qin
         t += dt; steps += 1
+        if steps % 50 == 0 and not np.isfinite(h).all():
+            raise FloatingPointError(f"flood solver diverged (non-finite depth) at t={t:.1f}s; reduce the inflow, "
+                                     "smooth the terrain, or use a coarser grid")
         np.maximum(maxd, h, out=maxd)
         if snap_dt and t >= next_snap:
             res.frames.append(h.copy()); res.times.append(round(t, 1)); next_snap += snap_dt

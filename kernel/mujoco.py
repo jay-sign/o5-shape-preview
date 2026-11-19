@@ -91,24 +91,44 @@ def simulate(
         "trace_interval_s",
         1 / 60,
     )
+    # Never sample faster than the physics steps: a 1e-9 s interval would store a frame per step for nothing.
+    trace_interval = max(trace_interval, float(model.opt.timestep))
     times: list[float] = []
     qpos: list[Any] = []
     qvel: list[Any] = []
     next_trace_time = 0.0
+    steps = 0
+    diverged = False
 
+    def record() -> None:
+        times.append(float(data.time))
+        qpos.append(data.qpos.copy())
+        qvel.append(data.qvel.copy())
+
+    blowup = [mujoco.mjtWarning.mjWARN_BADQPOS, mujoco.mjtWarning.mjWARN_BADQVEL, mujoco.mjtWarning.mjWARN_BADQACC]
+    max_steps = int(simulation_duration / float(model.opt.timestep)) + 2    # time can never legitimately take longer
+    last_time = 0.0
     while data.time < simulation_duration:
         if before_step:
             before_step(model, data, state, run)
         mujoco.mj_step(model, data)
+        steps += 1
+        # MuJoCo does not leave NaNs behind: on a blow-up it raises a warning and RESETS the data (time back to
+        # zero), which would make this loop run forever. Detect that, or a non-finite state, or a runaway loop.
+        if (any(data.warning[w].number for w in blowup) or data.time < last_time or steps > max_steps
+                or not (np.isfinite(data.qpos).all() and np.isfinite(data.qvel).all())):
+            diverged = True
+            break
+        last_time = data.time
         if after_step:
             after_step(model, data, state, run)
         if data.time >= next_trace_time:
-            times.append(float(data.time))
-            qpos.append(data.qpos.copy())
-            qvel.append(data.qvel.copy())
+            record()
             next_trace_time += trace_interval
         if finished and finished(model, data, state, run):
             break
+    if not diverged and (not times or times[-1] < float(data.time)):
+        record()                                    # the replay should end on the final state
 
     data_dir = run.experiment_dir / "artifacts" / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -116,7 +136,13 @@ def simulate(
     np.savez_compressed(trace_path, t=np.asarray(times), qpos=np.asarray(qpos), qvel=np.asarray(qvel))
     run.attach("trace", trace_path)
     run.metric("simulation_duration_s", float(data.time))
-    run.metric("simulation_steps", int(data.time / model.opt.timestep))
+    run.metric("simulation_steps", steps)
+    if diverged:
+        # Measuring a NaN state would only produce a confusing "NaN metric" error, so say what happened.
+        run.metric("simulation_diverged", True)
+        raise RuntimeError(
+            f"The physics diverged (non-finite state) at t={data.time:.4f}s after {steps} steps. Check masses, "
+            "contact parameters, the timestep and any applied forces or controls. The partial trace was saved.")
 
     result = measure(model, data, state, run) if measure else None
     if result is not None and not isinstance(result, dict):

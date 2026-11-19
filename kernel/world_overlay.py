@@ -7,7 +7,7 @@ Overlay file::
 
     {
       "gravity": [0, 0, -3.7],                                   # optional
-      "set":    [{"name": "floor", "attrs": {"friction": "0.5 0.01 0.001"}}],
+      "set":    [{"name": "floor", "attrs": {"friction": "0.5 0.01 0.001"}}],   # add "tag": "geom" if the name is shared
       "add":    [{"parent": "worldbody", "tag": "body", "attrs": {"name": "ramp", "pos": "2 0 0"},
                   "children": [{"tag": "geom", "attrs": {"type": "box", "size": "1 0.5 0.1"}}]}],
       "remove": ["old_wall"]
@@ -47,13 +47,15 @@ def overlays_hash(overlays_dir: str | Path) -> str | None:
     return h.hexdigest()
 
 
-def _find(root: ET.Element, name: str) -> ET.Element | None:
+def _find(root: ET.Element, name: str, tag: str | None = None) -> ET.Element | None:
     if name in ("worldbody", "asset", "option", "compiler", "visual", "default", "contact", "actuator", "sensor"):
         return root.find(name)
-    for el in root.iter():
-        if el.get("name") == name:
-            return el
-    return None
+    matches = [el for el in root.iter() if el.get("name") == name and (tag is None or el.tag == tag)]
+    kinds = sorted({el.tag for el in matches})
+    if len(kinds) > 1:       # e.g. a body and a geom both called "floor": guessing would edit the wrong one silently
+        raise OverlayError(f"'{name}' matches several kinds of element ({', '.join(kinds)}); "
+                           "add a 'tag' to say which one")
+    return matches[0] if matches else None
 
 
 def _build(spec: dict[str, Any]) -> ET.Element:
@@ -108,7 +110,7 @@ def compose(world_xml: str | Path, overlays_dir: str | Path, out_path: str | Pat
                 opt = ET.SubElement(root, "option")
             opt.set("gravity", " ".join(str(float(g)) for g in ov["gravity"]))
         for item in ov.get("set", []):
-            target = _find(root, item.get("name", ""))
+            target = _find(root, item.get("name", ""), item.get("tag"))
             if target is None:
                 raise OverlayError(f"{path.name}: cannot set attributes, no element named '{item.get('name')}'")
             for k, v in (item.get("attrs") or {}).items():
@@ -122,7 +124,7 @@ def compose(world_xml: str | Path, overlays_dir: str | Path, out_path: str | Pat
             if not removed:
                 raise OverlayError(f"{path.name}: cannot remove '{name}', no such element")
         for item in ov.get("add", []):
-            parent = _find(root, item.get("parent", "worldbody"))
+            parent = _find(root, item.get("parent", "worldbody"), item.get("parent_tag"))
             if parent is None:
                 raise OverlayError(f"{path.name}: unknown parent '{item.get('parent')}'")
             parent.append(_build(item))

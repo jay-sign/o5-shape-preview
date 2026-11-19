@@ -226,11 +226,44 @@ class WebClient:
         }
 
     
+    MAX_REDIRECTS = 5
+    _REDIRECT_CODES = (301, 302, 303, 307, 308)
+
+    def _requests_get(self, url: str, headers: dict):
+        """GET that follows redirects one hop at a time, re-validating every hop (no redirect into a private network)."""
+        for _ in range(self.MAX_REDIRECTS + 1):
+            self._validate_url(url)
+            resp = requests.get(url, headers=headers, timeout=self.timeout, stream=True, allow_redirects=False)
+            location = resp.headers.get("Location")
+            if resp.status_code in self._REDIRECT_CODES and location:
+                url = urllib.parse.urljoin(resp.url or url, location)
+                resp.close()
+                continue
+            return resp
+        raise ValueError(f"too many redirects (more than {self.MAX_REDIRECTS})")
+
+    def _urllib_open(self, url: str, headers: dict):
+        """urllib counterpart of _requests_get: manual, validated redirects."""
+        class _NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None
+        opener = urllib.request.build_opener(_NoRedirect)
+        for _ in range(self.MAX_REDIRECTS + 1):
+            self._validate_url(url)
+            try:
+                return opener.open(urllib.request.Request(url, headers=headers), timeout=self.timeout)
+            except urllib.error.HTTPError as exc:
+                location = exc.headers.get("Location") if exc.headers else None
+                if exc.code in self._REDIRECT_CODES and location:
+                    url = urllib.parse.urljoin(url, location)
+                    continue
+                raise
+        raise ValueError(f"too many redirects (more than {self.MAX_REDIRECTS})")
+
     def _get_requests(self, url: str, headers: dict) -> dict[str, Any]:
         """GET using requests library."""
         try:
-            self._validate_url(url)
-            resp = requests.get(url, headers=headers, timeout=self.timeout, stream=True, allow_redirects=False)
+            resp = self._requests_get(url, headers)
             length = resp.headers.get('Content-Length')
             if length and int(length) > self.max_response_bytes:
                 return {'success': False, 'error': f"Response exceeds {self.max_response_bytes} byte limit"}
@@ -263,12 +296,7 @@ class WebClient:
     def _get_urllib(self, url: str, headers: dict) -> dict[str, Any]:
         """GET using urllib (fallback)."""
         try:
-            self._validate_url(url)
-            req = urllib.request.Request(url, headers=headers)
-            class _NoRedirect(urllib.request.HTTPRedirectHandler):
-                def redirect_request(self, req, fp, code, msg, headers, newurl):
-                    return None
-            with urllib.request.build_opener(_NoRedirect).open(req, timeout=self.timeout) as resp:
+            with self._urllib_open(url, headers) as resp:
                 content = resp.read(self.max_response_bytes + 1)
                 if len(content) > self.max_response_bytes:
                     return {'success': False, 'error': f"Response exceeds {self.max_response_bytes} byte limit"}
@@ -367,39 +395,38 @@ class WebClient:
         """Download file from URL."""
         all_headers = {**self.DEFAULT_HEADERS, **(headers or {})}
         
+        part_path = save_path + '.part'      # written aside and renamed on success: no truncated file, no clobbering
         try:
             os.makedirs(os.path.dirname(save_path) or '.', exist_ok=True)
             
             if max_bytes < 1:
                 return {'success': False, 'error': 'max_bytes must be positive'}
             if _HAS_REQUESTS:
-                self._validate_url(url)
-                resp = requests.get(url, headers=all_headers, timeout=self.timeout, stream=True, allow_redirects=False)
+                resp = self._requests_get(url, all_headers)
                 resp.raise_for_status()
                 length = resp.headers.get('Content-Length')
                 if length and int(length) > max_bytes:
                     return {'success': False, 'error': f"Download exceeds {max_bytes} byte limit"}
                 
                 written = 0
-                with open(save_path, 'wb') as f:
+                with open(part_path, 'wb') as f:
                     for chunk in resp.iter_content(chunk_size=8192):
                         written += len(chunk)
                         if written > max_bytes:
                             raise ValueError(f"Download exceeds {max_bytes} byte limit")
                         f.write(chunk)
                 
-                size = os.path.getsize(save_path)
+                size = os.path.getsize(part_path)
             else:
-                self._validate_url(url)
-                req = urllib.request.Request(url, headers=all_headers)
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                    with open(save_path, 'wb') as f:
+                with self._urllib_open(url, all_headers) as resp:
+                    with open(part_path, 'wb') as f:
                         content = resp.read(max_bytes + 1)
                         if len(content) > max_bytes:
-                            return {'success': False, 'error': f"Download exceeds {max_bytes} byte limit"}
+                            raise ValueError(f"Download exceeds {max_bytes} byte limit")
                         f.write(content)
                 
-                size = os.path.getsize(save_path)
+                size = os.path.getsize(part_path)
+            os.replace(part_path, save_path)
             
             return {
                 'success': True,
@@ -407,6 +434,11 @@ class WebClient:
                 'size_bytes': size,
             }
         except Exception as e:
+            try:
+                if os.path.exists(part_path):
+                    os.remove(part_path)
+            except OSError:
+                pass
             return {
                 'success': False,
                 'error': str(e),
