@@ -21,8 +21,71 @@ __pycache__/
 *.pyo
 *.pyd
 
-# User Projects / Generated Data
-projects/
+# User Projects: ignore heavy media, 3D meshes, renders, checkpoints and cache dirs
+projects/**/*.blend
+projects/**/*.blend1
+projects/**/*.mp4
+projects/**/*.mov
+projects/**/*.webm
+projects/**/*.avi
+projects/**/*.png
+projects/**/*.jpg
+projects/**/*.jpeg
+projects/**/*.webp
+projects/**/*.gif
+projects/**/*.glb
+projects/**/*.gltf
+projects/**/*.obj
+projects/**/*.stl
+projects/**/*.fbx
+projects/**/*.dae
+projects/**/*.ply
+projects/**/*.bin
+projects/**/*.pt
+projects/**/*.pth
+projects/**/*.onnx
+projects/**/*.parquet
+projects/**/*.npz
+projects/**/*.npy
+projects/**/*.h5
+projects/**/*.hdf5
+projects/**/*.pkl
+projects/**/*.pickle
+projects/**/*.pptx
+projects/**/*.zip
+projects/**/*.tar*
+projects/**/*.gz
+projects/*.blend
+projects/*.blend1
+projects/*.mp4
+projects/*.mov
+projects/*.webm
+projects/*.png
+projects/*.jpg
+projects/*.jpeg
+projects/*.webp
+projects/*.gif
+projects/*.glb
+projects/*.gltf
+projects/*.obj
+projects/*.stl
+projects/*.bin
+projects/*.pt
+
+# Ephemeral and runtime cache folders inside projects/
+projects/**/.snapshots/
+projects/**/.snapshots
+projects/**/.explorer/
+projects/**/.explorer
+projects/**/.agent/
+projects/**/.agent
+projects/**/frames/
+projects/**/frames
+projects/**/temp/
+projects/**/temp
+projects/**/.temp/
+projects/**/.temp
+
 Shape Speedrun CLI/
 Shape Preview CLI/
 
