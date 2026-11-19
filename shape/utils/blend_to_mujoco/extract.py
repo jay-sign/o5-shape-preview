@@ -120,9 +120,16 @@ def _mesh_arrays(ob, scale: np.ndarray, unit: float, mat_lookup) -> MeshData | N
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
         if np.prod(np.sign(scale)) < 0:                              # mirrored: flip winding
             tv, tl = tv[:, ::-1], tl[:, ::-1]
+        bad = ~np.isfinite(verts).all(axis=1)                         # NaN/inf vertices poison collision and MJCF
+        if bad.any():
+            keep = ~bad[tv].any(axis=1)
+            if not keep.any():
+                return None
+            tv, tl, tm = tv[keep], tl[keep], tm[keep]
+            verts = np.where(bad[:, None], 0.0, verts)
         mats = [m for m in me.materials]
         remap = np.array([mat_lookup(m) if m else -1 for m in mats] + [-1], np.int32)
-        tm = remap[np.clip(tm, 0, len(mats))] if len(mats) else np.full(nt, -1, np.int32)
+        tm = remap[np.clip(tm, 0, len(mats))] if len(mats) else np.full(len(tm), -1, np.int32)
         return MeshData(
             key="", verts=verts, tris=np.ascontiguousarray(tv),
             corner_uv=uv[tl].astype(np.float32) if uv is not None else None,

@@ -50,3 +50,6 @@ server/node_modules/
 /sandbox
 /ai/.credentials
 /checkpoints
+
+# One-off dev scripts
+scratch/

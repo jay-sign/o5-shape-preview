@@ -61,28 +61,147 @@ def restore_world(project, backup: Path) -> None:
         shutil.copy2(src, target)
 
 
+HISTORY_KEEP = 8                    # backups of replaced worlds kept per project
+
+
+def prune_world_history(project, keep: int = HISTORY_KEEP) -> None:
+    """Drop the oldest world backups so repeated regeneration cannot grow the project without bound."""
+    try:
+        root = Path(project.world_history_dir)
+        if not root.is_dir():
+            return
+        dirs = sorted((d for d in root.iterdir() if d.is_dir() and d.name.startswith("before-")),
+                      key=lambda d: d.name)
+        for old in dirs[:-keep] if keep > 0 else dirs:
+            shutil.rmtree(old, ignore_errors=True)
+    except OSError:
+        pass
+
+
+def _warn(reporter, message: str) -> None:
+    """Surface a warning through whichever warning hook the reporter has (never raises)."""
+    if reporter is None:
+        return
+    for name in ("warning", "warn", "log_warning"):
+        fn = getattr(reporter, name, None)
+        if callable(fn):
+            try:
+                fn(message)
+            except Exception:
+                pass
+            return
+
+
+def _file_hash(path: Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _failure_marker(project) -> Path:
+    return Path(project.source_dir) / "blend-to-mujoco" / "conversion_failed.json"
+
+
+def previous_conversion_failure(project, blend_path: Path) -> dict | None:
+    """The recorded failure for exactly this .blend content, if any (so an unchanged file is not retried forever)."""
+    import json
+    try:
+        data = json.loads(_failure_marker(project).read_text(encoding="utf-8"))
+        from shape.utils.blend_to_mujoco import __version__
+        # a newer converter may succeed where the old one failed, so the marker is per file content AND version
+        if data.get("hash") == _file_hash(Path(blend_path)) and data.get("version") == __version__:
+            return data
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _record_failure(project, blend_path: Path, summary: str, stage: str, log_tail: str) -> None:
+    import json
+    try:
+        marker = _failure_marker(project)
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        from shape.utils.blend_to_mujoco import __version__
+        marker.write_text(json.dumps({"hash": _file_hash(Path(blend_path)), "version": __version__, "summary": summary, "stage": stage,
+                                      "log_tail": log_tail[-4000:]}, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _clear_failure(project) -> None:
+    try:
+        _failure_marker(project).unlink()
+    except OSError:
+        pass
+
+
+def import_blend(project, reporter, source_blend, *, quality: str | None = None,
+                 validate: bool = True) -> dict[str, Any]:
+    """Convert a .blend into the project's world. Never leaves the project half-written.
+
+    A failed conversion restores the previous world, records the failure (so the same file is not retried on
+    every open), warns through the reporter and returns ``success: False`` with a short reason.
+    """
+    from shape.utils.blend_to_mujoco import BlendToMuJoCo, DEFAULT_QUALITY
+    blend_path = Path(source_blend).resolve()
+    if not blend_path.exists():
+        raise FileNotFoundError(f"Blend file not found: {blend_path}")
+    if reporter and hasattr(reporter, "phase_started"):
+        reporter.phase_started("World Setup", f"Compiling {blend_path.name} into physical simulation assets...")
+
+    previous_world = backup_world(project)
+    project.source_dir.mkdir(parents=True, exist_ok=True)
+    imported_blend = project.source_dir / "world.blend"
+    if not (imported_blend.exists() and blend_path.samefile(imported_blend)):
+        shutil.copy2(blend_path, imported_blend)
+    try:
+        result = BlendToMuJoCo(imported_blend, project.dir, quality=quality or DEFAULT_QUALITY,
+                               validate=validate, xml_name=project.world_xml.name,
+                               metadata_dir=project.source_dir / "blend-to-mujoco", reporter=reporter).convert()
+    except Exception as exc:
+        summary = getattr(exc, "summary", None) or f"{type(exc).__name__}: {exc}"
+        cancelled = "cancelled" in str(exc).lower()
+        if previous_world is not None:
+            try:
+                restore_world(project, previous_world)
+            except OSError:
+                pass
+        if not cancelled:
+            _record_failure(project, imported_blend, summary, getattr(exc, "stage", ""), getattr(exc, "log_tail", ""))
+            _warn(reporter, f"Could not compile {blend_path.name} into physical assets: {summary}")
+        prune_world_history(project)
+        return {"success": False, "error": summary, "cancelled": cancelled,
+                "world_xml": str(project.world_xml) if project.world_xml.is_file() else None,
+                "previous_world": str(previous_world) if previous_world else None,
+                "summary": (f"Importing {blend_path.name} failed: {summary}. "
+                            + ("The previous world was kept." if previous_world else "No world was created."))}
+    _clear_failure(project)
+    _refresh_manifest(project)
+    prune_world_history(project)
+    report_warnings = list((getattr(result, "report", None) or {}).get("warnings", []))
+    for w in report_warnings[:10]:
+        _warn(reporter, f"{blend_path.name}: {w}")
+    if reporter and hasattr(reporter, "phase_started"):
+        reporter.phase_started("World Ready", "3D physics environment compiled successfully.")
+    return {"success": True, "world_xml": str(project.world_xml), "blend_path": str(imported_blend),
+            "warnings": report_warnings,
+            "summary": f"Imported 3D scene from {blend_path.name} into MuJoCo world."
+                       + (f" {len(report_warnings)} conversion warning(s); see source/blend-to-mujoco/report.md."
+                          if report_warnings else "")}
+
+
 def create_world(ctx: WorkflowContext, prompt: str | None = None, references: list[str] | None = None,
                  source_blend: str | Path | None = None) -> dict[str, Any]:
     """Create or replace the project's world from a .blend import or a visual description."""
     project, reporter = ctx.project, ctx.reporter
-    previous_world = backup_world(project)
 
     if source_blend:
-        blend_path = Path(source_blend).resolve()
-        if not blend_path.exists():
-            raise FileNotFoundError(f"Blend file not found: {blend_path}")
-        if reporter and hasattr(reporter, "phase_started"):
-            reporter.phase_started("Importing Blend", f"Converting {blend_path.name} to MuJoCo XML...")
-        from shape.utils.blend_to_mujoco import BlendToMuJoCo
-        project.source_dir.mkdir(parents=True, exist_ok=True)
-        imported_blend = project.source_dir / "world.blend"
-        shutil.copy2(blend_path, imported_blend)
-        BlendToMuJoCo(imported_blend, project.dir, quality="fast", xml_name=project.world_xml.name,
-                      metadata_dir=project.source_dir / "blend-to-mujoco").convert()
-        _refresh_manifest(project)
-        return {"success": True, "world_xml": str(project.world_xml), "blend_path": str(imported_blend),
-                "summary": f"Imported 3D scene from {blend_path.name} into MuJoCo world."}
+        return import_blend(project, reporter, source_blend)
 
+    previous_world = backup_world(project)
     effective_prompt = prompt or "A physics simulation environment with flat ground and open space."
     from shape.environment import Environment
 
@@ -104,14 +223,14 @@ def create_world(ctx: WorkflowContext, prompt: str | None = None, references: li
                 restore_world(project, previous_world)     # keep the user's last good world rather than a half-written one
             except OSError:
                 pass
-        if reporter and hasattr(reporter, "log_warning"):
-            reporter.log_warning(f"Procedural world generation encountered error: {exc}")
+        _warn(reporter, f"World generation encountered an error: {exc}")
         if not project.world_xml.is_file():
             create_default_world_xml(project)
             used_fallback = True
 
     blend_path, glb_path = project.dir / "scene.blend", project.dir / "scene.glb"
     _refresh_manifest(project)
+    prune_world_history(project)
     ok = project.world_xml.is_file() and failure is None
     result = {
         "success": ok,
@@ -137,8 +256,8 @@ def _refresh_manifest(project) -> None:
             write_manifest(derive_from_mjcf(project.world_xml), project.dir)
         else:
             ensure_manifest(project.dir)
-    except Exception:
-        pass
+    except Exception as exc:       # not fatal, but never silent: a stale manifest breaks experiment pinning later
+        print(f"Warning: could not refresh world.json: {type(exc).__name__}: {exc}", flush=True)
 
 
 def ensure_project_world(ctx: WorkflowContext, prompt: str) -> bool:
@@ -146,4 +265,4 @@ def ensure_project_world(ctx: WorkflowContext, prompt: str) -> bool:
     if ctx.project.world_xml.is_file():
         return False
     create_world(ctx, prompt=f"Environment for experiment: {prompt}")
-    return True
+    return ctx.project.world_xml.is_file()

@@ -339,10 +339,10 @@ function resolveMediaSrc(imgSrc, projectPath, version) {
 
 
 function PromptDisplay({ prompt, files = [], projectPath, onOpenMedia }) {
-  if (!prompt) return null
-
+  // Hooks first: returning before them changes the hook count between renders (React "static flag" error)
   const [isExpanded, setIsExpanded] = useState(false)
   const [expandRefs, setExpandRefs] = useState(false)
+  if (!prompt) return null
 
   const validFiles = (files || []).filter(Boolean)
   const isLong = (prompt.length > 200) || (prompt.split('\n').filter(Boolean).length > 2)
@@ -493,15 +493,16 @@ function PromptDisplay({ prompt, files = [], projectPath, onOpenMedia }) {
 
 
 function MediaLightboxModal({ media, onClose }) {
-  if (!media) return null
-
   useEffect(() => {
+    if (!media) return undefined
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  }, [media, onClose])
+
+  if (!media) return null
 
   const src = typeof media === 'string' ? media : media?.src || ''
   const name = typeof media === 'object' ? media?.name || '' : ''

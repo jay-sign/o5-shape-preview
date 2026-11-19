@@ -21,6 +21,14 @@ if __name__ == "__main__":
                 xml_name=cfg.get("xml_name", "scene.xml"),
                 metadata_dir=cfg.get("metadata_dir"),
             )
-            c.convert(in_subprocess=False)
+            try:
+                c.convert(in_subprocess=False)
+            except Exception as exc:
+                import traceback
+                traceback.print_exc()
+                from .converter import ERROR_PREFIX
+                print(ERROR_PREFIX + json.dumps({"type": type(exc).__name__, "message": str(exc)[:600],
+                                                 "stage": getattr(exc, "stage", "")}), flush=True)
+                sys.exit(1)
             sys.exit(0)
     sys.exit(1)

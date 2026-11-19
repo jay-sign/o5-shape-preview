@@ -9,7 +9,6 @@ from pathlib import Path
 from project import Project, Experiment
 from review import Review
 from shape.environment import Environment
-from shape.utils.blend_to_mujoco import BlendToMuJoCo
 from ai import Agent, StreamingResponse, AgentCancelled, ToolResponse
 from uuid import uuid4
 from tools import (
@@ -118,25 +117,19 @@ class World:
         )
 
         if blend:
-            try:
-                if self.reporter and hasattr(self.reporter, "phase_started"):
-                    self.reporter.phase_started("World Setup", "Compiling 3D scene into physical simulation assets...")
-                self.from_blend(Path(blend).resolve())
-                if self.reporter and hasattr(self.reporter, "phase_started"):
-                    self.reporter.phase_started("World Ready", "3D physics environment compiled successfully.")
-            except Exception as e:
-                print(f"Notice: blend conversion failed: {e}")
-                if self.reporter and hasattr(self.reporter, "warn"):
-                    self.reporter.warn(f"Failed to compile {Path(blend).name} into physical assets: {e}")
+            outcome = self.from_blend(Path(blend).resolve())
+            if not outcome.get("success"):
+                print(f"Notice: blend conversion failed: {outcome.get('error')}")
         elif (self.project.dir / "scene.blend").exists() and not self.has_world:
-            try:
-                if self.reporter and hasattr(self.reporter, "phase_started"):
-                    self.reporter.phase_started("World Setup", "Compiling 3D scene into physical simulation assets...")
-                self.from_blend(self.project.dir / "scene.blend")
-                if self.reporter and hasattr(self.reporter, "phase_started"):
-                    self.reporter.phase_started("World Ready", "3D physics environment compiled successfully.")
-            except Exception as e:
-                print(f"Notice: legacy scene.blend found but skipped auto-conversion: {e}")
+            from workflows._world_service import previous_conversion_failure
+            legacy = self.project.dir / "scene.blend"
+            if previous_conversion_failure(self.project, legacy) is None:
+                outcome = self.from_blend(legacy)
+                if not outcome.get("success"):
+                    print(f"Notice: scene.blend could not be compiled: {outcome.get('error')}")
+            else:
+                print("Notice: scene.blend failed to compile earlier and has not changed; not retrying "
+                      "(see source/blend-to-mujoco/conversion_failed.json).")
 
     def inject_guidance(self, message: str, files: list[str] | None = None):
         """Handle guidance or answers sent by the user from the UI."""
@@ -359,29 +352,15 @@ class World:
         finally:
             self._active_env = None
 
-    def from_blend(self, blend_path: Path, quality: str = "fast"):
+    def from_blend(self, blend_path: Path, quality: str | None = None) -> dict:
         """Convert a .blend file into this world's MJCF and base assets.
 
-        Importing replaces the generated base-world assets. The original blend
-        file and conversion report stay under ``source/`` for traceability.
+        Importing replaces the generated base-world assets. The original blend file and conversion report
+        stay under ``source/``. Returns the import result (``success`` is False when the conversion failed;
+        the previous world is then restored and the failure is reported to the UI).
         """
-        if not blend_path.exists():
-            raise FileNotFoundError(f"Blend file not found: {blend_path}")
-
-        self.project.source_dir.mkdir(parents=True, exist_ok=True)
-        imported_blend = self.project.source_dir / "world.blend"
-        shutil.copy2(blend_path, imported_blend)
-
-        result = BlendToMuJoCo(
-            imported_blend,
-            self.project.dir,
-            quality=quality,  # "fast" (default, 2-4s) | "balanced" | "precise"
-            xml_name=self.world_xml_path.name,
-            metadata_dir=self.project.source_dir / "blend-to-mujoco",
-            reporter=self.reporter,
-        ).convert()
-
-        return result
+        from workflows._world_service import import_blend
+        return import_blend(self.project, self.reporter, blend_path, quality=quality)
 
     # -------------------------
     # Public Entry Point

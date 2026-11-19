@@ -5,10 +5,12 @@ import fnmatch
 import hashlib
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,6 +36,50 @@ _RB_SHAPE = {"BOX": "box", "SPHERE": "sphere", "CYLINDER": "cylinder", "CONVEX_H
 
 def _truthy(v) -> bool:
     return str(v).strip().lower() not in ("0", "false", "no", "off", "")
+
+
+class ConversionError(RuntimeError):
+    """A failed conversion with a short user-facing summary and the raw log kept separately."""
+
+    def __init__(self, summary: str, *, stage: str = "", log_tail: str = ""):
+        super().__init__(summary)
+        self.summary = summary
+        self.stage = stage
+        self.log_tail = log_tail
+
+    @classmethod
+    def from_output(cls, returncode: int, lines: list[str]) -> "ConversionError":
+        tail = "".join(lines[-40:])
+        text = "".join(lines)
+        for ln in reversed(lines):
+            if ln.startswith(ERROR_PREFIX):
+                try:
+                    info = json.loads(ln[len(ERROR_PREFIX):])
+                    return cls(f"{info.get('type', 'Error')}: {info.get('message', '')}".strip(),
+                               stage=info.get("stage", ""), log_tail=tail)
+                except Exception:
+                    break
+        if "No module named 'bpy'" in text or 'No module named "bpy"' in text:
+            return cls("Blender's Python module (bpy) is not installed in the interpreter used for the "
+                       "conversion. Install the project's .venv dependencies and try again.",
+                       stage="bpy-missing", log_tail=tail)
+        last = next((ln.strip() for ln in reversed(lines) if ln.strip()), "no output")
+        return cls(f"The converter exited with code {returncode}: {last}", stage="crashed", log_tail=tail)
+
+
+ERROR_PREFIX = "[blend2mujoco][error] "
+
+
+def _fmt_secs(sec: float) -> str:
+    return f"{sec / 60:.0f} minutes" if sec >= 120 else f"{sec:.0f} seconds"
+
+
+def _stall_seconds() -> float:
+    """Seconds of silence before a conversion is considered hung (0 disables). Default 30 minutes."""
+    try:
+        return max(0.0, float(os.environ.get("O5_BLEND_STALL_SECONDS", "1800")))
+    except ValueError:
+        return 1800.0
 
 
 @dataclass
@@ -108,7 +154,8 @@ class BlendToMuJoCo:
 
     def __init__(self, blend_path, out_dir, *, quality: str = "balanced", dynamic=(),
                  terrain="auto", validate: bool = True, cache: bool = True, verbose: bool = True,
-                 xml_name: str = "scene.xml", metadata_dir=None, reporter=None):
+                 xml_name: str = "scene.xml", metadata_dir=None, reporter=None,
+                 progress_phase: str = "World Setup"):
         if quality not in QUALITY:
             raise ValueError(f"quality must be one of {list(QUALITY)}")
         self.blend = Path(blend_path)
@@ -126,6 +173,7 @@ class BlendToMuJoCo:
         self.xml_name = xml_name
         self.metadata_dir = Path(metadata_dir) if metadata_dir is not None else self.out
         self.reporter = reporter
+        self.progress_phase = progress_phase
 
     # ------------------------------------------------------------------ helpers
     def _log(self, msg: str):
@@ -248,73 +296,97 @@ class BlendToMuJoCo:
             is_cancelled = lambda: False
 
         output_lines: list[str] = []
-        total_bodies = 0
-        done_bodies = 0
+        line_q: queue.Queue = queue.Queue()
 
+        def _pump():
+            try:
+                for ln in proc.stdout:
+                    line_q.put(ln)
+            except Exception:
+                pass
+            finally:
+                line_q.put(None)
+
+        threading.Thread(target=_pump, daemon=True, name="blend2mujoco-output").start()
+
+        def _kill():
+            try:
+                if sys.platform == "win32":
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                                   capture_output=True, timeout=5)
+                proc.kill()
+                proc.wait(timeout=5)
+            except Exception:
+                pass
+
+        def _progress(detail: str, pct: int, note: str = "Compiling 3D scene"):
+            if self.reporter and hasattr(self.reporter, "phase_progress"):
+                try:
+                    self.reporter.phase_progress(self.progress_phase, note=note, detail=detail, progress=pct)
+                except Exception:
+                    pass
+
+        total_shapes = 0
+        done_shapes = 0
+        stall_limit = _stall_seconds()
+        last_output = time.time()
         try:
             while True:
                 if is_cancelled():
-                    try:
-                        if sys.platform == "win32":
-                            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                                           capture_output=True, timeout=2)
-                        proc.kill()
-                    except Exception:
-                        pass
+                    _kill()
                     raise RuntimeError("Conversion cancelled by user.")
-
-                line = proc.stdout.readline() if proc.stdout else ""
-                if line:
-                    output_lines.append(line)
-                    sys.stderr.write(line)
-                    sys.stderr.flush()
-
-                    # Grounded progress directly from subprocess output
-                    line_str = line.strip()
-                    if "[blend2mujoco]" in line_str:
-                        m_total = re.search(r"building collision for (\d+) bodies", line_str)
-                        if m_total:
-                            total_bodies = int(m_total.group(1))
-                            if self.reporter and hasattr(self.reporter, "phase_progress"):
-                                self.reporter.phase_progress("World Setup", note="Compiling 3D scene", detail=f"0 of {total_bodies} meshes", progress=5)
-                        elif total_bodies > 0 and re.match(r"\[blend2mujoco\]\s+([A-Za-z0-9_]+):", line_str):
-                            m_mesh = re.match(r"\[blend2mujoco\]\s+([A-Za-z0-9_]+):", line_str)
-                            mesh_name = m_mesh.group(1)
-                            done_bodies += 1
-                            pct = min(88, int(5 + (done_bodies / max(1, total_bodies)) * 80))
-                            if self.reporter and hasattr(self.reporter, "phase_progress"):
-                                self.reporter.phase_progress("World Setup", note="Compiling 3D scene", detail=f"{mesh_name} ({done_bodies} of {total_bodies})", progress=pct)
-                        elif "sampling heightfield" in line_str:
-                            m_h = re.search(r"terrain '([^']+)': sampling heightfield", line_str)
-                            t_name = m_h.group(1) if m_h else "terrain"
-                            if self.reporter and hasattr(self.reporter, "phase_progress"):
-                                self.reporter.phase_progress("World Setup", note="Compiling 3D scene", detail=f"Sampling {t_name}", progress=89)
-                        elif "writing MJCF" in line_str:
-                            if self.reporter and hasattr(self.reporter, "phase_progress"):
-                                self.reporter.phase_progress("World Setup", note="Compiling 3D scene", detail="Writing simulation assets", progress=94)
-                        elif "validating" in line_str:
-                            if self.reporter and hasattr(self.reporter, "phase_progress"):
-                                self.reporter.phase_progress("World Setup", note="Compiling 3D scene", detail="Validating collision bounds", progress=97)
-                        elif "done in" in line_str:
-                            if self.reporter and hasattr(self.reporter, "phase_progress"):
-                                self.reporter.phase_progress("World Setup", note="3D scene ready", detail="Environment compiled", progress=100)
-                elif proc.poll() is not None:
+                try:
+                    line = line_q.get(timeout=0.2)
+                except queue.Empty:
+                    # A long silent step (convex decomposition of a huge mesh) is normal, so the limit is
+                    # generous and measured as time since the last output, not total runtime.
+                    if stall_limit and time.time() - last_output > stall_limit:
+                        _kill()
+                        raise ConversionError(
+                            f"The conversion produced no output for {_fmt_secs(stall_limit)} and was stopped. "
+                            "The scene is probably too heavy; simplify the largest meshes or reduce the object count.",
+                            stage="stalled", log_tail="".join(output_lines[-30:]))
+                    continue
+                if line is None:
                     break
-                else:
-                    time.sleep(0.05)
-
+                last_output = time.time()
+                output_lines.append(line)
+                sys.stderr.write(line)
+                sys.stderr.flush()
+                line_str = line.strip()
+                if not line_str.startswith("[blend2mujoco]"):
+                    continue
+                m_total = re.search(r"building collision for \d+ bodies \((\d+) unique shapes\)", line_str)
+                if m_total:
+                    total_shapes = int(m_total.group(1))
+                    _progress(f"0 of {total_shapes} shapes", 5)
+                elif line.startswith("[blend2mujoco]   ") and total_shapes > 0:
+                    # per-shape lines are logged with three leading spaces: "[blend2mujoco]   <name>: <method>"
+                    m_mesh = re.match(r"\[blend2mujoco\]\s+(.+?): \S", line.rstrip())
+                    done_shapes += 1
+                    pct = min(88, int(5 + (done_shapes / max(1, total_shapes)) * 80))
+                    _progress(f"{m_mesh.group(1) if m_mesh else 'mesh'} ({min(done_shapes, total_shapes)} of {total_shapes})", pct)
+                elif "sampling heightfield" in line_str:
+                    m_h = re.search(r"terrain '(.+?)': sampling heightfield", line_str)
+                    _progress(f"Sampling {m_h.group(1) if m_h else 'terrain'}", 89)
+                elif "writing MJCF" in line_str:
+                    _progress("Writing simulation assets", 94)
+                elif "validating" in line_str:
+                    _progress("Validating collision bounds", 97)
+                elif "done in" in line_str:
+                    _progress("Environment compiled", 100, note="3D scene ready")
             proc.wait()
         finally:
             if unregister_active_process is not None:
                 unregister_active_process(proc)
 
+        tail = "".join(output_lines[-40:])
         if proc.returncode != 0:
-            tail = "".join(output_lines[-30:])
-            raise RuntimeError(f"blend_to_mujoco subprocess failed with exit code {proc.returncode}:\n{tail}")
+            raise ConversionError.from_output(proc.returncode, output_lines)
 
         if not xml_path.is_file():
-            tail = "".join(output_lines[-30:])
-            raise RuntimeError(f"blend_to_mujoco exited 0 but target XML was not created: {xml_path}\n{tail}")
+            raise ConversionError(f"The converter exited cleanly but did not write {xml_path.name}.",
+                                  stage="missing-output", log_tail=tail)
 
         report = {}
         if stamp.is_file():
@@ -381,6 +453,32 @@ class BlendToMuJoCo:
             items[-1].notes.append(f"{len(md.tris)} triangles")
         return items
 
+    def _demote_terrain(self, it, wv, warnings, reason: str, warn: bool = True):
+        """Turn a terrain item into tiled convex collision; if that fails too, keep it visual-only."""
+        it.hf = None
+        it.tiles = []
+        it.role = "static"
+        it.notes.append(reason)
+        if warn:
+            warnings.append(f"terrain '{it.name}': {reason}; using tiled convex collision instead")
+        try:
+            tris = it.mesh.tris
+            tris = tris[np.isfinite(wv[tris]).all(axis=(1, 2))]
+            if len(tris) == 0:
+                raise ValueError("no triangles with finite coordinates")
+            for ti, tile in enumerate(tile_mesh(wv, tris)):
+                u = np.unique(tile)
+                rm = np.zeros(u.max() + 1, int)
+                rm[u] = np.arange(len(u))
+                pl = plan_collision(wv[u], rm[tile], "auto", self.quality)
+                it.tiles.append((pl, f"{safe_name(it.name)}_tile{ti}"))
+        except Exception as exc:
+            it.tiles = []
+            it.role = "decor"
+            it.notes.append(f"collision unavailable ({exc}); visual only")
+            warnings.append(f"terrain '{it.name}': collision could not be built ({exc}); the object is "
+                            "visual-only and will not collide")
+
     def _build_collision(self, scene, items, warnings):
         q = QUALITY[self.quality]
         cache: dict = {}
@@ -391,21 +489,18 @@ class BlendToMuJoCo:
             if it.role == "terrain":
                 wv = it.mesh.verts @ quat_to_mat(it.inst.quat).T + it.inst.pos
                 self._log(f"terrain '{it.name}': sampling heightfield")
-                hf = build_heightfield(wv, it.mesh.tris, q["hres"] if it.mode != "heightfield" or True else 384)
+                try:
+                    hf = build_heightfield(wv, it.mesh.tris, q["hres"])
+                except Exception as exc:
+                    # One unsampleable terrain must not abort the whole world: fall back to tiled convex
+                    # collision for that object (or visual-only if even that is impossible).
+                    self._demote_terrain(it, wv, warnings, f"heightfield sampling failed ({exc})")
+                    continue
                 if hf.multi_layer_fraction > 0.02 and it.mode != "heightfield":
-                    it.hf = None
-                    it.role = "static"
-                    it.notes.append(f"{hf.multi_layer_fraction:.0%} of the surface has overhangs/caves; "
-                                    "not a clean heightfield, tiled and convex-decomposed instead")
-                    uniq = np.unique(it.mesh.tris)
-                    remap = np.zeros(uniq.max() + 1, int)
-                    remap[uniq] = np.arange(len(uniq))
-                    for ti, tris in enumerate(tile_mesh(wv, it.mesh.tris)):
-                        u = np.unique(tris)
-                        rm = np.zeros(u.max() + 1, int)
-                        rm[u] = np.arange(len(u))
-                        pl = plan_collision(wv[u], rm[tris], "auto", self.quality)
-                        it.tiles.append((pl, f"{safe_name(it.name)}_tile{ti}"))
+                    self._demote_terrain(it, wv, warnings,
+                                         f"{hf.multi_layer_fraction:.0%} of the surface has overhangs/caves; "
+                                         "not a clean heightfield, tiled and convex-decomposed instead",
+                                         warn=False)
                     continue
                 it.hf = hf
                 it.notes.append(f"heightfield {hf.data.shape[1]}x{hf.data.shape[0]} cells of {hf.cell:.2f} m, "
@@ -441,6 +536,8 @@ class BlendToMuJoCo:
             vs.append(wv)
             ts.append(it.mesh.tris + off)
             off += len(wv)
+        if not vs:
+            return None
         try:
             v = validate_model(xml_path, np.vstack(vs), np.vstack(ts))
         except Exception as e:                                  # a compile failure is the key signal

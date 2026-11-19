@@ -26,30 +26,111 @@ def make_bvh(verts: np.ndarray, tris: np.ndarray):
                                 [tuple(t) for t in tris.tolist()], all_triangles=True)
 
 
-def build_heightfield(verts: np.ndarray, tris: np.ndarray, max_res: int, bvh=None) -> Heightfield:
-    from mathutils import Vector
+class TerrainSampleError(ValueError):
+    """A terrain mesh that cannot be turned into a heightfield (carries a human-readable reason)."""
 
-    bvh = bvh or make_bvh(verts, tris)
-    lo, hi = verts.min(0), verts.max(0)
-    ex, ey = hi[0] - lo[0], hi[1] - lo[1]
+
+def _clean_mesh(verts: np.ndarray, tris: np.ndarray):
+    """Drop triangles that touch non-finite vertices; return (verts, tris, n_dropped)."""
+    verts = np.asarray(verts, float)
+    tris = np.asarray(tris, int)
+    if len(verts) == 0 or len(tris) == 0:
+        raise TerrainSampleError("terrain mesh has no triangles")
+    good_v = np.isfinite(verts).all(axis=1)
+    keep = good_v[tris].all(axis=1)
+    dropped = int((~keep).sum())
+    if not keep.any():
+        raise TerrainSampleError("terrain mesh has no triangles with finite coordinates "
+                                 f"({int((~good_v).sum())} of {len(verts)} vertices are NaN/inf)")
+    return verts, tris[keep], dropped
+
+
+def _raster_heights(verts: np.ndarray, tris: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """Top surface z per grid cell by projecting every triangle onto the xy plane (no Blender needed).
+
+    Independent of ray casting, so it still works for steep meshes, and where mathutils is unavailable.
+    Triangles with no xy area (vertical walls) cannot hold a heightfield sample and are skipped.
+    """
+    z = np.full((len(ys), len(xs)), -np.inf)
+    dx = xs[1] - xs[0] if len(xs) > 1 else 1.0
+    dy = ys[1] - ys[0] if len(ys) > 1 else 1.0
+    tol = 1e-9
+    for t in tris:
+        (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = verts[t]
+        det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        if abs(det) < 1e-18:
+            continue
+        i0 = max(int(np.floor((min(x0, x1, x2) - xs[0]) / dx - 1e-9)), 0)
+        i1 = min(int(np.ceil((max(x0, x1, x2) - xs[0]) / dx + 1e-9)), len(xs) - 1)
+        j0 = max(int(np.floor((min(y0, y1, y2) - ys[0]) / dy - 1e-9)), 0)
+        j1 = min(int(np.ceil((max(y0, y1, y2) - ys[0]) / dy + 1e-9)), len(ys) - 1)
+        if i1 < i0 or j1 < j0:
+            continue
+        gx, gy = np.meshgrid(xs[i0:i1 + 1], ys[j0:j1 + 1])
+        l0 = ((y1 - y2) * (gx - x2) + (x2 - x1) * (gy - y2)) / det
+        l1 = ((y2 - y0) * (gx - x2) + (x0 - x2) * (gy - y2)) / det
+        l2 = 1.0 - l0 - l1
+        inside = (l0 >= -tol) & (l1 >= -tol) & (l2 >= -tol)
+        if inside.any():
+            zz = np.where(inside, l0 * z0 + l1 * z1 + l2 * z2, -np.inf)
+            sub = z[j0:j1 + 1, i0:i1 + 1]
+            np.maximum(sub, zz, out=sub)
+    z[~np.isfinite(z)] = np.nan
+    return z
+
+
+def build_heightfield(verts: np.ndarray, tris: np.ndarray, max_res: int, bvh=None) -> Heightfield:
+    verts, tris, dropped = _clean_mesh(verts, tris)
+    try:
+        from mathutils import Vector
+    except Exception:                      # no Blender math library: the raster path below still works
+        Vector = None
+        bvh = None
+    if bvh is None and Vector is not None:
+        try:
+            bvh = make_bvh(verts, tris)
+        except Exception:
+            bvh = None
+
+    used = verts[np.unique(tris)]                 # only vertices that belong to a kept triangle
+    lo, hi = used.min(0), used.max(0)
+    ex, ey = float(hi[0] - lo[0]), float(hi[1] - lo[1])
+    diag = (f"bbox x={ex:.3g} y={ey:.3g} z={hi[2] - lo[2]:.3g}, {len(tris)} triangles"
+            + (f", {dropped} dropped for non-finite vertices" if dropped else ""))
+    if max(ex, ey) < 1e-4 or min(ex, ey) < 1e-6 * max(ex, ey):
+        raise TerrainSampleError(f"terrain footprint is degenerate (zero width/length): {diag}")
     # no point sampling finer than half the median edge length
     e = np.linalg.norm(verts[tris[:, 0]] - verts[tris[:, 1]], axis=1)
     cell = max(max(ex, ey) / (max_res - 1), float(np.median(e)) / 2, 1e-3)
     nx, ny = int(np.ceil(ex / cell)) + 1, int(np.ceil(ey / cell)) + 1
     xs, ys = np.linspace(lo[0], hi[0], nx), np.linspace(lo[1], hi[1], ny)
-    eps = 1e-6 * max(ex, ey)
-    top, down = hi[2] + 1.0, Vector((0, 0, -1))
+    eps = min(1e-6 * max(ex, ey), 0.25 * min(ex, ey))
+    span = float(hi[2] - lo[2])
+    top = hi[2] + max(1.0, 0.01 * span)
 
     z = np.full((ny, nx), np.nan)
-    for j, y in enumerate(ys):
-        yy = min(max(y, lo[1] + eps), hi[1] - eps)
-        for i, x in enumerate(xs):
-            hit = bvh.ray_cast(Vector((min(max(x, lo[0] + eps), hi[0] - eps), yy, top)), down)
-            if hit[0] is not None:
-                z[j, i] = hit[0].z
+    if bvh is not None:
+        down = Vector((0, 0, -1))
+        for j, y in enumerate(ys):
+            yy = min(max(y, lo[1] + eps), hi[1] - eps)
+            for i, x in enumerate(xs):
+                hit = bvh.ray_cast(Vector((min(max(x, lo[0] + eps), hi[0] - eps), yy, top)), down)
+                if hit[0] is not None:
+                    z[j, i] = hit[0].z
+    ray_miss = float(np.isnan(z).mean())
+    method = "ray"
+    if bvh is None or ray_miss > 0.02:
+        # Ray casting missed (or is unavailable): project the triangles directly and fill the gaps.
+        zr = _raster_heights(verts, tris, xs, ys)
+        if bvh is None:
+            z, method = zr, "raster"
+        else:
+            z = np.where(np.isnan(z), zr, z)
+            method = "ray+raster" if np.isnan(zr).mean() < ray_miss else "ray"
     miss = np.isnan(z)
     if miss.all():
-        raise ValueError("terrain mesh could not be sampled (no ray hits)")
+        raise TerrainSampleError("terrain mesh could not be sampled (no surface found under the grid; "
+                                 f"likely a vertical or folded mesh): {diag}")
     if miss.any():                               # extend nearest surface over empty cells
         idx = ndimage.distance_transform_edt(miss, return_distances=False, return_indices=True)
         z = z[tuple(idx)]
@@ -58,7 +139,7 @@ def build_heightfield(verts: np.ndarray, tris: np.ndarray, max_res: int, bvh=Non
     rng = np.random.default_rng(0)
     pick = rng.choice(nx * ny, size=min(nx * ny, 4000), replace=False)
     multi = 0
-    for p in pick:
+    for p in (pick if bvh is not None else []):
         j, i = divmod(int(p), nx)
         o = Vector((xs[i], ys[j], top))
         ups = 0

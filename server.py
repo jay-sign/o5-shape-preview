@@ -634,6 +634,10 @@ class JsonReporter(Reporter):
         self._add({'type': 'warning', 'text': message, 'time': time.time()})
         self._emit('warning', {'message': message})
 
+    # Older call sites (and workflows) use these names; they all surface the same warning.
+    warn = warning
+    log_warning = warning
+
     # -- Buffered log -------------------------------------------------------
 
     def _emit(self, event: str, data: dict):

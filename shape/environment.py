@@ -24,7 +24,7 @@ from tools.tool_scope import tool_scope
 from shape_tools import agent_tools, registry, surfaces, lighting
 from shape_tools.runner import kill_active_processes, is_cancelled, reset_cancelled, set_cancelled
 from reasoning_tools.cognitive_workspace import reasoning_tools, bind as bind_reasoning
-from shape.utils.blend_to_mujoco import BlendToMuJoCo
+from shape.utils.blend_to_mujoco import BlendToMuJoCo, DEFAULT_QUALITY
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -382,19 +382,34 @@ class Environment:
                 converter = BlendToMuJoCo(
                     blend_path=scene,
                     out_dir=self.project_dir,
-                    quality="balanced",
+                    quality=DEFAULT_QUALITY,
                     validate=False,  # Skip slow drop tests during automatic pipeline
                     cache=True,
                     verbose=False,
                     xml_name=self.config.world_xml_file,
                     metadata_dir=self.project.source_dir / "blend-to-mujoco",
+                    reporter=self.reporter,
+                    progress_phase="Compile Physics",
                 )
-                converter.convert()
+                result = converter.convert()
+                for w in list((getattr(result, "report", None) or {}).get("warnings", []))[:10]:
+                    self.warn(f"Physics compile: {w}")
                 return
             except Exception as exc:
-                self.warn(f"BlendToMuJoCo conversion failed ({exc}), falling back to procedural MJCF synthesis.")
+                reason = getattr(exc, "summary", None) or f"{type(exc).__name__}: {exc}"
+                if isinstance(exc, AgentCancelled):
+                    raise
+                if "cancelled" in str(exc).lower():
+                    raise AgentCancelled(str(exc))
+                if self.project.world_xml.is_file():
+                    self.warn(f"The scene could not be compiled into physics ({reason}). The existing world.xml was kept "
+                              "and may not match the new scene.blend; regenerate the world or simplify the scene.")
+                else:
+                    self.warn(f"The scene could not be compiled into physics ({reason}); "
+                              "building a plain procedural stage instead.")
 
         if not self.project.world_xml.is_file():
+            self.used_fallback = True
             self._generate_procedural_fallback_world(prompt)
 
     # ─────────────────────────────────────────────────────────────────────
@@ -511,13 +526,16 @@ class Environment:
         prompt_lower = (prompt or "").lower()
         self.project.assets_dir.mkdir(parents=True, exist_ok=True)
 
-        if any(w in prompt_lower for w in ("building", "two-story", "two story", "roof", "story", "stories", "drop", "egg")):
+        def has(pattern: str) -> bool:
+            return re.search(pattern, prompt_lower) is not None
+
+        if has(r"\b(building|two[- ]stor(y|ies)|stor(y|ies)|roof|drop\w*|egg\w*)\b"):
             xml = self._generate_building_world(prompt)
-        elif any(w in prompt_lower for w in ("earthquake", "seismic", "shak", "tremor")):
+        elif has(r"\b(earthquake\w*|seismic|shak\w*|tremor\w*)\b"):
             xml = self._generate_seismic_world(prompt)
-        elif any(w in prompt_lower for w in ("terrain", "hill", "mountain", "slope", "rugged", "valley")):
+        elif has(r"\b(terrain|hill\w*|mountain\w*|slope\w*|rugged|valley\w*)\b"):
             xml = self._generate_terrain_world(prompt)
-        elif any(w in prompt_lower for w in ("city", "urban", "traffic", "street", "road")):
+        elif has(r"\b(city|cities|urban|traffic|streets?|roads?)\b"):
             xml = self._generate_urban_world(prompt)
         else:
             xml = self._generate_default_world(prompt)
