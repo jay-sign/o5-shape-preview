@@ -1696,9 +1696,10 @@ def write_file(path: str, content: str, validate: bool = True, temp: bool = Fals
     Create or overwrite a file with content.
 
     Args:
-    path: File path to write
-    content: Content to write
-    validate: Validate syntax after writing (default: True)
+        path: File path to write
+        content: Content to write
+        validate: Check the syntax before writing and refuse a file that does not parse (default: True)
+        temp: Write into the temporary scratch area instead of the project (default: False)
 
     Returns:
     Result with success status and message

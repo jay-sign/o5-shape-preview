@@ -379,7 +379,6 @@ def review_scene(script: str, focus: str = "", looks: int = 3) -> ToolResponse:
             trees", "whether anything is floating". Empty gives a general review.
         looks: Renders the reviewer may take. 2-3 is right.
     """
-    global _review_history
     review_number = len(_review_history) + 1
 
     result = design.review_scene(
@@ -387,17 +386,24 @@ def review_scene(script: str, focus: str = "", looks: int = 3) -> ToolResponse:
         review_number=review_number,
         previous_findings=_review_history,
     )
+    if not result.get("ok"):
+        # A failed review says nothing about the scene: keep it out of the convergence history.
+        return ToolResponse(output={k: v for k, v in result.items() if k not in ("preview", "previews")})
 
-    # Store this review's findings for future context
+    # Compare against the PREVIOUS reviews first; appending first would make every finding match itself.
+    if result.get("verdict") == "unknown":
+        result["convergence"] = {"status": "inconclusive",
+                                 "detail": "The reviewer gave no verdict, so nothing can be said about convergence."}
+        return _respond(result)
+    result["convergence"] = _compute_convergence(result.get("findings", []))
     _review_history.append({
         "review": review_number,
         "verdict": result.get("verdict", ""),
         "findings": result.get("findings", []),
         "reads_as": result.get("reads_as", ""),
     })
+    return _respond(result)
 
-    # Attach convergence signal so the coder knows whether to keep iterating
-    result["convergence"] = _compute_convergence(result.get("findings", []))
 
 @shape_tools
 def inspect_scene(blend_file: str = "scene.blend") -> ToolResponse:
@@ -433,6 +439,7 @@ else:
             "exists": True,
             "objects_count": len(objects_info),
             "objects": objects_info[:50],
+            "objects_truncated": max(0, len(objects_info) - 50),
             "collections": collections,
             "materials": materials,
             "world": world_name,
@@ -440,8 +447,10 @@ else:
     except Exception as exc:
         emit({{"error": str(exc), "exists": True}})
 """
-    bound = design._binding()
-    cwd = bound.project_dir if bound else Path.cwd()
+    try:
+        cwd = design.binding().project_dir
+    except RuntimeError:                       # not bound (called outside a build): use the working directory
+        cwd = Path.cwd()
     res = design.runner.run_bpy(code, cwd=cwd)
     output = res.get("data") or {"error": res.get("error", "Failed to inspect scene")}
     return ToolResponse(output=output)

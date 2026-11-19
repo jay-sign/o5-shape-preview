@@ -261,6 +261,21 @@ class DesignSession:
     def best(self) -> Attempt | None:
         return next((a for a in reversed(self.attempts) if a.ok), self.attempts[-1] if self.attempts else None)
 
+    def chosen(self, claim: dict | None, params_key: str = "params") -> Attempt | None:
+        """The attempt the specialist actually named in its result block, else the latest good one.
+
+        The specialist may settle on an earlier attempt than the last one it tried; returning the last would
+        hand the caller parameters the specialist did not pick.
+        """
+        claimed = (claim or {}).get(params_key)
+        if isinstance(claimed, dict):
+            want = _canonical(claimed)
+            surface = (claim or {}).get("surface") or (claim or {}).get("base") or (claim or {}).get("preset")
+            for a in reversed(self.attempts):
+                if a.ok and _canonical(a.params) == want and (not surface or a.surface in (None, "", surface)):
+                    return a
+        return self.best()
+
     def execute_bpy(
         self,
         source: str,
@@ -492,6 +507,8 @@ def design(kind: str, description: str, *, variants: int = 1, iterations: int | 
             params = json.loads(params_json) if params_json.strip() else {}
         except Exception as e:
             return ToolResponse(output={"ok": False, "error": f"Invalid JSON: {e}"})
+        if not isinstance(params, dict):
+            return ToolResponse(output={"ok": False, "error": "params_json must be a JSON object of generator parameters."})
 
         source = child.geometry(
             kind=kind,
@@ -544,7 +561,7 @@ def design(kind: str, description: str, *, variants: int = 1, iterations: int | 
     final_text = _run_subagent_loop(agent, task, label=f"{kind}-designer", max_rounds=session.budget * 2 + 4)
 
     claim = extract_last_json(final_text) or {}
-    best = session.best()
+    best = session.chosen(claim)
     if best is None or not best.ok:
         return {
             "ok": False,
@@ -561,7 +578,7 @@ def design(kind: str, description: str, *, variants: int = 1, iterations: int | 
         "params": params,
         "surface": best.surface,
         "reads_as": claim.get("reads_as", ""),
-        "confidence": claim.get("confidence", "high"),
+        "confidence": claim.get("confidence") or ("high" if claim else "unknown"),
         "measurements": best.data,
         "preview": best.previews[0] if best.previews else "",
         "previews": best.previews,
@@ -591,6 +608,8 @@ def design_material(
             overrides = json.loads(overrides_json) if overrides_json.strip() else {}
         except Exception as e:
             return ToolResponse(output={"ok": False, "error": f"Invalid JSON: {e}"})
+        if not isinstance(overrides, dict):
+            return ToolResponse(output={"ok": False, "error": "overrides_json must be a JSON object."})
 
         source = child.material(
             base=base_name,
@@ -632,7 +651,7 @@ def design_material(
     final_text = _run_subagent_loop(agent, task, label="material-designer", max_rounds=session.budget * 2 + 4)
 
     claim = extract_last_json(final_text) or {}
-    best = session.best()
+    best = session.chosen(claim, "overrides")
     if best is None or not best.ok:
         return {"ok": False, "error": best.error if best else "No successful swatches", "description": description}
 
@@ -643,7 +662,7 @@ def design_material(
         "base": chosen_base,
         "overrides": best.params,
         "reads_as": claim.get("reads_as", ""),
-        "confidence": claim.get("confidence", "high"),
+        "confidence": claim.get("confidence") or ("high" if claim else "unknown"),
         "preview": best.previews[0] if best.previews else "",
         "attempts": session.spent,
     }
@@ -671,6 +690,8 @@ def design_lighting(
             overrides = json.loads(overrides_json) if overrides_json.strip() else {}
         except Exception as e:
             return ToolResponse(output={"ok": False, "error": f"Invalid JSON: {e}"})
+        if not isinstance(overrides, dict):
+            return ToolResponse(output={"ok": False, "error": "overrides_json must be a JSON object."})
 
         source = child.scene(
             out_dir=session.out_dir,
@@ -714,7 +735,7 @@ def design_lighting(
     final_text = _run_subagent_loop(agent, task, label="lighting-designer", max_rounds=session.budget * 2 + 4)
 
     claim = extract_last_json(final_text) or {}
-    best = session.best()
+    best = session.chosen(claim, "overrides")
     if best is None or not best.ok:
         return {"ok": False, "error": best.error if best else "No successful lighting", "description": description}
 
@@ -725,7 +746,7 @@ def design_lighting(
         "preset": chosen_preset,
         "overrides": best.params,
         "reads_as": claim.get("reads_as", ""),
-        "confidence": claim.get("confidence", "high"),
+        "confidence": claim.get("confidence") or ("high" if claim else "unknown"),
         "preview": best.previews[0] if best.previews else "",
         "attempts": session.spent,
     }
@@ -849,9 +870,11 @@ def review_scene(
 
     return {
         "ok": True,
-        "verdict": claim.get("verdict", "good"),
+        # No parseable result block means the reviewer ran out of rounds: that is "unknown", not "good".
+        "verdict": claim.get("verdict") or "unknown",
         "findings": claim.get("findings", []),
         "reads_as": claim.get("reads_as", ""),
+        **({} if claim else {"note": "The reviewer did not return a result block; look at the attached renders yourself."}),
         "preview": previews[0] if previews else "",
         "previews": previews,
         "attempts": session.spent,

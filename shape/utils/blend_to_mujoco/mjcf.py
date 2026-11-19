@@ -71,6 +71,7 @@ def write_mjcf(
     *,
     timestep: float = 0.002,
     xml_name: str = "scene.xml",
+    warnings: list | None = None,
 ) -> Path:
     assets = out_dir / "assets"
     names = NameBook()
@@ -115,8 +116,16 @@ def write_mjcf(
     vis_assets: dict[str, list] = {}
     for key, md in scene.meshes.items():
         parts = []
+        tv = md.verts[md.tris]
+        area = 0.5 * np.linalg.norm(np.cross(tv[:, 1] - tv[:, 0], tv[:, 2] - tv[:, 0]), axis=1)
+        usable = np.isfinite(area) & (area > 1e-12)       # MuJoCo refuses a mesh whose surface area is ~0
         for mi in np.unique(md.tri_material):
-            mask = md.tri_material == mi
+            mask = (md.tri_material == mi) & usable
+            if not mask.any() or float(area[mask].sum()) < 1e-8:
+                if warnings is not None:
+                    warnings.append(f"mesh '{key}' has no usable surface (degenerate or zero-scale); "
+                                    "it is left out of the visuals")
+                continue
             an = names.get(f"v_{key}_{mi}")
             _write_obj(md, mask, assets / "visual" / f"{an}.obj")
             ET.SubElement(asset, "mesh", name=an, file=f"visual/{an}.obj", inertia="shell")

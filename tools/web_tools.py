@@ -567,6 +567,7 @@ def post_url(
         url: URL to post to
         data: Form data (optional)
         json_data: JSON body (optional)
+        headers: Extra request headers (optional)
 
     Returns:
         Response with status and content
@@ -600,12 +601,14 @@ def download_file(url: str, save_path: str, max_bytes: int = 100_000_000) -> dic
     Download a file from URL.
 
     Args:
-    url: File URL
-    save_path: Local path to save file
+        url: File URL
+        save_path: Local path to save file (inside the project or its scratch area)
+        max_bytes: Largest download to accept, in bytes (default 100 MB; capped at 500 MB)
 
     Returns:
-    Result with file path and size
+        Result with file path and size
     """
+    max_bytes = max(1, min(int(max_bytes), 500_000_000))
     try:
         safe_path = str(tool_scope.resolve(save_path, write=True))
     except ValueError as exc:

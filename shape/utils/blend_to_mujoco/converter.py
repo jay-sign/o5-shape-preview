@@ -222,7 +222,8 @@ class BlendToMuJoCo:
         self._build_collision(scene, items, warnings)
 
         self._log("writing MJCF")
-        xml_path = write_mjcf(scene, items, self.out, xml_name=self.xml_name)
+        xml_path = write_mjcf(scene, items, self.out, xml_name=self.xml_name, warnings=warnings)
+        self._check_loads(xml_path)
 
         validation = None
         if self.validate:
@@ -453,6 +454,18 @@ class BlendToMuJoCo:
             items[-1].notes.append(f"{len(md.tris)} triangles")
         return items
 
+    def _check_loads(self, xml_path: Path) -> None:
+        """A world MuJoCo cannot load is useless to every experiment, so fail here (where the previous world
+        is restored and the user is told) instead of shipping it."""
+        try:
+            import mujoco
+        except ImportError:
+            return
+        try:
+            mujoco.MjModel.from_xml_path(str(xml_path))
+        except Exception as exc:
+            raise ConversionError(f"MuJoCo could not load the generated model: {exc}", stage="mjcf") from exc
+
     def _demote_terrain(self, it, wv, warnings, reason: str, warn: bool = True):
         """Turn a terrain item into tiled convex collision; if that fails too, keep it visual-only."""
         it.hf = None
@@ -513,15 +526,28 @@ class BlendToMuJoCo:
                 continue
             key = (it.mesh.key, it.mode)
             if key not in cache:
-                cache[key] = (plan_collision(it.mesh.verts, it.mesh.tris, it.mode, self.quality),
-                              f"{safe_name(it.mesh.key)}_{it.mode}")
+                try:
+                    cache[key] = (plan_collision(it.mesh.verts, it.mesh.tris, it.mode, self.quality),
+                                  f"{safe_name(it.mesh.key)}_{it.mode}")
+                except Exception as exc:
+                    # One object whose collision cannot be built must not abort the whole world.
+                    cache[key] = (None, "")
+                    warnings.append(f"'{it.name}': collision could not be built ({type(exc).__name__}: {exc}); "
+                                    "the object is visual-only and will not collide")
+                    self._log(f"  {it.name}: collision failed ({exc})")
                 pl = cache[key][0]
+                if pl is None:
+                    it.plan, it.plan_id, it.role = None, "", "decor"
+                    continue
                 self._log(f"  {it.name}: {pl.method}" + (f" ({len(pl.geoms)} hulls)" if pl.method == "decompose" else ""))
                 cov = pl.info.get("coverage")
                 if cov is not None and cov < 0.9:
                     warnings.append(f"'{it.name}': convex decomposition covers only {cov:.0%} of the surface; "
                                     "try quality='precise' or simplify the mesh")
             it.plan, it.plan_id = cache[key]
+            if it.plan is None:
+                it.role = "decor"
+                continue
             if it.plan.method == "none":
                 it.role = "decor"
         self._plans_unique = len(cache)

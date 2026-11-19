@@ -31,6 +31,9 @@ def attach_file(path: str) -> ToolResponse:
     artifact the active model accepts. The file is not parsed by this tool; it
     is returned as a model attachment. Paths must stay inside the configured
     project, and the result reports the detected MIME type and byte size.
+
+    Args:
+        path: File to attach, relative to the project.
     """
     try:
         file_path = tool_scope.resolve(path, must_exist=True)
@@ -60,6 +63,9 @@ def view_image(path: str) -> ToolResponse:
     This compatibility convenience validates that the selected file is an
     image, then delegates to attach_file. Use attach_file for PDFs and other
     supported model attachments.
+
+    Args:
+        path: Image file to look at, relative to the project.
     """
     try:
         resolved = tool_scope.resolve(path, must_exist=True)
