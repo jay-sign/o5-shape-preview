@@ -1,0 +1,6261 @@
+{
+  "schema_version": 1,
+  "summary": {
+    "episodes": 3,
+    "completion_rate": 1.0,
+    "mean_ticks": 9.0,
+    "mean_returns": {
+      "resident_a": 0.91,
+      "resident_b": 0.9199999999999999,
+      "resident_c": 0.94
+    }
+  },
+  "episodes": [
+    {
+      "schema_version": 1,
+      "name": "Mixed-policy evacuation",
+      "seed": 7,
+      "status": "completed",
+      "ticks": 9,
+      "returns": {
+        "resident_a": 0.91,
+        "resident_b": 0.9199999999999999,
+        "resident_c": 0.94
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "agent_id": "resident_a",
+          "action": "down",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 0,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 0,
+          "agent_id": "resident_c",
+          "action": "right",
+          "details": {
+            "policy": "llm",
+            "observation_sha256": "62b362fe6c1f47842fbe732657739453a60d7cd178f124c8aa2fbb987603396d",
+            "callback_output": {
+              "action": "right",
+              "rationale": "Offline demo policy: move toward the exit."
+            },
+            "call_number": 1
+          }
+        },
+        {
+          "tick": 1,
+          "agent_id": "resident_a",
+          "action": "down",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 1,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 2,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 2,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 2,
+          "agent_id": "resident_c",
+          "action": "right",
+          "details": {
+            "policy": "llm",
+            "observation_sha256": "43e9fd2243588718259a1673ae2f2a1ce530c38d68f4f2ae79ef73b2c4931177",
+            "callback_output": {
+              "action": "right",
+              "rationale": "Offline demo policy: move toward the exit."
+            },
+            "call_number": 2
+          }
+        },
+        {
+          "tick": 3,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 3,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 4,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 4,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 4,
+          "agent_id": "resident_c",
+          "action": "right",
+          "details": {
+            "policy": "llm",
+            "observation_sha256": "a96b099d5eb62488636e036a59040ee9c525d5c5220b4f9806b34fc68972c60b",
+            "callback_output": {
+              "action": "right",
+              "rationale": "Offline demo policy: move toward the exit."
+            },
+            "call_number": 3
+          }
+        },
+        {
+          "tick": 5,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 5,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 6,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 6,
+          "agent_id": "resident_b",
+          "action": "up",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 7,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 7,
+          "agent_id": "resident_b",
+          "action": "up",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 8,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        }
+      ],
+      "trace": [
+        {
+          "tick": 0,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                0,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    0,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    0,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    0
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "down",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                1,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                1,
+                0
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                1
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                1
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 1,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                1,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "down",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                0
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                2
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                2
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 2,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                1
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                3
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                3
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 3,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                2
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                4
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                4
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 4,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                3
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                5
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                5
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 5,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": 0.99
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                4
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                6
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": [
+            {
+              "type": "evacuated",
+              "agent_id": "resident_c",
+              "tick": 5
+            }
+          ]
+        },
+        {
+          "tick": 6,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "up"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": 0.0
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    3,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                3,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                5
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                3,
+                6
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 7,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    3,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                3,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "up"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": 0.99,
+            "resident_c": 0.0
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                5
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": [
+            {
+              "type": "movement_conflict",
+              "winner": "resident_b",
+              "agent_id": "resident_a",
+              "cell": [
+                2,
+                6
+              ]
+            },
+            {
+              "type": "evacuated",
+              "agent_id": "resident_b",
+              "tick": 7
+            }
+          ]
+        },
+        {
+          "tick": 8,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right"
+          },
+          "rewards": {
+            "resident_a": 0.99,
+            "resident_b": 0.0,
+            "resident_c": 0.0
+          },
+          "next_observations": {},
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            },
+            "resident_b": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": [
+            {
+              "type": "evacuated",
+              "agent_id": "resident_a",
+              "tick": 8
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "evacuated",
+          "agent_id": "resident_c",
+          "tick": 5
+        },
+        {
+          "type": "movement_conflict",
+          "winner": "resident_b",
+          "agent_id": "resident_a",
+          "cell": [
+            2,
+            6
+          ]
+        },
+        {
+          "type": "evacuated",
+          "agent_id": "resident_b",
+          "tick": 7
+        },
+        {
+          "type": "evacuated",
+          "agent_id": "resident_a",
+          "tick": 8
+        }
+      ],
+      "metadata": {
+        "agents": [
+          "resident_a",
+          "resident_b",
+          "resident_c"
+        ],
+        "scenario": "shared exit",
+        "llm_mode": "offline callback example"
+      }
+    },
+    {
+      "schema_version": 1,
+      "name": "Mixed-policy evacuation",
+      "seed": 11,
+      "status": "completed",
+      "ticks": 9,
+      "returns": {
+        "resident_a": 0.91,
+        "resident_b": 0.9199999999999999,
+        "resident_c": 0.94
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "agent_id": "resident_a",
+          "action": "down",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 0,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 0,
+          "agent_id": "resident_c",
+          "action": "right",
+          "details": {
+            "policy": "llm",
+            "observation_sha256": "62b362fe6c1f47842fbe732657739453a60d7cd178f124c8aa2fbb987603396d",
+            "callback_output": {
+              "action": "right",
+              "rationale": "Offline demo policy: move toward the exit."
+            },
+            "call_number": 4
+          }
+        },
+        {
+          "tick": 1,
+          "agent_id": "resident_a",
+          "action": "down",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 1,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 2,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 2,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 2,
+          "agent_id": "resident_c",
+          "action": "right",
+          "details": {
+            "policy": "llm",
+            "observation_sha256": "43e9fd2243588718259a1673ae2f2a1ce530c38d68f4f2ae79ef73b2c4931177",
+            "callback_output": {
+              "action": "right",
+              "rationale": "Offline demo policy: move toward the exit."
+            },
+            "call_number": 5
+          }
+        },
+        {
+          "tick": 3,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 3,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 4,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 4,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 4,
+          "agent_id": "resident_c",
+          "action": "right",
+          "details": {
+            "policy": "llm",
+            "observation_sha256": "a96b099d5eb62488636e036a59040ee9c525d5c5220b4f9806b34fc68972c60b",
+            "callback_output": {
+              "action": "right",
+              "rationale": "Offline demo policy: move toward the exit."
+            },
+            "call_number": 6
+          }
+        },
+        {
+          "tick": 5,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 5,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 6,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 6,
+          "agent_id": "resident_b",
+          "action": "up",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 7,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 7,
+          "agent_id": "resident_b",
+          "action": "up",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 8,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        }
+      ],
+      "trace": [
+        {
+          "tick": 0,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                0,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    0,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    0,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    0
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "down",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                1,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                1,
+                0
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                1
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                1
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 1,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                1,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "down",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                0
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                2
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                2
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 2,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                1
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                3
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                3
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 3,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                2
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                4
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                4
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 4,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                3
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                5
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                5
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 5,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": 0.99
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                4
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                6
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": [
+            {
+              "type": "evacuated",
+              "agent_id": "resident_c",
+              "tick": 5
+            }
+          ]
+        },
+        {
+          "tick": 6,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "up"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": 0.0
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    3,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                3,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                5
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                3,
+                6
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 7,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    3,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                3,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "up"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": 0.99,
+            "resident_c": 0.0
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                5
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": [
+            {
+              "type": "movement_conflict",
+              "winner": "resident_b",
+              "agent_id": "resident_a",
+              "cell": [
+                2,
+                6
+              ]
+            },
+            {
+              "type": "evacuated",
+              "agent_id": "resident_b",
+              "tick": 7
+            }
+          ]
+        },
+        {
+          "tick": 8,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right"
+          },
+          "rewards": {
+            "resident_a": 0.99,
+            "resident_b": 0.0,
+            "resident_c": 0.0
+          },
+          "next_observations": {},
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            },
+            "resident_b": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": [
+            {
+              "type": "evacuated",
+              "agent_id": "resident_a",
+              "tick": 8
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "evacuated",
+          "agent_id": "resident_c",
+          "tick": 5
+        },
+        {
+          "type": "movement_conflict",
+          "winner": "resident_b",
+          "agent_id": "resident_a",
+          "cell": [
+            2,
+            6
+          ]
+        },
+        {
+          "type": "evacuated",
+          "agent_id": "resident_b",
+          "tick": 7
+        },
+        {
+          "type": "evacuated",
+          "agent_id": "resident_a",
+          "tick": 8
+        }
+      ],
+      "metadata": {
+        "agents": [
+          "resident_a",
+          "resident_b",
+          "resident_c"
+        ],
+        "scenario": "shared exit",
+        "llm_mode": "offline callback example"
+      }
+    },
+    {
+      "schema_version": 1,
+      "name": "Mixed-policy evacuation",
+      "seed": 19,
+      "status": "completed",
+      "ticks": 9,
+      "returns": {
+        "resident_a": 0.91,
+        "resident_b": 0.9199999999999999,
+        "resident_c": 0.94
+      },
+      "decisions": [
+        {
+          "tick": 0,
+          "agent_id": "resident_a",
+          "action": "down",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 0,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 0,
+          "agent_id": "resident_c",
+          "action": "right",
+          "details": {
+            "policy": "llm",
+            "observation_sha256": "62b362fe6c1f47842fbe732657739453a60d7cd178f124c8aa2fbb987603396d",
+            "callback_output": {
+              "action": "right",
+              "rationale": "Offline demo policy: move toward the exit."
+            },
+            "call_number": 7
+          }
+        },
+        {
+          "tick": 1,
+          "agent_id": "resident_a",
+          "action": "down",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 1,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 2,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 2,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 2,
+          "agent_id": "resident_c",
+          "action": "right",
+          "details": {
+            "policy": "llm",
+            "observation_sha256": "43e9fd2243588718259a1673ae2f2a1ce530c38d68f4f2ae79ef73b2c4931177",
+            "callback_output": {
+              "action": "right",
+              "rationale": "Offline demo policy: move toward the exit."
+            },
+            "call_number": 8
+          }
+        },
+        {
+          "tick": 3,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 3,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 4,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 4,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 4,
+          "agent_id": "resident_c",
+          "action": "right",
+          "details": {
+            "policy": "llm",
+            "observation_sha256": "a96b099d5eb62488636e036a59040ee9c525d5c5220b4f9806b34fc68972c60b",
+            "callback_output": {
+              "action": "right",
+              "rationale": "Offline demo policy: move toward the exit."
+            },
+            "call_number": 9
+          }
+        },
+        {
+          "tick": 5,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 5,
+          "agent_id": "resident_b",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 6,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 6,
+          "agent_id": "resident_b",
+          "action": "up",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 7,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 7,
+          "agent_id": "resident_b",
+          "action": "up",
+          "details": {
+            "policy": "shortest_step"
+          }
+        },
+        {
+          "tick": 8,
+          "agent_id": "resident_a",
+          "action": "right",
+          "details": {
+            "policy": "shortest_step"
+          }
+        }
+      ],
+      "trace": [
+        {
+          "tick": 0,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                0,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    0,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    0,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    0
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "down",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                1,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                1,
+                0
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                1
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                1
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 1,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                1,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    1,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    1
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "down",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                0
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                2
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                2
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 2,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                0
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    0
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    2
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                1
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                3
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                3
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 3,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                1
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    1
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    3
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                2
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                4
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                4
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 4,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                2
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    2
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    4
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": -0.01
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                3
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                5
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                5
+              ],
+              "evacuated": false
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 5,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                3
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            },
+            "resident_c": {
+              "agent_id": "resident_c",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    3
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    5
+                  ],
+                  "evacuated": false
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "right",
+            "resident_c": "right"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": 0.99
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                4
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                4,
+                6
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": [
+            {
+              "type": "evacuated",
+              "agent_id": "resident_c",
+              "tick": 5
+            }
+          ]
+        },
+        {
+          "tick": 6,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                4
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    4,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                4,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    4
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "up"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": -0.01,
+            "resident_c": 0.0
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    3,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                3,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                5
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                3,
+                6
+              ],
+              "evacuated": false
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": []
+        },
+        {
+          "tick": 7,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    3,
+                    6
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            },
+            "resident_b": {
+              "agent_id": "resident_b",
+              "position": [
+                3,
+                6
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_a",
+                  "position": [
+                    2,
+                    5
+                  ],
+                  "evacuated": false
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right",
+            "resident_b": "up"
+          },
+          "rewards": {
+            "resident_a": -0.01,
+            "resident_b": 0.99,
+            "resident_c": 0.0
+          },
+          "next_observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                5
+              ],
+              "evacuated": false
+            },
+            "resident_b": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": [
+            {
+              "type": "movement_conflict",
+              "winner": "resident_b",
+              "agent_id": "resident_a",
+              "cell": [
+                2,
+                6
+              ]
+            },
+            {
+              "type": "evacuated",
+              "agent_id": "resident_b",
+              "tick": 7
+            }
+          ]
+        },
+        {
+          "tick": 8,
+          "observations": {
+            "resident_a": {
+              "agent_id": "resident_a",
+              "position": [
+                2,
+                5
+              ],
+              "exit": [
+                2,
+                6
+              ],
+              "grid_size": [
+                5,
+                7
+              ],
+              "walls": [],
+              "other_agents": [
+                {
+                  "id": "resident_b",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                },
+                {
+                  "id": "resident_c",
+                  "position": [
+                    2,
+                    6
+                  ],
+                  "evacuated": true
+                }
+              ]
+            }
+          },
+          "actions": {
+            "resident_a": "right"
+          },
+          "rewards": {
+            "resident_a": 0.99,
+            "resident_b": 0.0,
+            "resident_c": 0.0
+          },
+          "next_observations": {},
+          "infos": {
+            "resident_a": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            },
+            "resident_b": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            },
+            "resident_c": {
+              "position": [
+                2,
+                6
+              ],
+              "evacuated": true
+            }
+          },
+          "events": [
+            {
+              "type": "evacuated",
+              "agent_id": "resident_a",
+              "tick": 8
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "evacuated",
+          "agent_id": "resident_c",
+          "tick": 5
+        },
+        {
+          "type": "movement_conflict",
+          "winner": "resident_b",
+          "agent_id": "resident_a",
+          "cell": [
+            2,
+            6
+          ]
+        },
+        {
+          "type": "evacuated",
+          "agent_id": "resident_b",
+          "tick": 7
+        },
+        {
+          "type": "evacuated",
+          "agent_id": "resident_a",
+          "tick": 8
+        }
+      ],
+      "metadata": {
+        "agents": [
+          "resident_a",
+          "resident_b",
+          "resident_c"
+        ],
+        "scenario": "shared exit",
+        "llm_mode": "offline callback example"
+      }
+    }
+  ]
+}

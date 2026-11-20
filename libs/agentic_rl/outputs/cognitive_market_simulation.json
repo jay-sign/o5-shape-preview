@@ -1,0 +1,72 @@
+[
+  {
+    "tick": 1,
+    "alice_action": "SELL",
+    "bob_action": "BID",
+    "alice_thought": "Heuristic fallback decision executed.",
+    "bob_thought": "Heuristic fallback decision executed."
+  },
+  {
+    "tick": 2,
+    "alice_action": "SELL",
+    "bob_action": "PASS",
+    "alice_thought": "Heuristic fallback decision executed.",
+    "bob_thought": "Heuristic fallback decision executed."
+  },
+  {
+    "tick": 3,
+    "alice_action": "HOLD",
+    "bob_action": "PASS",
+    "alice_thought": "Heuristic fallback decision executed.",
+    "bob_thought": "Heuristic fallback decision executed."
+  },
+  {
+    "tick": 4,
+    "alice_action": "SELL",
+    "bob_action": "PASS",
+    "alice_thought": "Heuristic fallback decision executed.",
+    "bob_thought": "Heuristic fallback decision executed."
+  },
+  {
+    "tick": 5,
+    "alice_action": "HOLD",
+    "bob_action": "PASS",
+    "alice_thought": "Heuristic fallback decision executed.",
+    "bob_thought": "Heuristic fallback decision executed."
+  },
+  {
+    "tick": 6,
+    "alice_action": "HOLD",
+    "bob_action": "BID",
+    "alice_thought": "Heuristic fallback decision executed.",
+    "bob_thought": "Heuristic fallback decision executed."
+  },
+  {
+    "tick": 7,
+    "alice_action": "HOLD",
+    "bob_action": "BID",
+    "alice_thought": "Heuristic fallback decision executed.",
+    "bob_thought": "Heuristic fallback decision executed."
+  },
+  {
+    "tick": 8,
+    "alice_action": "HOLD",
+    "bob_action": "BID",
+    "alice_thought": "Heuristic fallback decision executed.",
+    "bob_thought": "Heuristic fallback decision executed."
+  },
+  {
+    "tick": 9,
+    "alice_action": "BUY",
+    "bob_action": "PASS",
+    "alice_thought": "Heuristic fallback decision executed.",
+    "bob_thought": "Heuristic fallback decision executed."
+  },
+  {
+    "tick": 10,
+    "alice_action": "BUY",
+    "bob_action": "PASS",
+    "alice_thought": "Heuristic fallback decision executed.",
+    "bob_thought": "Heuristic fallback decision executed."
+  }
+]

@@ -1,0 +1,350 @@
+{
+  "schema_version": 1,
+  "name": "Agentic tool-use evacuation",
+  "seed": 17,
+  "status": "completed",
+  "ticks": 4,
+  "returns": {
+    "resident": 0.96
+  },
+  "decisions": [
+    {
+      "tick": 0,
+      "agent_id": "resident",
+      "action": "right",
+      "details": {
+        "policy": "agentic",
+        "observation_sha256": "25f604b848844535a540f1885a0f1849c4654e7f88840888d37ea61b5f97eae7",
+        "model_call_count": 2,
+        "tool_calls": [
+          {
+            "tool": "distance_to_exit",
+            "arguments": {
+              "row": 2,
+              "col": 0,
+              "exit_row": 2,
+              "exit_col": 4
+            },
+            "result": 4
+          }
+        ],
+        "final_output": {
+          "action": "right",
+          "rationale": "Tool reports Manhattan distance 4."
+        }
+      }
+    },
+    {
+      "tick": 1,
+      "agent_id": "resident",
+      "action": "right",
+      "details": {
+        "policy": "agentic",
+        "observation_sha256": "4236a1ef2e7211e9fe67ce942bfca136b5fd48637f67fe188f7d8d9117d14016",
+        "model_call_count": 4,
+        "tool_calls": [
+          {
+            "tool": "distance_to_exit",
+            "arguments": {
+              "row": 2,
+              "col": 1,
+              "exit_row": 2,
+              "exit_col": 4
+            },
+            "result": 3
+          }
+        ],
+        "final_output": {
+          "action": "right",
+          "rationale": "Tool reports Manhattan distance 3."
+        }
+      }
+    },
+    {
+      "tick": 2,
+      "agent_id": "resident",
+      "action": "right",
+      "details": {
+        "policy": "agentic",
+        "observation_sha256": "1e6c4dd49b7b66e85096f43e6024842a90f593b68a0ca9312d9ebc3c2baef1c9",
+        "model_call_count": 6,
+        "tool_calls": [
+          {
+            "tool": "distance_to_exit",
+            "arguments": {
+              "row": 2,
+              "col": 2,
+              "exit_row": 2,
+              "exit_col": 4
+            },
+            "result": 2
+          }
+        ],
+        "final_output": {
+          "action": "right",
+          "rationale": "Tool reports Manhattan distance 2."
+        }
+      }
+    },
+    {
+      "tick": 3,
+      "agent_id": "resident",
+      "action": "right",
+      "details": {
+        "policy": "agentic",
+        "observation_sha256": "ca8b3784d0366029e017c5f43e63042935b680a7025bc1af07e72aea76361d25",
+        "model_call_count": 8,
+        "tool_calls": [
+          {
+            "tool": "distance_to_exit",
+            "arguments": {
+              "row": 2,
+              "col": 3,
+              "exit_row": 2,
+              "exit_col": 4
+            },
+            "result": 1
+          }
+        ],
+        "final_output": {
+          "action": "right",
+          "rationale": "Tool reports Manhattan distance 1."
+        }
+      }
+    }
+  ],
+  "trace": [
+    {
+      "tick": 0,
+      "observations": {
+        "resident": {
+          "agent_id": "resident",
+          "position": [
+            2,
+            0
+          ],
+          "exit": [
+            2,
+            4
+          ],
+          "grid_size": [
+            5,
+            5
+          ],
+          "walls": [],
+          "other_agents": []
+        }
+      },
+      "actions": {
+        "resident": "right"
+      },
+      "rewards": {
+        "resident": -0.01
+      },
+      "next_observations": {
+        "resident": {
+          "agent_id": "resident",
+          "position": [
+            2,
+            1
+          ],
+          "exit": [
+            2,
+            4
+          ],
+          "grid_size": [
+            5,
+            5
+          ],
+          "walls": [],
+          "other_agents": []
+        }
+      },
+      "infos": {
+        "resident": {
+          "position": [
+            2,
+            1
+          ],
+          "evacuated": false
+        }
+      },
+      "events": []
+    },
+    {
+      "tick": 1,
+      "observations": {
+        "resident": {
+          "agent_id": "resident",
+          "position": [
+            2,
+            1
+          ],
+          "exit": [
+            2,
+            4
+          ],
+          "grid_size": [
+            5,
+            5
+          ],
+          "walls": [],
+          "other_agents": []
+        }
+      },
+      "actions": {
+        "resident": "right"
+      },
+      "rewards": {
+        "resident": -0.01
+      },
+      "next_observations": {
+        "resident": {
+          "agent_id": "resident",
+          "position": [
+            2,
+            2
+          ],
+          "exit": [
+            2,
+            4
+          ],
+          "grid_size": [
+            5,
+            5
+          ],
+          "walls": [],
+          "other_agents": []
+        }
+      },
+      "infos": {
+        "resident": {
+          "position": [
+            2,
+            2
+          ],
+          "evacuated": false
+        }
+      },
+      "events": []
+    },
+    {
+      "tick": 2,
+      "observations": {
+        "resident": {
+          "agent_id": "resident",
+          "position": [
+            2,
+            2
+          ],
+          "exit": [
+            2,
+            4
+          ],
+          "grid_size": [
+            5,
+            5
+          ],
+          "walls": [],
+          "other_agents": []
+        }
+      },
+      "actions": {
+        "resident": "right"
+      },
+      "rewards": {
+        "resident": -0.01
+      },
+      "next_observations": {
+        "resident": {
+          "agent_id": "resident",
+          "position": [
+            2,
+            3
+          ],
+          "exit": [
+            2,
+            4
+          ],
+          "grid_size": [
+            5,
+            5
+          ],
+          "walls": [],
+          "other_agents": []
+        }
+      },
+      "infos": {
+        "resident": {
+          "position": [
+            2,
+            3
+          ],
+          "evacuated": false
+        }
+      },
+      "events": []
+    },
+    {
+      "tick": 3,
+      "observations": {
+        "resident": {
+          "agent_id": "resident",
+          "position": [
+            2,
+            3
+          ],
+          "exit": [
+            2,
+            4
+          ],
+          "grid_size": [
+            5,
+            5
+          ],
+          "walls": [],
+          "other_agents": []
+        }
+      },
+      "actions": {
+        "resident": "right"
+      },
+      "rewards": {
+        "resident": 0.99
+      },
+      "next_observations": {},
+      "infos": {
+        "resident": {
+          "position": [
+            2,
+            4
+          ],
+          "evacuated": true
+        }
+      },
+      "events": [
+        {
+          "type": "evacuated",
+          "agent_id": "resident",
+          "tick": 3
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "type": "evacuated",
+      "agent_id": "resident",
+      "tick": 3
+    }
+  ],
+  "metadata": {
+    "agents": [
+      "resident"
+    ],
+    "model": "offline stand-in",
+    "tools": [
+      "distance_to_exit"
+    ]
+  }
+}

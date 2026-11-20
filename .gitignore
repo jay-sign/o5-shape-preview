@@ -86,6 +86,34 @@ projects/**/temp
 projects/**/.temp/
 projects/**/.temp
 
+# Libs: expose full directories, but ignore heavy videos, 3D meshes, and binary checkpoints
+libs/**/*.mp4
+libs/**/*.mov
+libs/**/*.webm
+libs/**/*.avi
+libs/**/*.blend
+libs/**/*.blend1
+libs/**/*.glb
+libs/**/*.gltf
+libs/**/*.obj
+libs/**/*.stl
+libs/**/*.bin
+libs/**/*.pt
+libs/**/*.pth
+libs/**/*.onnx
+libs/**/*.parquet
+libs/**/*.npz
+libs/**/*.npy
+libs/**/*.pkl
+libs/**/*.pickle
+libs/**/*.h5
+libs/**/*.hdf5
+libs/*.mp4
+libs/*.blend
+libs/*.glb
+libs/*.obj
+libs/*.stl
+
 Shape Speedrun CLI/
 Shape Preview CLI/
 

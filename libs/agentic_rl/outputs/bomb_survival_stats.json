@@ -1,0 +1,72 @@
+[
+  {
+    "generation": 1,
+    "survival_rate": 0.67,
+    "survivors": 670,
+    "avg_stamina": 43.872014925373016,
+    "max_fitness": 2820.0
+  },
+  {
+    "generation": 2,
+    "survival_rate": 0.675,
+    "survivors": 675,
+    "avg_stamina": 45.60611111111099,
+    "max_fitness": 2820.0
+  },
+  {
+    "generation": 3,
+    "survival_rate": 0.678,
+    "survivors": 678,
+    "avg_stamina": 61.70958702064887,
+    "max_fitness": 2820.0
+  },
+  {
+    "generation": 4,
+    "survival_rate": 0.614,
+    "survivors": 614,
+    "avg_stamina": 68.33725570032564,
+    "max_fitness": 2820.0
+  },
+  {
+    "generation": 5,
+    "survival_rate": 0.65,
+    "survivors": 650,
+    "avg_stamina": 72.59526923076915,
+    "max_fitness": 2820.0
+  },
+  {
+    "generation": 6,
+    "survival_rate": 0.591,
+    "survivors": 591,
+    "avg_stamina": 73.7147631133671,
+    "max_fitness": 2820.0
+  },
+  {
+    "generation": 7,
+    "survival_rate": 0.661,
+    "survivors": 661,
+    "avg_stamina": 78.96267019667164,
+    "max_fitness": 2820.0
+  },
+  {
+    "generation": 8,
+    "survival_rate": 0.567,
+    "survivors": 567,
+    "avg_stamina": 84.15617283950613,
+    "max_fitness": 2820.0
+  },
+  {
+    "generation": 9,
+    "survival_rate": 0.619,
+    "survivors": 619,
+    "avg_stamina": 83.27548465266554,
+    "max_fitness": 2820.0
+  },
+  {
+    "generation": 10,
+    "survival_rate": 0.563,
+    "survivors": 563,
+    "avg_stamina": 85.38050621669622,
+    "max_fitness": 2820.0
+  }
+]

@@ -1,0 +1,60 @@
+<mujoco model="evolved_creature">
+  <compiler angle="radian"/>
+  <option timestep="0.01" gravity="0 0 -9.81" integrator="implicitfast"/>
+  <default>
+    <geom contype="1" conaffinity="1" friction="1.2 0.1 0.1"/>
+  </default>
+  <worldbody>
+    <geom name="floor" type="plane" size="50 10 0.1" pos="0 0 0"/>
+    <body name="torso" pos="0 0 1.042">
+      <joint name="root" type="free"/>
+      <geom type="capsule" fromto="-0.371 0 0 0.371 0 0" size="0.068" density="1000"/>
+
+        <body name="limb_0_upper" pos="-0.297 0.088 0">
+          <joint name="joint_hip_0" type="hinge" axis="0 1 0" range="-1.26 1.26" damping="1.445"/>
+          <geom type="capsule" fromto="0 0 0 0 0 -0.462" size="0.032" density="800"/>
+          <body name="limb_0_lower" pos="0 0 -0.462">
+            <joint name="joint_knee_0" type="hinge" axis="0 1 0" range="-1.26 0.1" damping="1.445"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.412" size="0.027" density="800"/>
+          </body>
+        </body>
+
+        <body name="limb_1_upper" pos="-0.297 -0.088 0">
+          <joint name="joint_hip_1" type="hinge" axis="0 1 0" range="-1.26 1.26" damping="1.445"/>
+          <geom type="capsule" fromto="0 0 0 0 0 -0.462" size="0.032" density="800"/>
+          <body name="limb_1_lower" pos="0 0 -0.462">
+            <joint name="joint_knee_1" type="hinge" axis="0 1 0" range="-1.26 0.1" damping="1.445"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.412" size="0.027" density="800"/>
+          </body>
+        </body>
+
+        <body name="limb_2_upper" pos="0.297 0.088 0">
+          <joint name="joint_hip_2" type="hinge" axis="0 1 0" range="-1.26 1.26" damping="1.445"/>
+          <geom type="capsule" fromto="0 0 0 0 0 -0.462" size="0.032" density="800"/>
+          <body name="limb_2_lower" pos="0 0 -0.462">
+            <joint name="joint_knee_2" type="hinge" axis="0 1 0" range="-1.26 0.1" damping="1.445"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.412" size="0.027" density="800"/>
+          </body>
+        </body>
+
+        <body name="limb_3_upper" pos="0.297 -0.088 0">
+          <joint name="joint_hip_3" type="hinge" axis="0 1 0" range="-1.26 1.26" damping="1.445"/>
+          <geom type="capsule" fromto="0 0 0 0 0 -0.462" size="0.032" density="800"/>
+          <body name="limb_3_lower" pos="0 0 -0.462">
+            <joint name="joint_knee_3" type="hinge" axis="0 1 0" range="-1.26 0.1" damping="1.445"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.412" size="0.027" density="800"/>
+          </body>
+        </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="motor_joint_hip_0" joint="joint_hip_0" gear="46.9" ctrllimited="true" ctrlrange="-1 1"/>
+    <motor name="motor_joint_knee_0" joint="joint_knee_0" gear="46.9" ctrllimited="true" ctrlrange="-1 1"/>
+    <motor name="motor_joint_hip_1" joint="joint_hip_1" gear="46.9" ctrllimited="true" ctrlrange="-1 1"/>
+    <motor name="motor_joint_knee_1" joint="joint_knee_1" gear="46.9" ctrllimited="true" ctrlrange="-1 1"/>
+    <motor name="motor_joint_hip_2" joint="joint_hip_2" gear="46.9" ctrllimited="true" ctrlrange="-1 1"/>
+    <motor name="motor_joint_knee_2" joint="joint_knee_2" gear="46.9" ctrllimited="true" ctrlrange="-1 1"/>
+    <motor name="motor_joint_hip_3" joint="joint_hip_3" gear="46.9" ctrllimited="true" ctrlrange="-1 1"/>
+    <motor name="motor_joint_knee_3" joint="joint_knee_3" gear="46.9" ctrllimited="true" ctrlrange="-1 1"/>
+  </actuator>
+</mujoco>

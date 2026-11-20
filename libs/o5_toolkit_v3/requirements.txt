@@ -1,0 +1,7 @@
+numpy
+matplotlib
+Pillow
+python-pptx
+imageio-ffmpeg
+# optional, for deck previews: LibreOffice (soffice) and poppler-utils (pdftoppm). Without them build_deck still builds and lints, and says preview was skipped.
+# optional, for check_file_numbers on .docx: python-docx

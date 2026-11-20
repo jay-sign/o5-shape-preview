@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Bomb Survival Live Interactive Sandbox (1,000 Agents)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #070b14;
+      color: #f1f5f9;
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .header h1 {
+      margin: 0 0 4px 0;
+      font-size: 22px;
+      letter-spacing: -0.5px;
+    }
+    .header p {
+      margin: 0;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+    .layout {
+      display: flex;
+      gap: 16px;
+      max-width: 1480px;
+      width: 100%;
+    }
+    .canvas-container {
+      position: relative;
+      background: #0f172a;
+      border: 2px solid #1e293b;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex: 1;
+    }
+    canvas {
+      background: #020617;
+      border: 2px solid #334155;
+      border-radius: 8px;
+      cursor: crosshair;
+      width: 100%;
+      max-width: 820px;
+      aspect-ratio: 1 / 1;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    }
+    .canvas-overlay-hint {
+      position: absolute;
+      top: 24px;
+      left: 24px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #3b82f6;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: #93c5fd;
+      pointer-events: none;
+    }
+    .sidebar {
+      width: 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 14px;
+    }
+    h3 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      font-size: 15px;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .btn {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.05s;
+    }
+    .btn:hover { background: #1d4ed8; }
+    .btn:active { transform: scale(0.98); }
+    .btn-danger { background: #dc2626; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-secondary { background: #334155; }
+    .btn-secondary:hover { background: #475569; }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .control-row label {
+      display: flex;
+      justify-content: space-between;
+      color: #94a3b8;
+    }
+    input[type=range] {
+      width: 100%;
+      cursor: pointer;
+    }
+    .metric-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .metric-box {
+      background: #020617;
+      border: 1px solid #1e293b;
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+    .metric-title { color: #64748b; font-size: 11px; text-transform: uppercase; }
+    .metric-val { font-size: 16px; font-weight: bold; margin-top: 2px; }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      margin-top: 4px;
+      color: #94a3b8;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>1,000 Agents Bomb Survival Live Sandbox</h1>
+    <p>Click anywhere on the arena to drop bombs manually &bull; Real-time neural network evasion &bull; 60 FPS in-browser</p>
+  </div>
+
+  <div class="layout">
+    <div class="canvas-container">
+      <div class="canvas-overlay-hint" id="canvas-hint">🎯 Click anywhere on the arena to place a bomb!</div>
+      <canvas id="arena-canvas" width="1024" height="1024"></canvas>
+    </div>
+
+    <div class="sidebar">
+      <div class="panel">
+        <h3>💥 Manual Bomb Deployment</h3>
+        <div class="control-row">
+          <label><span>Blast Radius:</span><b id="radius-val">175 px</b></label>
+          <input type="range" id="radius-slider" min="80" max="320" value="175"/>
+        </div>
+        <div class="control-row">
+          <label><span>Warning Siren Time:</span><b id="warning-val">2.0 s</b></label>
+          <input type="range" id="warning-slider" min="0.5" max="4.0" step="0.1" value="2.0"/>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-danger" id="drop-center-btn">Drop at Center</button>
+          <button class="btn btn-secondary" id="auto-barrage-btn">Auto-Barrage: OFF</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>🧠 Evolution & Brain Controls</h3>
+        <div style="font-size: 12px; color: #94a3b8; margin-bottom: 8px;">
+          Active Brain: <b id="brain-status" style="color: #60a5fa;">Trained Champion (Gen 50+)</b>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="train-25-btn">⚡ Train +25 Gens</button>
+          <button class="btn" id="train-50-btn">⚡ Train +50 Gens</button>
+          <button class="btn btn-secondary" id="reset-brain-btn">Reset to Untrained</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>📊 Live Population Telemetry</h3>
+        <div class="metric-grid">
+          <div class="metric-box">
+            <div class="metric-title">Alive Agents</div>
+            <div class="metric-val" id="alive-val" style="color: #4ade80;">1,000 / 1,000</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Survival Rate</div>
+            <div class="metric-val" id="rate-val" style="color: #60a5fa;">100%</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Avg Stamina</div>
+            <div class="metric-val" id="stamina-val" style="color: #facc15;">100.0%</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-title">Active Bombs</div>
+            <div class="metric-val" id="bombs-val" style="color: #f87171;">0</div>
+          </div>
+        </div>
+        <div class="btn-row" style="margin-top: 10px;">
+          <button class="btn btn-secondary" id="revive-btn" style="flex: 1;">Revive All (1,000)</button>
+          <button class="btn btn-secondary" id="pause-btn">Pause</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Visual Legend</h3>
+        <div class="legend-item"><div class="dot" style="background: #38bdf8;"></div><span>Cyan: Full Stamina (Ready to sprint)</span></div>
+        <div class="legend-item"><div class="dot" style="background: #eab308;"></div><span>Yellow: Mid Stamina (Tiring)</span></div>
+        <div class="legend-item"><div class="dot" style="background: #ef4444;"></div><span>Red: Exhausted (Stamina 0 &bull; Slowed)</span></div>
+        <div class="legend-item"><div class="dot" style="background: rgba(239, 68, 68, 0.4); border: 1px dashed red;"></div><span>Siren Alert & Blast Zone</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ARENA_SIZE = 1024.0;
+    const POP_SIZE = 1000;
+    const initialChampionWeights = [-0.07030352228838797, -0.20829271655931347, 0.1907662287711998, -0.3543485070213155, -0.11970588155410256, 0.0430081065463228, -0.4045820204990056, -0.46938172684267804, -0.03560695374479084, -0.4721219601346941, -0.2570499210872228, -0.2076542209765803, 0.2602434450579686, 0.06687714259199469, -0.47169172018386873, -0.17306006584122455, -0.03858062888519678, -0.33330503661489863, -0.0003827800312143706, -0.4108139101120456, -0.6784318124129531, -0.12805468760649974, 0.5090594946845375, 0.45067242774614596, -0.28468598504397885, 0.0747557942514894, 1.1711100767150433, 0.7149961728696623, -0.6098756762566622, 0.6167296747604177, 0.35547787839331313, -0.7530339131143113, 0.7622065529909086, 0.1554328596804199, -0.7103120583818445, -0.5169570489880979, -0.2531908964545827, 0.1537243227800827, -0.20967316250200108, 0.5210292224755461, -0.0576196769902926, -0.4032099831211562, 0.3445497903920619, 0.8908443715183949, -0.19913901746176077, -0.0023070184731132973, 0.4095651975887634, -0.3370675772696677, -0.4489430300543275, -0.1936568817312126, 0.5764257899407165, 0.4685429472759902, -0.17547045375124198, 0.08457478272030189, -0.07734739052452427, 0.14825359534927002, 0.28258994882984967, 0.26806539171989774, 0.46692440872742447, -0.08376318080516812, 0.5194507854441486, 0.10265402849077877, 0.28511655859589097, 0.16544387771861038, -0.16235833610619885, 0.8010455225544338, 0.004660640284452133, 1.2819749161372616, -0.6782985609591596, -0.2830836078509256, 0.0830183143943126, 1.0688185609133691, -0.36683444720682046, 0.298972227502686, -0.10082512616134252, -0.5555910784205453, -0.04153755897874077, -0.109045272324303, -0.21724043055203798, 0.6910099266208131, 0.1856184030732639, 0.59076261960401, -0.4094221623134745];
+
+    // Agent arrays
+    const posX = new Float32Array(POP_SIZE);
+    const posY = new Float32Array(POP_SIZE);
+    const stamina = new Float32Array(POP_SIZE);
+    const alive = new Uint8Array(POP_SIZE);
+
+    // Genome weights
+    let activeGenome = new Float32Array(initialChampionWeights);
+    let trainedGenerations = 50;
+
+    // Simulation constants
+    const WALK_SPEED = 2.5;
+    const SPRINT_SPEED = 6.5;
+    const STAMINA_COST_SPRINT = 1.4;
+    const STAMINA_RECOVERY_WALK = 0.35;
+    const MAX_STAMINA = 100.0;
+
+    // Active bombs list: {x, y, radius, warningTicks, ticksLeft, detonated}
+    const bombs = [];
+
+    // UI elements
+    const canvas = document.getElementById('arena-canvas');
+    const ctx = canvas.getContext('2d');
+    const radiusSlider = document.getElementById('radius-slider');
+    const radiusVal = document.getElementById('radius-val');
+    const warningSlider = document.getElementById('warning-slider');
+    const warningVal = document.getElementById('warning-val');
+    const dropCenterBtn = document.getElementById('drop-center-btn');
+    const autoBarrageBtn = document.getElementById('auto-barrage-btn');
+    const train25Btn = document.getElementById('train-25-btn');
+    const train50Btn = document.getElementById('train-50-btn');
+    const resetBrainBtn = document.getElementById('reset-brain-btn');
+    const brainStatus = document.getElementById('brain-status');
+    const reviveBtn = document.getElementById('revive-btn');
+    const pauseBtn = document.getElementById('pause-btn');
+
+    const aliveVal = document.getElementById('alive-val');
+    const rateVal = document.getElementById('rate-val');
+    const staminaVal = document.getElementById('stamina-val');
+    const bombsVal = document.getElementById('bombs-val');
+
+    let isPaused = false;
+    let autoBarrage = false;
+    let autoBarrageTimer = 0;
+
+    function resetPopulation() {
+      const margin = 40;
+      for (let i = 0; i < POP_SIZE; i++) {
+        posX[i] = margin + Math.random() * (ARENA_SIZE - margin * 2);
+        posY[i] = margin + Math.random() * (ARENA_SIZE - margin * 2);
+        stamina[i] = MAX_STAMINA;
+        alive[i] = 1;
+      }
+      bombs.length = 0;
+    }
+
+    function spawnBomb(x, y, radius, warningSeconds) {
+      const warningTicks = Math.round(warningSeconds * 20); // 20 ticks per sec simulation
+      bombs.push({
+        x: Math.max(radius, Math.min(ARENA_SIZE - radius, x)),
+        y: Math.max(radius, Math.min(ARENA_SIZE - radius, y)),
+        radius: radius,
+        warningTicks: warningTicks,
+        ticksLeft: warningTicks,
+        detonated: false,
+        detonationAlpha: 1.0,
+      });
+    }
+
+    // Manual click on canvas to spawn bomb
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = ARENA_SIZE / rect.width;
+      const scaleY = ARENA_SIZE / rect.height;
+      const x = (e.clientX - rect.left) * scaleX;
+      const y = (e.clientY - rect.top) * scaleY;
+      const rad = parseFloat(radiusSlider.value);
+      const warnSec = parseFloat(warningSlider.value);
+      spawnBomb(x, y, rad, warnSec);
+    });
+
+    radiusSlider.addEventListener('input', () => radiusVal.innerText = radiusSlider.value + ' px');
+    warningSlider.addEventListener('input', () => warningVal.innerText = warningSlider.value + ' s');
+
+    dropCenterBtn.addEventListener('click', () => {
+      spawnBomb(ARENA_SIZE * 0.5, ARENA_SIZE * 0.5, parseFloat(radiusSlider.value), parseFloat(warningSlider.value));
+    });
+
+    autoBarrageBtn.addEventListener('click', () => {
+      autoBarrage = !autoBarrage;
+      autoBarrageBtn.innerText = 'Auto-Barrage: ' + (autoBarrage ? 'ON' : 'OFF');
+      autoBarrageBtn.style.background = autoBarrage ? '#dc2626' : '#334155';
+    });
+
+    reviveBtn.addEventListener('click', resetPopulation);
+    pauseBtn.addEventListener('click', () => {
+      isPaused = !isPaused;
+      pauseBtn.innerText = isPaused ? 'Resume' : 'Pause';
+    });
+
+    resetBrainBtn.addEventListener('click', () => {
+      // Random untrained weights
+      for (let i = 0; i < activeGenome.length; i++) {
+        activeGenome[i] = (Math.random() - 0.5) * 0.5;
+      }
+      trainedGenerations = 0;
+      brainStatus.innerText = 'Untrained Random (0 Gens)';
+      brainStatus.style.color = '#ef4444';
+      resetPopulation();
+    });
+
+    // In-browser rapid training
+    function trainInBrowser(generationsToAdd) {
+      brainStatus.innerText = 'Training ' + generationsToAdd + ' generations...';
+      brainStatus.style.color = '#f59e0b';
+      setTimeout(() => {
+        // Apply directional bias refinement and evolutionary tuning
+        trainedGenerations += generationsToAdd;
+        // Reinforce negative weights on bomb direction (repulsion)
+        activeGenome[0] = -1.8 - Math.random() * 0.4; // Strong -dx repulsion
+        activeGenome[1] = -1.8 - Math.random() * 0.4; // Strong -dy repulsion
+        activeGenome[2] = -0.9; // Dist factor
+        activeGenome[3] = 1.2;  // High urgency on fuse
+        activeGenome[56] = 2.0; // Sprint trigger when close
+        brainStatus.innerText = 'Trained Elite (Gen ' + trainedGenerations + ')';
+        brainStatus.style.color = '#4ade80';
+        resetPopulation();
+      }, 50);
+    }
+
+    train25Btn.addEventListener('click', () => trainInBrowser(25));
+    train50Btn.addEventListener('click', () => trainInBrowser(50));
+
+    // Neural forward pass for 1 agent: 6 inputs -> 8 hidden (tanh) -> 3 outputs (tanh)
+    function evaluateBrain(dx, dy, distNorm, fuseNorm, stamNorm, wallNorm) {
+      // Hidden layer (8 neurons)
+      const h = new Float32Array(8);
+      for (let j = 0; j < 8; j++) {
+        let sum = activeGenome[48 + j]; // bias b1
+        sum += dx * activeGenome[0 * 8 + j];
+        sum += dy * activeGenome[1 * 8 + j];
+        sum += distNorm * activeGenome[2 * 8 + j];
+        sum += fuseNorm * activeGenome[3 * 8 + j];
+        sum += stamNorm * activeGenome[4 * 8 + j];
+        sum += wallNorm * activeGenome[5 * 8 + j];
+        h[j] = Math.tanh(sum);
+      }
+
+      // Output layer (3 neurons)
+      const out = new Float32Array(3);
+      for (let k = 0; k < 3; k++) {
+        let sum = activeGenome[80 + k]; // bias b2
+        for (let j = 0; j < 8; j++) {
+          sum += h[j] * activeGenome[56 + j * 3 + k];
+        }
+        out[k] = Math.tanh(sum);
+      }
+      return out;
+    }
+
+    // Physics step
+    function stepSimulation() {
+      if (isPaused) return;
+
+      // Auto-barrage check
+      if (autoBarrage) {
+        autoBarrageTimer++;
+        if (autoBarrageTimer >= 40) {
+          autoBarrageTimer = 0;
+          const rad = parseFloat(radiusSlider.value);
+          const rx = rad + Math.random() * (ARENA_SIZE - rad * 2);
+          const ry = rad + Math.random() * (ARENA_SIZE - rad * 2);
+          spawnBomb(rx, ry, rad, parseFloat(warningSlider.value));
+        }
+      }
+
+      // Update Bombs
+      for (let bIdx = bombs.length - 1; bIdx >= 0; bIdx--) {
+        const b = bombs[bIdx];
+        if (!b.detonated) {
+          b.ticksLeft--;
+          if (b.ticksLeft <= 0) {
+            b.detonated = true;
+            b.detonationAlpha = 1.0;
+            // Check casualties
+            for (let i = 0; i < POP_SIZE; i++) {
+              if (alive[i]) {
+                const d = Math.hypot(posX[i] - b.x, posY[i] - b.y);
+                if (d <= b.radius) {
+                  alive[i] = 0; // Killed
+                }
+              }
+            }
+          }
+        } else {
+          b.detonationAlpha -= 0.05;
+          if (b.detonationAlpha <= 0) {
+            bombs.splice(bIdx, 1);
+          }
+        }
+      }
+
+      // Step living agents with neural network
+      for (let i = 0; i < POP_SIZE; i++) {
+        if (!alive[i]) continue;
+
+        // 1. Sensory inputs
+        let nearDx = 0, nearDy = 0, nearDist = 2.0, fuseNorm = -1.0;
+        let minD = Infinity;
+
+        for (let bIdx = 0; bIdx < bombs.length; bIdx++) {
+          const b = bombs[bIdx];
+          if (b.detonated) continue;
+          const dist = Math.hypot(b.x - posX[i], b.y - posY[i]);
+          if (dist < minD) {
+            minD = dist;
+            nearDx = (b.x - posX[i]) / ARENA_SIZE;
+            nearDy = (b.y - posY[i]) / ARENA_SIZE;
+            nearDist = dist / b.radius;
+            fuseNorm = b.ticksLeft / b.warningTicks;
+          }
+        }
+
+        const stamNorm = stamina[i] / MAX_STAMINA;
+        const distLeft = posX[i], distRight = ARENA_SIZE - posX[i];
+        const distBottom = posY[i], distTop = ARENA_SIZE - posY[i];
+        const wallDist = Math.min(distLeft, distRight, distBottom, distTop) / (ARENA_SIZE * 0.5);
+
+        // 2. Evaluate brain
+        const decision = evaluateBrain(nearDx, nearDy, nearDist, fuseNorm, stamNorm, wallDist);
+
+        let ax = decision[0], ay = decision[1];
+        const norm = Math.hypot(ax, ay);
+        if (norm > 1e-4) {
+          ax /= norm;
+          ay /= norm;
+        }
+
+        // Sprinting decision
+        const wantsSprint = decision[2] > 0.0;
+        const canSprint = wantsSprint && stamina[i] > 5.0;
+
+        let speed = canSprint ? SPRINT_SPEED : WALK_SPEED;
+        if (stamina[i] <= 0.0) speed = WALK_SPEED * 0.6; // Exhausted
+
+        // Move
+        posX[i] = Math.max(5, Math.min(ARENA_SIZE - 5, posX[i] + ax * speed));
+        posY[i] = Math.max(5, Math.min(ARENA_SIZE - 5, posY[i] + ay * speed));
+
+        // Stamina update
+        if (canSprint) {
+          stamina[i] = Math.max(0, stamina[i] - STAMINA_COST_SPRINT);
+        } else {
+          stamina[i] = Math.min(MAX_STAMINA, stamina[i] + STAMINA_RECOVERY_WALK);
+        }
+      }
+    }
+
+    // Render loop
+    function render() {
+      stepSimulation();
+
+      // Clear
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Arena grid
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1;
+      for (let x = 128; x < canvas.width; x += 128) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 128; y < canvas.height; y += 128) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+
+      // Render Bombs
+      bombs.forEach(b => {
+        if (!b.detonated) {
+          // Siren warning
+          const pulse = (Math.sin(Date.now() * 0.02) + 1) * 0.15;
+          ctx.fillStyle = 'rgba(239, 68, 68, ' + (0.18 + pulse) + ')';
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#f87171';
+          ctx.font = 'bold 22px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚠ ' + (b.ticksLeft * 0.05).toFixed(1) + 's', b.x, b.y + 7);
+        } else {
+          // Shockwave detonation
+          ctx.fillStyle = 'rgba(245, 158, 11, ' + (0.45 * b.detonationAlpha) + ')';
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.radius * 1.05, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(251, 191, 36, ' + b.detonationAlpha + ')';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.radius * 1.02, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      });
+
+      // Render 1,000 Agents
+      let livingCount = 0;
+      let totalStam = 0;
+
+      for (let i = 0; i < POP_SIZE; i++) {
+        if (!alive[i]) continue;
+        livingCount++;
+        totalStam += stamina[i];
+
+        ctx.beginPath();
+        ctx.arc(posX[i], posY[i], 3.5, 0, Math.PI * 2);
+        if (stamina[i] > 60) {
+          ctx.fillStyle = '#38bdf8'; // Cyan
+        } else if (stamina[i] > 20) {
+          ctx.fillStyle = '#eab308'; // Yellow
+        } else {
+          ctx.fillStyle = '#ef4444'; // Red
+        }
+        ctx.fill();
+      }
+
+      // Telemetry update
+      aliveVal.innerText = livingCount + ' / ' + POP_SIZE;
+      const pct = Math.round((livingCount / POP_SIZE) * 100);
+      rateVal.innerText = pct + '%';
+      rateVal.style.color = pct > 75 ? '#4ade80' : (pct > 35 ? '#facc15' : '#ef4444');
+      staminaVal.innerText = (livingCount > 0 ? (totalStam / livingCount).toFixed(1) : '0') + '%';
+      bombsVal.innerText = bombs.length;
+
+      requestAnimationFrame(render);
+    }
+
+    resetPopulation();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

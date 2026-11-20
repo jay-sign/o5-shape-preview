@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Genotype-to-Phenotype Mapping Demo</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #f1f5f9;
+      margin: 0;
+      padding: 30px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .wrapper {
+      max-width: 1100px;
+      width: 100%;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 26px;
+      color: #38bdf8;
+    }
+    .concept-box {
+      background: #1e293b;
+      border-left: 4px solid #38bdf8;
+      padding: 16px 20px;
+      border-radius: 6px;
+      line-height: 1.6;
+      margin-bottom: 25px;
+      font-size: 15px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .card {
+      background: #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-header {
+      padding: 12px 16px;
+      background: #0f172a;
+      font-weight: 600;
+      font-size: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 10px;
+      font-weight: bold;
+    }
+    .badge-parent { background: #3b82f6; color: white; }
+    .badge-mut-a { background: #10b981; color: white; }
+    .badge-mut-b { background: #f59e0b; color: white; }
+    .viewport {
+      background: #000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 220px;
+    }
+    .viewport img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .card-body {
+      padding: 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .dna-code {
+      background: #090d16;
+      padding: 12px;
+      border-radius: 6px;
+      font-family: "SF Mono", Consolas, monospace;
+      font-size: 12px;
+      color: #a5f3fc;
+      line-height: 1.5;
+    }
+    .highlight {
+      color: #facc15;
+      font-weight: bold;
+    }
+    .traits {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <h1>🧬 Genotype-to-Phenotype Mapping in 3D Simulation</h1>
+    <div class="concept-box">
+      <b>How it works:</b> The algorithm never touches 3D meshes or raw vertices. Instead, evolution mutates a <b>vector of numbers (the Genotype)</b>. A deterministic compiler translates this vector into a physical 3D creature with masses, joints, and actuators (the <b>Phenotype</b>), which is then simulated in MuJoCo physics.
+    </div>
+
+    <div class="grid">
+      <!-- Card 1: Parent -->
+      <div class="card">
+        <div class="card-header">
+          <span>Parent (Ancestor)</span>
+          <span class="badge badge-parent">Genotype 0</span>
+        </div>
+        <div class="viewport">
+          <img src="data:image/jpeg;base64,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AooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKVRG8e0Sss+8jaV+XGOOfz/ycU0kq2x1Kt79/pQAtFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUARhVLtk9T0z7Dmn5cpsZ9wyDkjmiloAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA//Z" alt="Parent Phenotype"/>
+        </div>
+        <div class="card-body">
+          <div class="dna-code">
+            // Genotype Vector (DNA)<br/>
+            trunk_length: <b>0.45m</b><br/>
+            num_limbs: <b>2 (Biped)</b><br/>
+            limb_length_1: <b>0.25m</b><br/>
+            limb_length_2: <b>0.25m</b><br/>
+            gear_torque: <b>20.0 Nm</b>
+          </div>
+          <div class="traits">
+            <b>Physical Outcome:</b> Compact 2-legged biped. Fast strides but prone to tipping over forward.
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Mutation A -->
+      <div class="card">
+        <div class="card-header">
+          <span>Mutation A: Gene Nudge</span>
+          <span class="badge badge-mut-a">Mutated Legs</span>
+        </div>
+        <div class="viewport">
+          <img src="data:image/jpeg;base64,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AooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAUIxiEiyRsSxHlj72B3pisD7EdQeopoDB22MyliGJB44GBn8zT2dn+/H84OA4PGKAFooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigCNcGU4BBGR/I/1qSkpaACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/2Q==" alt="Mutation A Phenotype"/>
+        </div>
+        <div class="card-body">
+          <div class="dna-code">
+            // Genotype Vector (DNA)<br/>
+            trunk_length: 0.45m<br/>
+            num_limbs: 2 (Biped)<br/>
+            limb_length_1: <span class="highlight">0.45m (+80%)</span><br/>
+            limb_length_2: <span class="highlight">0.40m (+60%)</span><br/>
+            gear_torque: <span class="highlight">25.0 Nm</span>
+          </div>
+          <div class="traits">
+            <b>Physical Outcome:</b> Long-legged stilt walker. Single gene change proportionally elongated both legs with bilateral symmetry.
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3: Mutation B -->
+      <div class="card">
+        <div class="card-header">
+          <span>Mutation B: Topology Shift</span>
+          <span class="badge badge-mut-b">Quadruped Sprout</span>
+        </div>
+        <div class="viewport">
+          <img src="data:image/jpeg;base64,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AooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigApCQBk8Clp0MqwTCZ7aO4VVOUckA/kR/OgCLzI/+eifnR5kf/PRfzrSGqWbFtuhWu0MQMtICcHH9+j+1LIFd+h2gUsASGkJ5OP79AGeCCMggj2padNKs8hlS2jtgwHyISQPzyf1ptABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUjDII9aWigBkX3T/AL7fzNEuNoz/AHl/mKfRQAijAA9KWiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/9k=" alt="Mutation B Phenotype"/>
+        </div>
+        <div class="card-body">
+          <div class="dna-code">
+            // Genotype Vector (DNA)<br/>
+            trunk_length: <span class="highlight">0.75m (+66%)</span><br/>
+            num_limbs: <span class="highlight">4 (Quadruped)</span><br/>
+            limb_length_1: 0.32m<br/>
+            limb_length_2: 0.30m<br/>
+            gear_torque: <span class="highlight">30.0 Nm</span>
+          </div>
+          <div class="traits">
+            <b>Physical Outcome:</b> Discrete limb duplication! Sprouted 2 additional legs along an elongated torso, creating a stable 4-legged quadruped.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

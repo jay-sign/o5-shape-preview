@@ -1,0 +1,1182 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Gait Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+/* Research-paper look in two themes: warm paper and dark ink. One accent colour, hairline rules, no glow. */
+:root {
+  color-scheme: light;
+  --bg: #f4f1e8; --panel: #fbf9f3; --line: #ddd7c7; --line2: #bfb8a4; --tint: rgba(28,27,24,.045); --tint2: rgba(28,27,24,.09);
+  --ink: #1c1b18; --on-ink: #fbf9f3; --muted: #5c584d; --faint: #8e897a; --acc: #b4452a; --acc-soft: rgba(180,69,42,.1); --blue: #4a6a8a; --shadow: 0 1px 0 rgba(28,27,24,.03), 0 14px 32px -22px rgba(60,48,20,.4);
+  --gel: #cdbf9d; --bone: #6f8aa8; --muscle: #b4452a; --serif: "Source Serif 4", "Iowan Old Style", Georgia, serif; --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --gx: max(18px, env(safe-area-inset-left, 0px)); --gy: max(18px, env(safe-area-inset-top, 0px)); --gb: max(18px, env(safe-area-inset-bottom, 0px)); --gr: max(18px, env(safe-area-inset-right, 0px)); --pw: 452px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --bg: #111316; --panel: #181b1f; --line: #2a2e34; --line2: #444a53; --tint: rgba(235,232,223,.05); --tint2: rgba(235,232,223,.1); --ink: #ebe8df; --on-ink: #14161a; --muted: #a9a597; --faint: #787569; --acc: #e47a52; --acc-soft: rgba(228,122,82,.14); --blue: #7fa5ca; --shadow: 0 1px 0 rgba(0,0,0,.3), 0 14px 32px -20px rgba(0,0,0,.7); } }
+:root[data-theme="dark"] { color-scheme: dark; --bg: #111316; --panel: #181b1f; --line: #2a2e34; --line2: #444a53; --tint: rgba(235,232,223,.05); --tint2: rgba(235,232,223,.1); --ink: #ebe8df; --on-ink: #14161a; --muted: #a9a597; --faint: #787569; --acc: #e47a52; --acc-soft: rgba(228,122,82,.14); --blue: #7fa5ca; --shadow: 0 1px 0 rgba(0,0,0,.3), 0 14px 32px -20px rgba(0,0,0,.7); }
+* { box-sizing: border-box }
+html, body { margin: 0; padding: 0 !important; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; overflow: hidden }
+button { font: inherit; color: inherit; cursor: pointer } :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px }
+[hidden] { display: none !important }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.app { position: fixed; inset: 0; background: var(--bg) }
+#cv { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; touch-action: none }
+.mark { position: absolute; left: var(--gx); top: var(--gy); pointer-events: none; display: flex; flex-direction: column; gap: 4px; max-width: calc(100% - var(--pw) - 60px) }
+.mark h1 { margin: 0; font: 600 1.35rem/1 var(--serif) } .mark h1 em { font-weight: 400 }
+.mark .sub { margin: 0; font: italic 400 .86rem/1.2 var(--serif); color: var(--muted) }
+.cap { margin-top: 12px; font: 400 .72rem/1.4 var(--mono); color: var(--muted); display: flex; flex-direction: column; gap: 2px } .cap b { color: var(--ink); font-weight: 500 }
+.timer { position: absolute; top: var(--gy); right: calc(var(--pw) + var(--gr) + 18px); font: 400 .72rem/1 var(--mono); color: var(--muted) }
+.banner { position: absolute; left: var(--gx); bottom: var(--gb); max-width: min(520px, calc(100% - var(--pw) - 60px)); font: italic 400 .98rem/1.35 var(--serif); color: var(--ink) } .banner small { display: block; font: 400 .66rem/1.4 var(--mono); color: var(--muted); font-style: normal; margin-top: 2px }
+
+/* ---- the one panel ---- */
+.panel { position: absolute; right: var(--gr); top: var(--gy); bottom: var(--gb); width: var(--pw); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; box-shadow: var(--shadow); overflow: hidden; z-index: 3 }
+.tabs { display: flex; border-bottom: 1px solid var(--line); flex: none } .tabs .tab { flex: 1; border: 0; background: transparent; padding: 14px 6px 12px; font: 500 .76rem/1 var(--sans); color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 7px; position: relative; white-space: nowrap }
+.tabs .tab i { font: 500 .62rem/1 var(--mono); width: 18px; height: 18px; border: 1px solid var(--line2); border-radius: 2px; display: grid; place-items: center; font-style: normal; color: var(--faint) }
+.tabs .tab:hover { color: var(--ink) } .tabs .tab[aria-selected="true"] { color: var(--ink) } .tabs .tab[aria-selected="true"] i { background: var(--ink); color: var(--on-ink); border-color: var(--ink) }
+.tabs .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; background: var(--acc) }
+.tabs .live { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); animation: pulse 1.8s ease-out infinite }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--acc-soft) } 100% { box-shadow: 0 0 0 8px transparent } }
+@media (prefers-reduced-motion: reduce) { .tabs .live { animation: none } }
+.theme { flex: none; width: 44px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 1rem } .theme:hover { color: var(--ink); background: var(--tint) }
+.body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px 8px; display: flex; flex-direction: column; gap: 22px }
+.body > section { display: flex; flex-direction: column; gap: 22px }
+.foot { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line) } .foot .mono { font-size: .66rem; color: var(--faint) }
+h2 { margin: 0; font: 600 1.35rem/1.15 var(--serif) } .lead { margin: 4px 0 0; color: var(--muted); font-size: .84rem }
+.blk { display: flex; flex-direction: column; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line) } .blk:first-of-type { padding-top: 0; border-top: 0 }
+.blk h3 { margin: 0; font: 600 1.02rem/1.2 var(--serif); display: flex; align-items: baseline; gap: 10px } .blk h3 small { font: 500 .6rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint) }
+.why { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.45 }
+.envset { display: flex; flex-wrap: wrap; gap: 6px } .envset .it { display: flex; align-items: center; border: 1px solid var(--line); background: var(--tint); border-radius: 3px; font: 500 .76rem/1 var(--sans) } .envset .it button { border: 0; background: none; padding: 9px 8px 9px 10px; color: var(--muted); font: inherit } .envset .it button.x { padding: 9px 9px 9px 2px; color: var(--faint) } .envset .it:hover button { color: var(--ink) } .envset .it[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: transparent } .envset .it[aria-pressed="true"] button { color: var(--ink) } .envset .add { border: 1px dashed var(--line2); background: none; border-radius: 3px; padding: 9px 12px; color: var(--muted); font: 500 .76rem/1 var(--sans) } .envset .add:hover { color: var(--ink); border-color: var(--ink) }
+.tbars { display: grid; grid-template-columns: 5.2rem 1fr auto; gap: 5px 10px; align-items: center; font: 400 .72rem/1.2 var(--mono) } .tbars .bar { height: 7px; background: var(--tint); border-radius: 1px; position: relative } .tbars .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--muted); border-radius: 1px } .tbars .seen i { background: var(--acc) } .tbars .nm { color: var(--muted) } .tbars .seen .nm, .tbars .seen b { color: var(--ink) }
+.chips { display: grid; grid-template-columns: repeat(var(--c, 3), 1fr); gap: 6px } .chips button { border: 1px solid var(--line); background: var(--tint); border-radius: 3px; padding: 10px 4px; font: 500 .76rem/1.15 var(--sans); color: var(--muted) } .chips button:hover { color: var(--ink); border-color: var(--line2) }
+.chips button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); background: transparent }
+.chips button small { display: block; font: 400 .62rem/1.25 var(--sans); color: var(--faint); margin-top: 3px }
+.btn { border: 1px solid var(--line2); background: transparent; border-radius: 3px; padding: 9px 14px; font: 500 .78rem/1 var(--sans); color: var(--ink); white-space: nowrap } .btn:hover { border-color: var(--ink) } .btn:disabled { opacity: .4; cursor: default }
+.btn.go { background: var(--ink); border-color: var(--ink); color: var(--on-ink) } .btn.go:hover { opacity: .88 } .btn.big { padding: 13px 18px; font-size: .86rem; flex: 1 }
+.btn.link { border: 0; padding: 4px 0; color: var(--acc); text-decoration: underline; text-underline-offset: 3px }
+.row { display: flex; gap: 8px; align-items: center } .row.wrap { flex-wrap: wrap } .grow { flex: 1 }
+.hp { display: flex; flex-direction: column; gap: 4px } .hp .top { display: flex; justify-content: space-between; align-items: baseline; font-size: .8rem } .hp .top b { font: 500 .74rem/1 var(--mono) } .hp small { color: var(--faint); font-size: .72rem; line-height: 1.35 }
+.tag { font: 500 .56rem/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 3px 6px; border-radius: 2px; border: 1px solid var(--line2); color: var(--muted); margin-left: 8px; vertical-align: 1px }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 0 }
+input[type=range]::-webkit-slider-runnable-track { height: 3px; background: var(--line2); border-radius: 3px } input[type=range]::-moz-range-track { height: 3px; background: var(--line2); border-radius: 3px }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 18px; border-radius: 2px; background: var(--ink); border: 0; margin-top: -7.5px } input[type=range]::-moz-range-thumb { width: 12px; height: 18px; border-radius: 2px; background: var(--ink); border: 0 }
+input[type=range]:disabled { opacity: .4 }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 1px; border: 1px solid rgba(28,27,24,.5); margin-right: 6px; vertical-align: -1px }
+canvas.fig { width: 100%; display: block; background: var(--tint); border: 1px solid var(--line); border-radius: 3px }
+.sense { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line) } .sense:last-child { border-bottom: 0 }
+.sense input { grid-row: 1 / 3; accent-color: var(--ink); width: 15px; height: 15px; margin: 0 } .sense b { font: 500 .8rem/1.2 var(--sans) } .sense span.n { font: 400 .64rem/1 var(--mono); color: var(--faint); grid-row: 1 } .sense small { grid-column: 2 / 4; color: var(--faint); font-size: .72rem; line-height: 1.3 }
+.sense.off b { color: var(--faint) }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font: 400 .7rem/1.35 var(--mono); color: var(--muted) } .kv b { color: var(--ink); font-weight: 500 }
+.card { border: 1px solid var(--line); border-radius: 3px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--tint) }
+.card .k { display: flex; justify-content: space-between; gap: 10px; font-size: .78rem } .card .k span:first-child { color: var(--muted) } .card .k b { font-weight: 500; text-align: right }
+.notice { font-size: .76rem; color: var(--ink); border-left: 2px solid var(--acc); padding: 6px 0 6px 12px; background: var(--acc-soft) }
+.prog { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden } .prog i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .15s linear }
+.status { font: 400 .7rem/1.4 var(--mono); color: var(--muted) } .status b { color: var(--ink); font-weight: 500 }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); margin-right: 8px; vertical-align: 0 } .dot.on { background: var(--acc); animation: pulse 1.8s ease-out infinite }
+.film { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px } .film button { flex: 0 0 auto; width: 92px; padding: 7px; border: 1px solid var(--line); background: var(--tint); border-radius: 3px; display: flex; flex-direction: column; gap: 5px; text-align: left } .film button:hover, .film button[aria-pressed="true"] { border-color: var(--ink) }
+.film canvas { width: 100%; aspect-ratio: 6/5; display: block } .film b { font: 500 .7rem/1 var(--mono) } .film small { font: 400 .6rem/1 var(--mono); color: var(--muted) }
+.empty { border: 1px dashed var(--line2); border-radius: 3px; padding: 18px; color: var(--muted); font-size: .8rem; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center }
+canvas.chart { width: 100%; aspect-ratio: 900/340; display: block }
+.legend { font: 400 .68rem/1 var(--mono); margin-top: 4px }
+@media (max-width: 860px) {
+  :root { --pw: 100vw }
+  #cv { height: 42vh }
+  .panel { left: 0; right: 0; bottom: 0; top: 42vh; width: auto; border-radius: 10px 10px 0 0; border-width: 1px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px) }
+  .mark { max-width: calc(100% - 2 * var(--gx)) } .mark .sub, .cap { display: none } .timer { right: var(--gr); top: calc(var(--gy) + 4px) } .banner { bottom: calc(58vh + 10px); max-width: calc(100% - 2 * var(--gx)); font-size: .86rem }
+  .tabs .tab { font-size: .7rem; padding: 12px 2px 10px; gap: 4px } .tabs .tab i { width: 16px; height: 16px } .body { padding: 14px 16px 6px } .foot { padding: 10px 16px }
+}
+</style>
+<div class="app" id="app">
+  <canvas id="cv"></canvas>
+  <header class="mark"><h1>Gait <em>Lab</em></h1><p class="sub">Evolving bodies and brains</p><div class="cap" id="cap"></div></header>
+  <div class="timer" id="timer"></div>
+  <div class="banner" id="banner" hidden></div>
+
+  <aside class="panel" id="panel" aria-label="Lab">
+    <nav class="tabs" role="tablist" aria-label="Steps">
+      <button class="tab" role="tab" data-tab="creature" aria-selected="true"><i>1</i>Creature</button>
+      <button class="tab" role="tab" data-tab="env" aria-selected="false"><i>2</i>Environment</button>
+      <button class="tab" role="tab" data-tab="train" aria-selected="false"><i>3</i>Training<span class="live" id="tlive" hidden></span></button>
+      <button class="tab" role="tab" data-tab="play" aria-selected="false"><i>4</i>Playground</button>
+      <button class="theme" id="theme" type="button" title="Switch light and dark" aria-label="Switch light and dark theme">◐</button>
+    </nav>
+
+    <div class="body" id="body">
+      <section id="t-creature">
+        <div><h2>Design a creature</h2><p class="lead">A creature is a body and a brain. Shape both, then watch how it moves before any training.</p></div>
+        <div class="blk"><h3>Body <small>what it is made of</small></h3>
+          <div class="chips" id="bodysrc" style="--c:3"><button type="button" data-v="scratch">Random bodies<small>evolution invents them</small></button><button type="button" data-v="start">My design<small>start here, then evolve</small></button><button type="button" data-v="fixed">My design, fixed<small>only the brain learns</small></button></div>
+          <div id="paint" hidden>
+            <div class="row" style="align-items:flex-start;gap:14px"><canvas class="fig" id="bc" width="360" height="300" style="width:240px;aspect-ratio:6/5;cursor:crosshair;touch-action:none"></canvas>
+              <div style="display:flex;flex-direction:column;gap:6px;flex:1" id="brush"><button class="btn" type="button" data-b="0">Empty</button><button class="btn" type="button" data-b="1"><i class="sw" style="background:var(--gel)"></i>Gel</button><button class="btn" type="button" data-b="2"><i class="sw" style="background:var(--bone)"></i>Bone</button><button class="btn" type="button" data-b="3"><i class="sw" style="background:var(--muscle)"></i>Muscle</button></div></div>
+            <div class="row" style="margin-top:8px"><button class="btn" id="brand" type="button">Random</button><button class="btn" id="bclr" type="button">Clear</button><span class="status grow" id="bcount" style="text-align:right"></span></div>
+          </div>
+          <p class="why" id="bodynote"></p>
+        </div>
+        <div class="blk"><h3>Brain <small>how it decides</small></h3>
+          <div class="chips" id="presets" style="--c:2"></div>
+          <p class="why" id="brainnote"></p>
+          <canvas class="fig" id="brain" width="880" height="420" style="aspect-ratio:880/420"></canvas>
+          <div class="kv" id="brainstats"></div>
+          <div class="row"><button class="btn" id="shuffle" type="button">Try another random start</button></div>
+        </div>
+        <div class="blk" id="sensewrap"><h3>Senses <small>what it can perceive</small></h3><p class="why">More senses give the brain more to work with, and more to learn. Switch them on or off.</p><div id="senses"></div></div>
+        <div class="blk" id="sizewrap"><h3>Capacity <small>how much it can think</small></h3><div data-slider="hidden"></div><div data-slider="chan"></div><label class="sense" style="grid-template-columns:auto 1fr;cursor:pointer"><input type="checkbox" id="rec"><b>Memory</b><small style="grid-column:2">Lets the brain remember what it did a moment ago, so it can plan beyond the present instant.</small></label></div>
+        <div class="blk"><h3>Muscles <small>the actuators</small></h3><div data-slider="amp"></div></div>
+      </section>
+
+      <section id="t-env" hidden>
+        <div><h2>Build the environment</h2><p class="lead">The goal, the ground and the physics. Whatever you set here is what creatures train and play in.</p></div>
+        <div class="blk"><h3>Goal <small>what counts as winning</small></h3><div class="chips" id="goals" style="--c:2"></div><p class="why" id="goalnote"></p></div>
+        <div class="blk"><h3>Training grounds <small>what it practises on</small></h3><div class="envset" id="envset"></div><div class="chips" id="aggchips" style="--c:2;margin-top:8px" hidden><button type="button" data-a="mean">Average<small>best all-rounder</small></button><button type="button" data-a="min">Weakest ground<small>no soft spots</small></button></div><p class="why" id="envsetnote"></p></div>
+        <div class="blk"><h3>Ground <small id="gsel">the selected ground</small></h3><div class="chips" id="envview" style="--c:2;margin-bottom:8px"><button type="button" data-ev="map">Whole course<small>map of the full track</small></button><button type="button" data-ev="follow">Follow creature<small>watch it move</small></button></div><div class="chips" id="worlds" style="--c:3"></div>
+          <div class="row" style="margin-top:4px"><div class="chips grow" id="sculptmode" style="--c:3"><button type="button" data-m="off">Look</button><button type="button" data-m="up">Raise</button><button type="button" data-m="down">Lower</button></div><button class="btn" id="tclr" type="button">Reset</button></div>
+          <div class="chips" id="brushsz" style="--c:3;margin-top:8px"><button type="button" data-r="1">Fine brush</button><button type="button" data-r="2.2">Medium</button><button type="button" data-r="4.5">Broad</button></div><p class="why">Pick Raise or Lower, then press and drag across the ground in the picture. Hold still to keep building. Heights are drawn stretched on the map so small bumps are easy to see.</p></div>
+        <div class="blk"><h3>Physics <small>the rules</small></h3><div data-slider="grav"></div><div data-slider="fric"></div><div data-slider="secs"></div></div>
+      </section>
+
+      <section id="t-train" hidden>
+        <div><h2>Train</h2><p class="lead">Evolution runs on your device. Each generation every creature is scored, the best breed, and their children replace the rest.</p></div>
+        <div class="blk"><h3>This run <small>what will be trained</small></h3><div class="card" id="summary"></div><div class="notice" id="stale" hidden></div></div>
+        <div class="blk"><h3>Settings <small>how evolution searches</small></h3>
+          <div class="chips" id="trpresets" style="--c:3"><button type="button" data-p="quick">Quick</button><button type="button" data-p="balanced">Balanced</button><button type="button" data-p="thorough">Thorough</button></div>
+          <div data-slider="pop"></div><div data-slider="mut"></div><div data-slider="xover"></div><div data-slider="tour"></div><div data-slider="maxgen"></div><div class="status" id="est"></div>
+        </div>
+        <div class="blk"><h3>Run</h3>
+          <div class="row"><button class="btn go big" id="trmain" type="button">Start training</button><button class="btn" id="trnew" type="button" hidden>New run</button></div>
+          <div class="prog" id="trprog" hidden><i id="trfill"></i></div><div class="status" id="trstat"></div>
+        </div>
+        <div class="blk" id="trcharts" hidden><h3>Progress <small>score by generation</small></h3><canvas class="chart" id="chart" width="900" height="340"></canvas><div class="legend" id="legend"></div>
+          <h3 style="margin-top:8px">Record champions</h3><div class="film" id="film"></div><p class="why">Each time a creature beats the old record it is kept. Click one to watch it, or open the Playground to play with it.</p></div>
+      </section>
+
+      <section id="t-play" hidden>
+        <div><h2>Playground</h2><p class="lead">Take a trained creature and play with it. Change the physics, move the flag, poke it, reshape the ground.</p></div>
+        <div id="noModels" class="empty" hidden>No trained creatures yet.<div class="why">As soon as training finds a record-setting champion it appears here.</div><button class="btn go" type="button" data-go="train">Go to Training</button></div>
+        <div id="playUI" style="display:flex;flex-direction:column;gap:22px">
+          <div class="blk"><h3>Trained creatures <small id="mcount"></small></h3><div class="film" id="models"></div></div>
+          <div class="blk"><h3>Interact <small>click the picture</small></h3>
+            <div class="chips" id="pmode" style="--c:4"><button type="button" data-m="flag">Flag<small>place target</small></button><button type="button" data-m="poke">Poke<small>push it</small></button><button type="button" data-m="up">Raise<small>drag ground</small></button><button type="button" data-m="down">Lower<small>drag ground</small></button></div>
+            <p class="why" id="pnote"></p>
+            <div data-slider="pgrav"></div><div data-slider="pfric"></div>
+            <div class="chips" id="pspeed" style="--c:3"><button type="button" data-s="0.25">Slow 0.25×</button><button type="button" data-s="1">Normal</button><button type="button" data-s="2">Fast 2×</button></div>
+            <div class="chips" id="pworld" style="--c:3"></div>
+            <div class="row"><button class="btn" id="prestart" type="button">Restart</button><button class="btn" id="pmore" type="button">Train this one further</button></div>
+          </div>
+          <div class="blk"><h3>Does it generalise? <small>score on every ground</small></h3><p class="why" id="gennote"></p><div class="row"><button class="btn" id="gentest" type="button">Test on all grounds</button></div><div class="tbars" id="genbars"></div></div>
+          <div class="blk"><h3>Inside its head <small>live</small></h3><canvas class="fig" id="brain2" width="880" height="420" style="aspect-ratio:880/420"></canvas><div class="kv" id="pstats"></div></div>
+        </div>
+      </section>
+    </div>
+    <div class="foot" id="foot"></div>
+  </aside>
+</div>
+<script id="simsrc" type="text/plain">/* Gait Lab simulator: soft-body creatures made of square cells joined by springs. Some cells are muscles.
+   A creature is a body plus a brain. The brain is either an open-loop rhythm ("cpg") or a small neural
+   network that reads senses (touch, balance, motion, height, vision, goal direction, a clock) and drives
+   the muscles. Bodies and brains are evolved together. Shared by the page, its workers and the node tests. */
+(function (root) {
+"use strict";
+const CW = 6, CH = 5, DT = 1 / 360, GRAV = 9.8, AMP = 0.3, CTRL = 6;   /* the brain thinks every 6 physics steps (60 Hz) */
+const SOFT = 1, BONE = 2, MUSCLE = 3;
+const KS = { 1: 150, 2: 1000, 3: 360 };
+function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const gauss = (r) => { let u = 0; for (let i = 0; i < 4; i++) u += r(); return (u - 2) * 1.7; };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+/* ---------------- brains ---------------- */
+const SENSE = [
+  ["touch", "Touch", 3, "Which parts of the body are on the ground: back, middle, front."],
+  ["tilt", "Balance", 2, "Which way the body is leaning."],
+  ["vel", "Motion", 2, "How fast the body moves sideways and up or down."],
+  ["height", "Height", 1, "How high the body’s centre is above the ground."],
+  ["vision", "Vision", 3, "The shape of the ground a few cells ahead."],
+  ["goal", "Goal sense", 2, "Which way, and how far, the target is."],
+  ["clock", "Rhythm", 2, "An internal oscillator, so the brain can keep time."],
+];
+const BRAIN_PRESETS = {
+  rhythm: { type: "cpg" },
+  reactive: { type: "nn", h: 8, k: 4, rec: false, sens: { touch: 1, tilt: 1, vel: 1, height: 1, vision: 0, goal: 0, clock: 0 } },
+  rhythmic: { type: "nn", h: 8, k: 4, rec: false, sens: { touch: 1, tilt: 1, vel: 1, height: 1, vision: 0, goal: 0, clock: 1 } },
+  explorer: { type: "nn", h: 12, k: 5, rec: true, sens: { touch: 1, tilt: 1, vel: 1, height: 1, vision: 1, goal: 1, clock: 1 } },
+};
+const cloneSpec = (s) => JSON.parse(JSON.stringify(s));
+const nInputs = (s) => SENSE.reduce((a, [id, , n]) => a + (s.sens[id] ? n : 0), 0);
+const nWeights = (s) => { const I = nInputs(s), H = s.h, K = s.k; return H * I + H + (s.rec ? H * H : 0) + K * H + K; };
+function randomWeights(spec, rnd) { const I = Math.max(1, nInputs(spec)), H = spec.h, w = new Array(nWeights(spec)); let i = 0; const sd1 = 1.4 / Math.sqrt(I), sd2 = 1.2 / Math.sqrt(H);
+  for (let a = 0; a < H * I; a++) w[i++] = gauss(rnd) * sd1; for (let a = 0; a < H; a++) w[i++] = 0; if (spec.rec) for (let a = 0; a < H * H; a++) w[i++] = gauss(rnd) * .5 / Math.sqrt(H);
+  for (let a = 0; a < spec.k * H; a++) w[i++] = gauss(rnd) * sd2; for (let a = 0; a < spec.k; a++) w[i++] = 0; return w; }
+
+/* ---------------- terrain ---------------- */
+class Terrain {
+  constructor(name = "flat", seed = 1) {
+    this.name = name; this.x0 = -50; this.dx = .25; this.n = 1000; this.h = new Float32Array(this.n); this.mu = 0.9; this.cdrag = 0;
+    const r = mulberry(seed * 977 + 13), x = (i) => this.x0 + i * this.dx;
+    const ph = [r() * 6, r() * 6, r() * 6];
+    for (let i = 0; i < this.n; i++) {
+      const X = x(i), ramp = Math.max(0, Math.min(1, (X - 3) / 5)); let h = 0;
+      if (name === "hills") h = ramp * (.55 * Math.sin(X * .55 + ph[0]) + .4 * Math.sin(X * .23 + ph[1]) + .15 * Math.sin(X * 1.3 + ph[2]));
+      else if (name === "steps") { const k = Math.max(0, Math.floor((X - 4) / 4.5)), f = Math.max(0, Math.min(1, ((X - 4) - k * 4.5) / .9)); h = k > 0 || X > 4 ? k * .4 + (X > 4 ? f * .4 : 0) : 0; if (X <= 4) h = 0; }
+      else if (name === "rubble") h = ramp * (.22 * Math.sin(X * 2.9 + ph[0]) + .18 * Math.sin(X * 4.7 + ph[1]) + .12 * Math.sin(X * 1.7 + ph[2]));
+      else if (name === "slope") h = Math.max(0, X - 3) * .16;
+      else if (name === "hurdles") { const u = ((X - 7) % 7 + 7) % 7; if (X > 6.5) h = .9 * Math.max(0, Math.min(1, u / .6, (1.9 - u) / .6)); }
+      else if (name === "pits") { const u = ((X - 8) % 8 + 8) % 8; if (X > 7.5) h = -1.4 * Math.max(0, Math.min(1, u / .7, (2.6 - u) / .7)); }
+      this.h[i] = h;
+    }
+    if (name === "ice") this.mu = .1; if (name === "sand") { this.mu = .9; this.cdrag = 3.2; }
+  }
+  height(x) { let u = (x - this.x0) / this.dx; if (u < 0) return this.h[0]; if (u >= this.n - 1) return this.h[this.n - 1]; const i = u | 0, f = u - i; return this.h[i] * (1 - f) + this.h[i + 1] * f; }
+  slope(x) { const u = (x - this.x0) / this.dx; if (u < 0 || u >= this.n - 1) return 0; const i = u | 0; return (this.h[i + 1] - this.h[i]) / this.dx; }
+  sculpt(x, dy, rad) { for (let i = 0; i < this.n; i++) { const d = Math.abs(this.x0 + i * this.dx - x); if (d < rad) { const w = .5 + .5 * Math.cos(Math.PI * d / rad); this.h[i] = Math.max(-4, Math.min(8, this.h[i] + dy * w)); } } }
+  clone() { const t = Object.create(Terrain.prototype); Object.assign(t, this); t.h = Float32Array.from(this.h); return t; }
+}
+
+/* ---------------- genomes ---------------- */
+function components(cells) {
+  const seen = new Int8Array(CW * CH), comps = [];
+  for (let s = 0; s < CW * CH; s++) if (cells[s] && !seen[s]) { const q = [s], c = []; seen[s] = 1; while (q.length) { const a = q.pop(); c.push(a); const r = (a / CW) | 0, k = a % CW; [[r - 1, k], [r + 1, k], [r, k - 1], [r, k + 1]].forEach(([rr, kk]) => { if (rr < 0 || kk < 0 || rr >= CH || kk >= CW) return; const b = rr * CW + kk; if (cells[b] && !seen[b]) { seen[b] = 1; q.push(b); } }); } comps.push(c); }
+  return comps;
+}
+function repair(g, rnd) {
+  const cs = components(g.cells); if (cs.length > 1) { cs.sort((a, b) => b.length - a.length); for (let i = 1; i < cs.length; i++) cs[i].forEach((c) => g.cells[c] = 0); }
+  const idx = []; g.cells.forEach((c, i) => c && idx.push(i));
+  if (!idx.some((i) => g.cells[i] === MUSCLE)) g.cells[idx[(rnd() * idx.length) | 0]] = MUSCLE;
+  return g;
+}
+function randomGenome(rnd, spec) {
+  spec = spec || BRAIN_PRESETS.rhythm;
+  const cells = new Array(CW * CH).fill(0), phase = Array.from({ length: CW * CH }, () => rnd() * 6.283);
+  const n = 5 + ((rnd() * 9) | 0); let cur = [[(CH - 1), (rnd() * CW) | 0]]; cells[cur[0][0] * CW + cur[0][1]] = 1;
+  let count = 1; while (count < n) { const [r, k] = cur[(rnd() * cur.length) | 0], d = [[-1, 0], [1, 0], [0, -1], [0, 1]][(rnd() * 4) | 0], rr = r + d[0], kk = k + d[1]; if (rr < 0 || kk < 0 || rr >= CH || kk >= CW || cells[rr * CW + kk]) continue; cells[rr * CW + kk] = 1; cur.push([rr, kk]); count++; }
+  for (let i = 0; i < cells.length; i++) if (cells[i]) { const u = rnd(); cells[i] = u < .55 ? MUSCLE : u < .8 ? SOFT : BONE; }
+  const g = { cells, phase, freq: 1.2 + rnd() * 1.6, spec };
+  if (spec.type === "nn") { g.ch = Array.from({ length: CW * CH }, () => (rnd() * spec.k) | 0); g.w = randomWeights(spec, rnd); }
+  return repair(g, rnd);
+}
+/* give a hand-drawn body (cells only) a brain of the chosen kind */
+function withBrain(cells, spec, rnd) {
+  const g = { cells: cells.slice(), phase: Array.from({ length: CW * CH }, () => rnd() * 6.283), freq: 1.2 + rnd() * 1.6, spec };
+  if (spec.type === "nn") { g.ch = Array.from({ length: CW * CH }, () => (rnd() * spec.k) | 0); g.w = randomWeights(spec, rnd); }
+  return repair(g, rnd);
+}
+function mutate(g, rnd, lock, k = 1) {
+  const nn = g.spec && g.spec.type === "nn", c = { cells: g.cells.slice(), phase: g.phase.slice(), freq: g.freq, spec: g.spec };
+  if (nn) {
+    c.ch = g.ch.slice(); c.w = g.w.slice(); const p = Math.min(.6, .05 + .12 * k), s = .12 + .3 * k;
+    for (let i = 0; i < c.w.length; i++) { const u = rnd(); if (u < p) c.w[i] += gauss(rnd) * s; else if (u > 1 - .006 * k) c.w[i] = gauss(rnd) * .6; }
+    for (let i = 0; i < c.cells.length; i++) if (c.cells[i] === MUSCLE && rnd() < .05 * k) c.ch[i] = (rnd() * g.spec.k) | 0;
+  } else for (let i = 0; i < c.cells.length; i++) if (c.cells[i] === MUSCLE || lock) { if (rnd() < .22 * k) c.phase[i] += gauss(rnd) * (.35 + .55 * k); }
+  if (rnd() < .3 * k) c.freq = Math.max(.8, Math.min(4, c.freq * Math.exp(gauss(rnd) * .12)));
+  if (!lock) {
+    for (let i = 0; i < c.cells.length; i++) if (c.cells[i] && rnd() < .07 * k) c.cells[i] = [SOFT, BONE, MUSCLE][(rnd() * 3) | 0];
+    if (rnd() < .3 * k) { const cand = []; for (let i = 0; i < c.cells.length; i++) if (!c.cells[i]) { const r = (i / CW) | 0, kk = i % CW; if ([[r - 1, kk], [r + 1, kk], [r, kk - 1], [r, kk + 1]].some(([a, b]) => a >= 0 && b >= 0 && a < CH && b < CW && c.cells[a * CW + b])) cand.push(i); } if (cand.length) { const i = cand[(rnd() * cand.length) | 0]; c.cells[i] = [SOFT, BONE, MUSCLE, MUSCLE][(rnd() * 4) | 0]; c.phase[i] = rnd() * 6.283; if (nn) c.ch[i] = (rnd() * g.spec.k) | 0; } }
+    if (rnd() < .22 * k) { const idx = []; c.cells.forEach((v, i) => v && idx.push(i)); if (idx.length > 4) c.cells[idx[(rnd() * idx.length) | 0]] = 0; }
+    repair(c, rnd);
+  }
+  return c;
+}
+function crossover(a, b, rnd) {
+  const cut = 1 + ((rnd() * (CW - 1)) | 0), flip = rnd() < .5, nn = a.spec && a.spec.type === "nn", c = { cells: new Array(CW * CH), phase: new Array(CW * CH), freq: rnd() < .5 ? a.freq : b.freq, spec: a.spec };
+  if (nn) c.ch = new Array(CW * CH);
+  for (let i = 0; i < CW * CH; i++) { const left = (i % CW) < cut, src = left !== flip ? a : b; c.cells[i] = src.cells[i]; c.phase[i] = src.phase[i]; if (nn) c.ch[i] = src.ch[i]; }
+  if (nn) { const at = (rnd() * a.w.length) | 0; c.w = a.w.slice(0, at).concat(b.w.slice(at)); }
+  if (!c.cells.some((v) => v)) return mutate(a, rnd, false);
+  return repair(c, rnd);
+}
+
+/* ---------------- the body in motion ---------------- */
+const REACH = [9, -4, 11, -6, 13, -2, 14, -8];   /* flag positions relative to the start, visited in order */
+class Sim {
+  constructor(g, terrain, o = {}) {
+    this.goal = o.goal || "run"; this.secs = o.secs || 8; this.grav = o.grav == null ? GRAV : o.grav; this.fric = o.fric == null ? 1 : o.fric; this.k = 0; this.peak = -1e9;
+    this.dt = o.dt || DT; this.g = g; this.terrain = terrain; this.t = 0; this.dead = false; this.slow = 1;
+    const nodeId = new Map(), P = [], cellList = [], cells = g.cells;
+    const nid = (i, j) => { const k = j * (CW + 1) + i; if (!nodeId.has(k)) { nodeId.set(k, P.length); P.push([i, CH - j]); } return nodeId.get(k); };
+    const sa = [], sb = [], sk = [], sc = [], sm = [], sph = [], sch = [], rest = [];
+    for (let r = 0; r < CH; r++) for (let k = 0; k < CW; k++) { const ty = cells[r * CW + k]; if (!ty) continue; const a = nid(k, r), b = nid(k + 1, r), c = nid(k + 1, r + 1), d = nid(k, r + 1);
+      cellList.push({ ty, n: [a, b, c, d], ph: g.phase[r * CW + k], ch: g.ch ? g.ch[r * CW + k] : 0, r, k });
+      [[a, b], [b, c], [c, d], [d, a], [a, c], [b, d]].forEach(([p, q]) => { sa.push(p); sb.push(q); sk.push(KS[ty]); sc.push(.1 * Math.sqrt(KS[ty])); sm.push(ty === MUSCLE ? 1 : 0); sph.push(g.phase[r * CW + k]); sch.push(g.ch ? g.ch[r * CW + k] : 0); rest.push(Math.hypot(P[p][0] - P[q][0], P[p][1] - P[q][1])); }); }
+    const n = P.length; this.n = n; this.cells = cellList;
+    this.px = new Float64Array(n); this.py = new Float64Array(n); this.vx = new Float64Array(n); this.vy = new Float64Array(n); this.m = new Float64Array(n).fill(0); this.fx = new Float64Array(n); this.fy = new Float64Array(n);
+    cellList.forEach((c) => c.n.forEach((i) => this.m[i] += .25));
+    let minx = 1e9, miny = 1e9; P.forEach(([x, y]) => { minx = Math.min(minx, x); miny = Math.min(miny, y); });
+    let top = -1e9; for (let i = 0; i < n; i++) { const x = P[i][0] - minx, y = P[i][1] - miny; this.px[i] = x; top = Math.max(top, terrain.height(x) - y); }
+    for (let i = 0; i < n; i++) this.py[i] = P[i][1] - miny + top + .03;
+    this.sa = Int16Array.from(sa); this.sb = Int16Array.from(sb); this.sk = Float64Array.from(sk); this.sc = Float64Array.from(sc); this.sm = Uint8Array.from(sm); this.sph = Float64Array.from(sph); this.sch = Uint8Array.from(sch); this.rest = Float64Array.from(rest);
+    this.w = 2 * Math.PI * g.freq; this.x0 = this.com(); this.y0 = this.comY();
+    this.spec = g.spec || BRAIN_PRESETS.rhythm; this.nn = this.spec.type === "nn"; this.amp = this.spec.amp || AMP;
+    this.legIdx = 0; this.prevX = this.x0; this.tx = this.x0 + REACH[0]; this.freeTarget = false;
+    if (this.nn) {
+      const sp = this.spec; this.I = Math.max(1, nInputs(sp)); this.H = sp.h; this.K = sp.k; this.W = Float64Array.from(g.w);
+      this.inp = new Float64Array(this.I); this.hid = new Float64Array(this.H); this.hid2 = new Float64Array(this.H); this.u = new Float64Array(this.K); this.out = new Float64Array(this.K);
+      let ym = 0; for (let i = 0; i < n; i++) ym += this.py[i]; ym /= n; this.isTop = Uint8Array.from({ length: n }, (_, i) => this.py[i] >= ym ? 1 : 0);
+    }
+  }
+  com() { let s = 0, M = 0; for (let i = 0; i < this.n; i++) { s += this.px[i] * this.m[i]; M += this.m[i]; } return s / M; }
+  comY() { let s = 0, M = 0; for (let i = 0; i < this.n; i++) { s += this.py[i] * this.m[i]; M += this.m[i]; } return s / M; }
+  setTarget(x) { this.freeTarget = true; this.tx = x; }
+  /* where the goal is, as a number in [-1, 1] the brain can read */
+  goalSense(cx) { if (this.goal === "reach") return clamp((this.tx - cx) / 6, -1, 1); return this.goal === "back" ? -1 : this.goal === "jump" ? 0 : 1; }
+  control() {
+    const sp = this.spec, S = sp.sens, n = this.n, px = this.px, py = this.py, vx = this.vx, vy = this.vy, m = this.m, tr = this.terrain, x = this.inp, cx = this.com(), cy = this.comY(), gh = tr.height(cx);
+    const gs = this.goalSense(cx), dir = gs < 0 ? -1 : 1; let i = 0;
+    if (S.touch) { const c = [0, 0, 0], cnt = [0, 0, 0]; for (let j = 0; j < n; j++) { const d = px[j] - cx, b = d < -.9 ? 0 : d > .9 ? 2 : 1; cnt[b]++; if (py[j] - tr.height(px[j]) < .06) c[b]++; } for (let b = 0; b < 3; b++) x[i++] = cnt[b] ? c[b] / cnt[b] : 0; }
+    if (S.tilt) { let tx = 0, ty = 0, tn = 0, bx = 0, by = 0, bn = 0; for (let j = 0; j < n; j++) if (this.isTop[j]) { tx += px[j]; ty += py[j]; tn++; } else { bx += px[j]; by += py[j]; bn++; } let dx = 0, dy = 1; if (tn && bn) { dx = tx / tn - bx / bn; dy = ty / tn - by / bn; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L; } x[i++] = dx; x[i++] = dy; }
+    if (S.vel) { let sx = 0, sy = 0, M = 0; for (let j = 0; j < n; j++) { sx += vx[j] * m[j]; sy += vy[j] * m[j]; M += m[j]; } x[i++] = clamp(sx / M / 4, -1, 1); x[i++] = clamp(sy / M / 4, -1, 1); }
+    if (S.height) x[i++] = clamp((cy - gh) / 2.5, -1, 1);
+    if (S.vision) { x[i++] = clamp((tr.height(cx + dir * 1.2) - gh) / 1.5, -1, 1); x[i++] = clamp((tr.height(cx + dir * 2.6) - gh) / 1.5, -1, 1); x[i++] = clamp((tr.height(cx + dir * 4.6) - gh) / 1.5, -1, 1); }
+    if (S.goal) { x[i++] = gs; x[i++] = this.goal === "reach" ? clamp((tr.height(this.tx) - cy) / 3, -1, 1) : 0; }
+    if (S.clock) { x[i++] = Math.sin(this.w * this.t); x[i++] = Math.cos(this.w * this.t); }
+    const I = this.I, H = this.H, K = this.K, W = this.W, hid = this.hid, nh = this.hid2; let o = 0;
+    for (let h = 0; h < H; h++) { let s = 0; for (let a = 0; a < I; a++) s += W[o + a] * x[a]; o += I; nh[h] = s; }
+    for (let h = 0; h < H; h++) nh[h] += W[o + h]; o += H;
+    if (sp.rec) { for (let h = 0; h < H; h++) { let s = 0; for (let a = 0; a < H; a++) s += W[o + a] * hid[a]; o += H; nh[h] += s; } }
+    for (let h = 0; h < H; h++) hid[h] = Math.tanh(nh[h]);
+    for (let c = 0; c < K; c++) { let s = 0; for (let h = 0; h < H; h++) s += W[o + h] * hid[h]; o += H; this.out[c] = s; }
+    for (let c = 0; c < K; c++) { this.out[c] = Math.tanh(this.out[c] + W[o + c]); this.u[c] += (this.out[c] - this.u[c]) * .45; }
+  }
+  act(i) { return Math.sin(this.w * this.t + this.sph[i]) * Math.min(1, this.t / .6); }
+  step() {
+    const DT = this.dt, { px, py, vx, vy, fx, fy, m, sa, sb, sk, sc, sm, sph, sch, rest, n } = this, tr = this.terrain, w = this.w, t = this.t, ramp = Math.min(1, t / .6), G = this.grav, mu = tr.mu * this.fric, nn = this.nn, u = this.u;
+    if (nn && this.k % CTRL === 0) this.control();
+    for (let i = 0; i < n; i++) { fx[i] = 0; fy[i] = -G * m[i]; }
+    for (let s = 0; s < sa.length; s++) {
+      const a = sa[s], b = sb[s]; let dx = px[b] - px[a], dy = py[b] - py[a]; const L = Math.hypot(dx, dy) || 1e-9; dx /= L; dy /= L;
+      const r0 = rest[s] * (sm[s] ? 1 + this.amp * ramp * (nn ? u[sch[s]] : Math.sin(w * t + sph[s])) : 1), rv = (vx[b] - vx[a]) * dx + (vy[b] - vy[a]) * dy, f = sk[s] * (L - r0) + sc[s] * rv;
+      fx[a] += f * dx; fy[a] += f * dy; fx[b] -= f * dx; fy[b] -= f * dy;
+    }
+    for (let i = 0; i < n; i++) {
+      const h = tr.height(px[i]), pen = h - py[i];
+      if (pen > 0) {
+        const sl = tr.slope(px[i]), nl = Math.hypot(sl, 1), nx = -sl / nl, ny = 1 / nl, vn = vx[i] * nx + vy[i] * ny, tx = ny, ty = -nx, vt = vx[i] * tx + vy[i] * ty;
+        let Fn = 3200 * pen - 45 * vn; if (Fn < 0) Fn = 0; const Ft = -mu * Fn * Math.tanh(vt / .08) - tr.cdrag * vt;
+        fx[i] += Fn * nx + Ft * tx; fy[i] += Fn * ny + Ft * ty;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      vx[i] += fx[i] / m[i] * DT; vy[i] += fy[i] / m[i] * DT; vx[i] *= 1 - .15 * DT; vy[i] *= 1 - .15 * DT;
+      px[i] += vx[i] * DT; py[i] += vy[i] * DT;
+      if (!(Math.abs(px[i]) < 1e4 && Math.abs(py[i]) < 1e4) || Math.abs(vx[i]) > 28 || Math.abs(vy[i]) > 28) this.dead = true;
+    }
+    this.t += DT; this.k++;
+    if ((this.k & 15) === 0) {
+      if (this.goal === "jump") { const y = this.comY(); if (y > this.peak) this.peak = y; }
+      else if (this.goal === "reach" && !this.freeTarget && this.legIdx < REACH.length && Math.abs(this.com() - this.tx) < 1.1) { this.legIdx++; this.prevX = this.tx; if (this.legIdx < REACH.length) this.tx = this.x0 + REACH[this.legIdx]; }
+    }
+  }
+  progress() { return this.com() - this.x0; }
+  /* what the creature is scored on: run = distance, back = distance to the left, jump = rise of the centre,
+     reach = flags collected (10 each) plus how close it got to the next one */
+  score() {
+    if (this.dead) return -50;
+    if (this.goal === "jump") return Math.max(0, this.peak - this.y0);
+    if (this.goal === "back") return -this.progress();
+    if (this.goal === "reach") { if (this.legIdx >= REACH.length) return 10 * REACH.length; const L = Math.abs(this.tx - this.prevX) || 1; return 10 * this.legIdx + 10 * clamp(1 - Math.abs(this.com() - this.tx) / L, 0, 1); }
+    return this.progress();
+  }
+}
+function evaluate(g, terrain, o = {}) {
+  const goal = o.goal || "run", secs = o.secs || 8, s = new Sim(g, terrain, o), N = Math.round(secs / s.dt), chk = Math.round(2.5 / s.dt);
+  for (let i = 0; i < N && !s.dead; i++) { s.step(); if (i === chk && goal !== "jump" && Math.abs(s.progress()) < .25) break; }  /* stalled bodies are scored early: most of a population does nothing */
+  return s.score();
+}
+
+/* a creature is judged on several grounds at once: the mean (generalist) or the weakest (no soft spots) */
+function evaluateMany(g, terrains, o = {}, agg = "mean") {
+  let sum = 0, mn = Infinity;
+  for (const t of terrains) { const f = evaluate(g, t, o); sum += f; if (f < mn) mn = f; }
+  return agg === "min" ? mn : sum / terrains.length;
+}
+
+/* ---------------- evolution ---------------- */
+class Evo {
+  constructor(terrain, seed = 1, size = 240, secs = 8, spec) { this.terrains = Array.isArray(terrain) ? terrain : [terrain]; this.terrain = this.terrains[0]; this.agg = "mean"; this.rnd = mulberry(seed); this.size = size; this.secs = secs; this.spec = spec || BRAIN_PRESETS.rhythm; this.gen = 0; this.lock = false; this.hist = []; this.records = []; this.stall = 0; this.goal = "run"; this.grav = GRAV; this.fric = 1; this.mut = 1; this.xover = .3; this.tour = 4; this.pop = Array.from({ length: size }, () => ({ g: randomGenome(this.rnd, this.spec), fit: null })); this.ranked = []; }
+  opts() { return { goal: this.goal, secs: this.secs, grav: this.grav, fric: this.fric }; }
+  seedFrom(g, lock) { this.lock = !!lock; this.stall = 0; this.spec = g.spec || this.spec; const mk = (i) => i === 0 ? g : this.lock ? (g.spec && g.spec.type === "nn" ? mutate(g, this.rnd, true, 1.2) : (() => { const c = mutate(g, this.rnd, true); c.phase = c.phase.map(() => this.rnd() * 6.283); return c; })()) : mutate(mutate(g, this.rnd, false), this.rnd, false); this.pop = Array.from({ length: this.size }, (_, i) => ({ g: mk(i), fit: null })); this.gen = 0; this.hist = []; this.records = []; this.ranked = []; }
+  /* start from a hand-drawn body: every individual gets its own fresh brain; unless the body is locked, most also get a mutated body */
+  seedBody(cells, lock) { this.lock = !!lock; this.stall = 0; const rnd = this.rnd; this.pop = Array.from({ length: this.size }, (_, i) => { let g = withBrain(cells, this.spec, rnd); if (!lock && i >= this.size * .25) g = mutate(mutate(g, rnd, false, 1.5), rnd, false, 1); return { g, fit: null }; }); this.gen = 0; this.hist = []; this.records = []; this.ranked = []; }
+  evalAll(from = 0, to = this.pop.length) { const o = this.opts(); for (let i = from; i < to; i++) this.pop[i].fit = evaluateMany(this.pop[i].g, this.terrains, o, this.agg); }
+  pick(pop) { let b = null; for (let k = 0; k < this.tour; k++) { const c = pop[(this.rnd() * pop.length) | 0]; if (!b || c.fit > b.fit) b = c; } return b; }
+  finish() {
+    const pop = this.pop, rnd = this.rnd; pop.sort((a, b) => b.fit - a.fit); this.gen++; this.ranked = pop.map((p) => ({ g: p.g, fit: p.fit }));
+    const fits = pop.map((p) => p.fit), best = fits[0], med = fits[fits.length >> 1]; this.hist.push({ gen: this.gen, best, med, mean: fits.reduce((a, b) => a + b, 0) / fits.length });
+    const rec = this.records[this.records.length - 1]; if (!rec || best > rec.fit * 1.04 + .1) { this.records.push({ gen: this.gen, g: pop[0].g, fit: best }); this.stall = 0; } else this.stall++;
+    const n = this.size, elite = Math.max(4, Math.round(n * .03)), fresh = this.lock ? 0 : Math.round(n * (this.stall > 8 ? .12 : .04)), hot = this.stall > 5 ? 2 : 1;
+    const next = pop.slice(0, elite).map((p) => ({ g: p.g, fit: p.fit }));
+    for (let i = 0; i < fresh; i++) next.push({ g: randomGenome(rnd, this.spec), fit: null });
+    while (next.length < n) {
+      const a = this.pick(pop); let c;
+      if (!this.lock && rnd() < this.xover) c = crossover(a.g, this.pick(pop).g, rnd); else c = a.g;
+      c = mutate(c, rnd, this.lock, [.2, .35, .6, 1][(rnd() * 4) | 0] * this.mut * hot);
+      next.push({ g: c, fit: null });
+    }
+    this.pop = next;
+  }
+  step() { this.evalAll(); this.finish(); }
+}
+const API = { CW, CH, DT, SOFT, BONE, MUSCLE, AMP, CTRL, REACH, SENSE, BRAIN_PRESETS, cloneSpec, nInputs, nWeights, mulberry, Terrain, Sim, Evo, randomGenome, withBrain, mutate, crossover, repair, evaluate, evaluateMany };
+if (typeof module !== "undefined") module.exports = API; else root.GAIT = API;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>/* Gait Lab simulator: soft-body creatures made of square cells joined by springs. Some cells are muscles.
+   A creature is a body plus a brain. The brain is either an open-loop rhythm ("cpg") or a small neural
+   network that reads senses (touch, balance, motion, height, vision, goal direction, a clock) and drives
+   the muscles. Bodies and brains are evolved together. Shared by the page, its workers and the node tests. */
+(function (root) {
+"use strict";
+const CW = 6, CH = 5, DT = 1 / 360, GRAV = 9.8, AMP = 0.3, CTRL = 6;   /* the brain thinks every 6 physics steps (60 Hz) */
+const SOFT = 1, BONE = 2, MUSCLE = 3;
+const KS = { 1: 150, 2: 1000, 3: 360 };
+function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const gauss = (r) => { let u = 0; for (let i = 0; i < 4; i++) u += r(); return (u - 2) * 1.7; };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+/* ---------------- brains ---------------- */
+const SENSE = [
+  ["touch", "Touch", 3, "Which parts of the body are on the ground: back, middle, front."],
+  ["tilt", "Balance", 2, "Which way the body is leaning."],
+  ["vel", "Motion", 2, "How fast the body moves sideways and up or down."],
+  ["height", "Height", 1, "How high the body’s centre is above the ground."],
+  ["vision", "Vision", 3, "The shape of the ground a few cells ahead."],
+  ["goal", "Goal sense", 2, "Which way, and how far, the target is."],
+  ["clock", "Rhythm", 2, "An internal oscillator, so the brain can keep time."],
+];
+const BRAIN_PRESETS = {
+  rhythm: { type: "cpg" },
+  reactive: { type: "nn", h: 8, k: 4, rec: false, sens: { touch: 1, tilt: 1, vel: 1, height: 1, vision: 0, goal: 0, clock: 0 } },
+  rhythmic: { type: "nn", h: 8, k: 4, rec: false, sens: { touch: 1, tilt: 1, vel: 1, height: 1, vision: 0, goal: 0, clock: 1 } },
+  explorer: { type: "nn", h: 12, k: 5, rec: true, sens: { touch: 1, tilt: 1, vel: 1, height: 1, vision: 1, goal: 1, clock: 1 } },
+};
+const cloneSpec = (s) => JSON.parse(JSON.stringify(s));
+const nInputs = (s) => SENSE.reduce((a, [id, , n]) => a + (s.sens[id] ? n : 0), 0);
+const nWeights = (s) => { const I = nInputs(s), H = s.h, K = s.k; return H * I + H + (s.rec ? H * H : 0) + K * H + K; };
+function randomWeights(spec, rnd) { const I = Math.max(1, nInputs(spec)), H = spec.h, w = new Array(nWeights(spec)); let i = 0; const sd1 = 1.4 / Math.sqrt(I), sd2 = 1.2 / Math.sqrt(H);
+  for (let a = 0; a < H * I; a++) w[i++] = gauss(rnd) * sd1; for (let a = 0; a < H; a++) w[i++] = 0; if (spec.rec) for (let a = 0; a < H * H; a++) w[i++] = gauss(rnd) * .5 / Math.sqrt(H);
+  for (let a = 0; a < spec.k * H; a++) w[i++] = gauss(rnd) * sd2; for (let a = 0; a < spec.k; a++) w[i++] = 0; return w; }
+
+/* ---------------- terrain ---------------- */
+class Terrain {
+  constructor(name = "flat", seed = 1) {
+    this.name = name; this.x0 = -50; this.dx = .25; this.n = 1000; this.h = new Float32Array(this.n); this.mu = 0.9; this.cdrag = 0;
+    const r = mulberry(seed * 977 + 13), x = (i) => this.x0 + i * this.dx;
+    const ph = [r() * 6, r() * 6, r() * 6];
+    for (let i = 0; i < this.n; i++) {
+      const X = x(i), ramp = Math.max(0, Math.min(1, (X - 3) / 5)); let h = 0;
+      if (name === "hills") h = ramp * (.55 * Math.sin(X * .55 + ph[0]) + .4 * Math.sin(X * .23 + ph[1]) + .15 * Math.sin(X * 1.3 + ph[2]));
+      else if (name === "steps") { const k = Math.max(0, Math.floor((X - 4) / 4.5)), f = Math.max(0, Math.min(1, ((X - 4) - k * 4.5) / .9)); h = k > 0 || X > 4 ? k * .4 + (X > 4 ? f * .4 : 0) : 0; if (X <= 4) h = 0; }
+      else if (name === "rubble") h = ramp * (.22 * Math.sin(X * 2.9 + ph[0]) + .18 * Math.sin(X * 4.7 + ph[1]) + .12 * Math.sin(X * 1.7 + ph[2]));
+      else if (name === "slope") h = Math.max(0, X - 3) * .16;
+      else if (name === "hurdles") { const u = ((X - 7) % 7 + 7) % 7; if (X > 6.5) h = .9 * Math.max(0, Math.min(1, u / .6, (1.9 - u) / .6)); }
+      else if (name === "pits") { const u = ((X - 8) % 8 + 8) % 8; if (X > 7.5) h = -1.4 * Math.max(0, Math.min(1, u / .7, (2.6 - u) / .7)); }
+      this.h[i] = h;
+    }
+    if (name === "ice") this.mu = .1; if (name === "sand") { this.mu = .9; this.cdrag = 3.2; }
+  }
+  height(x) { let u = (x - this.x0) / this.dx; if (u < 0) return this.h[0]; if (u >= this.n - 1) return this.h[this.n - 1]; const i = u | 0, f = u - i; return this.h[i] * (1 - f) + this.h[i + 1] * f; }
+  slope(x) { const u = (x - this.x0) / this.dx; if (u < 0 || u >= this.n - 1) return 0; const i = u | 0; return (this.h[i + 1] - this.h[i]) / this.dx; }
+  sculpt(x, dy, rad) { for (let i = 0; i < this.n; i++) { const d = Math.abs(this.x0 + i * this.dx - x); if (d < rad) { const w = .5 + .5 * Math.cos(Math.PI * d / rad); this.h[i] = Math.max(-4, Math.min(8, this.h[i] + dy * w)); } } }
+  clone() { const t = Object.create(Terrain.prototype); Object.assign(t, this); t.h = Float32Array.from(this.h); return t; }
+}
+
+/* ---------------- genomes ---------------- */
+function components(cells) {
+  const seen = new Int8Array(CW * CH), comps = [];
+  for (let s = 0; s < CW * CH; s++) if (cells[s] && !seen[s]) { const q = [s], c = []; seen[s] = 1; while (q.length) { const a = q.pop(); c.push(a); const r = (a / CW) | 0, k = a % CW; [[r - 1, k], [r + 1, k], [r, k - 1], [r, k + 1]].forEach(([rr, kk]) => { if (rr < 0 || kk < 0 || rr >= CH || kk >= CW) return; const b = rr * CW + kk; if (cells[b] && !seen[b]) { seen[b] = 1; q.push(b); } }); } comps.push(c); }
+  return comps;
+}
+function repair(g, rnd) {
+  const cs = components(g.cells); if (cs.length > 1) { cs.sort((a, b) => b.length - a.length); for (let i = 1; i < cs.length; i++) cs[i].forEach((c) => g.cells[c] = 0); }
+  const idx = []; g.cells.forEach((c, i) => c && idx.push(i));
+  if (!idx.some((i) => g.cells[i] === MUSCLE)) g.cells[idx[(rnd() * idx.length) | 0]] = MUSCLE;
+  return g;
+}
+function randomGenome(rnd, spec) {
+  spec = spec || BRAIN_PRESETS.rhythm;
+  const cells = new Array(CW * CH).fill(0), phase = Array.from({ length: CW * CH }, () => rnd() * 6.283);
+  const n = 5 + ((rnd() * 9) | 0); let cur = [[(CH - 1), (rnd() * CW) | 0]]; cells[cur[0][0] * CW + cur[0][1]] = 1;
+  let count = 1; while (count < n) { const [r, k] = cur[(rnd() * cur.length) | 0], d = [[-1, 0], [1, 0], [0, -1], [0, 1]][(rnd() * 4) | 0], rr = r + d[0], kk = k + d[1]; if (rr < 0 || kk < 0 || rr >= CH || kk >= CW || cells[rr * CW + kk]) continue; cells[rr * CW + kk] = 1; cur.push([rr, kk]); count++; }
+  for (let i = 0; i < cells.length; i++) if (cells[i]) { const u = rnd(); cells[i] = u < .55 ? MUSCLE : u < .8 ? SOFT : BONE; }
+  const g = { cells, phase, freq: 1.2 + rnd() * 1.6, spec };
+  if (spec.type === "nn") { g.ch = Array.from({ length: CW * CH }, () => (rnd() * spec.k) | 0); g.w = randomWeights(spec, rnd); }
+  return repair(g, rnd);
+}
+/* give a hand-drawn body (cells only) a brain of the chosen kind */
+function withBrain(cells, spec, rnd) {
+  const g = { cells: cells.slice(), phase: Array.from({ length: CW * CH }, () => rnd() * 6.283), freq: 1.2 + rnd() * 1.6, spec };
+  if (spec.type === "nn") { g.ch = Array.from({ length: CW * CH }, () => (rnd() * spec.k) | 0); g.w = randomWeights(spec, rnd); }
+  return repair(g, rnd);
+}
+function mutate(g, rnd, lock, k = 1) {
+  const nn = g.spec && g.spec.type === "nn", c = { cells: g.cells.slice(), phase: g.phase.slice(), freq: g.freq, spec: g.spec };
+  if (nn) {
+    c.ch = g.ch.slice(); c.w = g.w.slice(); const p = Math.min(.6, .05 + .12 * k), s = .12 + .3 * k;
+    for (let i = 0; i < c.w.length; i++) { const u = rnd(); if (u < p) c.w[i] += gauss(rnd) * s; else if (u > 1 - .006 * k) c.w[i] = gauss(rnd) * .6; }
+    for (let i = 0; i < c.cells.length; i++) if (c.cells[i] === MUSCLE && rnd() < .05 * k) c.ch[i] = (rnd() * g.spec.k) | 0;
+  } else for (let i = 0; i < c.cells.length; i++) if (c.cells[i] === MUSCLE || lock) { if (rnd() < .22 * k) c.phase[i] += gauss(rnd) * (.35 + .55 * k); }
+  if (rnd() < .3 * k) c.freq = Math.max(.8, Math.min(4, c.freq * Math.exp(gauss(rnd) * .12)));
+  if (!lock) {
+    for (let i = 0; i < c.cells.length; i++) if (c.cells[i] && rnd() < .07 * k) c.cells[i] = [SOFT, BONE, MUSCLE][(rnd() * 3) | 0];
+    if (rnd() < .3 * k) { const cand = []; for (let i = 0; i < c.cells.length; i++) if (!c.cells[i]) { const r = (i / CW) | 0, kk = i % CW; if ([[r - 1, kk], [r + 1, kk], [r, kk - 1], [r, kk + 1]].some(([a, b]) => a >= 0 && b >= 0 && a < CH && b < CW && c.cells[a * CW + b])) cand.push(i); } if (cand.length) { const i = cand[(rnd() * cand.length) | 0]; c.cells[i] = [SOFT, BONE, MUSCLE, MUSCLE][(rnd() * 4) | 0]; c.phase[i] = rnd() * 6.283; if (nn) c.ch[i] = (rnd() * g.spec.k) | 0; } }
+    if (rnd() < .22 * k) { const idx = []; c.cells.forEach((v, i) => v && idx.push(i)); if (idx.length > 4) c.cells[idx[(rnd() * idx.length) | 0]] = 0; }
+    repair(c, rnd);
+  }
+  return c;
+}
+function crossover(a, b, rnd) {
+  const cut = 1 + ((rnd() * (CW - 1)) | 0), flip = rnd() < .5, nn = a.spec && a.spec.type === "nn", c = { cells: new Array(CW * CH), phase: new Array(CW * CH), freq: rnd() < .5 ? a.freq : b.freq, spec: a.spec };
+  if (nn) c.ch = new Array(CW * CH);
+  for (let i = 0; i < CW * CH; i++) { const left = (i % CW) < cut, src = left !== flip ? a : b; c.cells[i] = src.cells[i]; c.phase[i] = src.phase[i]; if (nn) c.ch[i] = src.ch[i]; }
+  if (nn) { const at = (rnd() * a.w.length) | 0; c.w = a.w.slice(0, at).concat(b.w.slice(at)); }
+  if (!c.cells.some((v) => v)) return mutate(a, rnd, false);
+  return repair(c, rnd);
+}
+
+/* ---------------- the body in motion ---------------- */
+const REACH = [9, -4, 11, -6, 13, -2, 14, -8];   /* flag positions relative to the start, visited in order */
+class Sim {
+  constructor(g, terrain, o = {}) {
+    this.goal = o.goal || "run"; this.secs = o.secs || 8; this.grav = o.grav == null ? GRAV : o.grav; this.fric = o.fric == null ? 1 : o.fric; this.k = 0; this.peak = -1e9;
+    this.dt = o.dt || DT; this.g = g; this.terrain = terrain; this.t = 0; this.dead = false; this.slow = 1;
+    const nodeId = new Map(), P = [], cellList = [], cells = g.cells;
+    const nid = (i, j) => { const k = j * (CW + 1) + i; if (!nodeId.has(k)) { nodeId.set(k, P.length); P.push([i, CH - j]); } return nodeId.get(k); };
+    const sa = [], sb = [], sk = [], sc = [], sm = [], sph = [], sch = [], rest = [];
+    for (let r = 0; r < CH; r++) for (let k = 0; k < CW; k++) { const ty = cells[r * CW + k]; if (!ty) continue; const a = nid(k, r), b = nid(k + 1, r), c = nid(k + 1, r + 1), d = nid(k, r + 1);
+      cellList.push({ ty, n: [a, b, c, d], ph: g.phase[r * CW + k], ch: g.ch ? g.ch[r * CW + k] : 0, r, k });
+      [[a, b], [b, c], [c, d], [d, a], [a, c], [b, d]].forEach(([p, q]) => { sa.push(p); sb.push(q); sk.push(KS[ty]); sc.push(.1 * Math.sqrt(KS[ty])); sm.push(ty === MUSCLE ? 1 : 0); sph.push(g.phase[r * CW + k]); sch.push(g.ch ? g.ch[r * CW + k] : 0); rest.push(Math.hypot(P[p][0] - P[q][0], P[p][1] - P[q][1])); }); }
+    const n = P.length; this.n = n; this.cells = cellList;
+    this.px = new Float64Array(n); this.py = new Float64Array(n); this.vx = new Float64Array(n); this.vy = new Float64Array(n); this.m = new Float64Array(n).fill(0); this.fx = new Float64Array(n); this.fy = new Float64Array(n);
+    cellList.forEach((c) => c.n.forEach((i) => this.m[i] += .25));
+    let minx = 1e9, miny = 1e9; P.forEach(([x, y]) => { minx = Math.min(minx, x); miny = Math.min(miny, y); });
+    let top = -1e9; for (let i = 0; i < n; i++) { const x = P[i][0] - minx, y = P[i][1] - miny; this.px[i] = x; top = Math.max(top, terrain.height(x) - y); }
+    for (let i = 0; i < n; i++) this.py[i] = P[i][1] - miny + top + .03;
+    this.sa = Int16Array.from(sa); this.sb = Int16Array.from(sb); this.sk = Float64Array.from(sk); this.sc = Float64Array.from(sc); this.sm = Uint8Array.from(sm); this.sph = Float64Array.from(sph); this.sch = Uint8Array.from(sch); this.rest = Float64Array.from(rest);
+    this.w = 2 * Math.PI * g.freq; this.x0 = this.com(); this.y0 = this.comY();
+    this.spec = g.spec || BRAIN_PRESETS.rhythm; this.nn = this.spec.type === "nn"; this.amp = this.spec.amp || AMP;
+    this.legIdx = 0; this.prevX = this.x0; this.tx = this.x0 + REACH[0]; this.freeTarget = false;
+    if (this.nn) {
+      const sp = this.spec; this.I = Math.max(1, nInputs(sp)); this.H = sp.h; this.K = sp.k; this.W = Float64Array.from(g.w);
+      this.inp = new Float64Array(this.I); this.hid = new Float64Array(this.H); this.hid2 = new Float64Array(this.H); this.u = new Float64Array(this.K); this.out = new Float64Array(this.K);
+      let ym = 0; for (let i = 0; i < n; i++) ym += this.py[i]; ym /= n; this.isTop = Uint8Array.from({ length: n }, (_, i) => this.py[i] >= ym ? 1 : 0);
+    }
+  }
+  com() { let s = 0, M = 0; for (let i = 0; i < this.n; i++) { s += this.px[i] * this.m[i]; M += this.m[i]; } return s / M; }
+  comY() { let s = 0, M = 0; for (let i = 0; i < this.n; i++) { s += this.py[i] * this.m[i]; M += this.m[i]; } return s / M; }
+  setTarget(x) { this.freeTarget = true; this.tx = x; }
+  /* where the goal is, as a number in [-1, 1] the brain can read */
+  goalSense(cx) { if (this.goal === "reach") return clamp((this.tx - cx) / 6, -1, 1); return this.goal === "back" ? -1 : this.goal === "jump" ? 0 : 1; }
+  control() {
+    const sp = this.spec, S = sp.sens, n = this.n, px = this.px, py = this.py, vx = this.vx, vy = this.vy, m = this.m, tr = this.terrain, x = this.inp, cx = this.com(), cy = this.comY(), gh = tr.height(cx);
+    const gs = this.goalSense(cx), dir = gs < 0 ? -1 : 1; let i = 0;
+    if (S.touch) { const c = [0, 0, 0], cnt = [0, 0, 0]; for (let j = 0; j < n; j++) { const d = px[j] - cx, b = d < -.9 ? 0 : d > .9 ? 2 : 1; cnt[b]++; if (py[j] - tr.height(px[j]) < .06) c[b]++; } for (let b = 0; b < 3; b++) x[i++] = cnt[b] ? c[b] / cnt[b] : 0; }
+    if (S.tilt) { let tx = 0, ty = 0, tn = 0, bx = 0, by = 0, bn = 0; for (let j = 0; j < n; j++) if (this.isTop[j]) { tx += px[j]; ty += py[j]; tn++; } else { bx += px[j]; by += py[j]; bn++; } let dx = 0, dy = 1; if (tn && bn) { dx = tx / tn - bx / bn; dy = ty / tn - by / bn; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L; } x[i++] = dx; x[i++] = dy; }
+    if (S.vel) { let sx = 0, sy = 0, M = 0; for (let j = 0; j < n; j++) { sx += vx[j] * m[j]; sy += vy[j] * m[j]; M += m[j]; } x[i++] = clamp(sx / M / 4, -1, 1); x[i++] = clamp(sy / M / 4, -1, 1); }
+    if (S.height) x[i++] = clamp((cy - gh) / 2.5, -1, 1);
+    if (S.vision) { x[i++] = clamp((tr.height(cx + dir * 1.2) - gh) / 1.5, -1, 1); x[i++] = clamp((tr.height(cx + dir * 2.6) - gh) / 1.5, -1, 1); x[i++] = clamp((tr.height(cx + dir * 4.6) - gh) / 1.5, -1, 1); }
+    if (S.goal) { x[i++] = gs; x[i++] = this.goal === "reach" ? clamp((tr.height(this.tx) - cy) / 3, -1, 1) : 0; }
+    if (S.clock) { x[i++] = Math.sin(this.w * this.t); x[i++] = Math.cos(this.w * this.t); }
+    const I = this.I, H = this.H, K = this.K, W = this.W, hid = this.hid, nh = this.hid2; let o = 0;
+    for (let h = 0; h < H; h++) { let s = 0; for (let a = 0; a < I; a++) s += W[o + a] * x[a]; o += I; nh[h] = s; }
+    for (let h = 0; h < H; h++) nh[h] += W[o + h]; o += H;
+    if (sp.rec) { for (let h = 0; h < H; h++) { let s = 0; for (let a = 0; a < H; a++) s += W[o + a] * hid[a]; o += H; nh[h] += s; } }
+    for (let h = 0; h < H; h++) hid[h] = Math.tanh(nh[h]);
+    for (let c = 0; c < K; c++) { let s = 0; for (let h = 0; h < H; h++) s += W[o + h] * hid[h]; o += H; this.out[c] = s; }
+    for (let c = 0; c < K; c++) { this.out[c] = Math.tanh(this.out[c] + W[o + c]); this.u[c] += (this.out[c] - this.u[c]) * .45; }
+  }
+  act(i) { return Math.sin(this.w * this.t + this.sph[i]) * Math.min(1, this.t / .6); }
+  step() {
+    const DT = this.dt, { px, py, vx, vy, fx, fy, m, sa, sb, sk, sc, sm, sph, sch, rest, n } = this, tr = this.terrain, w = this.w, t = this.t, ramp = Math.min(1, t / .6), G = this.grav, mu = tr.mu * this.fric, nn = this.nn, u = this.u;
+    if (nn && this.k % CTRL === 0) this.control();
+    for (let i = 0; i < n; i++) { fx[i] = 0; fy[i] = -G * m[i]; }
+    for (let s = 0; s < sa.length; s++) {
+      const a = sa[s], b = sb[s]; let dx = px[b] - px[a], dy = py[b] - py[a]; const L = Math.hypot(dx, dy) || 1e-9; dx /= L; dy /= L;
+      const r0 = rest[s] * (sm[s] ? 1 + this.amp * ramp * (nn ? u[sch[s]] : Math.sin(w * t + sph[s])) : 1), rv = (vx[b] - vx[a]) * dx + (vy[b] - vy[a]) * dy, f = sk[s] * (L - r0) + sc[s] * rv;
+      fx[a] += f * dx; fy[a] += f * dy; fx[b] -= f * dx; fy[b] -= f * dy;
+    }
+    for (let i = 0; i < n; i++) {
+      const h = tr.height(px[i]), pen = h - py[i];
+      if (pen > 0) {
+        const sl = tr.slope(px[i]), nl = Math.hypot(sl, 1), nx = -sl / nl, ny = 1 / nl, vn = vx[i] * nx + vy[i] * ny, tx = ny, ty = -nx, vt = vx[i] * tx + vy[i] * ty;
+        let Fn = 3200 * pen - 45 * vn; if (Fn < 0) Fn = 0; const Ft = -mu * Fn * Math.tanh(vt / .08) - tr.cdrag * vt;
+        fx[i] += Fn * nx + Ft * tx; fy[i] += Fn * ny + Ft * ty;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      vx[i] += fx[i] / m[i] * DT; vy[i] += fy[i] / m[i] * DT; vx[i] *= 1 - .15 * DT; vy[i] *= 1 - .15 * DT;
+      px[i] += vx[i] * DT; py[i] += vy[i] * DT;
+      if (!(Math.abs(px[i]) < 1e4 && Math.abs(py[i]) < 1e4) || Math.abs(vx[i]) > 28 || Math.abs(vy[i]) > 28) this.dead = true;
+    }
+    this.t += DT; this.k++;
+    if ((this.k & 15) === 0) {
+      if (this.goal === "jump") { const y = this.comY(); if (y > this.peak) this.peak = y; }
+      else if (this.goal === "reach" && !this.freeTarget && this.legIdx < REACH.length && Math.abs(this.com() - this.tx) < 1.1) { this.legIdx++; this.prevX = this.tx; if (this.legIdx < REACH.length) this.tx = this.x0 + REACH[this.legIdx]; }
+    }
+  }
+  progress() { return this.com() - this.x0; }
+  /* what the creature is scored on: run = distance, back = distance to the left, jump = rise of the centre,
+     reach = flags collected (10 each) plus how close it got to the next one */
+  score() {
+    if (this.dead) return -50;
+    if (this.goal === "jump") return Math.max(0, this.peak - this.y0);
+    if (this.goal === "back") return -this.progress();
+    if (this.goal === "reach") { if (this.legIdx >= REACH.length) return 10 * REACH.length; const L = Math.abs(this.tx - this.prevX) || 1; return 10 * this.legIdx + 10 * clamp(1 - Math.abs(this.com() - this.tx) / L, 0, 1); }
+    return this.progress();
+  }
+}
+function evaluate(g, terrain, o = {}) {
+  const goal = o.goal || "run", secs = o.secs || 8, s = new Sim(g, terrain, o), N = Math.round(secs / s.dt), chk = Math.round(2.5 / s.dt);
+  for (let i = 0; i < N && !s.dead; i++) { s.step(); if (i === chk && goal !== "jump" && Math.abs(s.progress()) < .25) break; }  /* stalled bodies are scored early: most of a population does nothing */
+  return s.score();
+}
+
+/* a creature is judged on several grounds at once: the mean (generalist) or the weakest (no soft spots) */
+function evaluateMany(g, terrains, o = {}, agg = "mean") {
+  let sum = 0, mn = Infinity;
+  for (const t of terrains) { const f = evaluate(g, t, o); sum += f; if (f < mn) mn = f; }
+  return agg === "min" ? mn : sum / terrains.length;
+}
+
+/* ---------------- evolution ---------------- */
+class Evo {
+  constructor(terrain, seed = 1, size = 240, secs = 8, spec) { this.terrains = Array.isArray(terrain) ? terrain : [terrain]; this.terrain = this.terrains[0]; this.agg = "mean"; this.rnd = mulberry(seed); this.size = size; this.secs = secs; this.spec = spec || BRAIN_PRESETS.rhythm; this.gen = 0; this.lock = false; this.hist = []; this.records = []; this.stall = 0; this.goal = "run"; this.grav = GRAV; this.fric = 1; this.mut = 1; this.xover = .3; this.tour = 4; this.pop = Array.from({ length: size }, () => ({ g: randomGenome(this.rnd, this.spec), fit: null })); this.ranked = []; }
+  opts() { return { goal: this.goal, secs: this.secs, grav: this.grav, fric: this.fric }; }
+  seedFrom(g, lock) { this.lock = !!lock; this.stall = 0; this.spec = g.spec || this.spec; const mk = (i) => i === 0 ? g : this.lock ? (g.spec && g.spec.type === "nn" ? mutate(g, this.rnd, true, 1.2) : (() => { const c = mutate(g, this.rnd, true); c.phase = c.phase.map(() => this.rnd() * 6.283); return c; })()) : mutate(mutate(g, this.rnd, false), this.rnd, false); this.pop = Array.from({ length: this.size }, (_, i) => ({ g: mk(i), fit: null })); this.gen = 0; this.hist = []; this.records = []; this.ranked = []; }
+  /* start from a hand-drawn body: every individual gets its own fresh brain; unless the body is locked, most also get a mutated body */
+  seedBody(cells, lock) { this.lock = !!lock; this.stall = 0; const rnd = this.rnd; this.pop = Array.from({ length: this.size }, (_, i) => { let g = withBrain(cells, this.spec, rnd); if (!lock && i >= this.size * .25) g = mutate(mutate(g, rnd, false, 1.5), rnd, false, 1); return { g, fit: null }; }); this.gen = 0; this.hist = []; this.records = []; this.ranked = []; }
+  evalAll(from = 0, to = this.pop.length) { const o = this.opts(); for (let i = from; i < to; i++) this.pop[i].fit = evaluateMany(this.pop[i].g, this.terrains, o, this.agg); }
+  pick(pop) { let b = null; for (let k = 0; k < this.tour; k++) { const c = pop[(this.rnd() * pop.length) | 0]; if (!b || c.fit > b.fit) b = c; } return b; }
+  finish() {
+    const pop = this.pop, rnd = this.rnd; pop.sort((a, b) => b.fit - a.fit); this.gen++; this.ranked = pop.map((p) => ({ g: p.g, fit: p.fit }));
+    const fits = pop.map((p) => p.fit), best = fits[0], med = fits[fits.length >> 1]; this.hist.push({ gen: this.gen, best, med, mean: fits.reduce((a, b) => a + b, 0) / fits.length });
+    const rec = this.records[this.records.length - 1]; if (!rec || best > rec.fit * 1.04 + .1) { this.records.push({ gen: this.gen, g: pop[0].g, fit: best }); this.stall = 0; } else this.stall++;
+    const n = this.size, elite = Math.max(4, Math.round(n * .03)), fresh = this.lock ? 0 : Math.round(n * (this.stall > 8 ? .12 : .04)), hot = this.stall > 5 ? 2 : 1;
+    const next = pop.slice(0, elite).map((p) => ({ g: p.g, fit: p.fit }));
+    for (let i = 0; i < fresh; i++) next.push({ g: randomGenome(rnd, this.spec), fit: null });
+    while (next.length < n) {
+      const a = this.pick(pop); let c;
+      if (!this.lock && rnd() < this.xover) c = crossover(a.g, this.pick(pop).g, rnd); else c = a.g;
+      c = mutate(c, rnd, this.lock, [.2, .35, .6, 1][(rnd() * 4) | 0] * this.mut * hot);
+      next.push({ g: c, fit: null });
+    }
+    this.pop = next;
+  }
+  step() { this.evalAll(); this.finish(); }
+}
+const API = { CW, CH, DT, SOFT, BONE, MUSCLE, AMP, CTRL, REACH, SENSE, BRAIN_PRESETS, cloneSpec, nInputs, nWeights, mulberry, Terrain, Sim, Evo, randomGenome, withBrain, mutate, crossover, repair, evaluate, evaluateMany };
+if (typeof module !== "undefined") module.exports = API; else root.GAIT = API;
+})(typeof window !== "undefined" ? window : globalThis);
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const G = window.GAIT, DT = G.DT, MOBILE = () => innerWidth <= 860;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const fmt1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+const WORLDS = [["flat", "Flat"], ["hills", "Hills"], ["steps", "Stairs"], ["rubble", "Rubble"], ["sand", "Sand"], ["ice", "Ice"], ["slope", "Slope"], ["hurdles", "Hurdles"], ["pits", "Pits"]];
+const GOALS = { run: ["Run right", "Cover as much ground to the right as possible."], back: ["Run left", "The same, in the other direction."], jump: ["Jump", "Raise the body’s centre as high as it can go."], reach: ["Reach flags", "Visit a series of flags that sit left and right of the start. Needs a sense of where the flag is."] };
+const BRAINS = [["rhythm", "Rhythm", "Open loop. Every muscle follows a fixed wave. No senses, no decisions."], ["reactive", "Reactive", "A small neural network reads touch, balance and motion and reacts to them. No clock."], ["rhythmic", "Rhythmic", "A neural network that can both sense and keep time. Usually the fastest learner."], ["explorer", "Explorer", "Every sense plus memory. Needed for flags and for tricky ground."]];
+
+let READY = false;
+/* ======================================================= theme */
+const PAL = {
+  light: { bg: "#f4f1e8", grid: "rgba(28,27,24,.07)", ground: "#ece7d9", hatch: "rgba(28,27,24,.10)", ink: "#1c1b18", muted: "#5c584d", acc: "#b4452a", blue: "#4a6a8a", gel: "#cdbf9d", bone: "#6f8aa8", mrA: [180, 69, 42], mrB: [239, 196, 177], line: [28, 27, 24], fig: "#efeadc", pole: "#1c1b18" },
+  dark: { bg: "#111316", grid: "rgba(235,232,223,.06)", ground: "#181b1f", hatch: "rgba(235,232,223,.06)", ink: "#ebe8df", muted: "#a9a597", acc: "#e47a52", blue: "#7fa5ca", gel: "#a99d7f", bone: "#6f92b6", mrA: [228, 118, 78], mrB: [118, 64, 46], line: [8, 9, 11], fig: "#1d2024", pole: "#ebe8df" },
+};
+let TH = "light", P = PAL.light;
+function applyTheme(t, save) {
+  TH = t; P = PAL[t]; document.documentElement.dataset.theme = t; const r = document.documentElement.style;
+  r.setProperty("--gel", P.gel); r.setProperty("--bone", P.bone); r.setProperty("--muscle", `rgb(${P.mrA})`);
+  if (save) try { localStorage.setItem("gait-theme", t); } catch (e) {}
+  if (typeof drawAllFigs === "function") drawAllFigs();
+}
+(function () { let t = null; try { t = localStorage.getItem("gait-theme"); } catch (e) {} if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; applyTheme(t, false); })();
+const mix = (a, b, f) => a.map((v, i) => Math.round(v + (b[i] - v) * f)), rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const HEX = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+/* ======================================================= state */
+const MKEY = "gait-v2";
+const S = {
+  tab: "creature", rev: { design: 0, env: 0 },
+  design: { src: "scratch", cells: (() => { const c = new Array(30).fill(0); [[4, 1, 3], [4, 2, 1], [4, 3, 1], [4, 4, 3], [3, 2, 3], [3, 3, 2], [2, 2, 1]].forEach(([r, k, t]) => c[r * 6 + k] = t); return c; })(), brush: 3, preset: "rhythmic", spec: G.cloneSpec(G.BRAIN_PRESETS.rhythmic), custom: false },
+  env: { world: "flat", T: new G.Terrain("flat", 3), goal: "run", secs: 8, grav: 9.8, fric: 1, sculpt: "off", view: "map", brush: 2.2 },
+  train: { pop: 200, mut: 1, xover: .3, tour: 4, maxgen: 0 },
+  run: null, models: [], sel: null,
+  play: { world: "flat", mode: "flag", speed: 1, T: null, grav: 9.8, fric: 1 },
+  scene: null, pv: 1, nid: 1,
+};
+S.design.spec.amp = .3;
+S.env.list = [{ world: S.env.world, T: S.env.T }]; S.env.sel = 0; S.env.agg = "mean";
+
+/* ======================================================= workers: evolution runs off the main thread */
+const NW = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));
+let pool = [], jobId = 0, pending = new Map();
+try {
+  const url = URL.createObjectURL(new Blob([$("#simsrc").textContent + "\nself.onmessage=(e)=>{const d=e.data,ts=d.terrains.map(x=>{const t=new GAIT.Terrain('flat',1);t.h=x.h;t.mu=x.mu;t.cdrag=x.cdrag;return t;});self.postMessage({id:d.id,fits:d.genomes.map(g=>GAIT.evaluateMany(g,ts,d.opts,d.agg))});};"], { type: "text/javascript" }));
+  for (let i = 0; i < NW; i++) { const w = new Worker(url); w.onmessage = (e) => { const r = pending.get(e.data.id); if (r) { pending.delete(e.data.id); r(e.data.fits); } }; pool.push(w); }
+} catch (e) { pool = []; }
+S.train.pop = pool.length ? clamp(100 * pool.length, 160, 400) : 160;
+function evalAll(run) {
+  const evo = run.evo, genomes = evo.pop.map((p) => p.g), T = evo.terrains, tr = T.map((t) => ({ h: t.h, mu: t.mu, cdrag: t.cdrag })), opts = evo.opts(), total = genomes.length, out = new Array(total), tv0 = run.tv; run.prog = { done: 0, total }; run.genStart = performance.now();
+  if (!pool.length) return new Promise((res) => { let i = 0; const tick = () => { const t0 = performance.now(); while (i < total && performance.now() - t0 < 12) { out[i] = G.evaluateMany(genomes[i], T, opts, evo.agg); i++; } run.prog.done = i; if (tv0 !== run.tv) return res(null); i < total ? setTimeout(tick) : res(out); }; tick(); });
+  const CH = Math.max(4, Math.ceil(total / (pool.length * 6)));   /* small chunks: every worker stays busy, the bar moves, Stop is quick */
+  return new Promise((res) => {
+    let next = 0, inflight = 0, done = 0;
+    const feed = (w) => {
+      if (next >= total || tv0 !== run.tv) { if (!inflight) res(tv0 !== run.tv ? null : out); return; }
+      const a = next, b = Math.min(total, next + CH), id = ++jobId; next = b; inflight++;
+      pending.set(id, (fits) => { fits.forEach((f, j) => out[a + j] = f); done += b - a; run.prog.done = done; inflight--; feed(w); });
+      pool[w].postMessage({ id, genomes: genomes.slice(a, b), opts, terrains: tr, agg: evo.agg });
+    };
+    for (let w = 0; w < pool.length; w++) feed(w);
+  });
+}
+
+/* ======================================================= a training run */
+const designKey = () => JSON.stringify([S.design.src, S.design.src === "scratch" ? 0 : S.design.cells, S.design.spec]);
+function snapshot() {
+  const d = S.design, e = S.env, t = S.train;
+  return { src: d.src, cells: d.cells.slice(), spec: G.cloneSpec(d.spec), world: e.list[0].world, T: e.list[0].T.clone(), envs: e.list.map((x) => ({ world: x.world, T: x.T.clone() })), agg: e.agg, goal: e.goal, secs: e.secs, grav: e.grav, fric: e.fric, pop: t.pop, maxgen: t.maxgen, rev: { design: S.rev.design, env: S.rev.env } };
+}
+function newRun(from) {
+  const cfg = snapshot(), evo = new G.Evo(cfg.envs.map((x) => x.T), Math.floor(Math.random() * 1e6), cfg.pop, cfg.secs, cfg.spec);
+  evo.agg = cfg.agg; evo.goal = cfg.goal; evo.grav = cfg.grav; evo.fric = cfg.fric; evo.mut = S.train.mut; evo.xover = S.train.xover; evo.tour = S.train.tour;
+  if (from) evo.seedFrom(from.g, false); else if (cfg.src !== "scratch") evo.seedBody(cfg.cells, cfg.src === "fixed");
+  S.run = { cfg, evo, tv: 0, running: false, looping: false, started: false, prog: { done: 0, total: 1 }, tg: [], t0: 0, verified: null };
+  return S.run;
+}
+function runBegin() { const r = S.run; if (!r) return; r.running = true; r.started = true; runLoop(r); refreshTrain(); }
+function runStop() { const r = S.run; if (!r) return; r.running = false; r.tv++; refreshTrain(); }
+async function runLoop(r) {
+  if (r.looping) return; r.looping = true;
+  while (r.running) {
+    const tv = r.tv, fits = await evalAll(r);
+    if (!fits || tv !== r.tv) continue;
+    r.evo.pop.forEach((p, i) => p.fit = fits[i]); const nrec = r.evo.records.length; r.evo.finish(); r.tg.push(performance.now()); if (r.tg.length > 8) r.tg.shift();
+    if (r.evo.records.length > nrec) addModel(r);
+    if (r.cfg.maxgen && r.evo.gen >= r.cfg.maxgen) r.running = false;
+    onGeneration(r);
+    await new Promise((x) => setTimeout(x, 0));
+  }
+  r.looping = false; refreshTrain();
+}
+function addModel(r) {
+  const rec = r.evo.records[r.evo.records.length - 1];
+  S.models.push({ id: S.nid++, g: rec.g, fit: rec.fit, gen: rec.gen, goal: r.cfg.goal, world: r.cfg.world, secs: r.cfg.secs, T: r.cfg.T, cfg: r.cfg, spec: r.cfg.spec, run: r });
+  if (S.models.length > 14) S.models.shift();
+  if (S.tab === "play") renderModels();
+}
+
+/* ======================================================= the stage: one canvas, redrawn for whatever the active tab shows */
+const cv = $("#cv"), cx = cv.getContext("2d"), view = { x: 0, y: 0, sc: 34, sy: 34 }, BASE = { sc: 34, FX: 0, GY: 0 }, hov = { sx: -1, in: false };
+let W = 0, H = 0, DPR = 1, FX = 0, GY = 0;
+function resize() {
+  const r = cv.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  view.sc = MOBILE() ? clamp(H / 10, 16, 30) : clamp(H / 19, 20, 40);
+  FX = MOBILE() ? W * .42 : ($("#panel").getBoundingClientRect().left) * .5 + 40; GY = H * (MOBILE() ? .74 : .7); BASE.sc = view.sc; view.sy = view.sc; BASE.FX = FX; BASE.GY = GY;
+}
+const toS = (x, y) => [(x - view.x) * view.sc + FX, GY - (y - view.y) * view.sy], fromX = (sx) => (sx - FX) / view.sc + view.x;
+const fromS = (sx, sy) => [fromX(sx), view.y + (GY - sy) / view.sy];
+
+function drawWorld(T, sc) {
+  cx.fillStyle = P.bg; cx.fillRect(0, 0, W, H);
+  const x0 = fromX(0) - 1, x1 = fromX(W) + 1, k = view.sc;
+  cx.lineWidth = 1; cx.strokeStyle = P.grid; cx.beginPath();
+  for (let m = Math.ceil(x0 / 5) * 5; m <= x1; m += 5) { const sx = Math.round(toS(m, 0)[0]) + .5; cx.moveTo(sx, 0); cx.lineTo(sx, H); }
+  for (let m = -10; m <= 40; m += 5) { const sy = Math.round(toS(0, m)[1]) + .5; if (sy > 0 && sy < H) { cx.moveTo(0, sy); cx.lineTo(W, sy); } }
+  cx.stroke();
+  const path = () => { cx.beginPath(); let first = true; for (let x = Math.floor(x0 * 4) / 4; x <= x1; x += .25) { const [sx, sy] = toS(x, T.height(x)); if (first) { cx.moveTo(sx, sy); first = false; } else cx.lineTo(sx, sy); } };
+  path(); cx.lineTo(W + 4, H + 4); cx.lineTo(-4, H + 4); cx.closePath(); cx.fillStyle = P.ground; cx.fill();
+  cx.save(); cx.clip(); cx.strokeStyle = P.hatch; cx.lineWidth = 1; cx.beginPath(); const sp = 10, off = ((view.x * k) % sp + sp) % sp; for (let q = -H; q < W + H; q += sp) { cx.moveTo(q - off, H + 4); cx.lineTo(q - off + H, -4); } cx.stroke(); cx.restore();
+  path(); cx.strokeStyle = T.name === "ice" ? "#5a9cc4" : T.name === "sand" ? "#b8903f" : P.ink; cx.lineWidth = 1.6; cx.stroke();
+  cx.font = "400 10.5px 'IBM Plex Mono', monospace"; cx.textAlign = "center"; cx.fillStyle = P.muted; cx.strokeStyle = P.ink; cx.lineWidth = 1;
+  for (let m = Math.ceil(x0 / 5) * 5; m <= x1; m += 5) { const [sx, sy] = toS(m, T.height(m)), big = m % 10 === 0; cx.beginPath(); cx.moveTo(Math.round(sx) + .5, sy); cx.lineTo(Math.round(sx) + .5, sy + (big ? 9 : 5)); cx.stroke(); if (big) { cx.save(); cx.fillStyle = P.bg; const w = cx.measureText(String(m)).width + 8; cx.fillRect(sx - w / 2, sy + 12, w, 15); cx.restore(); cx.fillText(m, sx, sy + 23); } }
+}
+function drawFlag(T, x, active) {
+  const [sx, sy] = toS(x, T.height(x)), h = 2.2 * view.sc; cx.strokeStyle = P.pole; cx.globalAlpha = active ? 1 : .35; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(sx, sy - h); cx.stroke();
+  cx.fillStyle = P.acc; cx.beginPath(); cx.moveTo(sx, sy - h); cx.lineTo(sx + .9 * view.sc, sy - h + .35 * view.sc); cx.lineTo(sx, sy - h + .7 * view.sc); cx.closePath(); cx.fill(); cx.globalAlpha = 1;
+}
+function drawCreature(sim, alpha, ring) {
+  cx.lineJoin = "round"; cx.lineCap = "round";
+  for (const c of sim.cells) {
+    const pts = c.n.map((i) => toS(sim.px[i], sim.py[i])); let col;
+    if (c.ty === 3) { const a = sim.nn ? sim.u[c.ch] : Math.sin(sim.w * sim.t + c.ph) * Math.min(1, sim.t / .6); col = mix(P.mrA, P.mrB, .5 - a * .5); } else col = HEX(c.ty === 1 ? P.gel : P.bone);
+    cx.beginPath(); pts.forEach(([x, y], i) => i ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.closePath();
+    cx.fillStyle = rgb(col, alpha); cx.fill(); cx.strokeStyle = rgb(P.line, alpha * .9); cx.lineWidth = 1.3; cx.stroke();
+  }
+  if (ring) { cx.strokeStyle = rgb(mix(P.line, [128, 128, 128], .5), .7); cx.lineWidth = 1; cx.setLineDash([3, 4]); cx.beginPath(); cx.arc(...toS(sim.com(), sim.comY()), 1.7 * view.sc, 0, 7); cx.stroke(); cx.setLineDash([]); }
+}
+
+/* a scene is a set of simulated creatures on one terrain: a race, a preview, or a single creature being played with */
+function makeScene(entries, T, opts, kind, o = {}) {
+  const items = entries.map((e, i) => ({ g: e.g, fit: e.fit, tag: e.tag || "", sim: new G.Sim(e.g, T, opts), tr: [], n: 0, done: false, final: 0 }));
+  S.scene = { kind, T, opts, items, speed: o.speed || 1, hold: 0, onEnd: o.onEnd || null, cap: o.cap || "", flagFree: !!o.flagFree, verified: null, meta: o.meta || null };
+  setCap(o.title || "", o.lines || []);
+  return S.scene;
+}
+function leaderOf(sc) { let b = sc.items[0], bx = -1e9; for (const it of sc.items) { if (it.done && sc.items.some((o) => !o.done)) continue; const x = it.sim.com(); if (x > bx) { bx = x; b = it; } } return b; }
+function stepScene(dt) {
+  const sc = S.scene; if (!sc) return; const inf = sc.kind === "play"; let n = Math.min(160, Math.round(dt * sc.speed / DT)); if (sc.hold > 0) { sc.hold -= dt; if (sc.hold <= 0) { const f = sc.onEnd; if (f) f(); } return; }
+  let allDone = true;
+  for (const it of sc.items) {
+    const s = it.sim; if (it.done) continue; allDone = false;
+    for (let i = 0; i < n && !s.dead && (inf || s.t < sc.opts.secs); i++) s.step();
+    if (++it.n % 3 === 0) { it.tr.push([s.com(), s.comY()]); if (it.tr.length > 220) it.tr.shift(); }
+    if (!inf && (s.dead || s.t >= sc.opts.secs)) { it.done = true; it.final = s.score(); }
+  }
+  if (!inf && allDone) { if (sc.kind === "race") { const L = sc.items.reduce((a, b) => a.final > b.final ? a : b); if (L.fit != null) sc.verified = Math.abs(L.final - L.fit) < .3; onRaceEnd(sc); } sc.hold = sc.kind === "race" ? 1.6 : 1.2; }
+}
+
+/* ---- environment map: the whole course at once, with a start marker, flags and a stretched height axis ---- */
+const mapOn = () => S.tab === "env" && S.env.view === "map";
+const MAPR = { run: [-6, 52], back: [-52, 6], jump: [-8, 16], reach: [-14, 20] };
+let mapSim = null, mapKey = "";
+function mapCreature() {
+  const key = [S.pv, S.rev.design, S.rev.env, S.env.goal, S.env.world].join("|");
+  if (mapKey !== key) { mapKey = key; try { mapSim = new G.Sim(previewGenome(), S.env.T, previewOpts()); } catch (e) { mapSim = null; } }
+  return mapSim;
+}
+function setMapView() {
+  const T = S.env.T, [a, b] = MAPR[S.env.goal] || MAPR.run, pr = $("#panel").getBoundingClientRect();
+  const left = MOBILE() ? 18 : 36, right = MOBILE() ? W - 18 : Math.max(220, pr.left - 28), avail = right - left;
+  view.sc = avail / (b - a); view.x = a; FX = left;
+  let lo = 0, hi = 0; for (let x = a; x <= b; x += .5) { const h = T.height(x); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+  const span = Math.max(hi - lo, 1.2) + 3.2, room = H * (MOBILE() ? .5 : .55);
+  view.sy = Math.min(view.sc * 4, room / span); GY = H * (MOBILE() ? .72 : .68) + lo * view.sy * .0; view.y = 0;
+  return { a, b, lo, hi };
+}
+function drawMap(dt) {
+  const T = S.env.T, g = setMapView(); drawWorld(T);
+  const sim = mapCreature(), goal = S.env.goal;
+  if (sim) {
+    const sx0 = sim.x0;
+    if (goal === "reach") G.REACH.forEach((o, i) => { drawFlag(T, sx0 + o, true); const [fx, fy] = toS(sx0 + o, T.height(sx0 + o)); cx.fillStyle = P.muted; cx.font = "500 10px 'IBM Plex Mono', monospace"; cx.textAlign = "center"; cx.fillText(i + 1, fx, fy + 26); });
+    const [mx, my0] = toS(sim.com(), 0), gy = toS(sx0, T.height(sx0))[1];
+    cx.setLineDash([3, 4]); cx.strokeStyle = P.muted; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(Math.round(mx) + .5, gy - 4); cx.lineTo(Math.round(mx) + .5, gy - 120); cx.stroke(); cx.setLineDash([]);
+    cx.font = "500 10.5px 'IBM Plex Mono', monospace"; cx.textAlign = "center"; cx.fillStyle = P.acc; cx.fillText("START", mx, gy - 126);
+    const sc = Math.max(10, Math.min(view.sc, 34)), sy0 = view.sy, scc = view.sc, vx = view.x, vy = view.y, ymin = Math.min(...sim.py), com = sim.com();
+    const yS = toS(0, T.height(sx0))[1];
+    view.sc = sc; view.sy = sc; view.x = com - (mx - FX) / sc; view.y = ymin - (GY - yS) / sc;
+    drawCreature(sim, 1, false);
+    view.sc = scc; view.sy = sy0; view.x = vx; view.y = vy;
+    if (goal === "run" || goal === "back") { const dir = goal === "run" ? 1 : -1, ex = sx0 + dir * 10, [lx, ly] = toS(ex, T.height(ex)); cx.fillStyle = P.muted; cx.textAlign = dir > 0 ? "left" : "right"; cx.fillText(goal === "run" ? "run this way →" : "← run this way", mx + dir * (4.2 * sc + 8), gy - 30); }
+  }
+  if (hov.in) {
+    const x = fromX(hov.sx), h = T.height(x), [sx, sy] = toS(x, h), sculpt = S.env.sculpt !== "off";
+    cx.strokeStyle = rgb(HEX(P.acc), .6); cx.lineWidth = 1; cx.beginPath(); cx.moveTo(Math.round(sx) + .5, sy - 22); cx.lineTo(Math.round(sx) + .5, sy + 22); cx.stroke();
+    if (sculpt) { const r = S.env.brush * view.sc; cx.setLineDash([2, 3]); cx.beginPath(); cx.moveTo(sx - r, sy + 10); cx.lineTo(sx - r, sy - 10); cx.moveTo(sx + r, sy + 10); cx.lineTo(sx + r, sy - 10); cx.stroke(); cx.setLineDash([]); }
+    cx.font = "500 11px 'IBM Plex Mono', monospace"; cx.textAlign = "left"; cx.fillStyle = P.acc; const tx = sx + 12 > W - 130 ? sx - 118 : sx + 8; cx.fillText(`x ${x.toFixed(1)} m · h ${h.toFixed(2)} m`, tx, sy - 28);
+  }
+  cx.font = "400 10px 'IBM Plex Mono', monospace"; cx.textAlign = "left"; cx.fillStyle = P.muted; cx.fillText(`vertical scale stretched ×${(view.sy / view.sc).toFixed(1)}`, FX, H - 14);
+  $("#timer").textContent = `course map · ${g.a} to ${g.b} m`;
+}
+function drawScene(dt) {
+  if (mapOn()) { drawMap(dt); return; }
+  view.sc = BASE.sc; view.sy = BASE.sc; FX = BASE.FX; GY = BASE.GY;
+  const sc = S.scene; if (!sc) { drawWorld(S.env.T); return; }
+  const lead = leaderOf(sc), k = 1 - Math.exp(-dt * 3.2); view.x += (lead.sim.com() - view.x) * k; view.y += (lead.sim.comY() - view.y) * k;
+  drawWorld(sc.T);
+  if (sc.opts.goal === "reach") { const s = lead.sim; G.REACH.forEach((o, i) => { if (i > s.legIdx) drawFlag(sc.T, s.x0 + o, false); }); if (s.legIdx < G.REACH.length || s.freeTarget) drawFlag(sc.T, s.tx, true); }
+  else if (sc.flagFree && lead.sim.freeTarget) drawFlag(sc.T, lead.sim.tx, true);
+  sc.items.forEach((it) => { if (it.tr.length > 2) { cx.strokeStyle = it === lead ? rgb(HEX(P.acc), .55) : rgb(P.line, .14); cx.lineWidth = 1.2; cx.beginPath(); it.tr.forEach(([x, y], i) => { const [sx, sy] = toS(x, y); i ? cx.lineTo(sx, sy) : cx.moveTo(sx, sy); }); cx.stroke(); } });
+  const many = sc.items.length > 1;
+  for (let i = sc.items.length - 1; i >= 0; i--) { const it = sc.items[i], isL = it === lead; drawCreature(it.sim, isL || !many ? 1 : .4, isL && many); }
+  cx.font = "500 11px 'IBM Plex Mono', monospace"; cx.textAlign = "center";
+  sc.items.forEach((it) => { if (many && it !== lead) return; const [sx, sy] = toS(it.sim.com(), Math.max(...it.sim.py)); cx.fillStyle = P.acc; cx.fillText((it.tag ? it.tag + " " : "") + fmt1(it.sim.score()) + (sc.opts.goal === "reach" ? " pts" : " u"), sx, sy - 14); });
+  const tt = Math.min(sc.opts.secs, lead.sim.t); $("#timer").textContent = sc.kind === "play" ? `t = ${tt.toFixed(1)} s` : `t = ${tt.toFixed(1)} / ${sc.opts.secs} s`;
+}
+function frame(now) {
+  const dt = Math.min(.05, (now - (frame.l || now)) / 1000); frame.l = now; if (!mapOn() || S.env.sculpt === "off") { /* follow */ } if (drag && drag.x != null) drag.md.T.sculpt(drag.x, drag.md.dir * dt * 1.0, drag.r); stepScene(dt);
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0); drawScene(dt);
+  if (!frame.b || now - frame.b > 60) { frame.b = now; drawLiveBrain(); }
+  requestAnimationFrame(frame);
+}
+function setCap(title, lines) { $("#cap").innerHTML = (title ? `<b>${title}</b>` : "") + lines.map((l) => `<span>${l}</span>`).join(""); }
+function flash(html) { const b = $("#banner"); b.innerHTML = html; b.hidden = !html; }
+
+/* ======================================================= figures: body painter, brain diagram, chart, thumbnails */
+function drawBodyOn(c, g, opts = {}) {
+  const x = c.getContext("2d"), w = c.width, h = c.height, cw = w / G.CW, ch = h / G.CH, cells = g.cells || g; x.clearRect(0, 0, w, h);
+  if (opts.bg) { x.fillStyle = P.fig; x.fillRect(0, 0, w, h); }
+  for (let r = 0; r < G.CH; r++) for (let k = 0; k < G.CW; k++) {
+    const ty = cells[r * G.CW + k];
+    if (!ty) { if (opts.grid) { x.strokeStyle = rgb(P.line, .13); x.lineWidth = 1; x.strokeRect(k * cw + 1.5, r * ch + 1.5, cw - 3, ch - 3); } continue; }
+    const col = ty === 3 ? P.mrA : HEX(ty === 1 ? P.gel : P.bone); x.fillStyle = rgb(col, 1); x.fillRect(k * cw + 1.5, r * ch + 1.5, cw - 3, ch - 3); x.strokeStyle = rgb(P.line, .8); x.lineWidth = Math.max(1, cw * .025); x.strokeRect(k * cw + 1.5, r * ch + 1.5, cw - 3, ch - 3);
+  }
+}
+function drawBrain(c, spec, sim) {
+  const x = c.getContext("2d"), w = c.width, h = c.height; x.clearRect(0, 0, w, h); x.fillStyle = P.fig; x.fillRect(0, 0, w, h);
+  x.font = "500 17px 'IBM Plex Sans', sans-serif"; x.textBaseline = "middle";
+  if (spec.type !== "nn") {
+    x.fillStyle = P.muted; x.textAlign = "left"; x.fillText("Rhythm only: no senses. Each muscle follows its own wave.", 22, 28);
+    const ms = sim ? sim.cells.filter((q) => q.ty === 3).slice(0, 6) : [], t = sim ? sim.t : 0, W0 = sim ? sim.w : 8;
+    ms.forEach((q, i) => { const y0 = 80 + i * 52; x.strokeStyle = rgb(P.line, .15); x.beginPath(); x.moveTo(22, y0); x.lineTo(w - 22, y0); x.stroke(); x.strokeStyle = P.acc; x.lineWidth = 2; x.beginPath(); for (let px = 0; px <= w - 44; px += 4) { const tt = t + (px / (w - 44) - 1) * 1.2; const v = Math.sin(W0 * tt + q.ph); px ? x.lineTo(22 + px, y0 - v * 18) : x.moveTo(22, y0 - v * 18); } x.stroke(); });
+    return;
+  }
+  const S_ = spec.sens, I = G.nInputs(spec), H = spec.h, K = spec.k, xi = w * .27, xh = w * .56, xo = w * .86, pad = 34;
+  const ys = (n, i) => n === 1 ? h / 2 : pad + i * (h - 2 * pad) / (n - 1);
+  const W = sim ? sim.W : null, act = (arr, i) => sim && arr ? arr[i] : 0;
+  /* edges */
+  if (W) {
+    let o = 0; x.lineWidth = 1.2;
+    for (let j = 0; j < H; j++) for (let a = 0; a < I; a++) { const v = W[o + j * I + a], al = Math.min(.55, Math.abs(v) * .35); if (al > .06) { x.strokeStyle = v > 0 ? rgb(HEX(P.acc), al) : rgb(HEX(P.blue), al); x.beginPath(); x.moveTo(xi, ys(I, a)); x.lineTo(xh, ys(H, j)); x.stroke(); } }
+    o += H * I + H + (spec.rec ? H * H : 0);
+    for (let c2 = 0; c2 < K; c2++) for (let j = 0; j < H; j++) { const v = W[o + c2 * H + j], al = Math.min(.6, Math.abs(v) * .4); if (al > .06) { x.strokeStyle = v > 0 ? rgb(HEX(P.acc), al) : rgb(HEX(P.blue), al); x.beginPath(); x.moveTo(xh, ys(H, j)); x.lineTo(xo, ys(K, c2)); x.stroke(); } }
+  }
+  const node = (px, py, v, r) => { x.beginPath(); x.arc(px, py, r, 0, 7); x.fillStyle = P.fig; x.fill(); const a = Math.min(1, Math.abs(v)); x.fillStyle = v >= 0 ? rgb(HEX(P.acc), .15 + .85 * a) : rgb(HEX(P.blue), .15 + .85 * a); x.fill(); x.strokeStyle = P.ink; x.lineWidth = 1.2; x.stroke(); };
+  /* inputs, grouped by sense */
+  let i = 0; x.textAlign = "left";
+  G.SENSE.forEach(([id, name, n]) => { if (!S_[id]) return; const y1 = ys(I, i), y2 = ys(I, i + n - 1); for (let q = 0; q < n; q++) node(xi, ys(I, i + q), act(sim && sim.inp, i + q), 8); x.fillStyle = P.muted; x.fillText(name, 18, (y1 + y2) / 2); i += n; });
+  for (let j = 0; j < H; j++) node(xh, ys(H, j), act(sim && sim.hid, j), 8);
+  for (let c2 = 0; c2 < K; c2++) { node(xo, ys(K, c2), act(sim && sim.u, c2), 9); x.fillStyle = P.muted; x.fillText("M" + (c2 + 1), xo + 18, ys(K, c2)); }
+  x.fillStyle = P.faint || P.muted; x.textAlign = "center"; x.font = "500 14px 'IBM Plex Mono', monospace"; x.fillStyle = P.muted;
+  x.fillText("SENSES", xi, h - 10); x.fillText(spec.rec ? "THINKING + MEMORY" : "THINKING", xh, h - 10); x.fillText("MUSCLES", xo, h - 10);
+}
+function drawChart() {
+  const r = S.run, c = $("#chart"), x = c.getContext("2d"), w = c.width, h = c.height, hist = r ? r.evo.hist : [], m = { l: 74, r: 14, t: 14, b: 52 }; x.clearRect(0, 0, w, h);
+  const n = Math.max(10, hist.length), mx = Math.max(10, ...hist.map((q) => q.best)) * 1.08, X = (i) => m.l + (i / (n - 1 || 1)) * (w - m.l - m.r), Y = (v) => h - m.b - Math.max(0, v) / mx * (h - m.t - m.b);
+  x.font = "400 21px 'IBM Plex Mono', monospace"; x.textAlign = "right"; x.fillStyle = P.muted; x.strokeStyle = rgb(P.line, .12); x.lineWidth = 1; x.textBaseline = "alphabetic";
+  for (let k = 0; k <= 4; k++) { const v = mx * k / 4, y = Math.round(Y(v)) + .5; x.beginPath(); x.moveTo(m.l, y); x.lineTo(w - m.r, y); x.stroke(); x.fillText(Math.round(v), m.l - 10, y + 7); }
+  x.strokeStyle = P.ink; x.beginPath(); x.moveTo(m.l + .5, m.t); x.lineTo(m.l + .5, h - m.b + .5); x.lineTo(w - m.r, h - m.b + .5); x.stroke();
+  x.textAlign = "center"; x.fillText("generation", m.l + (w - m.l - m.r) / 2, h - 10); x.save(); x.translate(18, m.t + (h - m.t - m.b) / 2); x.rotate(-Math.PI / 2); x.fillText("score", 0, 0); x.restore();
+  const line = (key, col, wd) => { x.strokeStyle = col; x.lineWidth = wd; x.lineJoin = "round"; x.beginPath(); hist.forEach((q, i) => i ? x.lineTo(X(i), Y(q[key])) : x.moveTo(X(i), Y(q[key]))); x.stroke(); };
+  if (hist.length) { line("med", P.blue, 2); line("best", P.acc, 2.6); }
+  $("#legend").innerHTML = `<span style="color:${P.acc}">—— best</span>   <span style="color:${P.blue}">—— median</span>`;
+}
+function drawAllFigs() {
+  if (!READY) return; drawPainter(); drawBrain($("#brain"), S.design.spec, S.scene && S.scene.items[0] && S.tab === "creature" ? S.scene.items[0].sim : null); drawChart(); if (S.run) buildFilm(); renderModels(); if (S.tab === "play") drawLiveBrain();
+}
+function drawLiveBrain() {
+  const sc = S.scene; if (!sc) return;
+  if (S.tab === "creature" || S.tab === "env") { if (S.tab === "creature" && sc.items[0]) drawBrain($("#brain"), S.design.spec, sc.items[0].sim); }
+  else if (S.tab === "play" && sc.kind === "play") { const m = curModel(); if (m) { drawBrain($("#brain2"), m.spec, sc.items[0].sim); const s = sc.items[0].sim; $("#pstats").innerHTML = `<span>score now</span><b>${fmt1(s.score())}${m.goal === "reach" ? " pts" : " u"}</b><span>trained for</span><b>${GOALS[m.goal][0]} · ${envLabel(m.cfg)}</b><span>found in</span><b>generation ${m.gen}</b><span>brain</span><b>${brainLine(m.spec)}</b>`; } }
+}
+const envLabel = (c) => c.envs && c.envs.length > 1 ? `${c.envs.length} grounds (${c.envs.map((x) => worldName(x.world).toLowerCase()).join(', ')})` : worldName(c.world);
+const worldName = (w) => w === "custom" ? "Custom ground" : (WORLDS.find((q) => q[0] === w) || [0, w])[1];
+const brainLine = (sp) => sp.type === "nn" ? `${G.nInputs(sp)} → ${sp.h}${sp.rec ? "↺" : ""} → ${sp.k} · ${G.nWeights(sp)} weights` : "rhythm only";
+
+/* ---- body painter */
+function drawPainter() { drawBodyOn($("#bc"), { cells: S.design.cells }, { bg: true, grid: true }); const n = S.design.cells.filter(Boolean).length, mu = S.design.cells.filter((v) => v === 3).length; $("#bcount").textContent = `${n} cells · ${mu} muscle`; }
+(function () {
+  const bc = $("#bc"); let down = false, val = 0;
+  const cell = (e) => { const r = bc.getBoundingClientRect(), k = Math.floor((e.clientX - r.left) / r.width * G.CW), q = Math.floor((e.clientY - r.top) / r.height * G.CH); return k >= 0 && q >= 0 && k < G.CW && q < G.CH ? q * G.CW + k : -1; };
+  const paint = (e) => { const i = cell(e); if (i < 0 || S.design.cells[i] === val) return; S.design.cells[i] = val; designChanged(); };
+  bc.addEventListener("pointerdown", (e) => { e.preventDefault(); bc.setPointerCapture(e.pointerId); down = true; const i = cell(e); val = i >= 0 && S.design.cells[i] === S.design.brush ? 0 : S.design.brush; paint(e); });
+  bc.addEventListener("pointermove", (e) => { if (down) paint(e); }); bc.addEventListener("pointerup", () => down = false); bc.addEventListener("pointercancel", () => down = false);
+})();
+$$("#brush button").forEach((b) => b.onclick = () => { S.design.brush = +b.dataset.b; syncBrush(); });
+function syncBrush() { $$("#brush button").forEach((b) => b.style.borderColor = +b.dataset.b === S.design.brush ? "var(--ink)" : ""); }
+$("#bclr").onclick = () => { S.design.cells.fill(0); designChanged(); };
+$("#brand").onclick = () => { const g = G.randomGenome(G.mulberry((Math.random() * 1e9) | 0)); S.design.cells = g.cells.slice(); designChanged(); };
+
+/* ======================================================= sliders (defined once, rendered where a [data-slider] placeholder sits) */
+const brainEdit = () => { S.design.preset = null; designChanged(); };
+const SL = {
+  hidden: { label: "Hidden units", min: 4, max: 24, step: 2, get: () => S.design.spec.h, set: (v) => { S.design.spec.h = v; brainEdit(); }, fmt: (v) => v + " units", d: "Width of the thinking layer. Wider brains can represent subtler behaviour but take longer to evolve." },
+  chan: { label: "Muscle channels", min: 2, max: 8, step: 1, get: () => S.design.spec.k, set: (v) => { S.design.spec.k = v; brainEdit(); }, fmt: (v) => v + " signals", d: "Independent control signals the brain can send. Each muscle listens to one of them, and evolution chooses which." },
+  amp: { label: "Muscle strength", min: .15, max: .45, step: .01, get: () => S.design.spec.amp || .3, set: (v) => { S.design.spec.amp = v; designChanged(); }, fmt: (v) => Math.round(v * 100) + "%", d: "How far a muscle can stretch and shorten. Stronger muscles move more, but make the body harder to control." },
+  grav: { label: "Gravity", min: 3, max: 16, step: .2, get: () => S.env.grav, set: (v) => { S.env.grav = v; envChanged(); }, fmt: (v) => v.toFixed(1) + " m/s²", d: "Earth is 9.8. Lower gravity makes jumping easy; higher makes everything heavy." },
+  fric: { label: "Grip", min: .2, max: 1.6, step: .05, get: () => S.env.fric, set: (v) => { S.env.fric = v; envChanged(); }, fmt: (v) => v.toFixed(2) + "×", d: "How well feet hold the ground. Low grip slides, high grip sticks." },
+  secs: { label: "Attempt length", min: 4, max: 40, step: 1, get: () => S.env.secs, set: (v) => { S.env.secs = v; envChanged(); }, fmt: (v) => v + " s", d: "How long each creature gets to reach the goal. Longer attempts reward creatures that keep going, and take longer to compute." },
+  pop: { label: "Population", min: 40, max: 600, step: 10, get: () => S.train.pop, set: (v) => { S.train.pop = v; trainChanged(); }, fmt: (v) => v + " creatures", d: "Competitors per generation. More explores more ideas, but each generation takes longer. Applies to a new run." },
+  mut: { label: "Mutation", min: .3, max: 2, step: .1, get: () => S.train.mut, set: (v) => { S.train.mut = v; if (S.run) S.run.evo.mut = v; }, fmt: (v) => v < .6 ? "gentle" : v < 1.2 ? "balanced" : "wild", d: "How different children are from parents. Gentle fine-tunes, wild searches for new ideas. Live." },
+  xover: { label: "Crossover", min: 0, max: .6, step: .05, get: () => S.train.xover, set: (v) => { S.train.xover = v; if (S.run) S.run.evo.xover = v; }, fmt: (v) => Math.round(v * 100) + "%", d: "Chance a child blends two parents instead of copying one. Live." },
+  tour: { label: "Selection pressure", min: 2, max: 8, step: 1, get: () => S.train.tour, set: (v) => { S.train.tour = v; if (S.run) S.run.evo.tour = v; }, fmt: (v) => v <= 3 ? "relaxed" : v <= 5 ? "firm" : "strict", d: "How picky breeding is. Strict lets only the best reproduce; relaxed keeps variety alive. Live." },
+  maxgen: { label: "Stop after", min: 0, max: 300, step: 10, get: () => S.train.maxgen, set: (v) => { S.train.maxgen = v; if (S.run) S.run.cfg.maxgen = v; }, fmt: (v) => v ? v + " generations" : "never", d: "Training stops by itself after this many generations. Never means it runs until you press Stop." },
+  pgrav: { label: "Gravity", min: 2, max: 20, step: .2, get: () => S.play.grav, set: (v) => { S.play.grav = v; if (S.scene && S.scene.kind === "play") S.scene.items[0].sim.grav = v; }, fmt: (v) => v.toFixed(1) + " m/s²", d: "Change the physics while it runs. The creature trained at one value; see how it copes with another." },
+  pfric: { label: "Grip", min: .1, max: 1.8, step: .05, get: () => S.play.fric, set: (v) => { S.play.fric = v; if (S.scene && S.scene.kind === "play") S.scene.items[0].sim.fric = v; }, fmt: (v) => v.toFixed(2) + "×", d: "Make the ground slippery or sticky." },
+};
+function renderSliders() {
+  $$("[data-slider]").forEach((el) => { const k = el.dataset.slider, d = SL[k]; el.className = "hp"; el.innerHTML = `<div class="top"><span>${d.label}</span><b></b></div><input type="range" min="${d.min}" max="${d.max}" step="${d.step}" aria-label="${d.label}"><small>${d.d}</small>`; const inp = $("input", el), out = $("b", el); inp.oninput = () => { const v = +inp.value; out.textContent = d.fmt(v); d.set(v); }; });
+  syncSliders();
+}
+function syncSliders() { $$("[data-slider]").forEach((el) => { const d = SL[el.dataset.slider], v = d.get(); $("input", el).value = v; $("b", el).textContent = d.fmt(v); }); }
+
+/* ======================================================= tab 1: creature */
+function designOK() { return S.design.src === "scratch" || S.design.cells.some((v) => v === 3); }
+function designChanged() { S.rev.design++; drawPainter(); renderCreature(); schedulePreview(); }
+$$("#bodysrc button").forEach((b) => b.onclick = () => { S.design.src = b.dataset.v; designChanged(); });
+function renderCreature() {
+  const d = S.design, sp = d.spec, nn = sp.type === "nn";
+  $$("#bodysrc button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === d.src)); $("#paint").hidden = d.src === "scratch"; syncBrush();
+  $("#bodynote").textContent = d.src === "scratch" ? "Evolution starts from random bodies and reshapes them freely. Choose “My design” to draw your own." : d.src === "start" ? (designOK() ? "Evolution starts from your drawing, and may reshape it as it learns." : "Add at least one muscle cell (red) so the body can move.") : (designOK() ? "Your body stays exactly as drawn. Only its brain is trained." : "Add at least one muscle cell (red) so the body can move.");
+  $("#presets").innerHTML = BRAINS.map(([k, n_, dsc]) => `<button type="button" data-p="${k}" aria-pressed="${d.preset === k}">${n_}</button>`).join("");
+  $$("#presets button").forEach((b) => b.onclick = () => setBrain(b.dataset.p));
+  const cur = BRAINS.find((b) => b[0] === d.preset); $("#brainnote").textContent = cur ? cur[2] : "A custom brain. Adjust its senses and capacity below.";
+  $("#sensewrap").hidden = !nn; $("#sizewrap").hidden = !nn;
+  $("#senses").innerHTML = G.SENSE.map(([id, name, n, dsc]) => `<label class="sense ${sp.sens && sp.sens[id] ? "" : "off"}"><input type="checkbox" data-s="${id}" ${sp.sens && sp.sens[id] ? "checked" : ""}><b>${name}</b><span class="n">${n} input${n > 1 ? "s" : ""}</span><small>${dsc}</small></label>`).join("");
+  $$("#senses input").forEach((i) => i.onchange = () => { sp.sens[i.dataset.s] = i.checked ? 1 : 0; if (!G.nInputs(sp)) sp.sens.clock = 1; brainEdit(); });
+  $("#rec").checked = !!sp.rec; $("#rec").onchange = (e) => { sp.rec = e.target.checked; brainEdit(); };
+  $("#brainstats").innerHTML = nn ? `<span>network</span><b>${brainLine(sp)}</b><span>senses</span><b>${G.SENSE.filter(([id]) => sp.sens[id]).map((s) => s[1]).join(", ")}</b>` : `<span>controller</span><b>fixed rhythm per muscle</b><span>learns</span><b>phase and frequency only</b>`;
+  syncSliders(); drawPainter();
+}
+function setBrain(k) { const amp = S.design.spec.amp || .3; S.design.spec = G.cloneSpec(G.BRAIN_PRESETS[k]); S.design.spec.amp = amp; S.design.preset = k; designChanged(); }
+
+/* ======================================================= tab 2: environment */
+function envSync() { const e = S.env; e.list[e.sel] = { world: e.world, T: e.T }; }
+function envPick(i) { const e = S.env; envSync(); e.sel = i; e.world = e.list[i].world; e.T = e.list[i].T; S.rev.env++; renderEnv(); schedulePreview(false); }
+function envAdd(world) { const e = S.env; if (e.list.length >= 6) return; envSync(); e.list.push({ world, T: new G.Terrain(world, 3 + e.list.length) }); envPick(e.list.length - 1); }
+function envDrop(i) { const e = S.env; if (e.list.length < 2) return; envSync(); e.list.splice(i, 1); e.sel = Math.min(e.sel > i ? e.sel - 1 : e.sel, e.list.length - 1); e.world = e.list[e.sel].world; e.T = e.list[e.sel].T; S.rev.env++; renderEnv(); schedulePreview(false); }
+const MIX = ["hills", "rubble", "steps", "sand"];
+function envMix() { const e = S.env; e.list = MIX.map((w, i) => ({ world: w, T: new G.Terrain(w, 3 + i) })); e.sel = 0; e.world = e.list[0].world; e.T = e.list[0].T; S.rev.env++; renderEnv(); schedulePreview(false); }
+function envChanged() { S.rev.env++; renderEnv(); schedulePreview(false); }
+function setWorld(n) { S.env.world = n; S.env.base = n; S.env.T = new G.Terrain(n, 3); envChanged(); }
+function renderEnv() {
+  const e = S.env, sp = S.design.spec; envSync();
+  $("#envset").innerHTML = e.list.map((x, i) => `<div class="it" aria-pressed="${i === e.sel}"><button type="button" data-i="${i}">${e.list.length > 1 ? (i + 1) + " · " : ""}${worldName(x.world)}</button>${e.list.length > 1 ? `<button type="button" class="x" data-x="${i}" aria-label="Remove ground">×</button>` : ""}</div>`).join("") + (e.list.length < 6 ? `<button type="button" class="add" id="envadd">+ Add ground</button>` : "") + (e.list.length === 1 ? `<button type="button" class="add" id="envmix">Use a varied set</button>` : "");
+  $$("#envset .it > button[data-i]").forEach((b) => b.onclick = () => envPick(+b.dataset.i)); $$("#envset button[data-x]").forEach((b) => b.onclick = () => envDrop(+b.dataset.x));
+  if ($("#envadd")) $("#envadd").onclick = () => envAdd(e.list.length === 1 && e.world === "flat" ? "hills" : "flat"); if ($("#envmix")) $("#envmix").onclick = envMix;
+  $("#aggchips").hidden = e.list.length < 2; $$("#aggchips button").forEach((b) => { b.setAttribute("aria-pressed", b.dataset.a === e.agg); b.onclick = () => { e.agg = b.dataset.a; S.rev.env++; renderEnv(); }; });
+  $("#envsetnote").textContent = e.list.length < 2 ? "Training on one ground can make a creature memorise that exact path. Add more grounds so it must learn something general." : `Every creature runs all ${e.list.length} grounds each generation, so training takes about ${e.list.length}× longer. ` + (e.agg === "min" ? "Its score is its worst ground." : "Its score is the average over the grounds.");
+  $("#gsel").textContent = e.list.length > 1 ? `editing ground ${e.sel + 1} of ${e.list.length}` : "the ground";
+  $("#goals").innerHTML = Object.entries(GOALS).map(([k, [n]]) => `<button type="button" data-g="${k}" aria-pressed="${e.goal === k}">${n}</button>`).join("");
+  $$("#goals button").forEach((b) => b.onclick = () => { e.goal = b.dataset.g; if (e.goal === "reach" && e.secs < 14) e.secs = 16; else if (e.goal !== "reach" && e.secs >= 14) e.secs = 8; S.rev.env++; renderEnv(); schedulePreview(false); });
+  const needSense = e.goal === "reach" && !(sp.type === "nn" && sp.sens.goal);
+  $("#goalnote").innerHTML = GOALS[e.goal][1] + (needSense ? ` <span style="color:var(--acc)">Your brain has no goal sense, so it cannot know where the flags are.</span> <button class="btn link" id="givegoal" type="button">Give it one</button>` : "");
+  if (needSense) $("#givegoal").onclick = () => { setBrain("explorer"); renderEnv(); };
+  $("#worlds").innerHTML = WORLDS.map(([k, n]) => `<button type="button" data-w="${k}" aria-pressed="${e.world === k}">${n}</button>`).join("") + (e.world === "custom" ? `<button type="button" aria-pressed="true">Custom</button>` : "");
+  $$("#worlds button[data-w]").forEach((b) => b.onclick = () => setWorld(b.dataset.w));
+  $$("#sculptmode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m === e.sculpt));
+  $$("#envview button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.ev === e.view));
+  $$("#brushsz button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.r === e.brush));
+  syncSliders();
+}
+$$("#sculptmode button").forEach((b) => b.onclick = () => { S.env.sculpt = b.dataset.m; renderEnv(); });
+$$("#envview button").forEach((b) => b.onclick = () => { S.env.view = b.dataset.ev; if (b.dataset.ev === "follow") startPreview(); renderEnv(); });
+$$("#brushsz button").forEach((b) => b.onclick = () => { S.env.brush = +b.dataset.r; renderEnv(); });
+$("#tclr").onclick = () => setWorld(S.env.base && S.env.base !== "custom" ? S.env.base : "flat");
+
+/* ======================================================= previews (tabs 1 and 2) */
+let pvTimer = 0;
+function schedulePreview(newBrain = true) { if (S.tab !== "creature" && S.tab !== "env") return; clearTimeout(pvTimer); pvTimer = setTimeout(() => { if (newBrain === false && S.scene && S.scene.kind === "preview") restartPreviewKeep(); else startPreview(); }, 120); }
+function previewGenome() { const rnd = G.mulberry(S.pv * 7919 + 11), d = S.design; if (d.src === "scratch" || !d.cells.some((v) => v === 3)) return G.randomGenome(rnd, d.spec); return G.withBrain(d.cells, d.spec, rnd); }
+function previewOpts() { return { goal: S.env.goal, secs: S.env.secs, grav: S.env.grav, fric: S.env.fric }; }
+function startPreview(title) {
+  const g = previewGenome(), d = S.design;
+  makeScene([{ g }], S.env.T, previewOpts(), "preview", { title: title || "Preview · untrained", lines: [d.src === "scratch" ? "a random body" : "your body", brainLine(d.spec), `${GOALS[S.env.goal][0]} on ${worldName(S.env.world).toLowerCase()}`], onEnd: restartPreviewKeep });
+  S.scene.g = g; flash("");
+}
+function restartPreviewKeep() { if (!S.scene || S.scene.kind !== "preview") return startPreview(); const g = S.scene.g; makeScene([{ g }], S.env.T, previewOpts(), "preview", { title: "Preview · untrained", lines: [S.design.src === "scratch" ? "a random body" : "your body", brainLine(S.design.spec), `${GOALS[S.env.goal][0]} on ${worldName(S.env.world).toLowerCase()}`], onEnd: restartPreviewKeep }); S.scene.g = g; }
+$("#shuffle").onclick = () => { S.pv++; startPreview(); };
+
+/* ======================================================= tab 3: training */
+const verbOf = (g) => ({ run: "ran", back: "ran left", jump: "jumped", reach: "scored" })[g];
+function stale() { const r = S.run; return r && r.started && (r.cfg.rev.design !== S.rev.design || r.cfg.rev.env !== S.rev.env); }
+function trainChanged() { renderTrain(); }
+function renderTrain() {
+  const d = S.design, e = S.env, t = S.train, r = S.run;
+  $("#summary").innerHTML = `<div class="k"><span>Creature</span><b>${d.src === "scratch" ? "random bodies" : d.src === "start" ? "my design, evolving" : "my design, fixed"} · ${d.preset ? BRAINS.find((b) => b[0] === d.preset)[1].toLowerCase() : "custom"} brain</b></div><div class="k"><span>Brain</span><b>${brainLine(d.spec)}</b></div><div class="k"><span>Environment</span><b>${e.list.length > 1 ? e.list.length + ' grounds: ' + e.list.map((x) => worldName(x.world).toLowerCase()).join(', ') + ' · ' + (e.agg === 'min' ? 'weakest counts' : 'average') : worldName(e.world)} · ${GOALS[e.goal][0].toLowerCase()}</b></div><div class="k"><span>Physics</span><b>${e.secs} s · gravity ${e.grav.toFixed(1)} · grip ${e.fric.toFixed(2)}×</b></div><div class="row" style="margin-top:2px"><button class="btn link" data-go="creature" type="button">Edit creature</button><button class="btn link" data-go="env" type="button">Edit environment</button></div>`;
+  $$("#summary [data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+  const st = stale(), nstale = $("#stale"); nstale.hidden = !st; if (st) nstale.textContent = "You changed the creature or environment after this run started. Continue keeps the old setup; New run uses the new one.";
+  $$("#trpresets button").forEach((b) => b.setAttribute("aria-pressed", false));
+  const run = $("#trmain"), nw = $("#trnew"), warn = !designOK();
+  if (!r || !r.started) { run.textContent = r && r.evo.gen ? "Start training" : "Start training"; nw.hidden = true; }
+  else if (r.running) { run.textContent = "Stop"; nw.hidden = true; }
+  else { run.textContent = "Continue"; nw.hidden = false; }
+  run.disabled = warn && (!r || !r.started); $("#tlive").hidden = !(r && r.running);
+  const nn = d.spec.type === "nn", est = t.pop * e.list.length * (e.secs / 8) * .0105 * (nn ? 1.35 : 1) / Math.max(1, pool.length);
+  $("#est").textContent = `≈ ${est < 1 ? "under 1" : est.toFixed(1)} s per generation on this device (${pool.length || 1} thread${pool.length > 1 ? "s" : ""})`;
+  $("#trcharts").hidden = !(r && r.evo.hist.length); trStatus(); syncSliders();
+  $("#trfill").parentElement.hidden = !(r && r.running);
+}
+function trStatus() {
+  const r = S.run, el = $("#trstat"); if (!r || !r.started) { el.innerHTML = `<span class="dot"></span>Ready. Nothing is training yet.`; return; }
+  const h = r.evo.hist, gen = h.length ? h[h.length - 1].gen : 0, best = h.length ? Math.max(...h.map((q) => q.best)) : 0, unit = r.cfg.goal === "reach" ? "pts" : "u";
+  const rate = r.tg.length > 3 ? (r.tg.length - 1) / ((r.tg[r.tg.length - 1] - r.tg[0]) / 1000) : 0;
+  if (r.running) { const p = r.prog; el.innerHTML = `<span class="dot on"></span><b>Training</b> · generation ${gen + 1} · scoring ${p.done}/${p.total}${rate ? ` · ${rate.toFixed(1)} gen/s` : ""} · best <b>${fmt1(best)} ${unit}</b>${r.cfg.maxgen ? ` · stops at ${r.cfg.maxgen}` : ""}`; $("#trfill").style.width = Math.min(100, p.done / p.total * 100) + "%"; }
+  else el.innerHTML = `<span class="dot"></span><b>Stopped</b> at generation ${gen} · best <b>${fmt1(best)} ${unit}</b>${r.cfg.maxgen && gen >= r.cfg.maxgen ? " · reached the generation limit" : ""}`;
+}
+setInterval(() => { if (S.tab === "train") trStatus(); }, 150);
+function refreshTrain() { if (S.tab === "train") renderTrain(); else { $("#tlive").hidden = !(S.run && S.run.running); } }
+$("#trmain").onclick = () => { const r = S.run; if (!r || !r.started) { if (!designOK()) return; newRun(); runBegin(); startTrainRace(); } else if (r.running) runStop(); else runBegin(); };
+$("#trnew").onclick = () => { if (!designOK()) return; if (S.run) S.run.running = false, S.run.tv++; newRun(); runBegin(); startTrainRace(); };
+const TRP = { quick: { pop: 120, mut: 1, xover: .3, tour: 3 }, balanced: { pop: 200, mut: 1, xover: .3, tour: 4 }, thorough: { pop: 400, mut: .8, xover: .35, tour: 5 } };
+$$("#trpresets button").forEach((b) => b.onclick = () => { Object.assign(S.train, TRP[b.dataset.p]); if (S.run) { S.run.evo.mut = S.train.mut; S.run.evo.xover = S.train.xover; S.run.evo.tour = S.train.tour; } syncSliders(); renderTrain(); b.setAttribute("aria-pressed", true); });
+function onGeneration(r) { if (r !== S.run) return; if (S.tab === "train") { if (!S.scene || S.scene.kind !== "race") startTrainRace(); drawChart(); buildFilm(); } refreshTrain(); }
+function startTrainRace() {
+  const r = S.run; if (!r || !r.evo.ranked.length) { if (S.tab === "train") startPreview("Preview · nothing trained yet"); return; }
+  const ranked = r.evo.ranked.slice(0, 8), c = r.cfg, gen = r.evo.gen, multi = c.envs.length > 1, ev = c.envs[gen % c.envs.length];
+  makeScene(ranked.map((q) => ({ g: q.g, fit: multi ? null : q.fit })), ev.T, { goal: c.goal, secs: c.secs, grav: c.grav, fric: c.fric }, "race", { title: `Generation ${gen}`, lines: [`top ${ranked.length} of ${r.evo.size} racing`, `${GOALS[c.goal][0]} on ${worldName(ev.world).toLowerCase()}` + (multi ? ` (ground ${gen % c.envs.length + 1} of ${c.envs.length}; scores are averaged over all)` : "")], onEnd: () => { if (S.tab === "train") startTrainRace(); } });
+  S.scene.gen = gen; flash("");
+}
+function onRaceEnd(sc) { const lead = sc.items.reduce((a, b) => a.final > b.final ? a : b); flash(`Generation ${sc.gen}: the winner ${verbOf(sc.opts.goal)} ${fmt1(lead.final)} ${sc.opts.goal === "reach" ? "points" : "u"}.<small>${sc.verified === null ? "this ground only; the generation score is the " + (S.run && S.run.cfg.agg === "min" ? "weakest" : "average") + " over every training ground" : sc.verified ? "✓ replayed from its genome; matches the score evolution measured" : "replayed from its genome; differs slightly from the measured score"}</small>`); }
+function buildFilm() {
+  const f = $("#film"), r = S.run; if (!r) { f.innerHTML = ""; return; } const recs = r.evo.records; f.innerHTML = "";
+  recs.forEach((rec) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = `<canvas width="236" height="196"></canvas><b>${fmt1(rec.fit)}</b><small>generation ${rec.gen}</small>`; drawBodyOn(b.querySelector("canvas"), rec.g); b.onclick = () => { const c = r.cfg; makeScene([{ g: rec.g, fit: c.envs.length > 1 ? null : rec.fit, tag: `gen ${rec.gen}` }], c.envs[0].T, { goal: c.goal, secs: c.secs, grav: c.grav, fric: c.fric }, "solo", { title: `Record from generation ${rec.gen}`, lines: [`score ${fmt1(rec.fit)}`], onEnd: () => { if (S.tab === "train") startTrainRace(); } }); }; f.appendChild(b); });
+  f.scrollLeft = f.scrollWidth;
+}
+
+/* ======================================================= tab 4: playground */
+function renderPW() {
+  const m = curModel(), tw = m ? new Set(m.cfg.envs.map((x) => x.world)) : new Set(), cur = S.play.world;
+  $("#pworld").innerHTML = WORLDS.map(([k, n]) => `<button type="button" data-w="${k}" aria-pressed="${cur === k}">${n}${tw.has(k) ? "<small>trained here</small>" : "<small>unseen</small>"}</button>`).join("");
+  $$("#pworld button").forEach((b) => b.onclick = () => { S.play.world = b.dataset.w; S.play.T = new G.Terrain(b.dataset.w, 3); restartPlay(); renderPW(); });
+}
+function renderGen() {
+  const m = curModel(); if (!m) return; const tw = new Set(m.cfg.envs.map((x) => x.world)), t = m.test;
+  $("#gennote").textContent = m.cfg.envs.length > 1 ? `Trained on ${m.cfg.envs.length} grounds. Highlighted rows are the ones it practised on; the rest are new to it.` : `Trained on ${worldName(m.cfg.world).toLowerCase()} only. Test how it copes on grounds it never saw.`;
+  $("#gentest").textContent = t ? "Test again" : "Test on all grounds";
+  if (!t) { $("#genbars").innerHTML = ""; return; }
+  const mx = Math.max(.01, ...Object.values(t).map((v) => Math.abs(v))), u = m.goal === "reach" ? " pts" : " u";
+  $("#genbars").innerHTML = WORLDS.map(([k, n]) => `<span class="nm" style="display:contents"></span><div style="display:contents" class="${tw.has(k) ? "seen" : ""}"><span class="nm">${n}</span><div class="bar ${tw.has(k) ? "seen" : ""}"><i style="width:${Math.max(0, t[k]) / mx * 100}%"></i></div><b>${fmt1(t[k])}${u}</b></div>`).join("");
+}
+$("#gentest").onclick = async () => { const m = curModel(); if (!m) return; const btn = $("#gentest"); btn.disabled = true; const o = { goal: m.goal, secs: m.cfg.secs, grav: m.cfg.grav, fric: m.cfg.fric }, out = {}; for (const [k, n] of WORLDS) { btn.textContent = `Testing ${n.toLowerCase()}…`; await new Promise((r) => setTimeout(r, 15)); out[k] = G.evaluate(m.g, new G.Terrain(k, 3), o); } m.test = out; btn.disabled = false; renderGen(); };
+const curModel = () => S.models.find((m) => m.id === S.sel);
+function renderModels() {
+  const f = $("#models"); if (!f || S.tab !== "play" && !f.children.length && !S.models.length) return;
+  $("#noModels").hidden = S.models.length > 0; $("#playUI").style.display = S.models.length ? "flex" : "none"; $("#mcount").textContent = S.models.length ? `${S.models.length} found` : "";
+  f.innerHTML = ""; S.models.slice().reverse().forEach((m) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-pressed", m.id === S.sel); b.innerHTML = `<canvas width="236" height="196"></canvas><b>${fmt1(m.fit)}${m.goal === "reach" ? " pts" : " u"}</b><small>gen ${m.gen} · ${GOALS[m.goal][0].toLowerCase()}</small>`; drawBodyOn(b.querySelector("canvas"), m.g); b.onclick = () => selectModel(m.id); f.appendChild(b); });
+}
+function selectModel(id) {
+  const m = S.models.find((q) => q.id === id); if (!m) return; S.sel = id; S.play.world = m.cfg.envs.length ? m.cfg.envs[0].world : m.world; S.play.T = m.cfg.envs[0].T.clone(); S.play.grav = m.cfg.grav; S.play.fric = m.cfg.fric; restartPlay(); renderModels(); syncSliders(); renderPlayNote(); renderPW(); renderGen();
+}
+function restartPlay() {
+  const m = curModel(); if (!m) return; const keepFlag = S.scene && S.scene.kind === "play" ? S.scene.items[0].sim.freeTarget && S.scene.items[0].sim.tx : null;
+  makeScene([{ g: m.g }], S.play.T, { goal: m.goal, secs: 99999, grav: S.play.grav, fric: S.play.fric }, "play", { title: `Playground · generation ${m.gen}`, lines: [`${GOALS[m.goal][0]} on ${S.play.world === "custom" ? "custom ground" : worldName(S.play.world).toLowerCase()}`, brainLine(m.spec)], speed: S.play.speed, flagFree: true });
+  if (keepFlag != null && m.goal === "reach") S.scene.items[0].sim.setTarget(keepFlag); flash("");
+}
+function renderPlayNote() {
+  const m = curModel(), mode = S.play.mode; $$("#pmode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m === mode)); $$("#pspeed button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.s === S.play.speed));
+  $("#pnote").textContent = mode === "flag" ? (m && m.goal === "reach" ? "Click the ground to move the flag. The creature heads for it." : "This creature was not trained to follow flags, so moving one will not steer it. Try Poke, or change the gravity.") : mode === "poke" ? "Click near the creature to push it away from the click." : "Drag across the ground in the picture to reshape it.";
+}
+$$("#pmode button").forEach((b) => b.onclick = () => { S.play.mode = b.dataset.m; renderPlayNote(); });
+$$("#pspeed button").forEach((b) => b.onclick = () => { S.play.speed = +b.dataset.s; if (S.scene && S.scene.kind === "play") S.scene.speed = S.play.speed; renderPlayNote(); });
+$("#prestart").onclick = () => { if (S.scene && S.scene.kind === "play") { const t = S.scene.items[0].sim.freeTarget; restartPlay(); } };
+$("#pmore").onclick = () => { const m = curModel(); if (!m) return; if (S.run) { S.run.running = false; S.run.tv++; } const c = m.cfg; S.design.spec = G.cloneSpec(c.spec); S.design.preset = BRAINS.some((b) => JSON.stringify({ ...G.BRAIN_PRESETS[b[0]], amp: c.spec.amp }) === JSON.stringify(c.spec)) ? BRAINS.find((b) => JSON.stringify({ ...G.BRAIN_PRESETS[b[0]], amp: c.spec.amp }) === JSON.stringify(c.spec))[0] : null; S.design.src = "start"; S.design.cells = m.g.cells.slice(); S.env.list = c.envs.map((x) => ({ world: x.world, T: x.T.clone() })); S.env.sel = 0; S.env.world = S.env.list[0].world; S.env.T = S.env.list[0].T; S.env.agg = c.agg; S.env.goal = c.goal; S.env.secs = c.secs; S.env.grav = c.grav; S.env.fric = c.fric; S.rev.design++; S.rev.env++; newRun(m); runBegin(); go("train"); };
+
+/* ======================================================= pointer: sculpt, flag, poke */
+let drag = null;
+function stageMode() { if (S.tab === "env" && S.env.sculpt !== "off") return { k: "sculpt", dir: S.env.sculpt === "up" ? 1 : -1, T: S.env.T }; if (S.tab === "play" && S.scene && S.scene.kind === "play") { const m = S.play.mode; if (m === "up" || m === "down") return { k: "sculpt", dir: m === "up" ? 1 : -1, T: S.play.T }; return { k: m }; } return null; }
+cv.addEventListener("pointerdown", (e) => {
+  const md = stageMode(); if (!md) return; const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, x = fromX(sx);
+  if (md.k === "sculpt") { cv.setPointerCapture(e.pointerId); drag = { md, x, r: S.tab === "env" ? S.env.brush : 1.6 }; }
+  else if (md.k === "flag") { const m = curModel(), sim = S.scene.items[0].sim; if (m && m.goal === "reach") sim.setTarget(x); }
+  else if (md.k === "poke") { const s = S.scene.items[0].sim, [wx, wy] = fromS(sx, sy), dx = s.com() - wx, dy = s.comY() - wy, L = Math.hypot(dx, dy) || 1; for (let i = 0; i < s.n; i++) { s.vx[i] += dx / L * 5; s.vy[i] += Math.max(0, dy / L) * 4 + 1; } }
+});
+cv.addEventListener("pointermove", (e) => { const sx = e.clientX - cv.getBoundingClientRect().left; hov.sx = sx; hov.in = true; if (drag) drag.x = fromX(sx); });
+cv.addEventListener("pointerleave", () => { hov.in = false; });
+function endDrag() { if (!drag) return; if (S.tab === "env") { S.env.world = "custom"; S.rev.env++; renderEnv(); } else if (S.tab === "play") { S.play.world = "custom"; renderPW(); } drag = null; }
+cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
+
+
+/* ======================================================= navigation */
+const ORDER = ["creature", "env", "train", "play"];
+function go(tab) {
+  S.tab = tab; $$(".tab").forEach((t) => t.setAttribute("aria-selected", t.dataset.tab === tab)); ORDER.forEach((k) => $("#t-" + k).hidden = k !== tab); $("#body").scrollTop = 0; flash("");
+  const i = ORDER.indexOf(tab), step = ["Step 1 of 4", "Step 2 of 4", "Step 3 of 4", "Step 4 of 4"][i], back = i > 0 ? ["", "Back", "Back", "Back"][i] : "";
+  const nxt = ["Next: Environment →", "Next: Training →", "Next: Playground →", ""][i];
+  $("#foot").innerHTML = `${back ? `<button class="btn" id="fback" type="button">← ${back}</button>` : `<span class="mono">${step}</span>`}${nxt ? `<button class="btn go" id="fnext" type="button">${nxt}</button>` : `<span class="mono">${step}</span>`}`;
+  if ($("#fback")) $("#fback").onclick = () => go(ORDER[i - 1]); if ($("#fnext")) $("#fnext").onclick = () => go(ORDER[i + 1]);
+  if (tab === "creature") { renderCreature(); startPreview(); }
+  else if (tab === "env") { renderEnv(); startPreview(); }
+  else if (tab === "train") { renderTrain(); if (S.run && S.run.evo.ranked.length) { startTrainRace(); drawChart(); buildFilm(); } else startPreview("Preview · nothing trained yet"); }
+  else { renderModels(); renderPlayNote(); if (S.models.length) selectModel(S.sel && curModel() ? S.sel : S.models[S.models.length - 1].id); else startPreview("Preview · no trained creature yet"); }
+  setTimeout(resize, 0);
+}
+$$(".tab").forEach((t) => t.onclick = () => go(t.dataset.tab));
+$$("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+$("#theme").onclick = () => applyTheme(TH === "dark" ? "light" : "dark", true);
+addEventListener("resize", resize);
+addEventListener("keydown", (e) => { if (e.code === "Space" && e.target === document.body && S.tab === "train") { e.preventDefault(); $("#trmain").click(); } });
+
+/* ======================================================= go */
+READY = true; renderSliders(); renderCreature(); renderEnv(); resize(); go("creature"); requestAnimationFrame(frame);
+
+</script>
+
+</body></html>
