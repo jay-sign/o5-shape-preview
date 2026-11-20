@@ -1384,6 +1384,9 @@ class ToolKit:
         """Check if a tool is registered by name."""
         return name in self._handlers  # O(1) dict lookup vs O(n) list()
 
+    def __contains__(self, name: object) -> bool:
+        return isinstance(name, str) and name in self._handlers
+
     def remove(self, name: str) -> bool:
         """Remove a tool by name. Returns True if found."""
         for i, d in enumerate(self._declarations):

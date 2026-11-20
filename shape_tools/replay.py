@@ -310,7 +310,7 @@ def render_replay(manifest_path: str, out_dir: str, quality: str = "fast", width
         bpy.ops.render.render(animation=True)
         cmd = [ff, "-y", "-nostdin", "-hide_banner", "-loglevel", "warning", "-framerate", str(fps), "-start_number", "1",
                "-i", str(tmp / "f_%04d.png"), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-               "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-movflags", "+faststart", str(out / video_name)]
+               "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2,tpad=start_mode=clone:start_duration=0.6:stop_mode=clone:stop_duration=1.8", "-movflags", "+faststart", str(out / video_name)]
         proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         if proc.returncode == 0 and (out / video_name).is_file():
             video = video_name

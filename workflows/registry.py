@@ -19,6 +19,7 @@ from .flood_mitigation import FloodMitigationWorkflow
 from .traffic_layout import TrafficLayoutWorkflow
 from .creature_evolution import CreatureEvolutionWorkflow
 from .policy_training import PolicyTrainingWorkflow
+from .route_navigation import RouteNavigationWorkflow
 from .society_simulation import SocietySimulationWorkflow
 from .origin_of_life import OriginOfLifeWorkflow
 from .planet_survival import PlanetSurvivalWorkflow
@@ -69,6 +70,7 @@ def default_registry() -> WorkflowRegistry:
         TrafficLayoutWorkflow(),
         CreatureEvolutionWorkflow(),
         PolicyTrainingWorkflow(),
+        RouteNavigationWorkflow(),
         SocietySimulationWorkflow(),
         OriginOfLifeWorkflow(),
         PlanetSurvivalWorkflow(),

@@ -258,6 +258,37 @@ def _snapshot_image(p: Path, project_dir: Path | None, prefix: str = "snap", exp
         return _normalize_image_path(p, project_dir)
 
 
+def _produced_artifacts(result: Any) -> list[str]:
+    """File names a tool says it created in the experiment's artifacts folder (workflows return JSON with `artifacts`/`video`).
+
+    The UI uses this to show each video or chart under the turn and tool call that made it."""
+    output = getattr(result, "output", result)
+    if isinstance(output, str):
+        text = output.strip()
+        if not text.startswith("{"):
+            return []
+        try:
+            output = json.loads(text)
+        except ValueError:
+            return []
+    if not isinstance(output, dict):
+        return []
+    names: list[str] = []
+    for key in ("artifacts", "files", "produced"):
+        val = output.get(key)
+        if isinstance(val, (list, tuple)):
+            names.extend(str(v) for v in val if isinstance(v, str))
+    for key in ("video", "video_path", "rendered_video"):
+        if isinstance(output.get(key), str):
+            names.append(output[key])
+    out: list[str] = []
+    for n in names:
+        base = n.replace("\\", "/").split("/")[-1]
+        if base and base not in out:
+            out.append(base)
+    return out[:40]
+
+
 def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: Path | None, call_id: str | None = None, exp_dir: Path | None = None) -> list[str]:
     """Find any image/media paths in tool args/results and return normalized/snapshotted path strings."""
     urls = []
@@ -528,6 +559,7 @@ class JsonReporter(Reporter):
             result_preview = result_preview[:4000] + '…'
         result_detail = _activity_detail(getattr(result, 'output', result))
 
+        produced = _produced_artifacts(result)
         fields = {
             'elapsed': took,
             'status': 'failed' if error else 'done',
@@ -538,6 +570,8 @@ class JsonReporter(Reporter):
             fields['error'] = error
         if images:
             fields['images'] = images
+        if produced:
+            fields['produced'] = produced
         self._update(call_id, **fields)
 
         emit_data = {
@@ -550,6 +584,8 @@ class JsonReporter(Reporter):
         }
         if images:
             emit_data['images'] = images
+        if produced:
+            emit_data['produced'] = produced
 
         self._emit('tool_result', emit_data)
 

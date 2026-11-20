@@ -28,7 +28,8 @@ _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 
 MEMORY_MESSAGES = 40          # recent conversation messages replayed to the model each turn
 MEMORY_MESSAGE_CHARS = 6000   # per replayed message
-MAX_TOOL_ROUNDS = 60          # tool-call rounds per user turn before the turn is stopped
+MAX_TOOL_ROUNDS = 90          # tool-call rounds per user turn before the turn is wrapped up
+SOFT_TOOL_ROUNDS = 35         # at this point the model is reminded to converge or report what is left
 
 
 _FALLBACK_PROMPT = (
@@ -355,6 +356,27 @@ class MainAgent:
             """
             return fs_run_script(_policy(), path, args, timeout_s)
 
+        # Basic Tool 7b: ask_user (the only way to ask the person a question; shows tappable options in the UI)
+        @tools
+        def ask_user(question: str, options: list[str], default: str = "") -> str:
+            """Ask the user one short question with 2-4 concrete options and wait for the answer.
+
+            Use this instead of asking in plain chat whenever you need a decision that changes what you build or run
+            (which approach, which scope, whether to accept a limitation). The user can also type their own answer.
+
+            Args:
+                question: One short, specific question.
+                options: 2-4 short option labels, best option first.
+                default: Option used if the user does not answer in time (defaults to the first option).
+            """
+            ask = main_self.ask_user
+            opts = [str(o).strip() for o in (options or []) if str(o).strip()][:4]
+            if ask is None or len(opts) < 2:
+                return ("No interactive channel is available (or fewer than 2 options were given). Pick the most reasonable option yourself, "
+                        "say which one you chose in your reply, and continue.")
+            answer = ask(question, options=opts, default=default or opts[0])
+            return f"The user answered: {answer}"
+
         # Basic Tool 8: promote_world (the only way an experiment changes the project world; user must confirm)
         @tools
         def promote_world() -> str:
@@ -495,10 +517,22 @@ class MainAgent:
         while response.has_tool_calls:
             rounds += 1
             if rounds > MAX_TOOL_ROUNDS:
-                raise RuntimeError(
-                    f"Stopped after {MAX_TOOL_ROUNDS} tool rounds in one turn. "
-                    "Ask again with a narrower request or continue from the current state."
-                )
+                # Never end a long turn silently: ask for a plain-language wrap-up and use that as the reply.
+                if reporter and hasattr(reporter, "warning"):
+                    reporter.warning(f"This turn used {MAX_TOOL_ROUNDS} tool rounds, so I'm wrapping up with what is done so far.")
+                wrap = [{"text": (
+                    f"[SYSTEM] Tool budget for this turn is used up ({MAX_TOOL_ROUNDS} rounds). Do NOT call more tools. "
+                    "Write the final reply now: what is finished (with file names), what is not finished or failed, "
+                    "and the single best next step. Be honest about anything that did not work.")}]
+                skipped = []
+                for tc in response.tool_calls:      # every pending call still needs a response part
+                    skipped.extend(ToolResponse(output={"error": "Skipped: tool budget for this turn is used up."})
+                                   ._with_name(tc.name).to_parts(self.agent))
+                trace = response._trace
+                trace.append({"role": "user", "parts": skipped + wrap})
+                response = self.agent.tools._respond_stream(trace, self.agent)
+                _render_stream(response)
+                break
             tools_used.extend(tc.name for tc in response.tool_calls)
             results = _run_tools(response.tool_calls)
             pending = self.ctx.drain_guidance()
@@ -507,6 +541,11 @@ class MainAgent:
             for tr in results:
                 response_parts.extend(tr.to_parts(self.agent))
 
+            if rounds == SOFT_TOOL_ROUNDS:
+                response_parts.append({"text": (
+                    f"[SYSTEM] You have used {rounds} tool rounds this turn. Converge: stop exploring, finish the "
+                    "deliverable with what you have, and if something cannot be done with the available tools say so "
+                    "plainly instead of working around it. Do not create scratch files in the project folder.")})
             if pending:
                 guidance_lines = []
                 for g in pending:
@@ -537,6 +576,9 @@ class MainAgent:
             _render_stream(response)
 
         full_reply = response.text or ""
+        if not full_reply.strip() and rounds > MAX_TOOL_ROUNDS:
+            full_reply = (f"I used the full tool budget for this turn ({MAX_TOOL_ROUNDS} rounds) without a final write-up. "
+                          "Everything created so far is saved in the experiment's artifacts; tell me to continue and I will pick up from there.")
         seen: list[str] = []
         for name in tools_used:
             if name not in seen:

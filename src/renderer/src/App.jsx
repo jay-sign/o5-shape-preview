@@ -667,6 +667,7 @@ export default function App() {
               error: msg.data.error || null,
               skipped: !!msg.data.skipped,
               images: msg.data.images || next[idx].images || [],
+              produced: msg.data.produced || next[idx].produced || [],
             }
             return next
           })

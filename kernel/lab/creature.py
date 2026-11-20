@@ -195,7 +195,7 @@ class LocomotionEnv:
             a[2 * i + 1] = m.amp_knee * math.sin(ph + math.pi / 2 + 0.6)
         return a
 
-    def rollout_gait(self, record: bool = False, width: int = 640, height: int = 360, every: int = 2, label: str = "",
+    def rollout_gait(self, record: bool = False, width: int = 800, height: int = 450, every: int = 2, label: str = "",
                      record_traj: bool = False, max_seconds: float | None = None):
         obs = self.reset()
         frames, xs = [], []
@@ -223,6 +223,10 @@ class LocomotionEnv:
         if rec:
             rec.close()
         dist = info["x"] - self.x0
+        if frames:
+            from .cinema import wrap_clip, rollout_outcome
+            ok, head, detail = rollout_outcome(info, dist, k * step_dt)
+            frames = wrap_clip(frames, ok, head, detail, fps=int(round(1.0 / (step_dt * every))))
         out = {"distance": dist, "fallen": info["fallen"], "energy": total_energy / max(k, 1),
                "steps": k, "frames": frames, "xs": xs}
         if trec is not None:

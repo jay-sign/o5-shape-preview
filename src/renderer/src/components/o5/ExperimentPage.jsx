@@ -576,6 +576,15 @@ function findArtifactPath(value, depth = 0) {
   return ''
 }
 
+// Which files each workflow tool is known to write (used only for logs saved before tool results listed what they produced)
+const LEGACY_TOOL_MEDIA = [
+  [/cinematic_replay/, /cinematic/i],
+  [/policy_training/, /untrained_vs_trained|training_curve/i],
+  [/route_navigation/, /untrained_vs_trained|training_curve/i],
+  [/creature_evolution/, /evolved_vs_default|map_elites|evolution|fitness/i],
+  [/visual_physics/, /drive|simulation_preview|animated/i],
+]
+
 export function extractMediaFromEntry(entry) {
   if (!entry) return []
   if (Array.isArray(entry.images) && entry.images.length > 0) return entry.images
@@ -714,6 +723,7 @@ export default function ExperimentPage({
   prompt,
   livePrompt = '',
   files = [],
+  liveAttachments = [],
   projectPath,
   status = 'unknown',
   errorMessage = '',
@@ -743,6 +753,7 @@ export default function ExperimentPage({
   const [instruction, setInstruction] = useState('')
   const [attachedFiles, setAttachedFiles] = useState([])
   const [attachmentError, setAttachmentError] = useState('')
+  const [showSecondaryFiles, setShowSecondaryFiles] = useState(false)
 
   const addFileAttachments = (fileList) => {
     const selected = Array.from(fileList || []).map((file) => ({
@@ -1306,17 +1317,9 @@ export default function ExperimentPage({
       const info = getArtifactInfo(a.name)
       return info.type === 'image' || info.type === 'video'
     })
-    if (visual.length <= 3) return visual
-    // Priority: video first, then primary chart/plot, then primary hero render
-    const prioritized = []
-    const video = visual.find((a) => getArtifactKind(a.name) === 'v')
-    if (video) prioritized.push(video)
-    const chart = visual.find((a) => a.name.includes('pareto') || a.name.includes('curve') || a.name.includes('force') || a.name.includes('plot') || a.name.includes('chart'))
-    if (chart && !prioritized.some((x) => x.name === chart.name)) prioritized.push(chart)
-    const heroRender = visual.find((a) => a.name.includes('hero') || a.name.includes('perspective') || a.name.includes('render'))
-    if (heroRender && !prioritized.some((x) => x.name === heroRender.name)) prioritized.push(heroRender)
-    if (prioritized.length === 0) return visual.slice(0, 3)
-    return prioritized
+    // Every deliverable video and chart is shown (a run can make several); videos first, then charts and renders
+    const rank = (a) => (getArtifactKind(a.name) === 'v' ? 0 : 1)
+    return [...visual].sort((x, y) => rank(x) - rank(y))
   }, [artifacts])
 
   // Review state with accurate PASS/FAIL parsing and real blocker issues
@@ -1706,7 +1709,7 @@ export default function ExperimentPage({
           userMessage: {
             id: 'live-followup-user',
             text: livePrompt,
-            files: Array.isArray(files) && files.length > 0 ? files : [],
+            files: Array.isArray(liveAttachments) && liveAttachments.length > 0 ? liveAttachments : [],
             created: Date.now() / 1000,
           },
           assistantMessage: null,
@@ -1941,8 +1944,8 @@ export default function ExperimentPage({
         const isVisualProducer =
           rawTool.includes('chart') ||
           rawTool.includes('plot') ||
-          rawTool.includes('video') ||
-          rawTool.includes('model') ||
+          (rawTool.includes('video') && !rawTool.includes('sample') && !rawTool.includes('frames')) ||
+          (rawTool.includes('model') && !rawTool.includes('review')) ||
           rawTool === 'cube:down' ||
           rawTool === 'export_model' ||
           rawTool === 'make_line_chart' ||
@@ -1950,8 +1953,21 @@ export default function ExperimentPage({
           rawTool === 'run_visual_physics' ||
           rawTool === 'render_hero'
 
-        if (isVisualProducer) {
-          let matchedArt = inStreamMedia.find((art) => {
+        // Show each video/chart under the tool call that made it (the backend reports `produced` file names);
+        // older logs without that field fall back to matching the tool kind, never to "any unused file".
+        const entryProduced = Array.isArray(entry.produced) ? entry.produced : []
+        let matchedArts = entryProduced
+          .map((n) => inStreamMedia.find((art) => art.name === n && !emittedMedia.has(art.name)))
+          .filter(Boolean)
+        if (matchedArts.length === 0 && entryProduced.length === 0) {
+          // Logs saved before `produced` existed: workflow tools are known to write specific files
+          const known = LEGACY_TOOL_MEDIA.find(([toolRe]) => toolRe.test(rawTool))
+          if (known) {
+            matchedArts = inStreamMedia.filter((art) => !emittedMedia.has(art.name) && known[1].test(art.name))
+          }
+        }
+        if (matchedArts.length === 0 && entryProduced.length === 0 && isVisualProducer) {
+          const legacy = inStreamMedia.find((art) => {
             if (emittedMedia.has(art.name)) return false
             const kind = getArtifactKind(art.name)
             if (rawTool.includes('video') && kind === 'v') return true
@@ -1959,19 +1975,18 @@ export default function ExperimentPage({
             if ((rawTool.includes('model') || rawTool.includes('cube:down')) && kind === 'm') return true
             return false
           })
-          if (!matchedArt) {
-            matchedArt = inStreamMedia.find((art) => !emittedMedia.has(art.name))
-          }
-
-          if (matchedArt) {
+          if (legacy) matchedArts = [legacy]
+        }
+        if (matchedArts.length > 0) {
+          flushTurnGroup()
+          matchedArts.forEach((matchedArt) => {
             emittedMedia.add(matchedArt.name)
-            flushTurnGroup()
             blocks.push({
               type: 'in_stream_figure',
               id: `fig-${matchedArt.name}`,
               artifact: matchedArt,
             })
-          }
+          })
         }
 
         // Review Audit Card
@@ -2061,10 +2076,16 @@ export default function ExperimentPage({
     const isStoppedOrCancelled = status === 'interrupted' || status === 'cancelled' || isCancelling || isLocallyStopped
     const isCompleted = !isRunning && !isStoppedOrCancelled && (status === 'done' || status === 'completed' || status === 'success' || mode === 'completed')
 
-    const runDuration = duration || (elapsedSeconds > 0 ? formatDuration(elapsedSeconds) : '0s')
+    // Footer stats describe the turn that just finished, not the whole experiment
+    const lastTurnEntries = turns.length > 0 ? (turns[turns.length - 1].entries || []) : []
+    const stamps = lastTurnEntries.map((e) => Number(e.time || e.created || 0)).filter((n) => n > 1e9)
+    const turnSeconds = stamps.length >= 2 ? Math.max(...stamps) - Math.min(...stamps) : 0
+    const runDuration = turns.length > 1 && turnSeconds > 0
+      ? formatDuration(turnSeconds)
+      : (duration || (elapsedSeconds > 0 ? formatDuration(elapsedSeconds) : '0s'))
     const finStats = {
       duration: runDuration,
-      steps: entriesToProcess.length,
+      steps: turns.length > 1 ? lastTurnEntries.length : entriesToProcess.length,
       files: artifacts.length,
       stopped: isStoppedOrCancelled,
     }
@@ -2090,6 +2111,7 @@ export default function ExperimentPage({
     prompt,
     livePrompt,
     files,
+    liveAttachments,
     logEntries,
     introText,
     briefMetrics,
@@ -3482,10 +3504,19 @@ export default function ExperimentPage({
                         })}
 
                         {secondaryFiles.length > 0 && (
-                          <div className="gl">Internal Scripts & Fixtures</div>
+                          <button
+                            type="button"
+                            className="gl gl-toggle"
+                            onClick={() => setShowSecondaryFiles((v) => !v)}
+                            aria-expanded={showSecondaryFiles}
+                          >
+                            <span>Scripts &amp; fixtures</span>
+                            <i>{secondaryFiles.length}</i>
+                            <Icon name="chev" className={`ic ${showSecondaryFiles ? 'open' : ''}`} />
+                          </button>
                         )}
 
-                        {secondaryFiles.map((art, idx) => {
+                        {(showSecondaryFiles ? secondaryFiles : []).map((art, idx) => {
                           const { base, ext } = formatFilename(art.name)
                           const info = getArtifactInfo(art.name)
                           const isFresh = art.name === freshArtifact

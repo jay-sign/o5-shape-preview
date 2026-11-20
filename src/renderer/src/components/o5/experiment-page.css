@@ -866,3 +866,15 @@ svg .lb {
 .sr .sn.warning { color: #b79b6d; }
 .sr .sn.error { color: var(--bad); }
 .sr .sn.thought { font-style: italic; }
+
+/* ── Chat polish: long paths/code wrap instead of running under the panel ───────────────── */
+.m .a, .m .a p, .m .a li { overflow-wrap: anywhere; }
+.m .a code { overflow-wrap: anywhere; word-break: break-word; }
+.m .a pre { max-width: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.m .a pre code { white-space: pre-wrap; }
+.m .a table { display: block; max-width: 100%; overflow-x: auto; }
+.m .a img, .m .a video { max-width: 100%; height: auto; }
+.gl.gl-toggle { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+.gl.gl-toggle i { font-style: normal; font-size: 11px; opacity: .6; }
+.gl.gl-toggle .ic { margin-left: auto; width: 14px; height: 14px; transform: rotate(0deg); transition: transform .18s ease; }
+.gl.gl-toggle .ic.open { transform: rotate(90deg); }

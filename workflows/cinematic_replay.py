@@ -70,6 +70,8 @@ class CinematicReplayWorkflow(BaseWorkflow):
             traj = roll["trajectory"]
             if traj["manifest"]["frames"] < 10:
                 return s.finish("The creature fell immediately, so there is nothing worth filming. Try a flatter terrain or another body.", success=False)
+            if roll["fallen"] and traj["manifest"]["frames"] / max(traj["manifest"].get("fps", 25), 1) < 2.5:
+                s.progress("The creature fell after under 2.5 s, so the clip will be short.")
             manifest = save_trajectory(traj, replay_dir)
             info = {"distance_m": roll["distance"], "fell": roll["fallen"], "morphology": morph.describe()}
             s.record("replay", morph.describe(), "gait", {"roughness": roughness, "gravity": gravity, "seconds": seconds},

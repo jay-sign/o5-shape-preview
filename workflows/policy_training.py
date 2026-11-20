@@ -16,17 +16,20 @@ from ._lab import Session, PALETTE
 from .base import BaseWorkflow, WorkflowContext
 
 
-def _record(env: LocomotionEnv, policy: MLPPolicy, label: str = "", width=640, height=360, every=2) -> list:
-    from kernel.lab.cinema import Recorder
+def _record(env: LocomotionEnv, policy: MLPPolicy, label: str = "", width=800, height=450, every=2) -> list:
+    """Film one full attempt (until it falls, reaches the far end or the clip horizon) with a lead-in and an outcome card."""
+    from kernel.lab.cinema import Recorder, wrap_clip, rollout_outcome
     rec = Recorder(env.model, width, height, label=label)
-    obs, done, frames, k = env.reset(), False, [], 0
+    obs, done, frames, k, info = env.reset(), False, [], 0, {}
     while not done:
-        obs, _, done, _ = env.step(policy(obs))
+        obs, _, done, info = env.step(policy(obs))
         if k % every == 0:
             frames.append(rec.frame(env.data, env.x0, env.horizon // every))
         k += 1
     rec.close()
-    return frames
+    step_dt = env.sub * env.model.opt.timestep
+    ok, head, detail = rollout_outcome(info, info.get("x", 0.0) - env.x0, k * step_dt)
+    return wrap_clip(frames, ok, head, detail, fps=int(round(1.0 / (step_dt * every))))
 
 
 class PolicyTrainingWorkflow(BaseWorkflow):
@@ -78,7 +81,8 @@ class PolicyTrainingWorkflow(BaseWorkflow):
             return [evaluate(make_env(7000 + k), policy) for k in range(6)]
         before = untrained_eval()
         theta0 = policy.theta.copy(); mean0, std0 = policy.obs_mean.copy(), policy.obs_std.copy()
-        frames_before = _record(make_env(7000), policy, "UNTRAINED") if render else []
+        make_film = lambda sd: LocomotionEnv(morph, rough=roughness, seed=sd, horizon_s=12.0, gravity=gravity)     # the clip runs longer than the 5 s evaluation so the whole attempt is visible
+        frames_before = _record(make_film(7000), policy, "UNTRAINED") if render else []
         res = train_es(make_env, policy, iterations=iterations, pop=population, seed=seed,
                        on_iteration=lambda i, r: s.progress(f"Iteration {i}/{iterations}: distance {r['distance']:.2f} m, falls {r['falls']}"),
                        cancelled=lambda: s.ctx.is_cancelled() or (time.time() - t0 > budget_s))
@@ -98,7 +102,7 @@ class PolicyTrainingWorkflow(BaseWorkflow):
         if render:
             s.phase("Rendering", "Filming untrained vs trained policy")
             try:
-                frames_after = _record(make_env(7000), policy, "TRAINED")
+                frames_after = _record(make_film(7000), policy, "TRAINED")
                 n = max(len(frames_before), len(frames_after))
                 pad = lambda fr: fr + [fr[-1]] * (n - len(fr))
                 side = [np.concatenate([a, b], axis=1) for a, b in zip(pad(frames_before), pad(frames_after))]
@@ -113,6 +117,7 @@ class PolicyTrainingWorkflow(BaseWorkflow):
         return s.finish(
             f"Trained {trained_iters} iterations: {d_a.mean():.1f} ± {d_a.std():.1f} m on unseen terrain vs {d_b.mean():.1f} ± {d_b.std():.1f} m untrained "
             f"(falls {f_a}/6 vs {f_b}/6). {'Clear improvement.' if improved else ('The robot has barely learned to move (under 1 m); train much longer, lower the roughness, or evolve a better body first.' if d_a.mean() < 1.0 else 'No clear improvement over untrained yet.')}"
+            + " This measures straight-line distance only; it does not test following a route or avoiding obstacles (use run_route_navigation for that)."
             + (" Stopped on time budget." if trained_iters < iterations else ""),
             improved=bool(improved), video="untrained_vs_trained.mp4" if rendered else None)
 

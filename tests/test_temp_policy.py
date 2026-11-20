@@ -4,7 +4,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from tools.scratch import make_scratch, prune, prune_experiment, scratch
 
-SKIP_DIRS = {"node_modules", "out", "scratch", "tests", ".venv", "generators", "_inspect", "__pycache__", ".git", "release", "dist"}
+SKIP_DIRS = {"projects", "node_modules", "out", "scratch", "tests", ".venv", "generators", "_inspect", "__pycache__", ".git", "release", "dist"}
 ALLOW = {"tools/scratch.py", "tools/code_editor.py", "shape_tools/replay.py"}   # code_editor: atomic-rename temp beside target; replay: child process, dir=$O5_TEMP_DIR
 BANNED = re.compile(r"tempfile\.(mkdtemp|TemporaryDirectory|NamedTemporaryFile|gettempdir|mkstemp)|\"\.temp\"|'\.temp'|/ \"_frames\"|_temp_video_frames")
 

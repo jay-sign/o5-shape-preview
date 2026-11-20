@@ -1446,6 +1446,7 @@ export default function ProjectView({
           prompt={isResumedRun ? (activeExpProject?.prompt || activeExpProject?.title || livePrompt || '') : (livePrompt || activeExpProject?.prompt || activeExpProject?.title || '')}
           livePrompt={livePrompt}
           files={liveFiles?.length ? liveFiles : (activeExpProject?.files || [])}
+          liveAttachments={liveFiles || []}
           projectPath={currentProjectPath}
           status="generating"
           duration={extractProjectDuration(activeExpProject) > 0 ? formatDuration(extractProjectDuration(activeExpProject)) : ''}

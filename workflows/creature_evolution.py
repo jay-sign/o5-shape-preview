@@ -134,10 +134,10 @@ class CreatureEvolutionWorkflow(BaseWorkflow):
         if render:
             s.phase("Rendering", "Filming the winner and the starting body side by side")
             try:
-                fw = LocomotionEnv(best, rough=roughness, seed=seed + 5000, gravity=gravity).rollout_gait(record=True, label="EVOLVED")
-                fb = LocomotionEnv(base, rough=roughness, seed=seed + 5000, gravity=gravity).rollout_gait(record=True, label="DEFAULT BODY")
+                fw = LocomotionEnv(best, rough=roughness, seed=seed + 5000, gravity=gravity, horizon_s=14.0).rollout_gait(record=True, label="EVOLVED")
+                fb = LocomotionEnv(base, rough=roughness, seed=seed + 5000, gravity=gravity, horizon_s=14.0).rollout_gait(record=True, label="DEFAULT BODY")
                 n = max(len(fw["frames"]), len(fb["frames"]))
-                pad = lambda fr: fr + [fr[-1]] * (n - len(fr)) if fr else [np.zeros((360, 640, 3), np.uint8)] * n
+                pad = lambda fr: fr + [fr[-1]] * (n - len(fr)) if fr else [np.zeros((450, 800, 3), np.uint8)] * n
                 a, b = pad(fb["frames"]), pad(fw["frames"])
                 side = [np.concatenate([x, y], axis=1) for x, y in zip(a, b)]
                 rendered = s.video("evolved_vs_default.mp4", side, fps=25) is not None

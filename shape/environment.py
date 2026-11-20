@@ -189,6 +189,7 @@ class Environment:
         self.phases_run: list[str] = []
         self._cancelled = False
         self.used_fallback = False
+        self._salvage_tried = False
         self._started_at: float | None = None
         self._call_seq = 0
 
@@ -213,19 +214,40 @@ class Environment:
         self.prompt = prompt.strip() if prompt else "A 3D simulation environment"
         self._started_at = time.time()
         self.phases_run = []
+        self._salvage_tried = False
         reset_cancelled()
 
         try:
             self._prepare()
             self._phase_design(self.prompt)
             self._phase_generate(self.prompt)
-            self._phase_review(self.prompt)
+            try:
+                self._phase_review(self.prompt)
+            except AgentCancelled:
+                raise
+            except Exception as exc:
+                # A failed critique must never throw away the scene that was just built: warn and compile it as is.
+                self.warn(f"Review stopped early ({type(exc).__name__}: {exc}); compiling the scene as it is.")
             self._compile_mujoco_world(self.prompt)
         except AgentCancelled:
             raise
         except Exception as exc:
             self.warn(f"3D procedural generation encountered an issue: {exc}")
-            if fallback_on_error and not self.project.world_xml.is_file():
+            salvaged = False
+            scene = self.scene_path()
+            if scene and scene.suffix.lower() == ".blend" and not self._salvage_tried:
+                # The scene exists (possibly an hour of work): try to compile it before falling back to a flat stage.
+                self._salvage_tried = True
+                try:
+                    self._compile_mujoco_world(self.prompt)
+                    salvaged = self.project.world_xml.is_file() and not self.used_fallback
+                except AgentCancelled:
+                    raise
+                except Exception as exc2:
+                    self.warn(f"Could not compile the existing scene either: {exc2}")
+            if salvaged:
+                pass
+            elif fallback_on_error and not self.project.world_xml.is_file():
                 self.warn("Synthesizing procedural MuJoCo fallback world stage.")
                 self.used_fallback = True
                 self._generate_procedural_fallback_world(self.prompt)
@@ -362,8 +384,7 @@ class Environment:
             on_attempt=getattr(self.reporter, "design_step", None),
         )
         reviewer.tools.include(agent_tools.shape_tools)
-        if "review_scene" in reviewer.tools:
-            reviewer.tools.remove("review_scene")
+        reviewer.tools.remove("review_scene")   # ToolKit.remove() is a no-op returning False when absent
 
         design = self._artifact(self.config.design_file)
         review_text = REVIEW_PROMPT.format(

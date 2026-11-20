@@ -83,6 +83,8 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
     ) -> dict[str, Any]:
         """Execute the visual Blender physics simulation and artifact generation."""
         import bpy
+        if frames <= 0 and action not in ("vehicle_drive", "car_run", "drive", "camera_follow", "path_follow"):
+            frames = 120
         from mathutils import Matrix, Vector
 
         project = ctx.project
@@ -214,40 +216,27 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
 
         scene = bpy.context.scene
         scene.frame_start = 1
-        scene.frame_end = frames
+        scene.frame_end = max(1, frames)
         scene.render.fps = fps
 
         if reporter and hasattr(reporter, "thought"):
             reporter.thought(f"Configuring vehicle drive motion ({action}) across {frames} frames...")
 
-        # 1. Locate Vehicle / Subject Object
-        vehicle_candidates = []
-        car_patterns = re.compile(r"(camper|car|vehicle|chassis|van|truck|body)", re.I)
-        wheel_patterns = re.compile(r"(wheel|tire|hubcap)", re.I)
-
-        for obj in scene.objects:
-            if obj.type != "MESH":
-                continue
-            name = obj.name
-            if subject != "auto" and subject.lower() in name.lower():
-                vehicle_candidates.insert(0, obj)
-            elif car_patterns.search(name) and not wheel_patterns.search(name):
-                vehicle_candidates.append(obj)
-
-        vehicle = vehicle_candidates[0] if vehicle_candidates else None
-        if not vehicle:
-            non_ground = [
-                obj for obj in scene.objects
-                if obj.type == "MESH" and not re.search(r"(ground|road|terrain|sky|plane)", obj.name, re.I)
-            ]
-            if non_ground:
-                non_ground.sort(key=lambda o: float(o.dimensions.x * o.dimensions.y * o.dimensions.z), reverse=True)
-                vehicle = non_ground[0]
-
-        if not vehicle:
-            bpy.ops.mesh.primitive_cube_add(size=2.0, location=(0, 0, 1))
-            vehicle = bpy.context.active_object
-            vehicle.name = "Vehicle_Subject"
+        # 1. Locate Vehicle / Subject Object (whole-word name match; never guess a random large object)
+        from kernel.vehicle_pick import pick_vehicle
+        wheel_patterns = re.compile(r"(wheel|tire|tyre|hubcap)", re.I)
+        meshes = [o for o in scene.objects if o.type == "MESH" and not wheel_patterns.search(o.name)]
+        cands = [{"name": o.name, "volume": float(o.dimensions.x * o.dimensions.y * o.dimensions.z), "obj": o} for o in meshes]
+        picked, how = pick_vehicle(cands, subject)
+        if picked is None:
+            names = ", ".join(sorted(c["name"] for c in cands)[:25]) or "none"
+            return {"success": False, "workflow_id": self.id, "experiment_id": experiment.id, "action": action,
+                    "error": f"Could not find a vehicle to drive: {how}. Mesh objects in the scene: {names}. "
+                             "Call again with subject set to the exact object name, or generate a world that contains a vehicle.",
+                    "summary": f"No vehicle found ({how})."}
+        vehicle = picked["obj"]
+        if reporter and hasattr(reporter, "thought"):
+            reporter.thought(f"Driving '{vehicle.name}' ({how}).")
 
         # 2. Locate Wheels
         wheels = []
@@ -265,6 +254,18 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
             else:
                 drive_dir = Vector((0.0, 1.0, 0.0))
 
+        # Plan the whole drive so the clip shows it from the first frame to a clean stop (frames <= 0 means "fit the drive")
+        hold_in, hold_out = int(1.0 * fps), int(1.5 * fps)
+        if frames <= 0:
+            road_len = 0.0
+            if road_obj:
+                road_len = float(road_obj.dimensions.x if drive_dir.x else road_obj.dimensions.y)
+            drive_s = min(40.0, max(7.0, (0.8 * road_len / max(speed, 0.5)) if road_len > 5 else 8.0))
+            frames = int(hold_in + drive_s * fps + hold_out)
+        scene.frame_end = frames
+        _run_start, _run_end = hold_in, frames - hold_out
+        self._ensure_lit(scene)
+
         # Clear existing animation on vehicle
         vehicle.animation_data_clear()
         start_pos = vehicle.location.copy()
@@ -274,13 +275,18 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         wheel_radius = 0.36
 
         # Keyframe vehicle forward travel
-        accel_frames = max(1, int(frames * 0.15))
+        accel_frames = max(1, int((_run_end - _run_start) * 0.15))
+        decel_frames = max(1, int((_run_end - _run_start) * 0.15))
         dist_traveled = 0.0
 
         for f in range(1, frames + 1):
             dt = 1.0 / fps
-            if f <= accel_frames:
-                v = speed * (f / accel_frames)
+            if f <= _run_start or f > _run_end:
+                v = 0.0
+            elif f <= _run_start + accel_frames:
+                v = speed * ((f - _run_start) / accel_frames)
+            elif f > _run_end - decel_frames:
+                v = speed * max(0.0, (_run_end - f) / decel_frames)
             else:
                 v = speed
             dist_traveled += v * dt
@@ -364,7 +370,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
             f"- **Cruising Velocity**: `{speed} m/s` ({round(speed * 3.6, 1)} km/h)\n"
             f"- **Duration**: `{round(frames / fps, 2)}s` ({frames} frames @ {fps} fps)\n"
             f"- **Camera Rig**: Chase Camera with dynamic look-at tracking\n"
-            f"- **Wheels Synchronized**: {len(wheels)} wheel bodies rolled kinematically ($\omega = v/R$)\n\n"
+            f"- **Wheels Synchronized**: {len(wheels)} wheel bodies rolled kinematically (omega = v/R)\n\n"
             f"### Deliverables\n"
             + "\n".join(f"- `{a}`" for a in artifacts_created)
         )
@@ -1125,6 +1131,33 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 print(f"Warning: could not render still {filename}: {exc}")
         return rendered
 
+    def _ensure_lit(self, scene: Any) -> None:
+        """Make sure the render is not black: add a sun and a sky-coloured world when the scene has no usable light."""
+        import bpy
+        has_light = any(o.type == "LIGHT" and getattr(o.data, "energy", 0) > 0 for o in scene.objects)
+        world = scene.world
+        bright_world = False
+        if world is not None and world.use_nodes:
+            bg = world.node_tree.nodes.get("Background")
+            if bg is not None:
+                c = bg.inputs["Color"].default_value
+                bright_world = bg.inputs["Strength"].default_value * (c[0] + c[1] + c[2]) / 3 > 0.15
+        if has_light and bright_world:
+            return
+        if world is None:
+            world = bpy.data.worlds.new("World"); scene.world = world
+        world.use_nodes = True
+        bg = world.node_tree.nodes.get("Background")
+        if bg is not None and not bright_world:
+            bg.inputs["Color"].default_value = (0.55, 0.68, 0.85, 1.0)
+            bg.inputs["Strength"].default_value = 0.9
+        if not has_light:
+            sun = bpy.data.lights.new("Auto_Sun", "SUN"); sun.energy = 3.5
+            obj = bpy.data.objects.new("Auto_Sun", sun); scene.collection.objects.link(obj)
+            obj.rotation_euler = (0.9, 0.2, 0.6)
+        if getattr(self, "reporter", None) and hasattr(self.reporter, "warning"):
+            self.reporter.warning("The scene had no usable lighting, so I added a sun and a sky so the video is not dark.")
+
     def _render_preview_video(self, scene: Any, out_dir: Path, frames: int, fps: int, video_name: str = "simulation_preview.mp4") -> str | None:
         """Render video frames and encode to MP4 via ffmpeg."""
         import bpy
@@ -1148,8 +1181,8 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         temp_frames_dir = make_scratch("video_frames_")
 
         scene.render.image_settings.file_format = "PNG"
-        scene.render.resolution_x = 640
-        scene.render.resolution_y = 360
+        scene.render.resolution_x = int(os.environ.get("O5_SHAPE_PREVIEW_WIDTH", "1280"))
+        scene.render.resolution_y = int(os.environ.get("O5_SHAPE_PREVIEW_HEIGHT", "720"))
         scene.render.resolution_percentage = 100
         scene.render.filepath = str(temp_frames_dir / "frame_")
 
@@ -1301,7 +1334,7 @@ The following verification assets were exported to the experiment directory:
             pivot: list[float] | str = "auto",
             axis: str = "Y",
             revolutions: float = 3.0,
-            frames: int = 120,
+            frames: int = 0,
             fps: int = 24,
             gravity: float = -9.81,
             render_mode: str = "preview_video",
@@ -1328,7 +1361,7 @@ The following verification assets were exported to the experiment directory:
                 pivot: Rotation pivot point [x, y, z] or 'auto' to use the room's geometric centerline.
                 axis: Rotation axis: 'Y' (lengthwise), 'X' (crosswise), or 'Z' (vertical). Default is 'Y'.
                 revolutions: Number of complete 360-degree room turns (default: 3.0).
-                frames: Duration in animation frames (default: 120 frames = 5s @ 24fps).
+                frames: Duration in animation frames. 0 (default) fits the whole drive: a 1 s lead-in, the drive along the road, a smooth stop and a 1.5 s hold. For other actions 0 means 120 frames (5 s @ 24 fps).
                 fps: Animation framerate (default: 24 fps).
                 gravity: Downward gravity in m/s² (default: -9.81).
                 render_mode: Review rendering level: 'preview_video' (fast MP4 video), 'preview_stills' (5 milestone images), or 'none'.

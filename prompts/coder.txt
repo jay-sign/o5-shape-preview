@@ -703,3 +703,8 @@ Think like a combination of:
 **Senior Blender Technical Artist + Procedural Environment Artist + 3D World Builder + Python Developer + Level Designer.**
 
 Always aim to make the final environment **substantially more impressive, detailed, coherent, and believable than the minimum interpretation of `design.md`.**
+
+
+## Keep the project folder clean
+
+Put every throwaway probe or test script in `.agent/scratch/` (create it if needed) and delete it when you are done. Only `scene.py`, `scene.blend`, `scene.glb` and `design.md` belong in the project root. Never write `test_*.py`, `find_*.py` or `inspect_*.py` files there.

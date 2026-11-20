@@ -68,6 +68,7 @@ class Session:
         tool_scope.set_context(project=ctx.project, experiment=self.exp)
         self.exp.artifacts_dir.mkdir(parents=True, exist_ok=True)
         self.artifacts: list[str] = []
+        self.video_notes: dict[str, list[str]] = {}
         self.ledger = RunLedger(self.exp.runs_path)
         self.t0 = time.time()
 
@@ -157,15 +158,26 @@ class Session:
             return None
 
     def video(self, name: str, frames: list, fps: int = 25) -> str | None:
+        """Encode frames as an H.264 mp4 (plays everywhere, starts fast) and check the result before handing it over."""
         if not frames:
             return None
+        issues = video_issues(frames, fps)
         try:
             import imageio
-            imageio.mimsave(self.path(name), frames, fps=fps, macro_block_size=1, quality=7)
-            return self._note(name)
+            imageio.mimsave(self.path(name), frames, fps=fps, macro_block_size=1, quality=8, pixelformat="yuv420p",
+                            ffmpeg_params=["-movflags", "+faststart"])
+        except TypeError:
+            import imageio
+            imageio.mimsave(self.path(name), frames, fps=fps, macro_block_size=1, quality=8)
         except Exception as exc:
             print(f"Warning: video {name} failed: {exc}")
             return None
+        for msg in issues:
+            self.progress(f"Video check: {msg}")
+            if self.reporter and hasattr(self.reporter, "warning"):
+                self.reporter.warning(f"{name}: {msg}")
+        self.video_notes[name] = issues
+        return self._note(name)
 
     # ---- ledger -------------------------------------------------------------------------
     def record(self, candidate_id: str, candidate: dict, scenario_id: str, scenario: dict, metrics: dict,
@@ -183,6 +195,29 @@ class Session:
         return {"success": success, "workflow_id": self.workflow_id, "experiment_id": self.exp.id,
                 "artifacts": list(self.artifacts), "summary": summary,
                 "elapsed_s": round(time.time() - self.t0, 1), **_plain(extra)}
+
+
+def video_issues(frames: list, fps: int) -> list[str]:
+    """Cheap quality gate: too short, too dark, or frozen for most of its length."""
+    out: list[str] = []
+    n = len(frames)
+    if n / max(fps, 1) < 3.0:
+        out.append(f"only {n / max(fps, 1):.1f} s long")
+    idx = np.linspace(0, n - 1, min(n, 12)).astype(int)
+    lum = [float(np.asarray(frames[i])[::8, ::8].mean()) / 255.0 for i in idx]
+    dark = sum(1 for v in lum if v < 0.08) / len(lum)
+    if dark > 0.3:
+        out.append(f"{dark * 100:.0f}% of sampled frames are almost black (the scene may be missing lights)")
+    last = np.asarray(frames[-1])[::8, ::8].astype(np.int16)
+    still = 0
+    for f in reversed(frames[:-1]):
+        if np.abs(np.asarray(f)[::8, ::8].astype(np.int16) - last).mean() < 0.5:
+            still += 1
+        else:
+            break
+    if n and still / n > 0.45:
+        out.append(f"{still / n * 100:.0f}% of the clip is a frozen final frame")
+    return out
 
 
 def _is_num(v) -> bool:
