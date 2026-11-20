@@ -113,7 +113,6 @@ const ProjectGroup = memo(function ProjectGroup({
   const name = project.slug || project.name || 'Untitled'
   const displayName = name.length > 40 ? name.slice(0, 40) + '…' : name
   const experiments = project.experiments || project.chats || []
-  const count = project.experiment_count ?? project.chat_count ?? experiments.length
   const hasGeneratingChat = isGenerating && generatingSlug === project.slug
   const newItemLabel = 'New experiment'
 
@@ -161,10 +160,6 @@ const ProjectGroup = memo(function ProjectGroup({
         )}
 
         <span className="project-group-name" title={name}>{displayName}</span>
-
-        {count > 0 && !isExpanded && (
-          <span className="project-group-count">{count}</span>
-        )}
 
         <ProjectMenu
           project={project}
