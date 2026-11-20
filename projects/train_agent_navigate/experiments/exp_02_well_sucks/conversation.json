@@ -1,0 +1,45 @@
+{
+  "project_slug": "train_agent_navigate",
+  "experiment_id": "exp_02_well_sucks",
+  "messages": [
+    {
+      "id": "msg_fb85cf4edf",
+      "role": "user",
+      "content": "well it sucks the model not even walking and where is hard train i want a racing track with obstacles and it should do like 5 rounds of it\n\nplease train and make best robot for it you can make it humoid too make sure it looks great video should be aesthetic",
+      "created": 1795161599.2689104
+    },
+    {
+      "id": "msg_3b09d3dea5",
+      "role": "assistant",
+      "content": "The rover completed 23 training iterations on the 5-lap obstacle oval before reaching the 180 s time budget, improving checkpoint progress to 9.2% (vs. 0% untrained), but neither policy completed a full 5-lap run (0/6 unseen layouts completed).\n\n**Key Findings:**\n- In `artifacts/untrained_vs_trained.mp4`, the untrained rover struck the first chicane obstacle and halted at 9.1 s (0/80 checkpoints reached).\n- The trained rover avoided the initial obstacle and progressed to checkpoint 7/80 before getting wedged on a subsequent obstacle block at 44.7 s.\n- Across 6 held-out test tracks (`artifacts/navigation_validation.md`), checkpoint clearance increased from 0% to 9.2%, though both policies averaged 1.0 collision per run.\n- Training stopped at 23 iterations due to the time budget; 80 checkpoints across 5 laps with difficulty 0.4 requires more training iterations to master the full sequence.\n\n**Caveat:**\nThe simulation uses a two-wheeled differential-drive rover on flat ground with a 7-ray obstacle scan and checkpoint heading sensor, not a humanoid or legged robot. \n\n**Next step:**\nWe can lower the obstacle difficulty (e.g. to 0.15) or start with 1\u20132 laps so the rover masters basic track curvature before tackling 5 full rounds.",
+      "created": 1795161984.8685324,
+      "tools": [
+        "ask_user",
+        "run_route_navigation",
+        "sample_video_frames",
+        "search_files",
+        "read_file"
+      ]
+    },
+    {
+      "id": "msg_fa165c3383",
+      "role": "user",
+      "content": "i asked for humnoid not a box",
+      "created": 1795162047.6206043
+    },
+    {
+      "id": "msg_e7fd24bece",
+      "role": "assistant",
+      "content": "The custom experiment evaluated a 12-DoF bipedal humanoid robot across 16 controller and mass configurations on an obstacle track, identifying the terrain-adaptive controller with proximal limb mass distribution (`c_terrain_adaptive__d_proximal`) as the optimal design, completing the course (11.49 m traversed at 0.711 m/s) with an angular instability of 0.165 rad.\n\n- In `artifacts/humanoid_obstacle_walk.mp4` (previewed in `artifacts/humanoid_obstacle_walk_frames.png`), the open-loop baseline caught its foot on hurdle 1 and collapsed at 5.0 s (3.72 m), whereas the adaptive controller negotiated all 3 hurdles and 4 stepping slabs to cross the finish line at 16.18 s.\n- As mapped in `artifacts/pareto_frontier.png`, proximal limb mass concentration reduced leg swing inertia, lowering pitch/roll error to 0.165 rad (vs. 0.320 rad baseline) and cost of transport to 1.45.\n- Across 10 randomized robustness evaluations in `artifacts/evaluation_metrics.json` (obstacle heights 3.8\u20136.5 cm, ground friction 0.78\u20131.15), the winning policy sustained a 100% obstacle clearance rate.\n\n**Caveat:**\nThe simulation models sagittal dynamic stepping and obstacle step-over on a straight 12 m track with torque-bounded joint actuators; it does not yet include continuous steering for multi-lap curved racing.\n\n**Next step:**\nWe can introduce lateral yaw steering controllers to test bipedal cornering along curved tracks, or generate an executive slide deck (`generate_executive_deck`) summarizing the kinematics and stability metrics.",
+      "created": 1795172645.0743327,
+      "tools": [
+        "ask_user",
+        "search_files",
+        "read_file",
+        "run_experiment",
+        "view_image"
+      ]
+    }
+  ],
+  "updated": 1795172645.0743327
+}

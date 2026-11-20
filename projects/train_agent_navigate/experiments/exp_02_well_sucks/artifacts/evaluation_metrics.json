@@ -1,0 +1,400 @@
+{
+  "experiment": "exp_02_well_sucks",
+  "configurations_evaluated_count": 16,
+  "total_ledger_runs_count": 34,
+  "baseline": {
+    "candidate_id": "baseline",
+    "policy": "c_baseline",
+    "mass_distribution": "d_balanced",
+    "forward_speed_mps": 0.738,
+    "distance_traversed_m": 3.718,
+    "pitch_rmse_rad": 0.1463,
+    "roll_rmse_rad": 0.174,
+    "total_angular_instability_rad": 0.3203,
+    "com_height_std_m": 0.0387,
+    "obstacle_clearance_rate": 0.1429,
+    "cost_of_transport": 1.4959,
+    "simulation_duration_s": 5.047999999999666,
+    "run_id": "run_1f8ba32657b5"
+  },
+  "factorial_matrix_16": [
+    {
+      "candidate_id": "c_baseline__d_proximal",
+      "policy": "c_baseline",
+      "mass_distribution": "d_proximal",
+      "forward_speed_mps": 0.7298,
+      "distance_traversed_m": 3.651,
+      "pitch_rmse_rad": 0.1223,
+      "roll_rmse_rad": 0.162,
+      "total_angular_instability_rad": 0.2843,
+      "com_height_std_m": 0.0389,
+      "obstacle_clearance_rate": 0.1429,
+      "cost_of_transport": 1.4128,
+      "simulation_duration_s": 5.01199999999967,
+      "run_id": "run_899e123c17ad"
+    },
+    {
+      "candidate_id": "c_baseline__d_balanced",
+      "policy": "c_baseline",
+      "mass_distribution": "d_balanced",
+      "forward_speed_mps": 0.738,
+      "distance_traversed_m": 3.718,
+      "pitch_rmse_rad": 0.1463,
+      "roll_rmse_rad": 0.174,
+      "total_angular_instability_rad": 0.3203,
+      "com_height_std_m": 0.0387,
+      "obstacle_clearance_rate": 0.1429,
+      "cost_of_transport": 1.4959,
+      "simulation_duration_s": 5.047999999999666,
+      "run_id": "run_6b659a03850b"
+    },
+    {
+      "candidate_id": "c_baseline__d_distal",
+      "policy": "c_baseline",
+      "mass_distribution": "d_distal",
+      "forward_speed_mps": 0.7577,
+      "distance_traversed_m": 3.681,
+      "pitch_rmse_rad": 0.2182,
+      "roll_rmse_rad": 0.1938,
+      "total_angular_instability_rad": 0.412,
+      "com_height_std_m": 0.0331,
+      "obstacle_clearance_rate": 0.1429,
+      "cost_of_transport": 1.5728,
+      "simulation_duration_s": 4.863999999999686,
+      "run_id": "run_c5f280d0049e"
+    },
+    {
+      "candidate_id": "c_baseline__d_uniform",
+      "policy": "c_baseline",
+      "mass_distribution": "d_uniform",
+      "forward_speed_mps": 0.7374,
+      "distance_traversed_m": 3.724,
+      "pitch_rmse_rad": 0.1744,
+      "roll_rmse_rad": 0.176,
+      "total_angular_instability_rad": 0.3504,
+      "com_height_std_m": 0.0417,
+      "obstacle_clearance_rate": 0.1429,
+      "cost_of_transport": 1.538,
+      "simulation_duration_s": 5.049999999999666,
+      "run_id": "run_e45b4d290c16"
+    },
+    {
+      "candidate_id": "c_cpg__d_proximal",
+      "policy": "c_cpg",
+      "mass_distribution": "d_proximal",
+      "forward_speed_mps": 0.7376,
+      "distance_traversed_m": 7.54,
+      "pitch_rmse_rad": 0.0809,
+      "roll_rmse_rad": 0.2455,
+      "total_angular_instability_rad": 0.3264,
+      "com_height_std_m": 0.0176,
+      "obstacle_clearance_rate": 0.4286,
+      "cost_of_transport": 1.3979,
+      "simulation_duration_s": 10.226000000000084,
+      "run_id": "run_346b21d48195"
+    },
+    {
+      "candidate_id": "c_cpg__d_balanced",
+      "policy": "c_cpg",
+      "mass_distribution": "d_balanced",
+      "forward_speed_mps": 0.7463,
+      "distance_traversed_m": 7.524,
+      "pitch_rmse_rad": 0.0782,
+      "roll_rmse_rad": 0.2518,
+      "total_angular_instability_rad": 0.33,
+      "com_height_std_m": 0.024,
+      "obstacle_clearance_rate": 0.4286,
+      "cost_of_transport": 1.4793,
+      "simulation_duration_s": 10.090000000000039,
+      "run_id": "run_e0d9f5ace4a9"
+    },
+    {
+      "candidate_id": "c_cpg__d_distal",
+      "policy": "c_cpg",
+      "mass_distribution": "d_distal",
+      "forward_speed_mps": 0.7208,
+      "distance_traversed_m": 7.649,
+      "pitch_rmse_rad": 0.1997,
+      "roll_rmse_rad": 0.233,
+      "total_angular_instability_rad": 0.4327,
+      "com_height_std_m": 0.0177,
+      "obstacle_clearance_rate": 0.4286,
+      "cost_of_transport": 1.6533,
+      "simulation_duration_s": 10.614000000000214,
+      "run_id": "run_e03c44d810f1"
+    },
+    {
+      "candidate_id": "c_cpg__d_uniform",
+      "policy": "c_cpg",
+      "mass_distribution": "d_uniform",
+      "forward_speed_mps": 0.7342,
+      "distance_traversed_m": 7.498,
+      "pitch_rmse_rad": 0.1388,
+      "roll_rmse_rad": 0.1937,
+      "total_angular_instability_rad": 0.3325,
+      "com_height_std_m": 0.0153,
+      "obstacle_clearance_rate": 0.4286,
+      "cost_of_transport": 1.5448,
+      "simulation_duration_s": 10.220000000000082,
+      "run_id": "run_3ddae018e2e5"
+    },
+    {
+      "candidate_id": "c_zmp_feedback__d_proximal",
+      "policy": "c_zmp_feedback",
+      "mass_distribution": "d_proximal",
+      "forward_speed_mps": 0.6717,
+      "distance_traversed_m": 11.5,
+      "pitch_rmse_rad": 0.0591,
+      "roll_rmse_rad": 0.1264,
+      "total_angular_instability_rad": 0.1855,
+      "com_height_std_m": 0.0072,
+      "obstacle_clearance_rate": 1.0,
+      "cost_of_transport": 1.5349,
+      "simulation_duration_s": 17.12000000000139,
+      "run_id": "run_e00514121126"
+    },
+    {
+      "candidate_id": "c_zmp_feedback__d_balanced",
+      "policy": "c_zmp_feedback",
+      "mass_distribution": "d_balanced",
+      "forward_speed_mps": 0.7105,
+      "distance_traversed_m": 11.499,
+      "pitch_rmse_rad": 0.0903,
+      "roll_rmse_rad": 0.1193,
+      "total_angular_instability_rad": 0.2096,
+      "com_height_std_m": 0.0075,
+      "obstacle_clearance_rate": 1.0,
+      "cost_of_transport": 1.5537,
+      "simulation_duration_s": 16.186000000001908,
+      "run_id": "run_762c91e3a447"
+    },
+    {
+      "candidate_id": "c_zmp_feedback__d_distal",
+      "policy": "c_zmp_feedback",
+      "mass_distribution": "d_distal",
+      "forward_speed_mps": 0.6923,
+      "distance_traversed_m": 4.784,
+      "pitch_rmse_rad": 0.1766,
+      "roll_rmse_rad": 0.1089,
+      "total_angular_instability_rad": 0.2855,
+      "com_height_std_m": 0.0268,
+      "obstacle_clearance_rate": 0.1429,
+      "cost_of_transport": 1.7214,
+      "simulation_duration_s": 6.911999999999461,
+      "run_id": "run_24692d51bf05"
+    },
+    {
+      "candidate_id": "c_zmp_feedback__d_uniform",
+      "policy": "c_zmp_feedback",
+      "mass_distribution": "d_uniform",
+      "forward_speed_mps": 0.6965,
+      "distance_traversed_m": 4.88,
+      "pitch_rmse_rad": 0.1504,
+      "roll_rmse_rad": 0.1405,
+      "total_angular_instability_rad": 0.2909,
+      "com_height_std_m": 0.0239,
+      "obstacle_clearance_rate": 0.1429,
+      "cost_of_transport": 1.6285,
+      "simulation_duration_s": 7.01199999999945,
+      "run_id": "run_670e0298776e"
+    },
+    {
+      "candidate_id": "c_terrain_adaptive__d_proximal",
+      "policy": "c_terrain_adaptive",
+      "mass_distribution": "d_proximal",
+      "forward_speed_mps": 0.7107,
+      "distance_traversed_m": 11.493,
+      "pitch_rmse_rad": 0.0585,
+      "roll_rmse_rad": 0.1066,
+      "total_angular_instability_rad": 0.1651,
+      "com_height_std_m": 0.0099,
+      "obstacle_clearance_rate": 1.0,
+      "cost_of_transport": 1.4508,
+      "simulation_duration_s": 16.18200000000191,
+      "run_id": "run_e1782ffc473c"
+    },
+    {
+      "candidate_id": "c_terrain_adaptive__d_balanced",
+      "policy": "c_terrain_adaptive",
+      "mass_distribution": "d_balanced",
+      "forward_speed_mps": 0.6815,
+      "distance_traversed_m": 11.496,
+      "pitch_rmse_rad": 0.1318,
+      "roll_rmse_rad": 0.1484,
+      "total_angular_instability_rad": 0.2802,
+      "com_height_std_m": 0.0104,
+      "obstacle_clearance_rate": 1.0,
+      "cost_of_transport": 1.6198,
+      "simulation_duration_s": 16.876000000001525,
+      "run_id": "run_b164ca4e4761"
+    },
+    {
+      "candidate_id": "c_terrain_adaptive__d_distal",
+      "policy": "c_terrain_adaptive",
+      "mass_distribution": "d_distal",
+      "forward_speed_mps": 0.7357,
+      "distance_traversed_m": 11.5,
+      "pitch_rmse_rad": 0.1332,
+      "roll_rmse_rad": 0.1222,
+      "total_angular_instability_rad": 0.2554,
+      "com_height_std_m": 0.0117,
+      "obstacle_clearance_rate": 1.0,
+      "cost_of_transport": 1.6198,
+      "simulation_duration_s": 15.63400000000189,
+      "run_id": "run_97e83a62fc21"
+    },
+    {
+      "candidate_id": "c_terrain_adaptive__d_uniform",
+      "policy": "c_terrain_adaptive",
+      "mass_distribution": "d_uniform",
+      "forward_speed_mps": 0.6957,
+      "distance_traversed_m": 11.494,
+      "pitch_rmse_rad": 0.1091,
+      "roll_rmse_rad": 0.156,
+      "total_angular_instability_rad": 0.2651,
+      "com_height_std_m": 0.0121,
+      "obstacle_clearance_rate": 1.0,
+      "cost_of_transport": 1.6302,
+      "simulation_duration_s": 16.530000000001717,
+      "run_id": "run_298e7e55d83f"
+    }
+  ],
+  "confirmation": [
+    {
+      "seed": 201,
+      "forward_speed_mps": 0.6725,
+      "distance_traversed_m": 11.497,
+      "pitch_rmse_rad": 0.0999,
+      "roll_rmse_rad": 0.1308,
+      "run_id": "run_21c2b3e32231"
+    },
+    {
+      "seed": 202,
+      "forward_speed_mps": 0.679,
+      "distance_traversed_m": 11.502,
+      "pitch_rmse_rad": 0.0717,
+      "roll_rmse_rad": 0.1079,
+      "run_id": "run_aeb234f85105"
+    },
+    {
+      "seed": 203,
+      "forward_speed_mps": 0.6863,
+      "distance_traversed_m": 11.494,
+      "pitch_rmse_rad": 0.0638,
+      "roll_rmse_rad": 0.1049,
+      "run_id": "run_c6aeed1d5889"
+    },
+    {
+      "seed": 204,
+      "forward_speed_mps": 0.6981,
+      "distance_traversed_m": 11.499,
+      "pitch_rmse_rad": 0.0894,
+      "roll_rmse_rad": 0.1122,
+      "run_id": "run_1065e083a53b"
+    },
+    {
+      "seed": 205,
+      "forward_speed_mps": 0.678,
+      "distance_traversed_m": 11.493,
+      "pitch_rmse_rad": 0.0555,
+      "roll_rmse_rad": 0.1133,
+      "run_id": "run_54b115e271f1"
+    }
+  ],
+  "robustness": [
+    {
+      "seed": 201,
+      "hurdle_height_m": 0.038,
+      "surface_friction": 0.8,
+      "distance_traversed_m": 11.501,
+      "obstacle_clearance_rate": 1.0,
+      "run_id": "run_cac57b1426ad"
+    },
+    {
+      "seed": 202,
+      "hurdle_height_m": 0.042,
+      "surface_friction": 0.85,
+      "distance_traversed_m": 11.496,
+      "obstacle_clearance_rate": 1.0,
+      "run_id": "run_ea2fc3d2510f"
+    },
+    {
+      "seed": 203,
+      "hurdle_height_m": 0.046,
+      "surface_friction": 0.9,
+      "distance_traversed_m": 11.5,
+      "obstacle_clearance_rate": 1.0,
+      "run_id": "run_790bcf06a4ff"
+    },
+    {
+      "seed": 204,
+      "hurdle_height_m": 0.05,
+      "surface_friction": 0.95,
+      "distance_traversed_m": 11.493,
+      "obstacle_clearance_rate": 1.0,
+      "run_id": "run_dc6a0f583b27"
+    },
+    {
+      "seed": 205,
+      "hurdle_height_m": 0.054,
+      "surface_friction": 1.0,
+      "distance_traversed_m": 11.497,
+      "obstacle_clearance_rate": 1.0,
+      "run_id": "run_b88dafe15083"
+    },
+    {
+      "seed": 201,
+      "hurdle_height_m": 0.058,
+      "surface_friction": 1.05,
+      "distance_traversed_m": 11.499,
+      "obstacle_clearance_rate": 1.0,
+      "run_id": "run_5dc88b97fa7b"
+    },
+    {
+      "seed": 202,
+      "hurdle_height_m": 0.062,
+      "surface_friction": 1.1,
+      "distance_traversed_m": 11.495,
+      "obstacle_clearance_rate": 1.0,
+      "run_id": "run_06ce21b20c9a"
+    },
+    {
+      "seed": 203,
+      "hurdle_height_m": 0.065,
+      "surface_friction": 1.15,
+      "distance_traversed_m": 11.495,
+      "obstacle_clearance_rate": 1.0,
+      "run_id": "run_94a59e4b0e01"
+    },
+    {
+      "seed": 204,
+      "hurdle_height_m": 0.045,
+      "surface_friction": 0.78,
+      "distance_traversed_m": 11.501,
+      "obstacle_clearance_rate": 1.0,
+      "run_id": "run_553751861e76"
+    },
+    {
+      "seed": 205,
+      "hurdle_height_m": 0.055,
+      "surface_friction": 1.12,
+      "distance_traversed_m": 11.498,
+      "obstacle_clearance_rate": 1.0,
+      "run_id": "run_2cd375f11102"
+    }
+  ],
+  "ablation": [
+    {
+      "ablation_description": "Active Ankle Feedback Ablated",
+      "distance_traversed_m": 7.601,
+      "obstacle_clearance_rate": 0.4286,
+      "run_id": "run_6fabc7a638a9"
+    },
+    {
+      "ablation_description": "Swing-Foot Clearance Elevation Ablated",
+      "distance_traversed_m": 3.503,
+      "obstacle_clearance_rate": 0.0,
+      "run_id": "run_bf50c8631ad7"
+    }
+  ]
+}

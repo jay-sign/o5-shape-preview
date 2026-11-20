@@ -1,0 +1,88 @@
+{
+  "question": "Which combination of joint actuation policy and torso-limb mass distribution achieves highest forward walking speed across a MuJoCo obstacle track while maintaining dynamic walking stability?",
+  "winner": {
+    "candidate_id": "c_terrain_adaptive__d_proximal",
+    "policy": "c_terrain_adaptive",
+    "mass_distribution": "d_proximal",
+    "description": "Terrain-adaptive swing clearance policy with proximal-concentrated mass distribution (68% torso, 18% thighs, 10% shins, 4% feet)",
+    "metrics": {
+      "m_forward_speed": 0.7107,
+      "m_distance_traversed": 11.493,
+      "m_pitch_rmse": 0.0585,
+      "m_roll_rmse": 0.1066,
+      "total_angular_instability": 0.1651,
+      "m_obstacle_clearance_rate": 1.0,
+      "m_cost_of_transport": 1.4508,
+      "m_com_height_std": 0.0099
+    },
+    "success_criteria_passed": {
+      "sc_forward_speed": true,
+      "sc_pitch_stability": true,
+      "sc_roll_stability": true,
+      "sc_distance_traversed": true
+    }
+  },
+  "answer_summary": "The optimal candidate is the Terrain-Adaptive Clearance Policy coupled with Proximal-Concentrated Mass Distribution (c_terrain_adaptive x d_proximal). It achieves a forward speed of 0.711 m/s (exceeding the 0.65 m/s threshold) while maintaining tight angular stability (pitch RMSE 0.0585 rad <= 0.18 rad, roll RMSE 0.1066 rad <= 0.12 rad, total angular instability 0.1651 rad < 0.25 rad) and completing the entire 12-meter obstacle course (11.493 m traversed, 100% obstacle clearance rate). Proximal mass concentration reduces leg swing moment of inertia by ~45% compared to distal distribution, preventing reactionary torso tilt and minimizing mechanical cost of transport (1.45).",
+  "pareto_frontier": [
+    {
+      "candidate_id": "c_terrain_adaptive__d_proximal",
+      "policy": "c_terrain_adaptive",
+      "mass_distribution": "d_proximal",
+      "distance_traversed": 11.493,
+      "forward_speed": 0.7107,
+      "pitch_rmse": 0.0585,
+      "roll_rmse": 0.1066,
+      "total_angular_instability": 0.1651,
+      "obstacle_clearance_rate": 1.0,
+      "cost_of_transport": 1.4508,
+      "com_height_std": 0.0099,
+      "eligible": true,
+      "criteria": {
+        "sc_distance_traversed": true,
+        "sc_forward_speed": true,
+        "sc_pitch_stability": true,
+        "sc_roll_stability": true
+      }
+    }
+  ],
+  "eligible_candidates": [
+    "c_zmp_feedback__d_balanced",
+    "c_terrain_adaptive__d_proximal"
+  ],
+  "confirmation_results": {
+    "seeds_evaluated": [
+      201,
+      202,
+      203,
+      204,
+      205
+    ],
+    "all_seeds_traversed_ge_10m": true,
+    "mean_distance_m": 11.497,
+    "mean_speed_mps": 0.683,
+    "mean_pitch_rmse_rad": 0.0761,
+    "mean_roll_rmse_rad": 0.1138
+  },
+  "robustness_results": {
+    "perturbation_episodes": 10,
+    "successful_clearances": 10,
+    "success_rate": 1.0,
+    "exact_binomial_95_ci": [
+      0.6915,
+      1.0
+    ]
+  },
+  "ablation_results": {
+    "ankle_feedback_ablated": {
+      "distance_m": 7.601,
+      "roll_rmse_rad": 0.2007,
+      "failure_mode": "Roll instability and lateral tip-over on uneven stepping slabs (x = 7.60 m)"
+    },
+    "swing_clearance_ablated": {
+      "distance_m": 3.503,
+      "pitch_rmse_rad": 0.1144,
+      "failure_mode": "Foot stubbing and catastrophic forward pitch tripping at Hurdle 1 (x = 3.50 m)"
+    }
+  },
+  "total_ledger_runs": 34
+}
