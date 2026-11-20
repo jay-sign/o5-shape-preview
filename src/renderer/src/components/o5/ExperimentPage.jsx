@@ -1249,8 +1249,8 @@ export default function ExperimentPage({
         } else if (elapsed && detail && !detail.includes('s')) {
           detail = `${detail} (${elapsed})`
         }
-        if (typeof detail === 'string' && detail.length > 24) {
-          detail = detail.slice(0, 24)
+        if (typeof detail === 'string' && detail.length > 140) {
+          detail = detail.slice(0, 140)
         }
 
         const isError = entry.status === 'failed' || entry.error || false
@@ -1620,8 +1620,8 @@ export default function ExperimentPage({
     } else if (elapsed && detail && !detail.includes('s')) {
       detail = `${detail} (${elapsed})`
     }
-    if (typeof detail === 'string' && detail.length > 36) {
-      detail = detail.slice(0, 36)
+    if (typeof detail === 'string' && detail.length > 140) {
+      detail = detail.slice(0, 140)
     }
     const isError = runningLiveEntry.status === 'failed' || runningLiveEntry.error || false
     const progress = typeof runningLiveEntry.progress === 'number'
@@ -1788,8 +1788,8 @@ export default function ExperimentPage({
       } else if (elapsed && detail && !detail.includes('s')) {
         detail = `${detail} (${elapsed})`
       }
-      if (typeof detail === 'string' && detail.length > 24) {
-        detail = detail.slice(0, 24)
+      if (typeof detail === 'string' && detail.length > 140) {
+        detail = detail.slice(0, 140)
       }
       const isNote = entry.type === 'warning' || entry.type === 'error' || entry.type === 'thought'
       const isError = entry.status === 'failed' || entry.error || entry.type === 'error' || false
@@ -1936,9 +1936,17 @@ export default function ExperimentPage({
         // Show each video/chart under the tool call that made it (the backend reports `produced` file names);
         // older logs without that field fall back to matching the tool kind, never to "any unused file".
         const entryProduced = Array.isArray(entry.produced) ? entry.produced : []
+        // Only deliverables go into the chat as big figures: videos, and charts/renders from tools whose job is
+        // to make them. Pictures a tool merely saved so the agent could look at them (views, frames, screenshots)
+        // stay as small thumbnails on that tool's row.
+        const isDeliverable = (art) =>
+          getArtifactKind(art.name) === 'v' ||
+          isVisualProducer ||
+          LEGACY_TOOL_MEDIA.some(([toolRe]) => toolRe.test(rawTool)) ||
+          /curve|chart|plot|vs_|_vs|hero|summary|fitness|map_elites|comparison|final/i.test(art.name)
         let matchedArts = entryProduced
           .map((n) => inStreamMedia.find((art) => art.name === n && !emittedMedia.has(art.name)))
-          .filter(Boolean)
+          .filter((art) => art && isDeliverable(art))
         if (matchedArts.length === 0 && entryProduced.length === 0) {
           // Logs saved before `produced` existed: workflow tools are known to write specific files
           const known = LEGACY_TOOL_MEDIA.find(([toolRe]) => toolRe.test(rawTool))
@@ -2018,7 +2026,8 @@ export default function ExperimentPage({
 
     // Media nobody claimed goes at the end of the last turn that actually did work, never under a message
     // that was just sent. (It is always in the side panel too.)
-    const leftovers = inStreamMedia.filter((art) => !emittedMedia.has(art.name))
+    // (only videos: loose images are not deliverables, they stay on their tool row and in the Files panel)
+    const leftovers = inStreamMedia.filter((art) => !emittedMedia.has(art.name) && getArtifactKind(art.name) === 'v')
     if (leftovers.length > 0) {
       let target = -1
       turns.forEach((t, i) => { if (t.entries.length > 0) target = i })
@@ -2662,6 +2671,52 @@ export default function ExperimentPage({
                           <div key={`${block.id}-step-${s.id || sIdx}-${sIdx}`} className={`sr ${s.isError ? 'err' : ''}`}>
                             <ToolIcon name={s.tool} />
                             <span className="t">{s.label}</span>
+                            {s.images && s.images.length > 0 && (
+                              <span className="mr">
+                                {s.images.map((imgSrc, imgIdx) => {
+                                  const resolved = resolveMediaSrc ? resolveMediaSrc(imgSrc, projectPath) : imgSrc
+                                  const isVid = /\.(mp4|webm|mov|mkv)$/i.test(imgSrc.split('?')[0])
+                                  const fileName = imgSrc ? imgSrc.split('?')[0].split(/[/\\]/).pop() : ''
+                                  const previewTitle = `Inspect ${fileName || (isVid ? 'video' : 'preview')}`
+                                  return (
+                                    <button
+                                      key={imgIdx}
+                                      type="button"
+                                      className={`rf mini ${isVid ? 'rvid' : 'rimg'}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        onOpenMedia?.({ src: resolved, type: isVid ? 'video' : 'image', name: fileName || s.label })
+                                      }}
+                                      title={previewTitle}
+                                      aria-label={previewTitle}
+                                    >
+                                      {isVid ? (
+                                        <video
+                                          src={resolved}
+                                          muted
+                                          playsInline
+                                          preload="metadata"
+                                          onError={(e) => {
+                                            const btn = e.currentTarget.closest('button')
+                                            if (btn) btn.style.display = 'none'
+                                          }}
+                                        />
+                                      ) : (
+                                        <img
+                                          src={resolved}
+                                          alt={fileName || 'preview'}
+                                          loading="lazy"
+                                          onError={(e) => {
+                                            const btn = e.currentTarget.closest('button')
+                                            if (btn) btn.style.display = 'none'
+                                          }}
+                                        />
+                                      )}
+                                    </button>
+                                  )
+                                })}
+                              </span>
+                            )}
                             {s.detail && <em className={s.isError ? 'bad' : ''}>{s.detail}</em>}
                             <code className="tn">{STEP_TOOL_NAMES[s.tool] || (s.tool ? s.tool.replace(':', '_') : '')}</code>
                             {s.note && <p className={`sn ${s.noteKind || ''}`} title={s.note}>{s.note}</p>}

@@ -897,3 +897,9 @@ svg .lb {
 .grp .sr .t { flex: 0 1 auto; }
 .grp .sr em { margin-left: 0; max-width: none; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--soft); }
 .grp .sr .tn { margin-left: auto; }
+.grp .sr .mr { display: flex; gap: 4px; margin-left: 6px; flex: none; }
+.grp .sr .rf.mini { width: 34px; height: 24px; border-radius: 4px; overflow: hidden; padding: 0; border: 1px solid var(--line, #2a2926); background: #1a1917; }
+.grp .sr .rf.mini img, .grp .sr .rf.mini video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.grp .sr { position: relative; }
+.grp .sr .tn { position: absolute; right: 0; top: 50%; transform: translateY(-50%); margin: 0; padding-left: 14px; background: linear-gradient(90deg, transparent, var(--bg, #161513) 40%); }
+.grp .sr em { flex: 0 1 auto; }
