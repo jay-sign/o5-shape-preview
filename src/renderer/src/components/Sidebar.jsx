@@ -1,4 +1,4 @@
-import { useState, useMemo, memo } from 'react'
+import { useState, useEffect, useMemo, memo } from 'react'
 import ProjectMenu from './ProjectMenu'
 
 function formatRelativeTime(timestamp) {
@@ -124,7 +124,8 @@ const ProjectGroup = memo(function ProjectGroup({
         className={`project-group-header${isActiveProject ? ' active' : ''}`}
         onClick={() => {
           onToggleExpand(project.slug)
-          onSelectProject(project)
+          // Clicking the open project's header only folds/unfolds it; it doesn't reload the project view
+          if (!isActiveProject) onSelectProject(project)
         }}
       >
         <button
@@ -145,7 +146,8 @@ const ProjectGroup = memo(function ProjectGroup({
           </svg>
         </button>
 
-        {hasGeneratingChat ? (
+        {/* The spinner marks a closed project that has a run going; once it is open the chat row shows it */}
+        {hasGeneratingChat && !isExpanded ? (
           <div className="sidebar-spinner" title="Generating..." />
         ) : isActiveProject ? (
           <svg className="project-folder-svg" width="14" height="14" viewBox="0 0 24 24" fill="none">
@@ -250,13 +252,13 @@ export default function Sidebar({
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedSlugs, setExpandedSlugs] = useState(new Set())
 
-  // Auto-expand active project or generating project
-  const effectiveExpanded = useMemo(() => {
-    const set = new Set(expandedSlugs)
-    if (currentTargetSlug) set.add(currentTargetSlug)
-    if (generatingSlug) set.add(generatingSlug)
-    return set
-  }, [expandedSlugs, currentTargetSlug, generatingSlug])
+  // Open a project when it becomes the current one, but only then (a project that is generating in the background stays as the user left it, so its spinner shows): after that the
+  // person's own expand/collapse wins, so any project can be folded.
+  useEffect(() => {
+    if (!currentTargetSlug) return
+    setExpandedSlugs((prev) => (prev.has(currentTargetSlug) ? prev : new Set(prev).add(currentTargetSlug)))
+  }, [currentTargetSlug])
+  const effectiveExpanded = expandedSlugs
 
   const toggleExpand = (slug) => {
     setExpandedSlugs((prev) => {
