@@ -91,7 +91,7 @@ export const CollapsibleWorkLog = memo(function CollapsibleWorkLog({
               <time>{stepTime}</time>
               <span>
                 <b>{label}</b>
-                {detail && ` · ${detail}`}
+                {detail && ` (${detail})`}
                 {images.length > 0 && (
                   <div className="work-log-thumbs">
                     {images.map((imgSrc, imgIdx) => {

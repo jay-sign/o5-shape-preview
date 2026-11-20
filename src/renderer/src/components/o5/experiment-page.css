@@ -471,7 +471,7 @@ body{text-rendering:optimizeLegibility;font-feature-settings:"kern","calt";lette
 .work li{align-items:flex-start;padding:6px 0;transition:opacity .4s}.work li .ic{margin-top:3px}
 .work li .tx{flex:1;min-width:0}.work li .t{display:block}.work li em{margin-top:2px}
 .work li .call{display:none;font:11.5px/1.6 var(--mono);color:#868278;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.work li.now .call{display:block}
-.work.live.wt li.now .t{animation:none;background:none;-webkit-background-clip:border-box;color:var(--soft)}.work.live.wt summary time::before{content:"Waiting for you · ";color:var(--soft)}
+.work.live.wt li.now .t{animation:none;background:none;-webkit-background-clip:border-box;color:var(--soft)}.work.live.wt summary time::before{content:"Waiting for you  ";color:var(--soft)}
 .work li.ph{align-items:center}.work li.fold{padding:2px 0 8px 25px}
 .run:not(.wait){display:none!important}
 /* v15 calm work */
@@ -500,7 +500,7 @@ body{text-rendering:optimizeLegibility;font-feature-settings:"kern","calt";lette
 .work:not(.live) .wh{padding:2px 0;font-size:13.5px;color:var(--mut)}.work:not(.live) .wh .ic{transform:none}.work.open .wh .ic{transform:rotate(90deg)}
 .work:not(.live) .sp,.work:not(.live) .cnt{display:none}
 .work:not(.live) ul{display:none;margin:12px 0 0}.work.open ul{display:block}
-.work.live.wt .wh time::before{content:"Waiting for you · ";color:var(--soft);font-family:var(--sans)}
+.work.live.wt .wh time::before{content:"Waiting for you  ";color:var(--soft);font-family:var(--sans)}
 .work li{position:relative}
 .work li:not(:last-child)::before{content:"";position:absolute;left:6.5px;top:25px;bottom:-6px;width:1px;background:#2b2a27}
 .work.live:not(.all) li:last-child::before{display:none}
@@ -787,9 +787,9 @@ figcaption{flex-wrap:wrap;row-gap:2px}figcaption b,figcaption span{min-width:0;o
   color: #868278;
 }
 .fin i::before {
-  content: " · ";
-  margin: 0 4px;
+  content: none;
 }
+.fin i { margin-left: 6px; }
 
 /* v26 run clock lives in the chat */
 .dock .run,
@@ -878,3 +878,22 @@ svg .lb {
 .gl.gl-toggle i { font-style: normal; font-size: 11px; opacity: .6; }
 .gl.gl-toggle .ic { margin-left: auto; width: 14px; height: 14px; transform: rotate(0deg); transition: transform .18s ease; }
 .gl.gl-toggle .ic.open { transform: rotate(90deg); }
+
+/* ── Stream calm-down: no shimmer, one-line rows, one status line ───────────────────────── */
+.sr { animation: none; padding: 5px 0; }
+.sr.now .t, .lc .ll { background: none; -webkit-background-clip: border-box; background-clip: border-box; animation: none; color: var(--soft); }
+.sr .tn { opacity: 0; transition: opacity .15s ease; min-width: 0; }
+.sr:hover .tn { opacity: 1; }
+.grp .gbody { padding: 6px 0 4px 2px; }
+.grp .sr .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grp .sr .sn { white-space: normal; }
+.lc { min-height: 30px; align-items: center; padding: 6px 0 10px; flex-wrap: wrap; }
+.lc .ll { font-weight: 400; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - 70px); }
+.lc .pg { flex-basis: 100%; height: 2px; background: #262523; border-radius: 2px; overflow: hidden; }
+.lc .pg b { display: block; height: 100%; background: var(--soft); transition: width 1s ease; }
+#now.wt .lc .ll { font-size: inherit; }
+#now.wt .lc .ll::after { content: none; }
+.m .a.said p:last-child { margin-bottom: 0; }
+.grp .sr .t { flex: 0 1 auto; }
+.grp .sr em { margin-left: 0; max-width: none; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--soft); }
+.grp .sr .tn { margin-left: auto; }

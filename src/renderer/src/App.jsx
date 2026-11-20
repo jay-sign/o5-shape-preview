@@ -610,19 +610,34 @@ export default function App() {
           ])
           break
 
-        case 'text':
-          setLiveText((prev) => prev + msg.data.content)
+        case 'text': {
+          // Each message the model writes becomes its own log entry, so tool groups sit between messages
+          const chunk = msg.data?.content || ''
+          if (!chunk) break
+          setLiveText((prev) => prev + chunk)
+          setLiveLog((prev) => {
+            const last = prev[prev.length - 1]
+            if (last && last.type === 'assistant_text' && last.streaming) {
+              return [...prev.slice(0, -1), { ...last, text: last.text + chunk }]
+            }
+            return [...prev, { id: nextLogId(), type: 'assistant_text', text: chunk, streaming: true, time: Date.now() / 1000 }]
+          })
           break
+        }
 
         case 'text_done':
-          // The model finished a message. Keep the narration on screen, but mark
-          // it settled so the next turn's text starts a fresh block.
           setLiveText((prev) => (prev.endsWith('\n') || prev === '' ? prev : prev + '\n'))
+          setLiveLog((prev) => {
+            const last = prev[prev.length - 1]
+            return last && last.type === 'assistant_text' && last.streaming
+              ? [...prev.slice(0, -1), { ...last, streaming: false }]
+              : prev
+          })
           break
 
         case 'tool_call':
           setLiveLog((prev) => [
-            ...prev,
+            ...prev.map((x, i) => (i === prev.length - 1 && x.type === 'assistant_text' && x.streaming ? { ...x, streaming: false } : x)),
             {
               id: nextLogId(),
               callId: msg.data.call_id,

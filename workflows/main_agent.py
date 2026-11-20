@@ -586,7 +586,9 @@ class MainAgent:
         self.record_turn("assistant", full_reply, tools=seen or None)
 
         # Also emit turn_completed or append assistant text to reporter
-        if reporter and hasattr(reporter, "_add"):
+        if reporter and hasattr(reporter, "flush_text"):
+            reporter.flush_text()  # the final message is already saved; this only catches a cut-off one
+        elif reporter and hasattr(reporter, "_add"):
             reporter._add({
                 "type": "assistant_text",
                 "text": full_reply,

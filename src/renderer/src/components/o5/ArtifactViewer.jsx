@@ -903,7 +903,7 @@ export function ImageArtifactViewer({ artifact, src }) {
       </div>
       <div className="vi">
         <span>
-          {artifact?.name || 'Image'} {artifact?.size ? `· ${formatFileSize(artifact.size)}` : ''}
+          {artifact?.name || 'Image'} {artifact?.size ? `(${formatFileSize(artifact.size)})` : ''}
         </span>
       </div>
     </div>
@@ -2078,7 +2078,7 @@ export default function ArtifactDetailViewer({
 
         <div className="vt2">
           <b>{artifact.name}</b>
-          <span>{typeLabel} · {metaText}</span>
+          <span>{typeLabel}, {metaText}</span>
         </div>
 
         {tabs.length > 0 && (

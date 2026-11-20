@@ -406,6 +406,8 @@ class JsonReporter(Reporter):
         self.env = None
         self._base_duration = 0.0
         self._accumulated_text: list[str] = []
+        self._segment_text: list[str] = []   # the model message currently streaming (saved as one entry)
+        self._turn = 0                        # number of user_turn entries so far; stamped on every entry
 
     def bind(self, env):
         self.env = env
@@ -446,6 +448,7 @@ class JsonReporter(Reporter):
         with self._lock:
             if previous is not None:
                 self._experiment_entries = previous
+                self._turn = sum(1 for e in previous if e.get('type') == 'user_turn')
             elif getattr(self.env, "resume", False):
                 # A legacy project log is aggregate data, so don't mislabel it
                 # as activity for this experiment when no scoped log exists.
@@ -473,13 +476,24 @@ class JsonReporter(Reporter):
         if chunk:
             with self._lock:
                 self._accumulated_text.append(str(chunk))
+                self._segment_text.append(str(chunk))
         self._emit('text', {'content': chunk})
+
+    def flush_text(self):
+        """Save the message the model just wrote as its own log entry, so the transcript keeps
+        what was said between tool calls in order (tools group between messages)."""
+        with self._lock:
+            body = ''.join(self._segment_text).strip()
+            self._segment_text = []
+        if body:
+            self._add({'type': 'assistant_text', 'text': body, 'time': time.time()})
 
     def get_accumulated_text(self) -> str:
         with self._lock:
             return ''.join(self._accumulated_text)
 
     def text_done(self):
+        self.flush_text()
         self._emit('text_done', {})
 
     # -- Sub-agents ------------------------------------------
@@ -525,6 +539,7 @@ class JsonReporter(Reporter):
     # -- Tools --------------------------------------------------------------
 
     def tool_started(self, call_id, name, args):
+        self.flush_text()
         self._raw_args_map[call_id] = dict(args)
         preview = {key: format_arg(value) for key, value in args.items()}
         input_detail = _activity_detail(args)
@@ -684,6 +699,9 @@ class JsonReporter(Reporter):
 
     def _add(self, entry: dict, call_id: str | None = None):
         with self._lock:
+            if entry.get('type') == 'user_turn':
+                self._turn += 1
+            entry.setdefault('turn', self._turn)
             self._entries.append(entry)
             if self._experiment_entries is not None:
                 self._experiment_entries.append(entry)

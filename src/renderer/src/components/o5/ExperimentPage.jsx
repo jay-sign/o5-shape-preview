@@ -405,47 +405,47 @@ export function getArtifactSubtitle(art, info = {}) {
   const size = formatFileSize(art?.size, art?.content)
 
   if (info?.type === 'video') {
-    if (name.includes('rollout')) return `Simulation rollout · ${size}`
-    if (name.includes('terrain') || name.includes('nav')) return `Terrain navigation · ${size}`
-    if (name.includes('showcase')) return `Showcase recording · ${size}`
-    return `Simulation rollout · ${size}`
+    if (name.includes('rollout')) return `Simulation rollout, ${size}`
+    if (name.includes('terrain') || name.includes('nav')) return `Terrain navigation, ${size}`
+    if (name.includes('showcase')) return `Showcase recording, ${size}`
+    return `Simulation rollout, ${size}`
   }
   if (info?.type === 'image') {
-    if (name.includes('stability') || name.includes('comparison')) return `Stability comparison · ${size}`
-    if (name.includes('curve') || name.includes('chart')) return `Performance chart · ${size}`
-    if (name.includes('poster')) return `Poster · ${size}`
-    if (name.includes('filmstrip')) return `Filmstrip · ${size}`
-    if (name.includes('frame') || name.includes('render')) return `Camera render · ${size}`
-    return `Figure · ${size}`
+    if (name.includes('stability') || name.includes('comparison')) return `Stability comparison, ${size}`
+    if (name.includes('curve') || name.includes('chart')) return `Performance chart, ${size}`
+    if (name.includes('poster')) return `Poster, ${size}`
+    if (name.includes('filmstrip')) return `Filmstrip, ${size}`
+    if (name.includes('frame') || name.includes('render')) return `Camera render, ${size}`
+    return `Figure, ${size}`
   }
   if (info?.type === 'html') {
     return 'Interactive 3D replay'
   }
   if (info?.type === '3d') {
-    return `3D model mesh · ${size}`
+    return `3D model mesh, ${size}`
   }
   if (info?.type === 'tabular' || name.endsWith('.csv') || name.endsWith('.tsv')) {
-    return `Telemetry data · ${size}`
+    return `Telemetry data, ${size}`
   }
   if (info?.type === 'document' || name.endsWith('.md')) {
     if (name.includes('report')) return 'Summary and ranking'
-    return 'Summary report · MD'
+    return 'Summary report, MD'
   }
   if (info?.type === 'pdf' || name.endsWith('.pdf')) {
-    return `Report document · ${size}`
+    return `Report document, ${size}`
   }
   if (info?.type === 'python' || name.endsWith('.py')) {
     if (name.includes('rerun') || name.includes('simulation') || name.includes('run')) {
       return 'Simulation script'
     }
-    return `Python script · ${size}`
+    return `Python script, ${size}`
   }
   if (name.endsWith('.json')) {
     if (name.includes('answer')) return 'Structured result'
-    return `JSON data · ${size}`
+    return `JSON data, ${size}`
   }
   if (['pptx', 'ppt', 'deck'].some((e) => name.endsWith('.' + e))) {
-    return `Results deck · ${size}`
+    return `Results deck, ${size}`
   }
   if (name.endsWith('.form')) {
     return 'Settings for next run'
@@ -972,7 +972,9 @@ export default function ExperimentPage({
       if (e.callId != null) seenKeys.add(String(e.callId))
       if (e.time && e.type) seenKeys.add(`${e.type}_${e.time}`)
     })
+    const savedSaid = new Set((savedLog || []).filter((e) => e.type === 'assistant_text').map((e) => String(e.text || '').trim()))
     const freshLive = (liveLog || []).filter((e) => {
+      if (e.type === 'assistant_text' && savedSaid.has(String(e.text || '').trim())) return false
       if (e.id != null && seenKeys.has(String(e.id))) return false
       if (e.call_id != null && seenKeys.has(String(e.call_id))) return false
       if (e.callId != null && seenKeys.has(String(e.callId))) return false
@@ -1253,7 +1255,7 @@ export default function ExperimentPage({
 
         const isError = entry.status === 'failed' || entry.error || false
         const isJob = entry.isJob || entry.progress != null || ['fit_surrogate', 'make_video_from_images'].includes(rawTool)
-        const progress = entry.progress != null ? entry.progress : isJob ? (entry.status === 'running' ? 65 : entry.status === 'done' ? 100 : null) : null
+        const progress = typeof entry.progress === 'number' ? entry.progress : null
 
         return {
           isPhase: false,
@@ -1648,6 +1650,7 @@ export default function ExperimentPage({
   const streamBlocks = useMemo(() => {
     const blocks = []
     let groupCounter = 0
+    const normTxt = (t) => String(t || '').trim().toLowerCase()
 
     const convMsgs = Array.isArray(project?.conversation_messages) ? project.conversation_messages : []
 
@@ -1692,7 +1695,7 @@ export default function ExperimentPage({
           files: Array.isArray(files) ? files : [],
           created: 0,
         },
-        assistantMessage: (!isRunning && answerText) ? { id: 'answer-narrative-0', text: answerText } : null,
+        assistantMessage: null,
         entries: [],
         isLive: isRunning,
       })
@@ -1721,62 +1724,46 @@ export default function ExperimentPage({
       }
     }
 
-    // Assign final answerText to the last turn if not running and no assistant narrative was set
-    if (!isRunning && answerText && turns.length > 0) {
-      const lastTurn = turns[turns.length - 1]
-      if (!lastTurn.assistantMessage) {
-        lastTurn.assistantMessage = {
-          id: `answer-narrative-${lastTurn.index}`,
-          text: answerText,
-        }
-      }
-    }
-
     // Exclude the currently executing step from completed entries so it renders in #now
     const lastStepEntry = (isRunning && !isLocallyStopped && activeStep && !activeStep.isPhase)
       ? (logEntries || []).find((e) => (e.id === activeStep.id || e.callId === activeStep.id))
       : null
     const entriesToProcess = lastStepEntry ? (logEntries || []).filter((e) => e !== lastStepEntry) : (logEntries || [])
 
-    // 2. Partition entriesToProcess into the corresponding turns
+    // 2. Partition entriesToProcess into turns. The backend stamps every entry with `turn` (how many user
+    // messages came before it); live entries inherit the stamp of the entry before them. Logs saved before the
+    // stamp existed fall back to matching the user_turn markers by text.
+    const stamped = entriesToProcess.length > 0 && entriesToProcess.some((e) => e.turn != null)
     if (turns.length <= 1) {
-      if (turns.length === 1) {
-        turns[0].entries = entriesToProcess.filter((e) => e.type !== 'user_turn')
-      }
+      if (turns.length === 1) turns[0].entries = entriesToProcess.filter((e) => e.type !== 'user_turn')
+    } else if (stamped) {
+      const firstMarker = entriesToProcess.find((e) => e.type === 'user_turn')
+      const offset = firstMarker && normTxt(firstMarker.text || firstMarker.prompt) === normTxt(turns[0].userMessage?.text) ? 1 : 0
+      let cur = 0
+      entriesToProcess.forEach((entry) => {
+        if (entry.turn != null) cur = Number(entry.turn)
+        else if (entry.type === 'user_turn') cur += 1
+        if (entry.type === 'user_turn') return // shown as the turn's own message
+        const idx = Math.min(turns.length - 1, Math.max(0, cur - offset))
+        turns[idx].entries.push(entry)
+      })
     } else {
       let turnIdx = 0
       for (let i = 0; i < entriesToProcess.length; i++) {
         const entry = entriesToProcess[i]
-
-        // Check if entry signals transition to next turn
         if (turnIdx < turns.length - 1) {
           const nextTurn = turns[turnIdx + 1]
-          const nextUserText = (nextTurn.userMessage?.text || '').trim().toLowerCase()
-
-          // A: Marker match on user_turn
+          const nextUserText = normTxt(nextTurn.userMessage?.text)
           if (entry.type === 'user_turn') {
-            const entryText = (entry.text || entry.prompt || '').trim().toLowerCase()
+            const entryText = normTxt(entry.text || entry.prompt)
             if (entryText && (entryText === nextUserText || nextUserText.includes(entryText) || entryText.includes(nextUserText))) {
               turnIdx++
-              continue // user_turn marker consumed as next turn's userMessage
+              continue
             }
           }
-
-          // B: Timestamp match (entry time is after next turn's creation time)
-          if (nextTurn.userMessage.created && entry.time && entry.time >= nextTurn.userMessage.created - 1) {
-            turnIdx++
-          }
+          if (nextTurn.userMessage.created && entry.time && entry.time >= nextTurn.userMessage.created - 1) turnIdx++
         }
-
-        // Skip user_turn markers that match current turn
-        if (entry.type === 'user_turn') {
-          const curUserText = (turns[turnIdx]?.userMessage?.text || '').trim().toLowerCase()
-          const entryText = (entry.text || entry.prompt || '').trim().toLowerCase()
-          if (entryText && (entryText === curUserText || curUserText.includes(entryText) || entryText.includes(curUserText))) {
-            continue
-          }
-        }
-
+        if (entry.type === 'user_turn') continue
         turns[turnIdx].entries.push(entry)
       }
     }
@@ -1831,6 +1818,7 @@ export default function ExperimentPage({
     }
 
     // 3. Compile blocks sequentially turn by turn
+    const turnEnds = []
     turns.forEach((turn, tIdx) => {
       // 3A. User message speech bubble
       if (turn.userMessage?.text) {
@@ -1853,6 +1841,7 @@ export default function ExperimentPage({
 
       // 3C. Activity steps and intermediate cards for this turn
       let currentStepBuffer = []
+      let pendingFigures = []
       const flushTurnGroup = () => {
         if (currentStepBuffer.length > 0) {
           blocks.push({
@@ -1862,6 +1851,9 @@ export default function ExperimentPage({
           })
           currentStepBuffer = []
         }
+        // Videos and charts appear right after the group of tool calls that made them
+        pendingFigures.forEach((art) => blocks.push({ type: 'in_stream_figure', id: `fig-${art.name}`, artifact: art }))
+        pendingFigures = []
       }
 
       for (let i = 0; i < turn.entries.length; i++) {
@@ -1880,14 +1872,16 @@ export default function ExperimentPage({
           continue
         }
 
-        // Assistant text chunk (legacy or unstructured)
+        // What the assistant said between tool calls. Tools group between these messages, nothing else.
         if (entry.type === 'assistant_text') {
-          if (!turn.assistantMessage) {
+          const body = (entry.text || '').trim()
+          if (body) {
             flushTurnGroup()
             blocks.push({
               type: 'answer_narrative',
               id: entry.id || `assistant-${tIdx}-${i}`,
-              text: entry.text || '',
+              text: body,
+              streaming: Boolean(entry.streaming),
             })
           }
           continue
@@ -1920,20 +1914,6 @@ export default function ExperimentPage({
 
         if (entry.type === 'phase') {
           continue
-        }
-
-        // Editorial Intro in Turn 0 after initial steps
-        if (tIdx === 0 && !introEmitted && (introText || briefMetrics.length > 0)) {
-          if (currentStepBuffer.length >= 2 || (i > 0 && (turn.entries[i - 1].type === 'ask' || turn.entries[i - 1].name === 'ask_question'))) {
-            flushTurnGroup()
-            blocks.push({
-              type: 'editorial_intro',
-              id: 'editorial-intro',
-              text: introText,
-              briefMetrics,
-            })
-            introEmitted = true
-          }
         }
 
         const stepItem = formatEntryToStep(entry, i)
@@ -1977,17 +1957,10 @@ export default function ExperimentPage({
           })
           if (legacy) matchedArts = [legacy]
         }
-        if (matchedArts.length > 0) {
-          flushTurnGroup()
-          matchedArts.forEach((matchedArt) => {
-            emittedMedia.add(matchedArt.name)
-            blocks.push({
-              type: 'in_stream_figure',
-              id: `fig-${matchedArt.name}`,
-              artifact: matchedArt,
-            })
-          })
-        }
+        matchedArts.forEach((matchedArt) => {
+          emittedMedia.add(matchedArt.name)
+          pendingFigures.push(matchedArt)
+        })
 
         // Review Audit Card
         const isReviewStep =
@@ -2028,27 +2001,35 @@ export default function ExperimentPage({
         }
       }
 
-      // 3D. Assistant Narrative for this turn (if completed)
-      if (turn.assistantMessage?.text) {
+      // 3D. The turn's final message. It is usually already in the log as the last assistant_text entry.
+      const lastSaid = [...turn.entries].reverse().find((e) => e.type === 'assistant_text')
+      const closingText = turn.assistantMessage?.text ||
+        (!isRunning && tIdx === turns.length - 1 && !(lastSaid && normTxt(lastSaid.text)) ? answerText : '')
+      const alreadyShown = lastSaid && normTxt(lastSaid.text) === normTxt(closingText)
+      if (closingText && !alreadyShown) {
         blocks.push({
           type: 'answer_narrative',
-          id: turn.assistantMessage.id || `answer-narrative-turn-${tIdx}`,
-          text: turn.assistantMessage.text,
+          id: turn.assistantMessage?.id || `answer-narrative-turn-${tIdx}`,
+          text: closingText,
         })
       }
+      turnEnds[tIdx] = blocks.length
     })
 
-    // Distribute any remaining un-emitted visual media
-    inStreamMedia.forEach((art) => {
-      if (!emittedMedia.has(art.name)) {
+    // Media nobody claimed goes at the end of the last turn that actually did work, never under a message
+    // that was just sent. (It is always in the side panel too.)
+    const leftovers = inStreamMedia.filter((art) => !emittedMedia.has(art.name))
+    if (leftovers.length > 0) {
+      let target = -1
+      turns.forEach((t, i) => { if (t.entries.length > 0) target = i })
+      if (target < 0) target = turns.length - 1
+      const at = target >= 0 ? turnEnds[target] : blocks.length
+      const figs = leftovers.map((art) => {
         emittedMedia.add(art.name)
-        blocks.push({
-          type: 'in_stream_figure',
-          id: `fig-${art.name}`,
-          artifact: art,
-        })
-      }
-    })
+        return { type: 'in_stream_figure', id: `fig-${art.name}`, artifact: art }
+      })
+      blocks.splice(at, 0, ...figs)
+    }
 
     if (reviewState && !reviewEmitted) {
       blocks.push({
@@ -2654,9 +2635,7 @@ export default function ExperimentPage({
                 }
 
                 if (block.type === 'activity_group') {
-                  const lastActivityGroupIdx = streamBlocks.map((b, idx) => (b.type === 'activity_group' ? idx : -1)).filter((idx) => idx !== -1).pop()
-                  const isLatestGroup = isRunning && blockIdx === lastActivityGroupIdx
-                  const isOpen = openGroups[block.id] != null ? Boolean(openGroups[block.id]) : isLatestGroup
+                  const isOpen = Boolean(openGroups[block.id])
                   const uniqueTools = Array.from(
                     new Set((block.steps.some((s) => !s.isNote) ? block.steps.filter((s) => !s.isNote) : block.steps).map((s) => s.tool || s.name))
                   ).slice(0, 3)
@@ -2683,52 +2662,6 @@ export default function ExperimentPage({
                           <div key={`${block.id}-step-${s.id || sIdx}-${sIdx}`} className={`sr ${s.isError ? 'err' : ''}`}>
                             <ToolIcon name={s.tool} />
                             <span className="t">{s.label}</span>
-                            {s.images && s.images.length > 0 && (
-                              <span className="mr">
-                                {s.images.map((imgSrc, imgIdx) => {
-                                  const resolved = resolveMediaSrc ? resolveMediaSrc(imgSrc, projectPath) : imgSrc
-                                  const isVid = /\.(mp4|webm|mov|mkv)$/i.test(imgSrc.split('?')[0])
-                                  const fileName = imgSrc ? imgSrc.split('?')[0].split(/[/\\]/).pop() : ''
-                                  const previewTitle = `Inspect ${fileName || (isVid ? 'video' : 'preview')}`
-                                  return (
-                                    <button
-                                      key={imgIdx}
-                                      type="button"
-                                      className={`rf mini ${isVid ? 'rvid' : 'rimg'}`}
-                                      onClick={(e) => {
-                                        e.stopPropagation()
-                                        onOpenMedia?.({ src: resolved, type: isVid ? 'video' : 'image', name: fileName || s.label })
-                                      }}
-                                      title={previewTitle}
-                                      aria-label={previewTitle}
-                                    >
-                                      {isVid ? (
-                                        <video
-                                          src={resolved}
-                                          muted
-                                          playsInline
-                                          preload="metadata"
-                                          onError={(e) => {
-                                            const btn = e.currentTarget.closest('button')
-                                            if (btn) btn.style.display = 'none'
-                                          }}
-                                        />
-                                      ) : (
-                                        <img
-                                          src={resolved}
-                                          alt={fileName || 'preview'}
-                                          loading="lazy"
-                                          onError={(e) => {
-                                            const btn = e.currentTarget.closest('button')
-                                            if (btn) btn.style.display = 'none'
-                                          }}
-                                        />
-                                      )}
-                                    </button>
-                                  )
-                                })}
-                              </span>
-                            )}
                             {s.detail && <em className={s.isError ? 'bad' : ''}>{s.detail}</em>}
                             <code className="tn">{STEP_TOOL_NAMES[s.tool] || (s.tool ? s.tool.replace(':', '_') : '')}</code>
                             {s.note && <p className={`sn ${s.noteKind || ''}`} title={s.note}>{s.note}</p>}
@@ -2923,7 +2856,7 @@ export default function ExperimentPage({
                                 type="button"
                                 className="ac"
                                 onClick={() => highlightArtifactInPanel(art, 'view')}
-                                title={`${getArtifactSubtitle(art, info)} · ${formatFileSize(art.size, art.content)}`}
+                                title={`${getArtifactSubtitle(art, info)}, ${formatFileSize(art.size, art.content)}`}
                               >
                                 <span className="fi">
                                   <ToolIcon name={getArtifactFileIconName(art.name)} />
@@ -3012,17 +2945,6 @@ export default function ExperimentPage({
                 )
               })()}
 
-              {/* Live Streaming AI Text */}
-              {isRunning && liveText && (
-                <div className="m">
-                  <div className="a">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                      {typeof liveText === 'string' ? liveText.replace(/\\n/g, '\n') : liveText}
-                    </ReactMarkdown>
-                  </div>
-                </div>
-              )}
-
               {/* Error Notification */}
               {errorMessage && (
                 <div className="m">
@@ -3035,71 +2957,15 @@ export default function ExperimentPage({
 
             {/* Live Active Slot (#now) matching o5 Shape v4.html */}
             <div className={`col ${isWaitingForInput ? 'wt' : ''}`} id="now">
-              {/* Live In-Chat Clock (v26) */}
+              {/* One quiet status line: what is happening now and how long it has been going */}
               {isRunning && (
-                <div className="lc">
-                  <span className="ll">Working</span>
+                <div className="lc" role="status" aria-live="polite">
+                  <span className="ll">
+                    {isWaitingForInput ? 'Waiting for you' : (activeStep && activeStep.label) || 'Working'}
+                  </span>
                   <time>{formatDigitalTimer(elapsedSeconds)}</time>
-                </div>
-              )}
-
-              {/* Active in-flight tool step */}
-              {isRunning && activeStep && (
-                <div className={`sr now ${activeStep.isError ? 'err' : ''}`}>
-                  <ToolIcon name={activeStep.tool} />
-                  <span className="t">{activeStep.label}</span>
-                  {activeStep.images && activeStep.images.length > 0 && (
-                    <span className="mr">
-                      {activeStep.images.map((imgSrc, imgIdx) => {
-                        const resolved = resolveMediaSrc ? resolveMediaSrc(imgSrc, projectPath) : imgSrc
-                        const isVid = /\.(mp4|webm|mov|mkv)$/i.test(imgSrc.split('?')[0])
-                        const fileName = imgSrc ? imgSrc.split('?')[0].split(/[/\\]/).pop() : ''
-                        const previewTitle = `Inspect ${fileName || (isVid ? 'video' : 'preview')}`
-                        return (
-                          <button
-                            key={imgIdx}
-                            type="button"
-                            className={`rf mini ${isVid ? 'rvid' : 'rimg'}`}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              onOpenMedia?.({ src: resolved, type: isVid ? 'video' : 'image', name: fileName || activeStep.label })
-                            }}
-                            title={previewTitle}
-                            aria-label={previewTitle}
-                          >
-                            {isVid ? (
-                              <video
-                                src={resolved}
-                                muted
-                                playsInline
-                                preload="metadata"
-                                onError={(e) => {
-                                  const btn = e.currentTarget.closest('button')
-                                  if (btn) btn.style.display = 'none'
-                                }}
-                              />
-                            ) : (
-                              <img
-                                src={resolved}
-                                alt={fileName || 'preview'}
-                                loading="lazy"
-                                onError={(e) => {
-                                  const btn = e.currentTarget.closest('button')
-                                  if (btn) btn.style.display = 'none'
-                                }}
-                              />
-                            )}
-                          </button>
-                        )
-                      })}
-                    </span>
-                  )}
-                  {activeStep.detail && <em className={activeStep.isError ? 'bad' : ''}>{activeStep.detail}</em>}
-                  <code className="tn">{STEP_TOOL_NAMES[activeStep.tool] || (activeStep.tool ? activeStep.tool.replace(':', '_') : '')}</code>
-                  {activeStep.progress != null && (
-                    <i className="pg">
-                      <b style={{ width: `${activeStep.progress}%` }} />
-                    </i>
+                  {!isWaitingForInput && activeStep && typeof activeStep.progress === 'number' && activeStep.progress < 100 && (
+                    <i className="pg"><b style={{ width: `${activeStep.progress}%` }} /></i>
                   )}
                 </div>
               )}
