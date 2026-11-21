@@ -54,7 +54,7 @@ Using the same word for the same thing is part of the design, so here they are.
 | Word | Meaning |
 |---|---|
 | **Project** | A folder with exactly one world. "Project" and "world" are the same thing seen from two sides. |
-| **World** | The reusable setting: terrain, buildings, gravity, a room, a city. The stage, not the play. |
+| **World** | The reusable setting an experiment happens in: terrain, a room, a city, a 2D map. The stage, not the play. It can be stored as a Blender scene, a glTF, a MuJoCo model, a 2D bundle or several of these, and is described by its `world.json` manifest. |
 | **Experiment** | One question asked in a project, with everything it produced: the prompt, scripts, runs, results. |
 | **Main agent** | The one assistant the user talks to. It answers, asks, uses small tools and calls workflows. |
 | **Workflow** | A packaged way of doing one kind of job end to end. The main agent calls it like a tool. |
@@ -71,7 +71,23 @@ Using the same word for the same thing is part of the design, so here they are.
 
 ## Projects, worlds and experiments
 
-A project has exactly one world, and a world lives in exactly one project. The world is saved as files in the project folder in whichever forms are useful: a Blender scene, a glTF model, a MuJoCo model, or a 2D world.
+A project has exactly one world, and a world lives in exactly one project.
+
+### What a world is
+
+A world is **not a file format**. It is the setting an experiment happens in: its space, its rules and the things that are part of it. It can be a 3D scene, a flat 2D map, or an abstract space for a social or biological model. The files are just how a world is stored, and a world can exist in several forms at once.
+
+| Form | Used for | Example files |
+|---|---|---|
+| **Blender scene** | Looking at it: lighting, materials, cameras, final renders | `scene.blend` |
+| **glTF model** | Viewing and sharing in 3D | `scene.glb` |
+| **MuJoCo model** | Rigid-body physics and robot control | `world.xml` |
+| **2D world** | Maps, cities, agents on a plane | a 2D bundle |
+| **Imported** | Whatever the user brings: a `.blend`, a city from OpenStreetMap, a model | kept as given, then converted as needed |
+
+What makes it a world is its **manifest**, `world.json`. It says what the world is: how many dimensions, the units, gravity, the bounds, which forms exist, and the named things in it with their roles (the ground, the building, the bell). Workflows read the manifest to know what they are working with, and ask for the form they need. A world that only exists as a Blender scene can be converted to a physics model when a simulation needs one, and the other way round.
+
+No part of the app should assume a world is a MuJoCo file.
 
 ### The world and the question are separate
 
