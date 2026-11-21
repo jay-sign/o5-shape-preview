@@ -28,6 +28,10 @@ from .robot_course import RobotCourseWorkflow
 from .city_whatif import CityWhatIfWorkflow
 from .agent_evolution import AgentEvolutionWorkflow
 from .rl_training import RLTrainingWorkflow
+from .ecosystem_pond import EcosystemPondWorkflow
+from .crowd_evacuation import CrowdEvacuationWorkflow
+from .layout_design import LayoutDesignWorkflow
+from .results_report import ResultsReportWorkflow
 
 
 class WorkflowRegistry:
@@ -83,6 +87,10 @@ def default_registry() -> WorkflowRegistry:
         CityWhatIfWorkflow(),
         AgentEvolutionWorkflow(),
         RLTrainingWorkflow(),
+        EcosystemPondWorkflow(),
+        CrowdEvacuationWorkflow(),
+        LayoutDesignWorkflow(),
+        ResultsReportWorkflow(),
     ))
 
 

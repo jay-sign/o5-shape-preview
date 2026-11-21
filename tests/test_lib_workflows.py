@@ -45,3 +45,39 @@ def test_rl_training_maze(tmp_path):
     assert r["success"], r
     assert r["evaluation"]["success_rate"] >= 0.8 and "rl_learning_curve.png" in r["artifacts"]
     assert r["baseline"]["success_rate"] < r["evaluation"]["success_rate"]
+
+
+@pytest.mark.parametrize("bodies", ["traits", "morphology"])
+def test_ecosystem_pond(tmp_path, bodies):
+    from workflows.ecosystem_pond import EcosystemPondWorkflow
+    r = EcosystemPondWorkflow().run(_ctx(tmp_path), steps=1500, bodies=bodies, control=False)
+    assert r["success"], r
+    assert "pond_population.png" in r["artifacts"] and "pond_replay.html" in r["artifacts"]
+
+
+def test_crowd_evacuation(tmp_path):
+    from workflows.crowd_evacuation import CrowdEvacuationWorkflow
+    r = CrowdEvacuationWorkflow().run(_ctx(tmp_path), layout="partition", seeds=2)
+    assert r["success"], r
+    m = r["metrics"]
+    assert m["shortest_path_completion"] == 1.0 and m["greedy_completion"] < 1.0
+    assert "evacuation_clearance.png" in r["artifacts"]
+
+
+def test_layout_design_compares_variants(tmp_path):
+    from workflows.layout_design import LayoutDesignWorkflow
+    r = LayoutDesignWorkflow().run(_ctx(tmp_path), size=1000, duration=60)
+    assert r["success"], r
+    assert set(r["kpis"]) == {"plain", "with_arterials"}
+    assert "layout_comparison.html" in r["artifacts"]
+
+
+def test_results_report_from_experiment_outputs(tmp_path):
+    from workflows.crowd_evacuation import CrowdEvacuationWorkflow
+    from workflows.results_report import ResultsReportWorkflow
+    ctx = _ctx(tmp_path)
+    assert CrowdEvacuationWorkflow().run(ctx, layout="partition", seeds=2)["success"]
+    r = ResultsReportWorkflow().run(ctx, finding="Shortest-path walking clears a partitioned room", next_steps="Try two gaps; Add more people")
+    assert r["success"], r
+    html = (ctx.experiment.artifacts_dir / "results_report.html").read_text(encoding="utf-8")
+    assert "Shortest-path walking" in html and "greedy" in html and "<img" in html

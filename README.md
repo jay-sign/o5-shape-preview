@@ -92,6 +92,10 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | `run_city_whatif` | Traffic on a real, template or demo layout: bottlenecks, a change (close/widen/roundabout/signals/incident), IDM microsimulation, comparison report | cityflow |
 | `run_agent_evolution` | Evolve neural-network agents under a selection rule (predator/prey, key and door, lava, side) | evolab |
 | `run_rl_training` | Train Q-learning (maze) or PPO (point navigation) and compare with a random baseline | agentforge |
+| `run_ecosystem_pond` | Open-ended pond of evolving cells, food and hunters; evolving bodies (traits or morphology); no-mutation control | evolab |
+| `run_crowd_evacuation` | People leaving a room: greedy vs shortest-path strategies on pillar, partition or corridor layouts | agentforge |
+| `design_layout` | Build a district, campus, car park, interchange or radial town from scratch and test traffic (plain vs arterial streets) | cityflow |
+| `build_results_report` | Designed self-contained HTML report from an experiment's charts, tables and videos | o5_studio |
 | `run_robot_course` | A 21-joint humanoid walks a straight, turning or slalom course (CMA-ES-trained walk skill, steering to gates), replayed in Blender | MuJoCo + agentforge → Blender |
 | `run_flood_mitigation` | Compare levees / drainage | 2D shallow water (proxy) |
 | `run_outbreak_simulation` | Rank interventions or fit an outbreak curve | SEIR + contact network (proxy) |
