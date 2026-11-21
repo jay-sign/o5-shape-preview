@@ -18,7 +18,16 @@ This catalog defines what **o5 Shape Preview** can simulate, build, and deliver.
 | **Compartmental SEIR & network outbreak (Proxy)** | `kernel.lab.epidemic` | **Proxy.** `SEIRParams`, `seir`, `intervention_beta`, `fit_curve` (inverse problem with approximate CI), `NetworkOutbreak` (stochastic contact network with masks, contact reduction, vaccination, isolation). Well-mixed, no age or geography. | Outbreak response comparison, R0 fitting. |
 | **Human-on-planet screening (Proxy)** | `kernel.lab.planets` | **Proxy.** `SOLAR_SYSTEM`, `World`, `assess(world, suit=False)`: threshold hazards for oxygen, pressure, CO2, temperature, toxicity, radiation and gravity. Screening only; not a physiological simulation or medical guidance. | Comparing worlds, explaining dominant hazards. |
 
-**Not available:** `agentic_rl`, `urbansim`, PyTorch, LLM-driven agents, OpenStreetMap import, IDM microsimulation, 3D fluid/crowd/soft-body/crash-deformation solvers, cell or origin-of-life chemistry. If an experiment needs one of these, shrink the question or build and validate a stated proxy.
+**Libraries in `libs/` (importable, PyTorch installed):**
+
+| Library | Import | What it gives |
+| :--- | :--- | :--- |
+| **agentic_rl** | `import agentic_rl` | PPO, SAC and Stable-Baselines3 training, vectorised and multi-agent environments, LLM and agentic policies, CMA-ES, genetic and MAP-Elites search, morphology evolution, biped terrain task, MuJoCo auto-setup, visualizer adapters. Also reachable as `kernel.sim`. |
+| **urbansim_toolkit** | `import urbansim` | Cities from OpenStreetMap, templates or blank, editing, user-equilibrium assignment, IDM microsimulation, SUMO bridge, comparison, reports, video and rendering. Also reachable as `kernel.urban`. |
+| **petrilab** | `import petrilab` | Worlds of evolving neural-network agents: species, brains, statistics, dioramas, gait studies, reports and animations. |
+| **o5_toolkit** | `import o5_toolkit` | Design-system charts, diagrams, decks, reports, media and quality checks. |
+
+Anything the engines above do not cover is built in the experiment itself.
 
 ---
 

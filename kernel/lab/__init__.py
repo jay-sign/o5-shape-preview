@@ -1,8 +1,8 @@
 """kernel.lab: self-contained simulation engines (numpy/scipy/mujoco only).
 
-These replace the external `agentic_rl` / `urbansim` packages so every workflow
-runs from this repo alone. Each module is import-safe (no network, no bpy, no
-torch) and deterministic given a seed.
+Quick draft engines for fast iteration. The full libraries (`agentic_rl`,
+`urbansim`, `petrilab`) live in `libs/`. Each module here is import-safe (no
+network, no bpy, no torch) and deterministic given a seed.
 
     epidemic   SIR/SEIR + network agent-based outbreaks, interventions, curve fitting
     flood      2D shallow-water inundation over a heightmap with barriers

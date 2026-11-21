@@ -45,7 +45,9 @@ try:
         render_comparison_video,
     )
     _URBANSIM_AVAILABLE = True
-except ImportError:
+except ImportError as _exc:
+    import warnings
+    warnings.warn(f"urbansim could not be imported ({_exc}). Install urbansim_toolkit's requirements so city workflows use it.", RuntimeWarning, stacklevel=2)
     _URBANSIM_AVAILABLE = False
     City = Any
     Comparison = Any

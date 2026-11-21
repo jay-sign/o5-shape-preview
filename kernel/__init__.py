@@ -5,6 +5,7 @@ learning, or rendering imports.  A project can therefore use a plain Python
 experiment without installing MuJoCo, Torch, or video dependencies.
 """
 
+import libs_path  # noqa: F401  (puts libs/ on sys.path and PYTHONPATH)
 from .execution import Evaluation, ExecutionBudget, PythonEvaluator, execute
 from .plan import ExperimentPlan, PlanError, load_plan
 from .run import Run, RunLedger, RunRecord, RunStatus

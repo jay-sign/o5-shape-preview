@@ -140,8 +140,8 @@ try:
         "to_pettingzoo_parallel",
     ]
 except ImportError as exc:
-    # Graceful fallback if agentic_rl is not installed
-    pass
+    import warnings
+    warnings.warn(f"agentic_rl could not be imported ({exc}). Install its requirements (torch, gymnasium, stable-baselines3) so training workflows use it.", RuntimeWarning, stacklevel=2)
 
 # Urban & Geospatial Simulation runtime bridge
 try:

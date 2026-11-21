@@ -99,11 +99,11 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | `run_planet_survival` | Screen human survivability across worlds | Threshold model (proxy) |
 | `run_surrogate_optimization`, `generate_executive_deck` | Surrogate search (needs PyTorch) and slide deck | — |
 
-The self-contained engines live in `kernel/lab/` (numpy/scipy/MuJoCo only: no `agentic_rl`, `urbansim` or PyTorch required). Proxy models are labelled as such in their summaries.
+Quick draft engines live in `kernel/lab/` (numpy/scipy/MuJoCo). The full libraries live in `libs/` (`agentic_rl`, `urbansim_toolkit`, `petrilab`, `o5_toolkit_v3`), are put on the Python path by `libs_path.py`, and need the packages in `requirements.txt` (including PyTorch).
 
 > On machines without a GPU, set `O5_SHAPE_BLENDER_ENGINE=BLENDER_WORKBENCH` to make `run_visual_physics` render quickly (EEVEE falls back to very slow software rendering there: roughly 20 s per 480x270 frame on a 2-core CPU). `O5_SHAPE_PREVIEW_WIDTH` / `O5_SHAPE_PREVIEW_HEIGHT` override the preview resolution.
 
-> `design.md` was written for the headless library and describes the original roadmap; this section reflects what is implemented in this app.
+> `design.md` is the design of the app: the ideas behind it and where it is heading.
 
 ## 🏗️ Architecture & Tech Stack
 
