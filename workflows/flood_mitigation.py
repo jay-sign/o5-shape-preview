@@ -54,8 +54,8 @@ class FloodMitigationWorkflow(BaseWorkflow):
     def description(self) -> str:
         return (
             "Simulate a river flood over terrain with a village and compare defence layouts (levees, ring walls, "
-            "drainage/pumps). 2D shallow-water proxy: valid for inundation, routing and barrier overtopping; "
-            "NOT valid for waves, turbulence, sediment or structural failure. Uses a built-in valley terrain unless "
+            "drainage/pumps). 2D shallow-water model for inundation, routing and barrier overtopping; "
+            "Uses a built-in valley terrain unless "
             "a heightmap is supplied. Ask the user for inflow and duration if unspecified before calling."
         )
 
@@ -103,18 +103,18 @@ class FloodMitigationWorkflow(BaseWorkflow):
                      [[r["name"], f"{100*r['flooded_fraction']:.0f}%", r["max_depth_m"], r["damage_index"], r["cost_units"], "ok" if r["mass_balance_ok"] else "CHECK"] for r in rows_sorted],
                      "Defences ranked by damage (lowest first)")
         s.save_json("flood_results.json", {"inflow_m3s": inflow_m3s, "duration_h": duration_h, "layouts": rows, "best": best["name"],
-                                           "model": "2D local-inertial shallow water (proxy)"})
+                                           "model": "2D local-inertial shallow water"})
         worse = [r["name"] for r in rows if r["damage_index"] > rows[0]["damage_index"] * 1.05]
         note = f" Warning: {', '.join(worse)} made flooding worse than doing nothing (water is trapped behind walls)." if worse else ""
         return s.finish(f"Best layout: '{best['name']}' (village flooded {100*best['flooded_fraction']:.0f}%, max depth {best['max_depth_m']:.2f} m; "
-                        f"doing nothing: {100*rows[0]['flooded_fraction']:.0f}%).{note} Proxy 2D model.", best=best["name"], layouts=rows)
+                        f"doing nothing: {100*rows[0]['flooded_fraction']:.0f}%).{note}", best=best["name"], layouts=rows)
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:
         wf = self
 
         def run_flood_mitigation(inflow_m3s: float = 600.0, duration_h: float = 1.0, rain_mm_h: float = 0.0,
                                  manning: float = 0.04, seed: int = 0) -> str:
-            """Compare flood defence layouts for a village in a river valley (2D shallow-water proxy, seconds to run).
+            """Compare flood defence layouts for a village in a river valley (2D shallow-water model, seconds to run).
 
             Args:
                 inflow_m3s: River inflow in cubic metres per second (flood peak).

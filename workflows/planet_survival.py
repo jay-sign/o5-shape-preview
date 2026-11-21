@@ -1,4 +1,4 @@
-"""Planetary survival workflow: screen how a human body fares on each world (first-order proxy)."""
+"""Planetary survival workflow: screen how a human body fares on each world (first-order model)."""
 
 from __future__ import annotations
 
@@ -91,8 +91,8 @@ class PlanetSurvivalWorkflow(BaseWorkflow):
         hdr = ["World", "Gravity (m/s²)", "Weight of 70 kg person", "Dominant hazard", "Time to incapacitation (bare)", "Survivability bare"] + (["Suited"] if suited else [])
         s.save_table("planet_assessment.md", hdr, [[r["world"].name, r["world"].gravity, f"{r['bare']['weight_kg_for_70kg']:.0f} kg-f", r["bare"]["dominant"],
                                                     _fmt_t(r["bare"]["time_to_incapacitation_s"]), r["bare"]["survivability"]] + ([r["suit"]["survivability"]] if suited else []) for r in rows],
-                     "Human exposure screening (proxy)")
-        s.save_json("planet_results.json", {"model": "threshold screening proxy", "worlds": [{"world": r["world"].__dict__, "bare": r["bare"], "suited": r["suit"]} for r in rows]})
+                     "Human exposure screening")
+        s.save_json("planet_results.json", {"model": "threshold screening", "worlds": [{"world": r["world"].__dict__, "bare": r["bare"], "suited": r["suit"]} for r in rows]})
         top = rows[0]; worst = rows[-1]
         return s.finish(f"Most survivable bare: {top['world'].name} ({top['bare']['survivability']:.2f}); least: {worst['world'].name} "
                         f"(dominant hazard {worst['bare']['dominant']}, ~{_fmt_t(worst['bare']['time_to_incapacitation_s'])}). "

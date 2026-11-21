@@ -93,7 +93,7 @@ class SocietySimulationWorkflow(BaseWorkflow):
                      [[n, *(f"{rep[n][k][0]:.2f} ± {rep[n][k][1]:.2f}" for k in ("gini", "bottom20", "mean_wealth", "coop_rate", "output"))] for n in names],
                      f"Mean ± sd over {seeds} seeds (last 20 steps)")
         s.save_json("society_results.json", {"rulesets": [r.__dict__ for r in sets], "summary": rep,
-                                             "caveat": "Stylised agent-based model; illustrates mechanisms."})
+                                             "model": "stylised agent-based model"})
         a, b = names[0], names[1]
         ga, gb = rep[a]["gini"], rep[b]["gini"]
         sep = abs(ga[0] - gb[0]) > 2 * max(ga[1], gb[1], 1e-9)

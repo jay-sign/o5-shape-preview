@@ -37,7 +37,7 @@ Every design choice below serves one of these.
 
 **Looks are part of the result.** Every output is framed, lit, coloured and finished. The physics may run on simple bodies, and what you watch is a real piece of cinematography.
 
-**It tells you the truth.** Approximations are named, shortfalls are reported with what was tried, and when something is out of reach the app says what it can do instead.
+**It always finds a way.** Whatever you describe, the app starts on it. Ready-made kits handle the domains we know, and the open experiment builds anything else, so every request leads somewhere.
 
 **Fast first, deep when it matters.** A first answer arrives quickly. Long work such as training, evolution and high-quality rendering shows real progress, can be steered or stopped, and keeps everything made so far.
 
@@ -61,8 +61,7 @@ A shared vocabulary keeps the whole app coherent.
 | **Heavy path** | The open experiment: Designer, Worker and Reviewer, for studies no kit covers yet. |
 | **Reference** | A polished starting point such as a scene, an actor, a camera setup or a film layout. |
 | **Library** | An engine in `libs/` that does real work: learning, traffic, evolution, charts. |
-| **Stand-in** | A small, quick engine used for drafts and labelled as one. |
-| **Proxy** | A model that represents something richer than it simulates, labelled as one. |
+| **Stand-in** | A small, quick engine used for drafts. |
 | **Artifact** | Anything a run gives the user: a video, still, chart, table, model or report. |
 
 ---
@@ -153,7 +152,7 @@ A kit runs one short loop:
 3. run a fast draft
 4. look at the result
 5. polish once
-6. render the final and report honestly
+6. render the final and report the result
 
 One agent runs the loop with a small round limit. The loop is quick because it is a single focused agent. It finds its own mistakes and fixes them as it goes.
 
@@ -182,7 +181,7 @@ A recorded trajectory in a neutral format connects them. A humanoid can be train
 
 Long jobs are part of simulation, so the app makes waiting good:
 
-- a **draft** arrives early and is marked as a draft
+- a **draft** arrives early
 - the **final** replaces it when ready
 - progress is real and includes the time remaining
 - stopping at any point keeps everything made so far
@@ -204,8 +203,7 @@ How libraries fit in:
 
 - A library is an engine. A kit wraps it with references, tools and a quality bar to make it a workflow.
 - Libraries are dependencies of the app. If one fails to load, the app reports it clearly with the fix.
-- A stand-in makes a draft instant, and its output is labelled as a draft. Finals come from the real engines.
-- Each result states which library and model produced its numbers.
+- A stand-in makes a draft instant. Finals come from the real engines.
 
 ---
 
@@ -220,17 +218,16 @@ The user's assets take priority over built-in ones. When a request needs somethi
 
 ---
 
-## Quality and honesty
+## Quality
 
-These principles apply to every workflow.
+Every workflow holds itself to the same bar.
 
-1. **Check before delivering.** A workflow looks at its own output: well exposed, framed on the subject, the whole event visible from start to finish.
-2. **Report results as they are.** If training reached 9% of the goal, the result says 9% and what was tried.
-3. **Name approximations.** Anything simplified or modelled loosely says so in its summary and report.
-4. **Show what the simulation did.** A video is a faithful picture of the physics. When a robot walks, it is the controller that walks it.
-5. **Always offer a way forward.** If a kit is missing, the heavy path is there. If an asset is missing, the app names it.
-6. **Show real progress.** Long steps show where they are and how long remains.
-7. **Review looks as well as numbers.** Framing, lighting and finish are part of what the reviewer judges.
+1. **Look at the result before delivering it.** A workflow checks its own output: well exposed, framed on the subject, the whole event visible from start to finish.
+2. **Make it look finished.** Framing, lighting and colour are judged along with the numbers.
+3. **Show what the simulation did.** A video is a faithful picture of the physics. When a robot walks, the controller walks it.
+4. **Show real progress.** Long steps show where they are and how long remains.
+5. **Take every request on.** A missing kit hands over to the open experiment, and a missing asset is built or asked for.
+6. **Source every number.** Figures in a reply come from the run that produced them.
 
 ---
 

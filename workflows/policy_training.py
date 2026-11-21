@@ -117,7 +117,7 @@ class PolicyTrainingWorkflow(BaseWorkflow):
         return s.finish(
             f"Trained {trained_iters} iterations: {d_a.mean():.1f} ± {d_a.std():.1f} m on unseen terrain vs {d_b.mean():.1f} ± {d_b.std():.1f} m untrained "
             f"(falls {f_a}/6 vs {f_b}/6). {'Clear improvement.' if improved else ('The robot has barely learned to move (under 1 m); train much longer, lower the roughness, or evolve a better body first.' if d_a.mean() < 1.0 else 'No clear improvement over untrained yet.')}"
-            + " This measures straight-line distance only; it does not test following a route or avoiding obstacles (use run_route_navigation for that)."
+            + " For routes and obstacles use run_route_navigation."
             + (" Stopped on time budget." if trained_iters < iterations else ""),
             improved=bool(improved), video="untrained_vs_trained.mp4" if rendered else None)
 

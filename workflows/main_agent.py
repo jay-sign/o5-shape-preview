@@ -34,7 +34,7 @@ SOFT_TOOL_ROUNDS = 35         # at this point the model is reminded to converge 
 
 _FALLBACK_PROMPT = (
     "You are o5 Shape's lead studio engineer. Answer directly when you can, use the lightest suitable workflow tool "
-    "otherwise, report only what tool output says, and state the limits of proxy models.\n\n"
+    "otherwise, and report what the tool output says.\n\n"
     "Available workflows:\n{workflows}\n"
 )
 

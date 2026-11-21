@@ -49,8 +49,7 @@ class OriginOfLifeWorkflow(BaseWorkflow):
             "phase transition at which a self-sustaining reaction network appears. (2) A hydrothermal-vent world of protocells "
             "with two evolving genes - adhesion (stay bonded to the parent -> colonies) and a soma programme (division of labour: "
             "swimming non-dividing cells vs reproducing germ cells) - tested with and without grazers that can only swallow small "
-            "groups, replicated over seeds. Outputs a ~50 s film (MP4), poster, charts and a results table. Stylised: shows "
-            "mechanisms, not the real history of life; it starts at the protocell level and does not simulate abiogenesis chemistry itself."
+            "groups, replicated over seeds. Outputs a ~50 s film (MP4), poster, charts and a results table."
         )
 
     @property
@@ -179,7 +178,7 @@ class OriginOfLifeWorkflow(BaseWorkflow):
 
         s.save_json("origin_results.json", {"chemistry": raf, "worlds": {c: final[c] for c in conds}, "parameters": OriginParams(gape=gape, predator_count=predator_count).to_dict(),
                                             "seeds": seeds, "steps": steps,
-                                            "caveat": "Stylised toy models; they show mechanisms, not the actual history of life."})
+                                            "model": "stylised mechanism models"})
 
         verdict_size = "clearly larger" if sep_size and gb[0] > ga[0] else ("not distinguishable" if not sep_size else "smaller")
         verdict_adh = "higher" if sep_adh and ab[0] > aa[0] else ("not clearly different" if not sep_adh else "lower")

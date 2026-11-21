@@ -35,4 +35,4 @@ def test_every_workflow_has_routing_and_prompt_is_generated():
     prompt = (ROOT / "prompts" / "main_agent.md").read_text(encoding="utf-8")
     assert "{routing}" in prompt
     for w in reg.all():
-        assert f"`{w.tool_name}`" not in prompt.split("### Routing guide")[1].split("## Be honest")[0].replace("{routing}", "")
+        assert f"`{w.tool_name}`" not in prompt.split("### Routing guide")[1].split("## Report what the tools returned")[0].replace("{routing}", "")

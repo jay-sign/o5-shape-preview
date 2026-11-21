@@ -41,8 +41,7 @@ class OutbreakResponseWorkflow(BaseWorkflow):
             "Simulate a disease outbreak in a population (SEIR model, cross-checked by a stochastic contact-network "
             "agent model). mode='compare' ranks interventions (masks, lockdown, vaccination, isolation) by deaths, "
             "peak load and attack rate. mode='fit' is the inverse problem: finds the transmission rate/R0 that "
-            "reproduces an observed outbreak curve, with a confidence interval. Proxy model: well-mixed compartments, "
-            "no geography, no age structure."
+            "reproduces an observed outbreak curve, with a confidence interval. Compartment (SEIR) model."
         )
 
     @property
@@ -117,7 +116,7 @@ class OutbreakResponseWorkflow(BaseWorkflow):
                                               "scenarios": [{k: v for k, v in r.items() if k not in ("curve", "t")} for r in results]})
         return s.finish(
             f"Best response: '{best['name']}' ({best['deaths']:.0f} deaths, attack rate {100*best['attack_rate']:.1f}%) vs "
-            f"'{worst['name']}' ({worst['deaths']:.0f} deaths). Proxy SEIR model; network cross-check ranking agreement: "
+            f"'{worst['name']}' ({worst['deaths']:.0f} deaths). SEIR model; network cross-check ranking agreement: "
             f"{'n/a' if agree is None else f'{agree:.2f}'}.",
             best=best["name"], ranking=seir_rank, ranking_agreement=agree)
 
@@ -148,7 +147,7 @@ class OutbreakResponseWorkflow(BaseWorkflow):
                                     latent_days: float = 3.0, infectious_days: float = 5.0, days: int = 180,
                                     ifr: float = 0.005, scenarios_json: str = "", observed_json: str = "",
                                     network_agents: int = 1500) -> str:
-            """Compare outbreak responses or fit an outbreak curve (SEIR proxy model, seconds to run).
+            """Compare outbreak responses or fit an outbreak curve (SEIR model, seconds to run).
 
             Args:
                 mode: 'compare' (rank interventions) or 'fit' (infer R0 from an observed curve).

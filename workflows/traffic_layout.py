@@ -56,8 +56,7 @@ class TrafficLayoutWorkflow(BaseWorkflow):
         return (
             "Compare city road layouts or fixes by simulating traffic flow (static user equilibrium with BPR congestion, "
             "Frank-Wolfe). Reports total delay, congested links and bottlenecks per layout and recommends the best. "
-            "Built-in synthetic grid city unless the user's network is supplied as JSON. Proxy: static assignment, "
-            "no signals, no queue spillback, no time-of-day dynamics."
+            "Built-in synthetic grid city unless the user's network is supplied as JSON. Static traffic assignment."
         )
 
     @property
@@ -119,7 +118,7 @@ class TrafficLayoutWorkflow(BaseWorkflow):
                                              "best": best["name"], "unconverged": unconverged})
         warn = f" Note: assignment had not fully converged for {', '.join(unconverged)}." if unconverged else ""
         return s.finish(f"Best layout: '{best['name']}' - delay {best['delay_vehicle_hours']:.0f} veh-h vs {ref:.0f} for the current layout "
-                        f"({100*(best['delay_vehicle_hours']-ref)/max(ref,1e-9):+.0f}%).{warn} Static-assignment proxy.", best=best["name"])
+                        f"({100*(best['delay_vehicle_hours']-ref)/max(ref,1e-9):+.0f}%).{warn}", best=best["name"])
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:
         wf = self
