@@ -1,264 +1,281 @@
-# o5 Shape Preview Headless
+# o5 Shape
 
-**o5 Shape Preview Headless** (`o5-shape-preview-headless`) is the non-UI / core library of o5 Shape Preview. It powers world generation, physics and agentic simulations, analysis, and multi-modal result delivery without any UI or Electron bloat.
+o5 Shape is an app where you describe something you want to understand or try, and it builds a world, runs the simulation and gives back the result in a form you can use and want to look at.
 
-## What We Do
-
-We create explorable 3D worlds and environments. On top of that, we let users run any kind of simulation inside those worlds and retrieve the results in whatever format they need:
-- Simulation videos
-- Raw telemetry and data tables for analysis
-- Analytical graphs and charts
-- Generated 3D models (candidate solutions, evolved creatures, structures)
-- Natural language summaries and structured reports
-
-The user provides a **prompt**, optional **references** (images, 3D assets, specs), and points to a **world / project**.
+This document is the idea behind the app. It says what we are building and why, in the words we use for it. When code and this document disagree, the document is the intent and the code is what needs fixing.
 
 ---
 
-## 10 Examples of What Users Can Ask
+## What o5 Shape is for
 
-1. **"What’s the cheapest way to drop an egg from two stories without breaking it?"**  
-   Expects a 3D model of the protective structure, a video of the drop test, raw impact telemetry, cost calculations, and alternative candidate designs ranked by score.
+Most questions worth asking are of the form "what would happen if...?", and the honest way to answer them is to simulate. Doing that by hand means finding a physics engine, building the scene, writing the controller, running it, plotting the numbers and making it presentable. That takes days and most people stop.
 
-2. **"Evolve a creature that can survive in this world."**  
-   The user provides an extreme environment (e.g. atmospheric pressure is 1000x normal). We simulate evolutionary pressure and deliver a 3D creature model along with its biological traits and survival behaviors.
+o5 Shape does that work. You write one request. You get back a finished piece of work: a film, the numbers behind it, charts, a 3D model of the winning design, and a short written explanation. You can look at it, share it and ask the next question.
 
-3. **“Which tower or building design survives this earthquake best?”**  
-   The user provides candidate buildings (or asks us to design one from scratch). We run seismic simulations, recommend the best design as a 3D model, and explain the key structural traits that allowed the winner to survive.
+Some of the things people ask:
 
-4. **“Protect this village from the flood.”**  
-   The user provides a village environment. If critical flood details are unspecified (e.g. water volume, source direction), the system clarifies them, tests various defense layouts (levees, drainage channels, barriers), and delivers the most effective mitigation plan.
+1. **"What's the cheapest way to drop an egg from two stories without breaking it?"** A model of the protection, a video of the drop, the impact data, the cost sums, and the other candidates ranked.
+2. **"Evolve a creature that can survive in this world."** A 3D creature, its traits and how it behaves, from a world with extreme conditions.
+3. **"Which tower design survives this earthquake best?"** Seismic runs on candidate buildings and the winner, with the reasons it held.
+4. **"Protect this village from the flood."** Levees, channels and barriers tested, and the plan that works. Missing facts (water volume, direction) are asked about first.
+5. **"Build a domino chain that rings the bell."** Whether it is physically possible, and the layout and trigger path if it is.
+6. **"Which infection rate explains this outbreak curve?"** A fit to real data rather than a test inside a fixed world.
+7. **"How would a society evolve under these rules versus those rules?"** Autonomous agents, two rule sets, and the differences that emerge.
+8. **"Which of these two city layouts handles traffic better?"** Both simulated side by side, with the bottlenecks and a recommendation.
+9. **"What would happen to a human on each planet?"** One body, many environments, compared.
+10. **"Train an agent to cross this rugged terrain."** A learned controller, with the training shown as a story.
 
-5. **“Build a domino chain that rings the bell.”**  
-   Given a terrain with a bell on a peak and a budget of domino blocks, we simulate chain reactions, determine whether ringing the bell is physically feasible, and return the optimal domino layout and trigger path.
-
-6. **“Which infection rate explains this outbreak curve?”**  
-   An inverse problem: rather than testing solutions inside a fixed world, we fit the world parameters themselves, searching through transmission configurations until the simulation matches the empirical outbreak curve.
-
-7. **"How would a society evolve under these rules versus those rules?"**  
-   An agentic simulation rather than pure physics. We model social dynamics, economic policies (e.g. zero tax rate), or voting systems using autonomous agents to observe emergent cooperation, wealth distribution, and societal outcomes.
-
-8. **"Which of these two city layouts handles traffic better?"**  
-   Side-by-side comparative simulation of two traffic networks to identify bottlenecks and recommend the layout with higher throughput.
-
-9. **"How would the human body react if teleported to each planet in the solar system?"**  
-   Multi-environment comparative simulation analyzing the physiological impact of different gravitational forces, temperatures, and atmospheric compositions.
-
-10. **"Train an agent to navigate this rugged terrain with these selection criteria."**  
-    A reinforcement learning / policy search task where an agent learns locomotion, obstacle traversal, or flight maneuvering in accordance with environmental constraints.
-
-> **v1 Scope Note:** For simplicity and rapid initial prototyping, we assume **one world at a time**. We are currently deferring multi-world parameter optimization (e.g. Examples 6 and 9) so that the base world is treated as a constant stage.
+**Scope for now:** one world at a time. The world is the stage and stays constant, which is why questions that vary the world itself (examples 6 and 9) wait.
 
 ---
 
-# The World API
+## How it should feel
 
-The World API is the core engine behind o5 Shape. External apps, CLI tools, and user interfaces are thin wrappers around this library.
+These are the promises. Every design choice below serves one of them.
 
-## World & Project (1:1 Relationship)
+**One request is enough.** You never have to know which engine, which file or which step. You say what you want. If a wrong guess would be expensive, the app asks one clear question first. Otherwise it gets on with it.
 
-- Every project directory has exactly one world.
-- Every world has its own project directory.
-- "Project" and "World" are interchangeable concepts.
-- The physical world definition is saved on disk as `world.xml` (MuJoCo MJCF format), but users interact through high-level Python methods rather than manually touching XML files.
+**It talks like a person.** You can chat, ask questions and think out loud without starting anything heavy. The app reaches for real machinery only when it helps.
 
-### Initializing a World
+**Looks are results.** A correct simulation that looks like grey boxes on a grey floor is a failed result. Every output should look as good as it works: framed, lit, coloured, finished. The physics may run on simple stand-ins. What you are shown is never simple.
 
-Users only specify the project directory, and optionally a `.blend` file if importing from Blender:
+**It tells the truth.** If something is an approximation, the result says so. If something failed or fell short, the result says that too, with what was tried. The app never says "I can't" and stops. It says what it can do instead.
 
-```python
-# 1. Open an existing project (or target a new directory)
-world = World("my_project")
+**Fast first, deep when needed.** A first answer comes quickly. Long work (training, evolution, high-quality renders) is allowed, but it shows progress, can be steered or stopped, and is never hidden.
 
-# 2. Or import an existing Blender scene
-world = World("my_project", blend="path/to/scene.blend")
-```
-
-The `world.xml` file gets established in one of three ways:
-1. **Existing project:** `world.xml` already exists in `project_dir` from earlier runs, so it is loaded immediately.
-2. **From Blender (.blend):** The converter translates `.blend` geometry and materials into `world.xml`, saving both inside `project_dir`.
-3. **Automatic / Lazy Creation:** For brand-new projects, users do not need to create a world upfront. When the first experiment is triggered, the system automatically derives and creates the world.
+**Calm.** The interface shows what is happening and what has been made, and nothing else. No noise, no decoration for its own sake.
 
 ---
 
-## World Prompt vs. Experiment Prompt
+## Words we use
 
-A critical design principle is keeping the **world environment** distinct from the **experiment**:
+Using the same word for the same thing is part of the design, so here they are.
 
-| Concept               | Purpose                                                      | Example                                                                                      |
-| :-------------------- | :----------------------------------------------------------- | :------------------------------------------------------------------------------------------- |
-| **World Prompt**      | Defines the reusable, persistent physical setting            | *"A two-story concrete building with a flat roof and ground below, standard Earth gravity."* |
-| **Experiment Prompt** | Specifies the goal, test conditions, and candidate solutions | *"What's the cheapest way to drop an egg from two stories without breaking it?"*             |
-|                       |                                                              |                                                                                              |
-
-### Why separate them?
-**Worlds must be reusable.** If an experiment's entities (e.g. the egg, the protective cushion, or the dominoes) were permanently baked into `world.xml`, the world could not be cleanly reused for future experiments. 
-
-By keeping the world generic:
-- The base world acts as an **immutable stage**.
-- Experiment entities are injected as temporary **overlays**.
-- Users only ever provide **one prompt** (the experiment prompt). The system automatically derives the generic world prompt from it when needed.
-
----
-
-## Explicit World Generation (Optional)
-
-If a user wants to explicitly define and generate the world environment before running any experiments, they can do so directly:
-
-```python
-world = World("my_project")
-world.generate("A two-story building with flat concrete roof and ground below")
-```
-
-> **Note:** `world.generate()` expects a **world prompt** (describing the physical setting), *not* an experiment prompt.
+| Word | Meaning |
+|---|---|
+| **Project** | A folder with exactly one world. "Project" and "world" are the same thing seen from two sides. |
+| **World** | The reusable setting: terrain, buildings, gravity, a room, a city. The stage, not the play. |
+| **Experiment** | One question asked in a project, with everything it produced: the prompt, scripts, runs, results. |
+| **Main agent** | The one assistant the user talks to. It answers, asks, uses small tools and calls workflows. |
+| **Workflow** | A packaged way of doing one kind of job end to end. The main agent calls it like a tool. |
+| **Kit** | What makes a workflow good: its references, data, tools, playbook and quality check. |
+| **Fast path** | A kit workflow: one quick loop, for requests in a domain we know. |
+| **Heavy path** | The open experiment: Designer, Worker and Reviewer, for studies no kit covers. |
+| **Reference** | A polished starting point: a scene, an actor, a camera setup, a film layout. |
+| **Library** | An engine in `libs/` that does real work: reinforcement learning, traffic, evolution, charts. |
+| **Stand-in** | A small, fast, simplified engine used for drafts. Always labelled as one. |
+| **Proxy** | A model that stands in for something more complex than it simulates. Always labelled. |
+| **Artifact** | Anything a run produces for the user: video, still, chart, table, model, report. |
 
 ---
 
-## Running Experiments
+## Projects, worlds and experiments
 
-Experiments are executed using `.experiment()`, which is our primary and most intuitive entry point:
+A project has exactly one world, and a world lives in exactly one project. The world is saved as files in the project folder in whichever forms are useful: a Blender scene, a glTF model, a MuJoCo model, or a 2D world.
 
-```python
-results = world.experiment(
-    prompt="What's the cheapest way to drop an egg from two stories without breaking it?",
-    references=["egg_specs.pdf", "building_photo.png"]  # optional
-)
-```
+### The world and the question are separate
 
-When `.experiment()` is called:
-- If `world.xml` already exists in the project directory, it is reused directly.
-- If `world.xml` does not exist yet, the system automatically derives a world prompt from the experiment prompt, calls `world.generate(world_prompt)` to create and save `world.xml`, and then proceeds with the experiment.
+| | Purpose | Example |
+|---|---|---|
+| **World prompt** | The reusable physical setting | *"A two-story concrete building with a flat roof, standard Earth gravity."* |
+| **Experiment prompt** | The goal, the conditions, the candidates | *"What's the cheapest way to drop an egg from two stories without breaking it?"* |
 
----
+Keeping them apart is what makes worlds reusable. If the egg and its cushion were baked into the building, the building could never serve another question. So the world stays a **stage that does not change**, and whatever an experiment adds sits on top as temporary overlays.
 
-## Project Architecture & Internal Structure
-
-Once we have a `World` object with its project directory and `world.xml` established, the actual work is split cleanly between two core systems: **`shape`** and **`kernel`**.
-
-```text
-o5-shape-preview-headless/
-├── shape/                  # 3D, Blender, world generation, MJCF building
-│   ├── environment.py      # Environment generator (placeholder)
-│   └── utils/
-│       └── blend_to_mujoco # Blender (.blend) to MuJoCo MJCF converter
-│
-├── kernel/                 # Simulation runner, search, and optimization
-│   └── artifacts/          # Real-time recorders, telemetry, reporting, media export
-│
-├── world.py                # Top-level API tying shape and kernel together
-└── design.md
-```
-
-### 1. `shape/` (Spatial & 3D Engine)
-
-This handles everything visual, geometrical, and 3D:
-- **`blend_to_mujoco` (`shape.utils.blend_to_mujoco`):** Converts imported Blender scenes (`.blend`) into MuJoCo-compatible MJCF XML models, handling mesh extraction and material mapping.
-- **`Environment` (`shape.environment`):** The world generation interface. World generation in the UI app (`experiments/o5-shape-preview`) is driven by a complex agentic workflow, generation harness, and specialized tools. To keep this headless library focused and avoid hauling over Electron-tied harnesses prematurely, `Environment` acts as a placeholder for now. If a new world is needed, we generate it in the UI app or import a `.blend` file. We will port the headless generation harness directly into this class in a future update.
-
-### 2. `kernel/` (Simulation & Computation Engine)
-
-This handles everything dynamic and analytical:
-- Runs physics simulations (MuJoCo) and agentic simulations (discrete rule-based or LLM-driven).
-- Drives search and optimization loops across candidate designs.
-- **`artifacts/` (`kernel/artifacts/`):** Manages presentation and data capture. Because video recording, sensor telemetry, and collision forces must be recorded live as the simulation steps, the artifact tools live directly inside the kernel. It captures frames and telemetry in real time, and packages the final outputs into videos, analytical charts, raw data tables, and structured summaries.
----
-## Experiment Workflow
-
-This is the main experiment workflow, one of the workflows the main agent can use. It starts from a project directory that already has a `world.xml`.
-
-### The flow
-
-1. **Design the experiment.** We start by writing `experiment.md`. It captures everything about the experiment in detail: the goal, the setup, and the outputs and artifacts the user wants.
-2. **Do the work.** We run the experiment and build the artifacts, using `experiment.md` as the source of truth and the validation reference. The experiment and its artifacts are developed together, not one after the other.
-3. **Review.** When we think the work is done, a reviewer checks it against `experiment.md` and gives feedback. We use that feedback to improve the experiment and the quality of the artifacts, and repeat until the work passes.
-4. **Deliver.** Once the work passes review, we deliver all the artifacts.
-
-### Tools for each step
-
-**Experiment design** needs only basic tools:
-
-- Create, read, and write files
-- View references and images, if the user provided any
-
-The designer also needs a **workflow catalog**: a description of the workflows and capabilities our worker actually has. Without it, the designer would produce generic plans that don't match what we can do. With it, the designer plans around real capabilities and knows what kind of workflow each experiment will use.
-
-The tools for this stage already exist. The missing piece is the catalog, and it depends on the workflows being defined first, which is what we're working on now.
-
-**Tools for the work and review steps** are still to be defined.
-
----
-## App's Workflow
-
-The design above works, but we found it too slow. A normal IDE with agentic capabilities can do the same things faster and better than our app.
-
-So here is the new design.
-
-There is one **main agent** that talks to the user like a normal chat LLM. It doesn't start a rigid, heavy workflow every time the user sends a message. The user can simply chat with it, ask questions, and think things through.
-
-On top of that, the main agent has access to a set of **workflows**, which live in a `workflows/` folder. Each workflow is:
-
-- **Independent and standalone**, so it doesn't depend on the other workflows.
-- **Pluggable**, so we can add or remove one at any time without touching the rest of the system.
-
-The main agent decides which workflow fits the user's need, and only uses one when it actually helps. Otherwise it just works directly.
-
-The main agent still works within a **project / experiment scope**, as before.
+The user only ever writes one prompt, the question. When a world is needed and none exists, the app derives the world prompt from the question and builds it. A user can also generate a world on its own first, or bring one in from Blender.
 
 ---
 
-Two small notes, in case they're useful:
+## The main agent
 
-- "Main agent" and "main worker" were used for the same thing in your draft, so I used **main agent** throughout. Pick one term and keep it everywhere in the doc.
-- This design changes the earlier flow (design the experiment, then run it, then review it). That flow now becomes one workflow among several, instead of the fixed pipeline for everything. It's worth saying that explicitly in the doc.
+There is one main agent, and the user talks to it. It does not start a heavy process when you say hello.
 
-## Presentation
+It can:
 
-We're building about 10 demo projects. Each one is a showcase and also pushes us to build one new workflow or backend, so the demo set doubles as our workflow roadmap.
+- answer directly, from what it knows and from what is in the project
+- look at files and images the user gave it, and read the project's results
+- do small jobs itself: arithmetic, reading and writing files in the experiment, running a script
+- ask the user a question with clear options when a wrong guess would cost a lot
+- call a workflow when one fits, and read its result like any other tool
 
-Every demo should look as good as it works. The simulation can run on simplified stand-ins, but the final output should be cinematic, and the more detailed the visuals, the better.
+It works inside a project and an experiment, remembers the conversation, and stays interruptible. The user can steer it while it works, or stop it.
+
+Its job is judgement: is this a chat, a small task, a kit, or a genuinely new study? It picks the cheapest thing that will do the job well.
 
 ---
 
-**1. High-fidelity simulation showcase**  
-A calm, ordinary space (an empty classroom, for example) that starts rotating and slowly turns into something dramatic. Nothing about the setup is exotic. The point is the quality of the simulation and rendering, so this one uses Blender directly rather than MuJoCo, for the highest visual quality we can get.
+## Workflows
 
-**2. Reinforcement learning showcase**  
-A realistic, detailed robot (not a stick figure or a block) moving through a hostile environment full of ruins, walls, rocks, obstacles, and falling debris. It shows RL and how we present a training run, and it should match demo 1 in visual quality. It's a more cinematic take on the RL example from the earlier list.
+A workflow is a way of doing one kind of job all the way through. The main agent sees each as a tool with a one-line description of when to use it.
 
-**3. City planning and traffic**  
-Finding the best layout, or the best fixes, for a city. The focus is on improving traffic flow and comparing alternatives, but the same workflow should cover city planning problems in general.
+Every workflow is **independent** and **pluggable**. It does not depend on another workflow, and we can add or remove one without touching the rest. Shared code lives in libraries, never in a sibling workflow.
 
-**4. Creature evolution**  
-A fun one. A creature built from simple parts evolves over generations to handle a hard task or get across difficult terrain.
+### The three anchors
 
-**5. Disease outbreak**  
-A disease spreads through a city, and we test responses (policy, human behavior, interventions) to find the best way to protect people and handle the situation. It can reuse the city from demo 3.
+Three workflows are the foundation. Others are built around them and none of the three is replaced by a kit.
 
-**6. Life on another world**  
-A world very different from Earth, and what life would look like if it evolved there, including its features and traits. It could also take existing creatures, humans included, and show how they'd change after evolving on that planet.
+1. **World generation.** Turns a description into a world: terrain, rocks, trees, buildings, clouds and cities from real generators, reviewed by looking at its own renders, then compiled for physics. The most visually careful workflow we have, and the model for the quality bar.
+2. **The open experiment.** Designer, Worker, Reviewer. The Designer writes a frozen `experiment.md` contract, the Worker builds and runs it, the Reviewer audits it against the contract, and it repeats until it passes. It works for any study. It is slow because it is thorough, and it is the fallback for everything no kit covers.
+3. **Blender physics.** Cinematic rigid-body motion rendered in Blender: a room that spins, a vehicle that drives, a structure that collapses, a replay of a recorded simulation. This is how a result becomes something you want to watch.
 
-**7. Society under different rules**  
-The "how would a society evolve under these rules versus those rules?" example, run as an agent-based simulation. Two rule sets, one comparison, and the visible differences in how each society turns out.
+### Kits
 
-**8. High-speed impact and damage**  
-A demo around kinetic impact, damage analysis, or shock absorption, with the emphasis on spectacle and a strong visual identity. The exact scenario is still open. Vehicles are one direction we're considering.
+Everything else is a kit workflow. A kit is a workflow that already holds what the domain needs, so a run adapts something excellent instead of building from nothing.
 
-**9. Evolution and the origin of life**  
-Something in biology: the origins of life, how single cells became complex multicellular creatures, or why living things are the way they are. It's a more open-ended and speculative demo, and the direction isn't fixed yet.
+A kit has five parts:
 
-**10. Chain reaction**  
-Building a domino chain from a starting point to a bell on a peak, with the chain reaction as the payoff. It's the simplest to define and the most satisfying to watch.
+1. **References.** Polished, ready starting points for the domain. For a robot study: a humanoid with its walking motions, a few arenas, a race track, camera and lighting setups, and a finished film layout. Quality is put in once, ahead of time, and every run inherits it.
+2. **Data.** The real constants, tables and presets the domain uses, so a workflow never invents numbers.
+3. **Tools.** Small, typed operations that adapt a reference instead of writing code: place or change things, set the goal, choose the actor, run, preview, look at frames, render the final.
+4. **A playbook.** One page on how to use the kit well, what it cannot do, and what good looks like here.
+5. **A quality check.** Cheap, automatic checks (the whole run is visible, the subject stays in frame, the picture is neither dark nor cut off) and one look at sampled frames by the workflow itself.
+
+### How a kit runs
+
+A kit uses one short agent loop with a small round limit:
+
+1. pick the closest reference
+2. adapt it with the kit's tools
+3. run a fast draft
+4. look at it (the quality check, and the frames)
+5. make one polish pass
+6. render the final and report honestly
+
+There is no designer, worker and reviewer. That is what keeps it fast. The loop is allowed to find its own mistakes and fix them. What it does not do is spend an hour re-planning.
+
+### Choosing a path
+
+| | Kit workflow (fast path) | Open experiment (heavy path) |
+|---|---|---|
+| Use when | The request fits a domain we have a kit for | No kit fits, or the study is genuinely new |
+| Who works | One loop using the kit's tools | Designer, Worker, Reviewer |
+| Starts from | A high-quality reference | A blank contract |
+| Time | Minutes to start, longer if it trains | Long |
+| Quality | As good as the reference and film layout | As good as what the Worker writes |
+
+When a request fits no kit, the main agent says so plainly and offers the heavy path. A missing kit is never a dead end.
+
+### Simulate cheaply, present beautifully
+
+Simulation and presentation are two jobs and they use two different engines.
+
+- The **simulation** runs on whatever is fastest and good enough for the question: MuJoCo, a traffic solver, an evolution loop.
+- The **presentation** takes what the simulation recorded and renders it properly: a real model, a lit scene, a directed camera, a title and a result card.
+
+The bridge between them is a recorded trajectory in a neutral format. This is why a humanoid can be trained on a simple body and still be filmed as a detailed one. A kit should never ask the simulation engine to also be the camera.
+
+### Fast and honest at the same time
+
+Long jobs are normal here: training takes time. What matters is the shape of the wait.
+
+- A **draft** comes early and is clearly a draft.
+- The **final** replaces it when it is ready.
+- Progress is real and says how long is left.
+- Stopping at any point keeps what exists. Partial work is never thrown away.
+
 ---
 
-## How the app works (storage, edits and the world)
+## Libraries
 
-This section is the rule book the code enforces. Each rule has a test in `tests/`.
+Real work is done by real libraries, kept in `libs/`. We use the best engine for each job, and when two engines each do part of it well, we use both. We do not trade quality for a lighter install.
+
+| Library | What it brings | Feeds |
+|---|---|---|
+| **agentic_rl** | Reinforcement learning (PPO, SAC, Stable-Baselines3), vectorised environments, multi-agent simulation with LLM and agentic policies, evolutionary search (CMA-ES, genetic, MAP-Elites), morphology evolution, MuJoCo setup, visualizer adapters | Walking and racing robots, policy training, creature evolution, routes, society |
+| **urbansim_toolkit** | Cities from OpenStreetMap, templates or blank; editing; traffic assignment and microsimulation; a SUMO bridge; comparison, reports, video and rendering | Traffic, city planning, outbreaks in a city |
+| **petrilab** | Small worlds of evolving neural-network agents, species and brains, statistics, dioramas, gait studies, reports and animations | Origin of life, evolution, life on another world, society |
+| **o5_toolkit_v3** | The design system: charts, diagrams, decks, reports, media and quality checks | Every workflow that hands the user something to read or present |
+
+Rules for libraries:
+
+- A library is an engine, not a workflow. A kit wraps it with references, tools and a quality bar.
+- Libraries are dependencies of the app, not optional extras. If one cannot load, that is a visible error with a fix, not a silent switch to something weaker.
+- A **stand-in** exists only to make a draft instant, and its output is labelled as a draft. A stand-in is never the final result.
+- A workflow says in its result which library and which model produced the numbers.
+
+---
+
+## Art and assets
+
+A beautiful result needs good source material. There are two ways to get it, and both are first-class.
+
+- **The user brings it.** Drop a model, a scene, a texture set or a reference photo into the project's `references/`. The kit uses it. A humanoid, a ruins pack or a brand colour palette are all fair.
+- **The app makes it.** The generators build terrain, rocks, trees, buildings, clouds and cities, and the kits carry their own references for the domain.
+
+User assets always win over built-in ones. When a request needs something we have neither of, the app says which asset is missing and offers to build one or wait for the user's.
+
+---
+
+## Quality and honesty
+
+These rules apply to every workflow.
+
+1. **A result is checked before it is delivered.** The workflow looks at its own output. Not dark, not blank, not cut off, subject in frame, the whole event visible from the start to the end.
+2. **A weak result is reported as weak.** If training reached 9% of the goal, the result says 9% and what was tried. It does not dress it up.
+3. **Approximations are labelled.** Anything stood in for or modelled loosely says so in its summary and its report.
+4. **No faked physics.** A video must show what the simulation did. Overwriting a robot's velocity to make it look like walking is a failed experiment, not a clever shortcut.
+5. **No "can't" without a way forward.** If a kit does not exist, the heavy path does. If an asset is missing, the app says which.
+6. **Nothing hidden is slow.** Long steps show progress and an honest remaining time.
+7. **Looks are reviewed too.** Review covers framing, lighting and finish as well as the numbers.
+
+---
+
+## What the user sees
+
+The interface follows the same calm. The chat is the centre, and everything is subordinate to it.
+
+- **Messages first.** The conversation is the main thing. The assistant's own words are never buried under its tools.
+- **Work is grouped by how it happened.** Tool calls collapse into a group between two assistant messages. We do not invent groups or phases that were not real.
+- **One live line.** While something runs there is one status line saying what is happening now, with progress when there is real progress.
+- **Results are the figures.** Only the deliverables of a turn (the final video, the key charts) appear large. Images the agent looked at along the way stay small on the row that looked at them.
+- **A project is a place.** The sidebar lists projects that can be collapsed, with a marker only on a closed project that is generating.
+- **No ornament.** No glowing, pulsing or shimmering for the sake of it. Motion means something is happening.
+
+---
+
+## The ten demos
+
+We are building about ten showcase projects. Each one is also the reason a kit exists, so the demo list is our roadmap. Each should look as good as it works.
+
+1. **High-fidelity simulation.** A calm, ordinary space (an empty classroom) that starts to rotate and turns dramatic. Rendered in Blender directly, for the best visual quality we can get. *Blender physics.*
+2. **Reinforcement learning.** A realistic, detailed robot, not a stick figure, crossing a hostile world of ruins, walls, rocks and falling debris. It shows how we present a training run. *Robot kit: `agentic_rl`, MuJoCo, Blender replay.*
+3. **City planning and traffic.** Finding the best layout or fixes for a city, comparing alternatives. *City kit: `urbansim_toolkit`.*
+4. **Creature evolution.** A creature of simple parts that evolves over generations to cross hard terrain. *Creature kit: `agentic_rl` morphology evolution.*
+5. **Disease outbreak.** A disease spreads through a city and we test responses. It reuses the city from demo 3. *City kit with an outbreak model.*
+6. **Life on another world.** What life would look like having evolved on a very different planet, or how an existing creature would change. *World generation with `petrilab`.*
+7. **Society under different rules.** Two rule sets, one comparison, and the visible difference in how each society turns out. *Society kit: `agentic_rl` multi-agent, `petrilab`.*
+8. **High-speed impact and damage.** Kinetic impact, damage or shock absorption, with spectacle and a strong identity. Scenario still open; vehicles are one direction. *Blender physics with MuJoCo.*
+9. **Evolution and the origin of life.** How cells became complex creatures, or why life is the way it is. Open and speculative. *Origin kit: `petrilab`.*
+10. **Chain reaction.** A domino chain from a start to a bell on a peak. The simplest to define and the most satisfying to watch. *MuJoCo with Blender replay.*
+
+All ten end with a report, charts and a deck drawn from `o5_toolkit_v3`.
+
+---
+
+## Adding a workflow
+
+A new workflow is added by following these steps. Skipping one is how a workflow becomes a fixed script again.
+
+1. **Name the domain and the job.** One sentence: what request does it answer, and where does it stop?
+2. **Write its routing line.** One line telling the main agent when to choose it. The routing guide is generated from these lines.
+3. **Build the kit.** References, data, tools, a one-page playbook and a quality check. Start from the best reference, not from a blank scene.
+4. **Choose the engines.** Use a library from `libs/`. If none fits, add one there rather than writing an engine inside the workflow.
+5. **Keep it independent.** It reads the pinned world, writes only to its artifacts folder, and imports no other workflow.
+6. **Make it fast, and honest about being slow.** A draft early, a final later, progress throughout.
+7. **Give it a failure path.** What does it say when its kit does not cover the request? It should hand over to the heavy path.
+8. **Test it.** At least: it runs end to end, its quality check catches a bad frame, and it respects its write boundary.
+
+---
+
+## The rule book
+
+This section is what the code enforces. Each rule has a test in `tests/`.
 
 ### Two trees
 
 | Tree | Holds | Who may write |
 |---|---|---|
-| **Visible** (`<project>/`) | `world.xml`, `world.json`, `scene.blend`, `scene.glb`, `assets/`, and `experiments/<id>/{experiment.md, world/, overlays/, references/, artifacts/, runs.jsonl, script_runs.jsonl, ...}` | Project files: only the world workflows and a confirmed `promote_world`. Experiment files: that experiment only. |
+| **Visible** (`<project>/`) | `world.xml`, `world.json`, `scene.blend`, `scene.glb`, `assets/`, `references/`, and `experiments/<id>/{experiment.md, world/, overlays/, references/, artifacts/, runs.jsonl, script_runs.jsonl, ...}` | Project files: only the world workflows and a confirmed `promote_world`. Experiment files: that experiment only. |
 | **App data** (platform dir, keyed by the project's stable id) | `experiments/<id>/{temp, cache, jobs, backups, locks}`, `world_blobs/`, `world_history/` | The app. Temp is disposable and pruned on open. |
 
 ### Edits stay inside the experiment; reads go anywhere
@@ -271,13 +288,13 @@ This section is the rule book the code enforces. Each rule has a test in `tests/
 - `world.json` (`kernel/world_manifest.py`) says what the world is: dimension, units, gravity, bounds, which forms exist, and named entities with roles.
 - When an experiment first needs the world, `kernel/world_bundle.py` pins it into `experiments/<id>/world/` with a hash-locked `world.lock`. Large files live once in a content-addressed blob store and are linked in.
 - Solvers load the pinned copy. Later project changes never alter an old experiment; tampering is detected.
-- The pinned `world/` is read-only to the agent. What an experiment adds or changes goes in `overlays/*.json` (`gravity`, `set`, `add`, `remove`); `kernel/world_overlay.py` composes pinned world + overlays into the file a solver loads (`Experiment.world_for_run()`).
+- The pinned `world/` is read-only to the agent. What an experiment adds or changes goes in `overlays/*.json` (`gravity`, `set`, `add`, `remove`); `kernel/world_overlay.py` composes pinned world and overlays into the file a solver loads (`Experiment.world_for_run()`).
 - `promote_world` is the only way an experiment changes the project world: it asks the user (default No) and keeps the previous world in history.
 
 ### No scratch code, no stray temp
 
 There is no inline Python tool. Code is a file in the experiment (or `temp/`), run with `run_script`, and every run is recorded. Scripts run under `tools/script_guard.py`: writes only inside the experiment (never the pinned world), no process spawning, no network. This stops accidents; it is not a hostile-code sandbox. `calc` handles pure arithmetic. All temporary work goes through `tools/scratch.py` into the experiment's app-data temp.
 
-### Workflows are fast paths
+### Workflows are independent
 
-A workflow serves a domain or experiment type, reads the pinned world, and writes only to its `artifacts_dir`. Workflows never import each other; shared code lives in libraries (`_lab`, `_world_service`, `kernel/`). Each declares a one-line `routing` hint, and the main agent's routing guide is generated from the registry.
+A workflow serves a domain or experiment type, reads the pinned world, and writes only to its `artifacts_dir`. Workflows never import each other; shared code lives in libraries (`_lab`, `_world_service`, `kernel/`, `shape_tools/`, `libs/`). Each declares a one-line `routing` hint, and the main agent's routing guide is generated from the registry.
