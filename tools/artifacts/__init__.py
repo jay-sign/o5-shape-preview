@@ -1,4 +1,4 @@
-"""Production Artifact & Presentation Tools (o5_toolkit v3).
+"""Production Artifact & Presentation Tools (o5_studio v3).
 =========================================================
 
 Standalone, design-system-driven tools for agents to produce publication-grade

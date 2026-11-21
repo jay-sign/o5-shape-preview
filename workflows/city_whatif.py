@@ -1,4 +1,4 @@
-"""City traffic what-if workflow, built on the urbansim toolkit (user-equilibrium assignment + IDM microsimulation)."""
+"""City traffic what-if workflow, built on the cityflow toolkit (user-equilibrium assignment + IDM microsimulation)."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ class CityWhatIfWorkflow(BaseWorkflow):
     @property
     def description(self) -> str:
         return (
-            "Uses the urbansim toolkit: loads a place (a name or 'lat, lon' from OpenStreetMap, the offline demo city, or a "
+            "Uses the cityflow toolkit: loads a place (a name or 'lat, lon' from OpenStreetMap, the offline demo city, or a "
             "template: grid, radial, roundabout, parking_lot, interchange, campus), runs a user-equilibrium traffic assignment "
             "and finds the bottlenecks, applies a change (close/widen the worst road, roundabout or retimed signals at the worst "
             "junction, an incident), re-runs an IDM microsimulation, and compares the two with maps, an animation and a report."
@@ -50,7 +50,7 @@ class CityWhatIfWorkflow(BaseWorkflow):
             return s.finish(f"change must be one of {', '.join(CHANGES)}.", success=False)
         if not (30 <= duration <= 900) or not (300 <= radius <= 6000):
             return s.finish("Use duration 30-900 s and radius 300-6000 m.", success=False)
-        import urbansim as us
+        import cityflow as us
 
         note = ""
         s.phase("Building the layout", place)
@@ -96,7 +96,7 @@ class CityWhatIfWorkflow(BaseWorkflow):
             s.check_cancel()
 
         s.phase("Reporting", "maps, animation and comparison")
-        ws = us.Workspace(str(s.exp.dir / "urbansim_ws"))
+        ws = us.Workspace(str(s.exp.dir / "cityflow_ws"))
         out = s.exp.artifacts_dir
         us.render_png(base, str(out / "traffic_baseline.png"), mode="vc", result=base.results["assignment"], bottlenecks=6); s._note("traffic_baseline.png")
         video = None

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "o5-agentic-rl-sandbox"
+version = "0.1.0"
+description = "Python-first multi-agent simulation and reinforcement-learning prototype for o5 Shape"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+rl = ["gymnasium>=1.0", "stable-baselines3>=2.7"]
+physics = ["mujoco>=3.3", "gymnasium>=1.0"]
+multiagent = ["pettingzoo>=1.25"]
+all = ["gymnasium>=1.0", "stable-baselines3>=2.7", "mujoco>=3.3", "pettingzoo>=1.25"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["agentforge*"]
+

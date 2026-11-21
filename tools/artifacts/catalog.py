@@ -90,7 +90,7 @@ def catalog_text(group: str = "", available=None) -> str:
 
 
 def catalog_markdown() -> str:
-    out = ["# o5_toolkit capability catalog", "", "Plan with this; call `describe_tool(name)` for exact arguments before using a tool.", ""]
+    out = ["# o5_studio capability catalog", "", "Plan with this; call `describe_tool(name)` for exact arguments before using a tool.", ""]
     for g, (purpose, tools) in CATALOG.items():
         out += [f"## {g}", purpose, ""] + [f"- `{n}`: {d}" for n, d in tools] + [""]
     out += ["## Workflows", ""] + [f"- **{n}**: {w}" for n, w in WORKFLOWS] + ["", "## Rules", ""] + [f"- {r}" for r in RULES]

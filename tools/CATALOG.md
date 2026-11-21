@@ -22,10 +22,10 @@ This catalog defines what **o5 Shape Preview** can simulate, build, and deliver.
 
 | Library | Import | What it gives |
 | :--- | :--- | :--- |
-| **agentic_rl** | `import agentic_rl` | PPO, SAC and Stable-Baselines3 training, vectorised and multi-agent environments, LLM and agentic policies, CMA-ES, genetic and MAP-Elites search, morphology evolution, biped terrain task, MuJoCo auto-setup, visualizer adapters. Also reachable as `kernel.sim`. |
-| **urbansim_toolkit** | `import urbansim` | Cities from OpenStreetMap, templates or blank, editing, user-equilibrium assignment, IDM microsimulation, SUMO bridge, comparison, reports, video and rendering. Also reachable as `kernel.urban`. |
-| **petrilab** | `import petrilab` | Worlds of evolving neural-network agents: species, brains, statistics, dioramas, gait studies, reports and animations. |
-| **o5_toolkit** | `import o5_toolkit` | Design-system charts, diagrams, decks, reports, media and quality checks. |
+| **agentforge** | `import agentforge` | PPO, SAC and Stable-Baselines3 training, vectorised and multi-agent environments, LLM and agentic policies, CMA-ES, genetic and MAP-Elites search, morphology evolution, biped terrain task, MuJoCo auto-setup, visualizer adapters. Also reachable as `kernel.sim`. |
+| **cityflow** | `import cityflow` | Cities from OpenStreetMap, templates or blank, editing, user-equilibrium assignment, IDM microsimulation, SUMO bridge, comparison, reports, video and rendering. Also reachable as `kernel.urban`. |
+| **evolab** | `import evolab` | Worlds of evolving neural-network agents: species, brains, statistics, dioramas, gait studies, reports and animations. |
+| **o5_studio** | `import o5_studio` | Design-system charts, diagrams, decks, reports, media and quality checks. |
 
 Anything the engines above do not cover is built in the experiment itself.
 

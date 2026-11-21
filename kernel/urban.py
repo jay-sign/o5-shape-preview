@@ -29,8 +29,8 @@ from typing import Any
 import numpy as np
 
 try:
-    import urbansim as us
-    from urbansim import (
+    import cityflow as us
+    from cityflow import (
         Building,
         City,
         Comparison,
@@ -47,7 +47,7 @@ try:
     _URBANSIM_AVAILABLE = True
 except ImportError as _exc:
     import warnings
-    warnings.warn(f"urbansim could not be imported ({_exc}). Install urbansim_toolkit's requirements so city workflows use it.", RuntimeWarning, stacklevel=2)
+    warnings.warn(f"cityflow could not be imported ({_exc}). Install cityflow's requirements so city workflows use it.", RuntimeWarning, stacklevel=2)
     _URBANSIM_AVAILABLE = False
     City = Any
     Comparison = Any
@@ -55,7 +55,7 @@ except ImportError as _exc:
 
 
 def is_available() -> bool:
-    """Return True if the urbansim toolkit is available."""
+    """Return True if the cityflow toolkit is available."""
     return _URBANSIM_AVAILABLE
 
 
@@ -69,7 +69,7 @@ def city_to_mujoco_xml(
     """Procedurally compiles a 2D City network into a valid 3D MuJoCo MJCF XML string.
 
     Args:
-        city: An urbansim.City instance.
+        city: An cityflow.City instance.
         path: Optional file path to save the generated world.xml.
         ground_size: Half-width of the terrain ground plane in meters.
         max_roads: Maximum road segments to export into MuJoCo geoms.
@@ -79,10 +79,10 @@ def city_to_mujoco_xml(
         The generated MuJoCo MJCF XML string.
     """
     if not _URBANSIM_AVAILABLE:
-        raise RuntimeError("urbansim is required for city_to_mujoco_xml")
+        raise RuntimeError("cityflow is required for city_to_mujoco_xml")
 
     xml_lines = [
-        f'<mujoco model="urbansim_{city.scenario.replace(" ", "_")}">',
+        f'<mujoco model="cityflow_{city.scenario.replace(" ", "_")}">',
         '  <compiler angle="degree" coordinate="local" balanceinertia="true"/>',
         '  <option gravity="0 0 -9.81" timestep="0.01"/>',
         '  <visual>',
@@ -179,7 +179,7 @@ def city_to_mujoco_xml(
     return xml_str
 
 
-# Monkey-patch City with .to_mujoco_xml() if urbansim is present
+# Monkey-patch City with .to_mujoco_xml() if cityflow is present
 if _URBANSIM_AVAILABLE and hasattr(City, "__dict__"):
     def _city_to_mujoco_method(self, path=None, **kwargs):
         return city_to_mujoco_xml(self, path=path, **kwargs)
@@ -189,7 +189,7 @@ if _URBANSIM_AVAILABLE and hasattr(City, "__dict__"):
 def compare_layouts(base: Any, *others: Any, kind: str = "assignment") -> Any:
     """Run assignment / simulation if needed and return a Comparison object."""
     if not _URBANSIM_AVAILABLE:
-        raise RuntimeError("urbansim is required for compare_layouts")
+        raise RuntimeError("cityflow is required for compare_layouts")
     return us.compare(base, *others, kind=kind)
 
 

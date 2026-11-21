@@ -1,4 +1,4 @@
-"""Reinforcement-learning workflow built on agentic_rl: train a policy, compare it with a random baseline on held-out seeds."""
+"""Reinforcement-learning workflow built on agentforge: train a policy, compare it with a random baseline on held-out seeds."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ class RLTrainingWorkflow(BaseWorkflow):
     @property
     def description(self) -> str:
         return (
-            "Uses the agentic_rl library (Q-learning and Stable-Baselines3 PPO through one RLTask interface). Trains a policy on a "
+            "Uses the agentforge library (Q-learning and Stable-Baselines3 PPO through one RLTask interface). Trains a policy on a "
             "random-walled maze or on continuous point navigation, evaluates it and a random baseline on held-out seeds, and "
             "returns the learning curve, a comparison chart and the saved policy."
         )
@@ -65,7 +65,7 @@ class RLTrainingWorkflow(BaseWorkflow):
             return s.finish(f"task must be one of {', '.join(TASKS)}.", success=False)
         if not (4 <= size <= 20) or not (0 <= wall_density <= 0.35) or not (50 <= episodes <= 20000) or not (2048 <= timesteps <= 300000):
             return s.finish("Use size 4-20, wall_density 0-0.35, episodes 50-20000, timesteps 2048-300000.", success=False)
-        from agentic_rl import GridNavigation, PointNavigation, RLTask, RandomPolicy
+        from agentforge import GridNavigation, PointNavigation, RLTask, RandomPolicy
 
         if task == "maze":
             start, goal = (0, 0), (size - 1, size - 1)

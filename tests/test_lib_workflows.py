@@ -1,4 +1,4 @@
-"""Workflows built on the libs (urbansim, petrilab) run end to end and write their artifacts."""
+"""Workflows built on the libs (cityflow, evolab) run end to end and write their artifacts."""
 import pytest
 
 from project import Project
@@ -32,11 +32,11 @@ def test_city_whatif_demo(tmp_path):
 
 
 @pytest.mark.parametrize("scenario", ["left_side", "predator_prey"])
-def test_petri_evolution(tmp_path, scenario):
-    from workflows.petri_evolution import PetriEvolutionWorkflow
-    r = PetriEvolutionWorkflow().run(_ctx(tmp_path), scenario=scenario, generations=4, agents=30)
+def test_agent_evolution(tmp_path, scenario):
+    from workflows.agent_evolution import AgentEvolutionWorkflow
+    r = AgentEvolutionWorkflow().run(_ctx(tmp_path), scenario=scenario, generations=4, agents=30)
     assert r["success"], r
-    assert "petri_progress.png" in r["artifacts"]
+    assert "evolution_progress.png" in r["artifacts"]
 
 
 def test_rl_training_maze(tmp_path):

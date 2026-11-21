@@ -1,0 +1,597 @@
+<title>Village Run</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Young+Serif&display=swap" rel="stylesheet">
+<style>
+/* Layout: one calm column. The animated map is the page; charts and notes are quiet reference below it. */
+:root {
+  --bg: #edf0e7; --surface: #f8f9f3; --ink: #1c2926; --muted: #5a6964; --line: #d2d9c9; --soft: #e2e8d9;
+  --accent: #c0553a; --accent-ink: #ffffff; --blue: #3a58d6; --good: #2b8a66; --bad: #b5483a; --water: #6fb0d0;
+  --display: "Young Serif", "Iowan Old Style", Georgia, serif;
+  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1716; --surface: #162221; --ink: #e5ece6; --muted: #94a59e; --line: #263634; --soft: #1c2b29;
+  --accent: #e58a6e; --accent-ink: #1a0f0b; --blue: #8da0ff; --good: #5fc79d; --bad: #ec8573; --water: #5b9ec2; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1716; --surface: #162221; --ink: #e5ece6; --muted: #94a59e; --line: #263634; --soft: #1c2b29;
+  --accent: #e58a6e; --accent-ink: #1a0f0b; --blue: #8da0ff; --good: #5fc79d; --bad: #ec8573; --water: #5b9ec2; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body); padding-block: 28px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 76px }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; margin: 0; text-wrap: balance; letter-spacing: -.01em }
+h1 { font-size: clamp(2.3rem, 6vw, 3.8rem); line-height: 1.02 }
+h2 { font-size: clamp(1.5rem, 3.4vw, 2.1rem); line-height: 1.12 }
+h3 { font-size: 1.1rem }
+p { margin: 0; max-width: 66ch; text-wrap: pretty }
+.mono, .num { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.kicker { font: 500 .72rem/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted) }
+.muted { color: var(--muted) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+/* hero */
+.head { display: flex; flex-direction: column; gap: 14px; max-width: 760px }
+.head p { font-size: 1.08rem; color: var(--muted) }
+.map-card { display: flex; flex-direction: column; gap: 12px }
+.chips { display: flex; flex-wrap: wrap; gap: 8px }
+.chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 14px; font: 500 .84rem/1.2 var(--body);
+  cursor: pointer; display: inline-flex; align-items: baseline; gap: 8px }
+.chip small { font: 400 .7rem/1 var(--mono); color: var(--muted) }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.chip[aria-pressed="true"] small { color: inherit; opacity: .7 }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 292px; gap: 14px; align-items: start }
+.canvas-wrap { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--soft); touch-action: pan-y }
+canvas { display: block; width: 100%; height: auto }
+.badge { position: absolute; left: 12px; bottom: 12px; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line); border-radius: 10px;
+  padding: 6px 10px; font: 500 .72rem/1.3 var(--mono); backdrop-filter: blur(6px); max-width: calc(100% - 24px) }
+.hud { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0 }
+.now { display: flex; flex-direction: column; gap: 4px }
+.now b { font: 400 1.25rem/1.2 var(--display) }
+.dist { display: flex; flex-direction: column; gap: 10px; max-height: 340px; overflow: auto; padding-right: 4px }
+.dist section { display: flex; flex-direction: column; gap: 4px }
+.dist h4 { margin: 0; font: 500 .68rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted) }
+.step { display: flex; gap: 9px; align-items: center; font-size: .86rem; color: var(--muted); line-height: 1.3 }
+.step i { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font-style: normal }
+.step.on { color: var(--ink); font-weight: 600 }
+.step.on i { border-color: var(--accent); background: var(--accent) }
+.step.done { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent) }
+.step.done i { background: var(--good); border-color: var(--good) }
+.step.done i::after { content: ""; width: 4px; height: 7px; border: solid var(--bg); border-width: 0 1.6px 1.6px 0; transform: rotate(40deg) translate(-.5px, -1px) }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px }
+.stats div { display: flex; flex-direction: column; gap: 2px }
+.stats b { font: 500 1.05rem/1 var(--mono) } .stats span { font-size: .72rem; color: var(--muted) }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: 500 .84rem/1 var(--body); cursor: pointer;
+  display: inline-flex; gap: 7px; align-items: center }
+.btn svg { width: 14px; height: 14px; fill: currentColor }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent) }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
+input[type=range] { flex: 1; min-width: 140px; accent-color: var(--accent) }
+.tm { font: 400 .78rem/1 var(--mono); color: var(--muted); min-width: 9ch; text-align: right }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 22px; font: 400 .78rem/1.4 var(--mono); color: var(--muted) }
+.meta b { color: var(--ink); font-weight: 500 }
+
+/* sections */
+.sec { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 28px 56px; align-items: start }
+.sec > .lead { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 20px }
+.sec > .lead p { color: var(--muted); font-size: .98rem }
+.body { display: flex; flex-direction: column; gap: 22px; min-width: 0 }
+.rail { display: flex; flex-direction: column; gap: 0; border-left: 2px solid var(--line); margin-left: 8px }
+.rail > div { padding: 2px 0 20px 22px; position: relative; display: flex; flex-direction: column; gap: 3px }
+.rail > div::before { content: ""; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent) }
+.rail b { font-weight: 600 } .rail span { color: var(--muted); font-size: .94rem; max-width: 58ch }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; min-width: 0 }
+.sense { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 18px; align-items: center }
+.sense svg { width: 100%; height: auto }
+.sense ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: .94rem }
+.sense li b { font-weight: 600 }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible }
+.chart text { font: 400 11px var(--mono); fill: var(--muted) }
+.chart .lab { font-weight: 500 }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .84rem; color: var(--muted); margin-bottom: 10px }
+.legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 7px }
+.bars { display: flex; flex-direction: column; gap: 22px }
+.group h3 { margin-bottom: 10px; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap }
+.group h3 small { font: 400 .74rem/1 var(--mono); color: var(--muted) }
+.row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px; gap: 12px; align-items: center; margin-bottom: 8px; font-size: .88rem }
+.track { height: 12px; background: var(--soft); border-radius: 6px; overflow: hidden }
+.fill { height: 100%; border-radius: 6px; min-width: 2px }
+.row .num { text-align: right; font-size: .84rem }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; min-width: 0 }
+.tile img { width: 100%; height: auto; display: block; aspect-ratio: 3/2; object-fit: cover; background: var(--soft) }
+.tile div { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 4px; font-size: .78rem }
+.tile b { font: 400 .98rem/1.1 var(--display) }
+.tile .res { display: flex; align-items: center; gap: 6px; font: 400 .72rem/1 var(--mono); color: var(--muted) }
+.tile .res i { width: 7px; height: 7px; border-radius: 50%; background: var(--bad) }
+.tile.ok .res i { background: var(--good) }
+.tile.part .res i { background: #d19a2b }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
+table { border-collapse: collapse; width: 100%; font-size: .86rem }
+th, td { padding: 9px 12px 9px 0; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap }
+th { font: 500 .68rem/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted) }
+td.num { text-align: right } th.r { text-align: right }
+.scroll { overflow-x: auto }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 36px }
+.notes div { display: flex; flex-direction: column; gap: 4px; font-size: .92rem; color: var(--muted) }
+.notes b { color: var(--ink); font-weight: 600 }
+pre { margin: 0; font: 400 .8rem/1.6 var(--mono); overflow-x: auto; background: var(--soft); border-radius: 12px; padding: 16px; color: var(--ink) }
+@media (max-width: 920px) {
+  .stage { grid-template-columns: minmax(0, 1fr) } .dist { max-height: none }
+  .sec { grid-template-columns: minmax(0, 1fr) } .sec > .lead { position: static }
+  .sense { grid-template-columns: minmax(0, 1fr) } .row { grid-template-columns: 110px minmax(0, 1fr) 50px }
+  .wrap { gap: 56px }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <span class="kicker">Petrilab · evolved travellers</span>
+    <h1>Village Run</h1>
+    <p>Each village is a chain of small puzzles: find the planks, the rope and the nails, build the bridge at the workshop, cross it, open the gate, and keep going until the festival green. The travellers below were trained on <span id="seen">many</span> different villages and are shown on ones they have never seen.</p>
+  </header>
+
+  <section class="map-card" aria-label="Animated village map">
+    <div class="chips" id="chips" role="group" aria-label="Choose a village"></div>
+    <div class="stage">
+      <div class="canvas-wrap" id="cw">
+        <canvas id="cv" aria-label="Animated map of a village with travellers, carts and a bridge being built"></canvas>
+        <div class="badge" id="badge"></div>
+      </div>
+      <aside class="hud" aria-live="polite">
+        <div class="now"><span class="kicker">Following one traveller</span><b id="now">—</b><span class="muted" id="nowsub"></span></div>
+        <div class="dist" id="dist"></div>
+        <div class="stats">
+          <div><b id="s-alive">0</b><span>still walking</span></div>
+          <div><b id="s-done">0</b><span>reached the festival</span></div>
+          <div><b id="s-dead">0</b><span>lost to carts or water</span></div>
+          <div><b id="s-step">0</b><span>step</span></div>
+        </div>
+      </aside>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="play" type="button" aria-label="Pause"><svg viewBox="0 0 16 16" id="playicon"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg><span id="playtxt">Pause</span></button>
+      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Scrub the replay">
+      <span class="tm" id="tm">0 / 0</span>
+      <button class="btn" id="spd" type="button">1×</button>
+      <button class="btn" id="follow" type="button" aria-pressed="false">Zoom to traveller</button>
+      <button class="btn" id="crowd" type="button" aria-pressed="true">All travellers</button>
+    </div>
+    <div class="meta" id="meta"></div>
+  </section>
+
+  <section class="sec" id="how">
+    <div class="lead"><span class="kicker">The puzzle chain</span><h2>Order is enforced by the world</h2>
+      <p>Bridges and gates are solid until the stage that earns them is complete. Nothing is scripted around that: an agent that pushes at a closed door simply stays on the near bank.</p></div>
+    <div class="body">
+      <div class="rail">
+        <div><b>Find the parts</b><span>Planks, rope and nails lie in different corners of a district. Gates need a single key instead.</span></div>
+        <div><b>Build at the workshop</b><span>The workshop is another place to reach. Once the parts are in hand, the bridge appears.</span></div>
+        <div><b>Cross</b><span>While crossing, a traveller holds a pass token; the bridge cells let it through and shut again behind the stage.</span></div>
+        <div><b>Repeat, then the festival green</b><span>Villages have three to six districts, so a full run is nine to fifteen stages or more, with carts patrolling the streets and rivers that kill.</span></div>
+      </div>
+      <div class="card sense">
+        <svg viewBox="0 0 260 220" role="img" aria-label="A traveller with eight feelers and a quest arrow">
+          <g stroke="currentColor" stroke-opacity=".28" stroke-width="1.2" id="feel"></g>
+          <circle cx="130" cy="110" r="11" fill="var(--blue)" stroke="var(--surface)" stroke-width="3"/>
+          <path d="M130 110 L196 52" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+          <path d="M196 52 l-13 1.5 M196 52 l-3 13" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
+          <text x="198" y="42" fill="var(--accent)" style="font:500 11px var(--mono)">next stage</text>
+          <text x="26" y="205" fill="var(--muted)" style="font:400 11px var(--mono)">8 feelers: wall · water · cart · door</text>
+        </svg>
+        <ul>
+          <li><b>What it senses.</b> Eight feelers each for walls, water, carts and closed barriers, plus an arrow toward its next objective and how near that is. 35 numbers in all.</li>
+          <li><b>What it is not told.</b> The route. The arrow points as the crow flies along the shortest path at that instant, so a traveller still has to read corners, avoid water and time its crossing of a cart lane.</li>
+          <li><b>Brain.</b> <span id="brain"></span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="train">
+    <div class="lead"><span class="kicker">Training</span><h2>Many villages, not one</h2>
+      <p id="train-lead"></p></div>
+    <div class="body">
+      <div class="card chart">
+        <div class="legend" id="leg1"></div>
+        <svg id="c1" viewBox="0 0 640 300" role="img" aria-label="Share of travellers finishing unseen villages over training"></svg>
+      </div>
+      <p class="muted" id="train-note" style="font-size:.88rem"></p>
+    </div>
+  </section>
+
+  <section class="sec" id="evidence">
+    <div class="lead"><span class="kicker">Held-out villages</span><h2>Does it carry over?</h2>
+      <p id="ev-lead"></p></div>
+    <div class="body">
+      <div class="card bars" id="bars"></div>
+      <div class="card chart"><h3 style="margin-bottom:12px">How far travellers get</h3>
+        <p class="muted" style="font-size:.88rem;margin-bottom:14px" id="funnel-lead"></p><div id="funnel" class="bars"></div></div>
+    </div>
+  </section>
+
+  <section class="sec" id="gallery">
+    <div class="lead"><span class="kicker">Thirty test villages</span><h2>Every one is different</h2>
+      <p>The first thirty held-out villages, painted from the same generator the agents trained on, each with the result of one trained brain across forty travellers. Misses stay in.</p></div>
+    <div class="body">
+      <div class="filters" id="filters" role="group" aria-label="Filter villages"></div>
+      <div class="gallery" id="gal"></div>
+    </div>
+  </section>
+
+  <section class="sec" id="notes">
+    <div class="lead"><span class="kicker">Method</span><h2>What to know before trusting this</h2></div>
+    <div class="body">
+      <div class="notes" id="notes-list"></div>
+      <pre>import evolab as pt
+from evolab.village import village_experiment, generate, to_world, run_village
+
+exp = village_experiment(seed=1, maps_per_gen=4)        # a new set of villages every generation
+exp.train(220)
+world = to_world(generate(8_000_007, size=(96, 56), districts=5), 40)
+sim, result = run_village(exp, champion_genomes, world)   # a village it has never seen</pre>
+    </div>
+  </section>
+</div>
+
+<script>
+const D = /*__DATA__*/null;
+const $ = (s) => document.querySelector(s);
+const pct = (x, d = 0) => (x * 100).toFixed(d) + "%";
+const dark = () => { const r = document.documentElement.getAttribute("data-theme"); return r ? r === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ------------------------------------------------------------------ the map player */
+const cv = $("#cv"), ctx = cv.getContext("2d");
+let V = null, imgs = {}, P = null, t = 0, playing = !reduce, speed = 1, follow = false, crowd = true, last = 0;
+const cam = { x: 0, y: 0, z: 1 };
+const SPEEDS = [1, 2, 4, 0.5];
+
+function bits(b64, n) { const s = atob(b64), a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = (s.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1; return a; }
+function firstT(arr, thr) { for (let i = 0; i < arr.length; i++) if (arr[i] >= thr) return i; return Infinity; }
+
+function prepare(item) {
+  const v = item.village, R = v.replay, A = R.x.length;
+  // the traveller to follow: first to finish, otherwise the one that got furthest
+  let f = 0, best = -1;
+  for (let a = 0; a < A; a++) { const s = R.stage[a][R.stage[a].length - 1] * 1000 - (R.done[a] ? R.done_t[a] : 0) + (R.done[a] ? 1e6 : 0); if (s > best) { best = s; f = a; } }
+  const water = bits(v.water, v.W * v.H), wc = [];
+  for (let i = 0; i < water.length; i++) if (water[i] && ((i * 2654435761) >>> 0) % 7 === 0) wc.push(i);
+  const st = v.stages, byB = {};
+  st.forEach((s, i) => { const b = (byB[s.barrier] = byB[s.barrier] || {}); if (s.kind !== "fetch") b[s.kind] = i; else if (s.part === "key") b.key = i; });
+  const ts = st.map((_, i) => firstT(R.stage[f], i + 1));            // time each stage was completed by the followed traveller
+  return { item, v, R, A, f, water, wc, byB, ts, S: st.length, N: R.steps, doneT: R.done[f] ? R.done_t[f] : Infinity };
+}
+
+function loadImg(src) { return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = src; }); }
+
+async function setVillage(i) {
+  const item = D.shown[i];
+  document.querySelectorAll("#chips .chip").forEach((c, k) => c.setAttribute("aria-pressed", k === i));
+  P = prepare(item); V = P.v;
+  imgs = { day: await loadImg(V.day), dusk: await loadImg(V.dusk) };
+  const w = cv.parentElement.clientWidth, dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr * V.H / V.W);
+  cam.x = V.W / 2; cam.y = V.H / 2; cam.z = 1;
+  t = reduce ? Math.min(P.N - 2, P.doneT < Infinity ? P.doneT : P.N * .6) : Math.min(P.N - 2, (isFinite(P.doneT) ? P.doneT : P.N) * .42);
+  buildHud(); drawMeta(); frame(performance.now(), true);
+}
+
+function drawMeta() {
+  const nb = V.barriers.filter((b) => b.kind === "bridge").length, ng = V.barriers.length - nb, R = P.R;
+  const tag = P.item.tag === "test" ? "Held out" : "Larger than any training village";
+  $("#badge").textContent = `${V.name} · ${tag}`;
+  $("#meta").innerHTML = `<span><b>${V.W}×${V.H}</b> cells</span><span><b>${V.districts.length}</b> districts</span><span><b>${nb}</b> bridges, <b>${ng}</b> gates</span><span><b>${V.carts.length}</b> carts</span><span><b>${V.stages.length}</b> stages</span><span><b>${V.houses_n}</b> houses, <b>${V.trees_n}</b> trees</span><span>seed <b>${V.seed}</b></span><span>this replay: <b>${R.done.filter(Boolean).length}</b> of <b>${P.A}</b> reached the festival</span>`;
+}
+
+function buildHud() {
+  const box = $("#dist"); box.innerHTML = "";
+  const byD = V.districts.map(() => []);
+  V.stages.forEach((s, i) => { const d = s.kind === "final" ? V.districts.length - 1 : s.barrier; byD[d].push(i); });
+  byD.forEach((ids, d) => {
+    const sec = document.createElement("section");
+    sec.innerHTML = `<h4>${V.districts[d].name}</h4>` + ids.map((i) => `<div class="step" data-i="${i}"><i></i>${V.stages[i].label}</div>`).join("");
+    box.appendChild(sec);
+  });
+  hudKey = "";
+}
+
+let hudKey = "";
+function hud(tt) {
+  const R = P.R, k = Math.min(P.N - 1, Math.floor(tt)), s = R.stage[P.f][k];
+  let alive = 0, done = 0, dead = 0;
+  for (let a = 0; a < P.A; a++) { const dn = R.done[a] && R.done_t[a] <= k; if (dn) done++; else if (!R.alive[a][k]) dead++; else alive++; }
+  const key = [s, alive, done, dead, k].join();
+  if (key === hudKey) return; hudKey = key;
+  $("#s-alive").textContent = alive; $("#s-done").textContent = done; $("#s-dead").textContent = dead; $("#s-step").textContent = k;
+  document.querySelectorAll("#dist .step").forEach((e) => { const i = +e.dataset.i; e.className = "step" + (i < s ? " done" : i === s ? " on" : ""); });
+  const fin = s >= P.S, st = V.stages[Math.min(s, P.S - 1)];
+  $("#now").textContent = fin ? "Arrived at the festival" : st.label;
+  const left = R.alive[P.f][k] ? "" : "Lost on the way. ";
+  $("#nowsub").textContent = fin ? "All stages complete." : left + `Stage ${s + 1} of ${P.S}`;
+  const el = $("#dist .on"); if (el && k % 12 === 0) el.scrollIntoView({ block: "nearest" });
+  $("#scrub").value = Math.round(tt / P.N * 1000); $("#tm").textContent = `${k} / ${P.N}`;
+}
+
+function pos(a, tt) {
+  const R = P.R, k = Math.min(P.N - 1, Math.floor(tt)), k2 = Math.min(P.N - 1, k + 1), f = tt - k;
+  const dx = R.x[a][k2] - R.x[a][k], dy = R.y[a][k2] - R.y[a][k];
+  const jump = Math.hypot(dx, dy) > 40 ? 0 : f;                               // no smearing across a respawn
+  return [(R.x[a][k] + dx * jump) / 10, (R.y[a][k] + dy * jump) / 10];
+}
+
+function cartAt(c, tt) {
+  const L = c.path.length, M = Math.max(1, 2 * (L - 1)), q = Math.floor(tt / c.period), f = (tt / c.period) - q;
+  const at = (k) => { k = ((k % M) + M) % M; return c.path[k < L ? k : M - k]; };
+  const a = at(q + c.phase), b = at(q + 1 + c.phase);
+  return [a[0] + (b[0] - a[0]) * f + .5, a[1] + (b[1] - a[1]) * f + .5, Math.atan2(b[1] - a[1], b[0] - a[0])];
+}
+
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+function drawItem(it, c, tt, collected) {
+  const [x, y] = [c[0] + .5, c[1] + .5], bob = Math.sin(tt * .12 + x) * .07;
+  let a = 1, rise = 0;
+  if (collected !== null) { const p = (tt - collected) / 14; if (p >= 1) return; a = 1 - p; rise = -p * .9; }
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y + bob + rise);
+  const g = ctx.createRadialGradient(0, 0, .1, 0, 0, 1.5); g.addColorStop(0, "rgba(255,214,120,.55)"); g.addColorStop(1, "rgba(255,214,120,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1.5, 0, 7); ctx.fill();
+  ctx.lineCap = "round";
+  if (it.part === "planks") { [[-.55, -.36, "#c99560"], [-.55, -.05, "#b58350"], [-.55, .26, "#c99560"]].forEach(([px, py, col]) => { ctx.fillStyle = col; rr(px, py, 1.1, .26, .05); ctx.fill(); ctx.strokeStyle = "rgba(60,36,16,.55)"; ctx.lineWidth = .05; ctx.stroke(); }); }
+  else if (it.part === "rope") { ctx.strokeStyle = "#e3b34b"; ctx.lineWidth = .17; for (let r = .2; r < .6; r += .17) { ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.3); ctx.stroke(); } ctx.strokeStyle = "rgba(80,50,10,.5)"; ctx.lineWidth = .04; ctx.beginPath(); ctx.arc(0, 0, .6, 0, 6.3); ctx.stroke(); }
+  else if (it.part === "nails") { ctx.fillStyle = "#e8ecef"; rr(-.5, -.35, 1, .7, .12); ctx.fill(); ctx.strokeStyle = "#6b7480"; ctx.lineWidth = .05; ctx.stroke(); ctx.strokeStyle = "#555e69"; ctx.lineWidth = .08; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * .26, -.2); ctx.lineTo(i * .26, .2); ctx.stroke(); } }
+  else { ctx.strokeStyle = "#e0a822"; ctx.lineWidth = .14; ctx.beginPath(); ctx.arc(-.2, 0, .26, 0, 6.3); ctx.moveTo(.06, 0); ctx.lineTo(.62, 0); ctx.moveTo(.4, 0); ctx.lineTo(.4, .22); ctx.moveTo(.58, 0); ctx.lineTo(.58, .2); ctx.stroke(); }
+  ctx.restore();
+}
+
+function drawBridge(b, p, tt, tb) {
+  const xs = b.cells.map((c) => c[0]), ys = b.cells.map((c) => c[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, y0 = Math.min(...ys), y1 = Math.max(...ys) + 1;
+  ctx.save();
+  if (p <= 0) { ctx.setLineDash([.25, .22]); ctx.strokeStyle = dark() ? "rgba(255,255,255,.55)" : "rgba(80,52,24,.7)"; ctx.lineWidth = .1; rr(x0 + .06, y0 + .06, x1 - x0 - .12, y1 - y0 - .12, .12); ctx.stroke(); ctx.restore(); return; }
+  const horiz = b.axis === "v";                                          // vertical band: the bridge runs along x
+  const n = horiz ? (x1 - x0) * 3 : (y1 - y0) * 3, forward = horiz ? b.landing[0] > b.access[0] : b.landing[1] > b.access[1];
+  const shown = Math.ceil(p * n);
+  ctx.fillStyle = "rgba(20,40,40,.25)"; if (horiz) rr(x0 + .06, y0 + .14, (x1 - x0) * Math.min(1, p) , y1 - y0, .08); else rr(x0 + .1, y0 + .06, x1 - x0, (y1 - y0) * Math.min(1, p), .08); ctx.fill();
+  for (let i = 0; i < shown; i++) {
+    const j = forward ? i : n - 1 - i, wob = Math.sin(j * 12.9) * .012;
+    ctx.fillStyle = j % 2 ? "#c79a62" : "#b98a55"; ctx.strokeStyle = "rgba(70,42,18,.6)"; ctx.lineWidth = .04;
+    if (horiz) { rr(x0 + j / 3 + .01, y0 - .05 + wob, .3, y1 - y0 + .1, .04); } else { rr(x0 - .05 + wob, y0 + j / 3 + .01, x1 - x0 + .1, .3, .04); }
+    ctx.fill(); ctx.stroke();
+  }
+  if (p >= 1) {
+    ctx.strokeStyle = "#6d4a2a"; ctx.lineWidth = .1; ctx.lineCap = "round";
+    if (horiz) { [y0 - .05, y1 + .05].forEach((y) => { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); }); }
+    else { [x0 - .05, x1 + .05].forEach((x) => { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); }); }
+  }
+  ctx.restore();
+}
+
+function drawGate(b, p) {
+  const xs = b.cells.map((c) => c[0]), ys = b.cells.map((c) => c[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, y0 = Math.min(...ys), y1 = Math.max(...ys) + 1, v = b.axis === "v";
+  const sgn = v ? (b.landing[0] > b.access[0] ? 1 : -1) : (b.landing[1] > b.access[1] ? 1 : -1);
+  const leaf = (hx, hy, ux, uy, len) => {
+    // swings from along the fence (ux,uy) toward the direction of travel
+    const tx = v ? sgn : 0, ty = v ? 0 : sgn, dx = ux * (1 - p) + tx * p, dy = uy * (1 - p) + ty * p, m = Math.hypot(dx, dy) || 1;
+    const ex = hx + dx / m * len, ey = hy + dy / m * len;
+    ctx.lineCap = "round"; ctx.strokeStyle = "#5e4128"; ctx.lineWidth = .3; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = "#b88b57"; ctx.lineWidth = .2; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = "rgba(60,38,18,.7)"; ctx.lineWidth = .05; ctx.beginPath(); ctx.moveTo(hx + (ex - hx) * .1, hy + (ey - hy) * .1); ctx.lineTo(hx + (ex - hx) * .9, hy + (ey - hy) * .9); ctx.stroke();
+  };
+  if (v) { const cx = x0 + .5, len = (y1 - y0) / 2; leaf(cx, y0, 0, 1, len); leaf(cx, y1, 0, -1, len); }
+  else { const cy = y0 + .5, len = (x1 - x0) / 2; leaf(x0, cy, 1, 0, len); leaf(x1, cy, -1, 0, len); }
+  if (p < .5) { const mx = (x0 + x1) / 2, my = (y0 + y1) / 2; ctx.fillStyle = "#e0a822"; ctx.beginPath(); ctx.arc(mx, my, .16, 0, 7); ctx.fill(); }
+}
+
+function drawCart(c, tt) {
+  const [x, y, ang] = cartAt(c, tt);
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = "rgba(20,30,30,.25)"; ctx.beginPath(); ctx.ellipse(.08, .38, .7, .22, 0, 0, 7); ctx.fill();
+  const face = Math.cos(ang) < -.01 ? -1 : 1; ctx.scale(face, 1);
+  if (c.kind === "barrel") { ctx.fillStyle = "#a9703f"; ctx.beginPath(); ctx.ellipse(0, 0, .5, .42, 0, 0, 7); ctx.fill(); ctx.strokeStyle = "#5b3a1f"; ctx.lineWidth = .07; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-.4, -.12); ctx.lineTo(.4, -.12); ctx.moveTo(-.4, .12); ctx.lineTo(.4, .12); ctx.stroke(); }
+  else if (c.kind === "hay") { ctx.fillStyle = "#e0b84c"; rr(-.72, -.4, 1.44, .8, .2); ctx.fill(); ctx.strokeStyle = "#a9822a"; ctx.lineWidth = .05; for (let i = -.4; i < .5; i += .27) { ctx.beginPath(); ctx.moveTo(i, -.34); ctx.lineTo(i, .34); ctx.stroke(); } }
+  else { ctx.fillStyle = "#8b5c35"; rr(-.7, -.34, 1.4, .62, .08); ctx.fill(); ctx.fillStyle = "#b0584a"; rr(-.58, -.5, 1.0, .38, .12); ctx.fill(); ctx.fillStyle = "#3b3128"; [-.4, .4].forEach((wx) => { ctx.beginPath(); ctx.arc(wx, .3, .2, 0, 7); ctx.fill(); }); ctx.fillStyle = "#c9b79c"; [-.4, .4].forEach((wx) => { ctx.beginPath(); ctx.arc(wx, .3, .08, 0, 7); ctx.fill(); }); }
+  ctx.restore();
+}
+
+function drawTraveller(x, y, r, col, alpha, ring) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = "rgba(10,20,20,.28)"; ctx.beginPath(); ctx.ellipse(x + .05, y + r * .85, r * .95, r * .4, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.lineWidth = Math.max(.06, r * .22); ctx.strokeStyle = ring || "rgba(255,255,255,.92)"; ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.beginPath(); ctx.arc(x - r * .22, y - r * .28, r * .26, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+function frame(now, once) {
+  if (!P) return;
+  const dt = Math.min(64, now - last) / 1000; last = now;
+  if (playing && !once) {
+    t += dt * 30 * speed;
+    if (t >= P.N - 1) { if (!P.hold) P.hold = now; if (now - P.hold > 2600) { t = 0; P.hold = 0; } else t = P.N - 1; }
+  }
+  const tt = t, W = V.W, H = V.H, k = Math.min(P.N - 1, Math.floor(tt)), isDark = dark();
+  const base = cv.width / W;
+  // camera
+  const fp = pos(P.f, tt);
+  const tz = follow ? 2.9 : 1, tx = follow ? fp[0] : W / 2, ty = follow ? fp[1] : H / 2;
+  const ease = once ? 1 : 1 - Math.pow(.0009, dt);
+  cam.z += (tz - cam.z) * ease; cam.x += (tx - cam.x) * ease; cam.y += (ty - cam.y) * ease;
+  const vw = W / cam.z, vh = H / cam.z;
+  cam.x = Math.max(vw / 2, Math.min(W - vw / 2, cam.x)); cam.y = Math.max(vh / 2, Math.min(H - vh / 2, cam.y));
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(base * cam.z, 0, 0, base * cam.z, -(cam.x - vw / 2) * base * cam.z, -(cam.y - vh / 2) * base * cam.z);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(isDark ? imgs.dusk : imgs.day, 0, 0, W, H);
+
+  // water shimmer
+  ctx.lineCap = "round";
+  P.wc.forEach((i, n) => { const x = i % W, y = (i / W) | 0, a = .5 + .5 * Math.sin(tt * .06 + n * 1.7); ctx.strokeStyle = `rgba(255,255,255,${(.1 + .3 * a) * (isDark ? .6 : 1)})`; ctx.lineWidth = .07; ctx.beginPath(); ctx.moveTo(x + .15 + .12 * Math.sin(tt * .03 + n), y + .5); ctx.lineTo(x + .65 + .12 * Math.sin(tt * .03 + n), y + .5); ctx.stroke(); });
+  // chimney smoke
+  V.houses.forEach((h, i) => { if (i % 3) return; for (let j = 0; j < 3; j++) { const ph = ((tt * .012 + j / 3 + i * .17) % 1), cx = h.x + h.w * .75 + ph * .5 + Math.sin(ph * 6 + i) * .08; ctx.fillStyle = isDark ? `rgba(210,220,225,${.2 * (1 - ph)})` : `rgba(255,255,255,${.55 * (1 - ph)})`; ctx.beginPath(); ctx.arc(cx, h.y - .2 - ph * 1.5, .12 + ph * .28, 0, 7); ctx.fill(); } });
+  // windmill
+  V.houses.forEach((h) => { if (!h.wm) return; const cx = h.x + h.w / 2, cy = h.y + h.h / 2 - .3 - .41, ang = tt * .035 + V.wind; ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+    for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.fillStyle = "#7d5a38"; rr(-.05, -1.45, .1, 1.45, .04); ctx.fill(); ctx.fillStyle = "rgba(250,246,236,.95)"; rr(.05, -1.4, .36, .8, .04); ctx.fill(); ctx.strokeStyle = "rgba(100,80,60,.5)"; ctx.lineWidth = .03; ctx.stroke(); }
+    ctx.fillStyle = "#5a432d"; ctx.beginPath(); ctx.arc(0, 0, .11, 0, 7); ctx.fill(); ctx.restore(); });
+  // dusk: lamps glow
+  if (isDark) { ctx.globalCompositeOperation = "lighter"; V.lamps.forEach(([x, y], i) => { const g = ctx.createRadialGradient(x + .5, y + .2, .1, x + .5, y + .2, 3.2); const fl = .8 + .2 * Math.sin(tt * .09 + i * 2); g.addColorStop(0, `rgba(255,200,110,${.5 * fl})`); g.addColorStop(1, "rgba(255,200,110,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x + .5, y + .2, 3.2, 0, 7); ctx.fill(); }); ctx.globalCompositeOperation = "source-over"; }
+
+  // bridges and gates, according to the followed traveller
+  const sF = P.R.stage[P.f][k];
+  V.barriers.forEach((b) => {
+    const info = P.byB[b.index] || {};
+    if (b.kind === "bridge") { const tb = P.ts[info.workshop]; drawBridge(b, isFinite(tb) && tt >= tb ? Math.min(1, (tt - tb) / 22) : 0, tt); }
+    else { const tk = P.ts[info.key]; drawGate(b, isFinite(tk) && tt >= tk ? Math.min(1, (tt - tk) / 16) : 0); }
+  });
+  // the next objective gets a ring; fetch items vanish as they are collected
+  V.stages.forEach((s, i) => {
+    if (s.kind === "fetch") { const tc = P.ts[i]; drawItem(s, s.cell, tt, isFinite(tc) && tt >= tc ? tc : null); }
+    if (i === sF && sF < P.S && s.kind !== "cross") { const p = (tt * .03) % 1; ctx.strokeStyle = `rgba(255,255,255,${.9 * (1 - p)})`; ctx.lineWidth = .1; ctx.beginPath(); ctx.arc(s.cell[0] + .5, s.cell[1] + .5, .8 + p * 1.6, 0, 7); ctx.stroke();
+      ctx.strokeStyle = css("--accent"); ctx.lineWidth = .08; ctx.beginPath(); ctx.arc(s.cell[0] + .5, s.cell[1] + .5, .8, 0, 7); ctx.stroke(); }
+  });
+  V.carts.forEach((c) => drawCart(c, tt));
+
+  // district names, painted like a map engraver would
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = `${Math.max(.62, .9)}px "Young Serif", Georgia, serif`;
+  V.districts.forEach((d, i) => { const [x0, y0, x1] = d.rect, name = d.name.toUpperCase(); ctx.save(); ctx.translate((x0 + x1) / 2 + .5, y0 - 1.1); ctx.scale(1, 1);
+    ctx.font = `600 .78px "Instrument Sans", system-ui, sans-serif`; try { ctx.letterSpacing = ".18px"; } catch (e) {}
+    ctx.lineWidth = .3; ctx.strokeStyle = isDark ? "rgba(10,24,24,.75)" : "rgba(246,250,238,.85)"; ctx.strokeText(name, 0, 0); ctx.fillStyle = isDark ? "rgba(236,242,232,.92)" : "rgba(46,62,52,.88)"; ctx.fillText(name, 0, 0); ctx.restore(); });
+
+  // travellers: a crowd as quiet dots, losses as small crosses, one followed traveller with a trail
+  const R = P.R;
+  if (crowd) for (let a = 0; a < P.A; a++) {
+    if (a === P.f) continue;
+    const p = pos(a, tt), alive = R.alive[a][k], dn = R.done[a] && R.done_t[a] <= k;
+    if (!alive && !dn) { ctx.strokeStyle = "rgba(181,72,58,.7)"; ctx.lineWidth = .09; ctx.beginPath(); ctx.moveTo(p[0] - .17, p[1] - .17); ctx.lineTo(p[0] + .17, p[1] + .17); ctx.moveTo(p[0] + .17, p[1] - .17); ctx.lineTo(p[0] - .17, p[1] + .17); ctx.stroke(); continue; }
+    drawTraveller(p[0], p[1], .27, dn ? "#2b8a66" : "#6d83ee", .62);
+  }
+  // route so far
+  ctx.setLineDash([.2, .26]); ctx.strokeStyle = "rgba(61,91,217,.4)"; ctx.lineWidth = .1; ctx.beginPath();
+  for (let i = 0; i <= k; i += 2) { const x = R.x[P.f][i] / 10, y = R.y[P.f][i] / 10; if (i === 0) ctx.moveTo(x, y); else if (Math.hypot(x - R.x[P.f][i - 2] / 10, y - R.y[P.f][i - 2] / 10) > 4) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+  ctx.stroke(); ctx.setLineDash([]);
+  const alive = R.alive[P.f][k] || (R.done[P.f] && R.done_t[P.f] <= k);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (let i = Math.max(1, k - 70); i <= k; i++) { const q = (i - (k - 70)) / 70; ctx.strokeStyle = `rgba(58,88,214,${.1 + .6 * q})`; ctx.lineWidth = .1 + .16 * q; ctx.beginPath(); ctx.moveTo(R.x[P.f][i - 1] / 10, R.y[P.f][i - 1] / 10); ctx.lineTo(R.x[P.f][i] / 10, R.y[P.f][i] / 10); ctx.stroke(); }
+  if (alive) {
+    drawTraveller(fp[0], fp[1], .5, "#3a58d6", 1, "#fff");
+    // what the traveller carries
+    const have = V.stages.map((s, i) => (s.kind === "fetch" && i < sF && s.barrier === (V.stages[Math.min(sF, P.S - 1)].barrier) ? s.part : null)).filter(Boolean);
+    const col = { planks: "#c99560", rope: "#e3b34b", nails: "#d6dbe0", key: "#e0a822" };
+    have.forEach((p, i) => { ctx.fillStyle = col[p]; ctx.strokeStyle = "rgba(30,30,30,.7)"; ctx.lineWidth = .05; rr(fp[0] - .3 * have.length / 2 * 1.4 + i * .45, fp[1] - 1.05, .36, .36, .08); ctx.fill(); ctx.stroke(); });
+  } else { ctx.strokeStyle = "#b5483a"; ctx.lineWidth = .16; ctx.beginPath(); ctx.moveTo(fp[0] - .4, fp[1] - .4); ctx.lineTo(fp[0] + .4, fp[1] + .4); ctx.moveTo(fp[0] + .4, fp[1] - .4); ctx.lineTo(fp[0] - .4, fp[1] + .4); ctx.stroke(); }
+  // festival confetti when the followed traveller arrives
+  if (isFinite(P.doneT) && tt >= P.doneT) {
+    const s = tt - P.doneT, [fx, fy] = V.target; const cols = ["#e2552d", "#f3be3c", "#3aa68b", "#7a62c9", "#ffffff"];
+    for (let i = 0; i < 70; i++) { const a = i * 2.399, v = .3 + ((i * 37) % 10) / 12, life = s / 60; if (life > 1.4) continue;
+      ctx.fillStyle = cols[i % 5]; ctx.globalAlpha = Math.max(0, 1 - life / 1.4); ctx.save(); ctx.translate(fx + .5 + Math.cos(a) * v * s * .06, fy + .5 - Math.sin(s * .08 + i) * .3 + Math.sin(a) * v * s * .03 + s * s * .0009); ctx.rotate(a + s * .1); ctx.fillRect(-.12, -.06, .24, .12); ctx.restore(); }
+    ctx.globalAlpha = 1;
+  }
+  hud(tt);
+  if (!once) requestAnimationFrame((n) => frame(n));
+}
+
+/* ------------------------------------------------------------------ controls */
+function setPlaying(p) { playing = p; $("#playtxt").textContent = p ? "Pause" : "Play"; $("#play").setAttribute("aria-label", p ? "Pause" : "Play"); $("#playicon").innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>'; if (p) { last = performance.now(); } }
+$("#play").onclick = () => { setPlaying(!playing); if (!playing) frame(performance.now(), true); };
+$("#spd").onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; $("#spd").textContent = speed + "×"; };
+$("#follow").onclick = (e) => { follow = !follow; e.currentTarget.setAttribute("aria-pressed", follow); if (!playing) frame(performance.now(), true); };
+$("#crowd").onclick = (e) => { crowd = !crowd; e.currentTarget.setAttribute("aria-pressed", crowd); if (!playing) frame(performance.now(), true); };
+$("#scrub").oninput = (e) => { t = (+e.target.value / 1000) * (P.N - 1); P.hold = 0; hudKey = ""; if (!playing) frame(performance.now(), true); };
+addEventListener("resize", () => { if (!P) return; const w = cv.parentElement.clientWidth, dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr * V.H / V.W); if (!playing) frame(performance.now(), true); });
+new MutationObserver(() => { if (P && !playing) frame(performance.now(), true); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (P && !playing) frame(performance.now(), true); });
+
+/* ------------------------------------------------------------------ everything below the map is drawn from the run's own numbers */
+const NS = "http://www.w3.org/2000/svg";
+const R = D.results, S = D.setup, L = D.log, L1 = D.log_one;
+const T = R.test, X = R.stress;
+
+function chipsInit() {
+  const el = $("#chips");
+  D.shown.forEach((it, i) => { const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.setAttribute("aria-pressed", "false");
+    const v = it.village; b.innerHTML = `${v.name} <small>${v.W}×${v.H} · ${v.districts.length} districts</small>`; b.onclick = () => { P && (P.hold = 0); setVillage(i); }; el.appendChild(b); });
+}
+
+function ma(a, n) { return a.map((_, i) => { const s = a.slice(Math.max(0, i - n + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; }); }
+
+function lineChart(svg, series, G) {
+  const w = 640, h = 300, m = { l: 40, r: 14, t: 12, b: 30 }, pw = w - m.l - m.r, ph = h - m.t - m.b;
+  const X_ = (x) => m.l + (x / G) * pw, Y_ = (y) => m.t + ph - (y / 100) * ph;
+  let s = "";
+  for (let y = 0; y <= 100; y += 25) s += `<line x1="${m.l}" x2="${w - m.r}" y1="${Y_(y)}" y2="${Y_(y)}" stroke="var(--line)" stroke-width="1"/><text x="${m.l - 8}" y="${Y_(y) + 4}" text-anchor="end">${y}%</text>`;
+  const step = G > 200 ? 80 : 50; for (let x = 0; x <= G; x += step) s += `<text x="${X_(x)}" y="${h - 8}" text-anchor="middle">${x}</text>`;
+  s += `<text x="${w - m.r}" y="${h - 8}" text-anchor="end">generation</text>`;
+  series.forEach((q) => {
+    const d = q.x.map((x, i) => `${i ? "L" : "M"}${X_(x).toFixed(1)} ${Y_(q.y[i]).toFixed(1)}`).join("");
+    if (q.area) s += `<path d="${d}L${X_(q.x[q.x.length - 1])} ${Y_(0)}L${X_(q.x[0])} ${Y_(0)}Z" fill="${q.color}" opacity=".10"/>`;
+    s += `<path d="${d}" fill="none" stroke="${q.color}" stroke-width="${q.w || 2}" stroke-linejoin="round" stroke-linecap="round" opacity="${q.o || 1}" ${q.dash ? 'stroke-dasharray="4 4"' : ""}/>`;
+    if (q.end) { const ex = X_(q.x[q.x.length - 1]), ey = Y_(q.y[q.y.length - 1]); s += `<circle cx="${ex}" cy="${ey}" r="4" fill="${q.color}"/>`; }
+  });
+  svg.innerHTML = s;
+}
+
+function trainSection() {
+  const g = L.gen, G = Math.max(...g, ...L1.gen), mv = L.val_done.slice(), ov = L1.val_done.slice();
+  const smo = (a) => ma(a, 3);
+  const cm = css("--accent"), co = css("--muted");
+  const tr = ma(L.success, 12), tro = ma(L1.success, 12);
+  const series = [
+    { x: L.val_gen, y: smo(mv), color: cm, w: 3, end: true, area: true },
+    { x: L1.val_gen, y: smo(ov), color: co, w: 3, end: true },
+    { x: g, y: tr, color: cm, w: 1.4, o: .5, dash: true },
+    { x: L1.gen, y: tro, color: co, w: 1.4, o: .55, dash: true },
+  ];
+  const draw = () => { series[0].color = series[2].color = css("--accent"); series[1].color = series[3].color = css("--muted"); lineChart($("#c1"), series, G); };
+  draw(); new MutationObserver(draw).observe(document.documentElement, { attributes: true }); matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", draw);
+  $("#leg1").innerHTML = `<span><i style="background:var(--accent)"></i>Trained on a new set of villages each generation: finish rate on unseen villages</span><span><i style="background:var(--muted)"></i>Trained on one village: finish rate on unseen villages</span><span><i style="background:var(--accent);opacity:.5"></i>dashed: finish rate on the villages being trained on</span>`;
+  const lastMany = smo(mv).slice(-1)[0], lastOne = smo(ov).slice(-1)[0];
+  const trainOne = ma(L1.success, 12).slice(-1)[0];
+  $("#train-lead").textContent = `Each generation the many-village run meets ${S.maps_per_gen} fresh villages; by generation ${S.gens} it has met ${S.maps_seen.toLocaleString()}. The single-village run meets the same one every time, and was given more generations (${Math.max(...L1.gen)}) than the many-village run (${S.gens}) because the second run was cut short.`;
+  $("#train-note").textContent = `The one-village group gets ${trainOne.toFixed(0)}% on its own village and ${lastOne.toFixed(0)}% on unseen ones, so it has learned that map more than it has learned villages. The many-village group ends near ${lastMany.toFixed(0)}% on unseen villages. Curves are three-point averages of ${S.val} validation villages × ${S.agents > 40 ? 40 : S.agents} travellers each, from one training run per group, so expect a few points of wobble.`;
+}
+
+function bar(label, v, col, fmt) { return `<div class="row"><span>${label}</span><div class="track"><div class="fill" style="width:${Math.max(0, v) * 100}%;background:${col}"></div></div><span class="num">${fmt(v)}</span></div>`; }
+
+function evidence() {
+  const f = (x) => pct(x, 1);
+  const grp = (title, sub, r) => `<div class="group"><h3>${title}<small>${sub}</small></h3>
+    ${bar("Random brains", r.random.done, "var(--line)", f)}${bar("Trained on one village", r.one.done, "var(--muted)", f)}${bar("Trained on many villages", r.many.done, "var(--accent)", f)}</div>`;
+  $("#bars").innerHTML = grp("Held-out villages", `${S.test} villages · 72×48 · 3–4 districts`, T) + grp("Larger than training", `${S.stress} villages · 96×56 · 5 districts`, X);
+  $("#ev-lead").textContent = `Share of travellers that reach the festival green, averaged over villages none of the brains saw while training. The champion was picked on ${S.val} separate validation villages; the test villages were only used for this table.`;
+  const names = ["the first district", "district 2", "district 3", "district 4", "district 5", "district 6"];
+  const fun = (r, tag) => { const nd = tag === "t" ? 4 : 5; let h = `<div class="group"><h3>${tag === "t" ? "Held-out villages" : "Larger than training"}<small>share of travellers entering each district</small></h3>`;
+    for (let k = 1; k < (tag === "t" ? 4 : 5); k++) h += bar(`Reach district ${k + 1}`, r.many.reached[k], "var(--accent)", (x) => pct(x, 0)); h += bar("Reach the festival", r.many.reached[6], "var(--good)", (x) => pct(x, 0)); return h + "</div>"; };
+  $("#funnel-lead").textContent = "Districts are counted from the start; the last bar is the festival green. Each step needs a bridge or gate to have been earned, so the drop between bars is where the puzzles bite.";
+  $("#funnel").innerHTML = fun(T, "t") + fun(X, "s");
+  const solved = (r) => pct(r.many.solved, 0);
+  const note = [
+    ["The quest arrow is a hint, not a map", `Each traveller is told which way and how far the next objective is, as the crow flies along the shortest route. It still has to read streets, avoid water, dodge carts and keep out of closed gates. Without the arrow the task would be a very different, much harder search.`],
+    ["One run per group", `Each curve is a single training run (seed 1). The numbers could move several points with another seed, and no confidence interval is claimed.`],
+    ["Replays are the good cases", `The six replays are the held-out villages where the many-village brain finished most often. The gallery and the table above show the full spread, including villages where nobody finishes (${pct(1 - T.many.solved, 0)} of the test villages had no finisher).`],
+    ["Where it breaks", `On villages larger than training it finishes ${pct(X.many.done, 0)} (${pct(X.many.solved, 0)} of them solved by at least one traveller). Long chains compound small mistakes, and nothing was trained past three or four districts.`],
+    ["Collecting is walking", `A part counts as collected when a traveller reaches it, and the stage counter advances. The engine does not model an inventory beyond that, so the carried parts shown above the traveller are a drawing of the stage state.`],
+    ["Cost", `${S.gens} generations × ${S.maps_per_gen} villages × ${S.agents} travellers × ${S.steps} steps, with a ${S.hidden.join("×")}-unit brain (${S.genes} weights) evolved by truncation selection. It runs on a CPU; the last run took minutes.`],
+  ];
+  $("#notes-list").innerHTML = note.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join("");
+  $("#brain").textContent = `One hidden layer of ${S.hidden.join("×")} units, ${S.genes} weights, evolved. No gradient descent and no per-village tuning.`;
+}
+
+function galleryInit() {
+  const g = D.gallery, el = $("#gal"), fl = $("#filters"); let mode = "all";
+  const draw = () => { el.innerHTML = g.filter((x) => mode === "all" || (mode === "ok" ? x.done >= .5 : mode === "part" ? x.done > 0 && x.done < .5 : x.done === 0)).map((x) => `<div class="tile ${x.done >= .5 ? "ok" : x.done > 0 ? "part" : ""}"><img src="${x.img}" alt="Map of ${x.name}" loading="lazy"><div><b>${x.name}</b><span class="muted">${x.size[0]}×${x.size[1]} · ${x.districts} districts · ${x.stages} stages</span><span class="res"><i></i>${pct(x.done, 0)} reach the festival</span></div></div>`).join(""); };
+  [["all", "All"], ["ok", "Mostly solved"], ["part", "Partly solved"], ["no", "Nobody finished"]].forEach(([k, l]) => { const b = document.createElement("button"); b.className = "chip"; b.type = "button"; b.textContent = l; b.setAttribute("aria-pressed", k === mode); b.onclick = () => { mode = k; [...fl.children].forEach((c) => c.setAttribute("aria-pressed", c === b)); draw(); }; fl.appendChild(b); });
+  draw();
+}
+
+$("#seen").textContent = S.maps_seen.toLocaleString();
+(function feelers() { let s = ""; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, l = 50 + (i % 3) * 14; s += `<line x1="130" y1="110" x2="${130 + Math.cos(a) * l}" y2="${110 + Math.sin(a) * l}"/>`; } $("#feel").innerHTML = s; })();
+chipsInit(); trainSection(); evidence(); galleryInit();
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => setVillage(0).then(() => { last = performance.now(); if (playing) requestAnimationFrame((n) => frame(n)); }));
+</script>

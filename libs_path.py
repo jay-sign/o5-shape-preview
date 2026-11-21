@@ -1,7 +1,7 @@
 """Make the libraries in ``libs/`` importable.
 
-``libs/`` holds the engines the app works with: ``agentic_rl``, ``urbansim_toolkit`` (imported as
-``urbansim``), ``petrilab`` and ``o5_toolkit_v3`` (imported as ``o5_toolkit``). ``ensure()`` puts
+``libs/`` holds the engines the app works with: ``agentforge``, ``cityflow`` (imported as
+``cityflow``), ``evolab`` and ``o5_studio`` (imported as ``o5_studio``). ``ensure()`` puts
 their folders on ``sys.path`` and on ``PYTHONPATH``, so this process and every script or workflow
 it starts import them the same way.
 """
@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 LIBS_DIR = Path(__file__).resolve().parent / "libs"
-LIB_FOLDERS = ("agentic_rl", "urbansim_toolkit", "petrilab", "o5_toolkit_v3")
+LIB_FOLDERS = ("agentforge", "cityflow", "evolab", "o5_studio")
 
 
 def lib_paths() -> list[str]:

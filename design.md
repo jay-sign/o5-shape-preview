@@ -194,10 +194,10 @@ Real work is done by real libraries, kept in `libs/`. Each job uses the best eng
 
 | Library | What it brings | Feeds |
 |---|---|---|
-| **agentic_rl** | Reinforcement learning (PPO, SAC, Stable-Baselines3), vectorised environments, multi-agent simulation with LLM and agentic policies, evolutionary search (CMA-ES, genetic, MAP-Elites), morphology evolution, MuJoCo setup, visualizer adapters | Walking and racing robots, policy training, creature evolution, routes, society |
-| **urbansim_toolkit** | Cities from OpenStreetMap, templates or blank, editing, traffic assignment and microsimulation, a SUMO bridge, comparison, reports, video and rendering | Traffic, city planning, outbreaks in a city |
-| **petrilab** | Worlds of evolving neural-network agents, species and brains, statistics, dioramas, gait studies, reports and animations | Origin of life, evolution, life on another world, society |
-| **o5_toolkit_v3** | The design system: charts, diagrams, decks, reports, media and quality checks | Every workflow that hands the user something to read or present |
+| **agentforge** | Reinforcement learning (PPO, SAC, Stable-Baselines3), vectorised environments, multi-agent simulation with LLM and agentic policies, evolutionary search (CMA-ES, genetic, MAP-Elites), morphology evolution, MuJoCo setup, visualizer adapters | Walking and racing robots, policy training, creature evolution, routes, society |
+| **cityflow** | Cities from OpenStreetMap, templates or blank, editing, traffic assignment and microsimulation, a SUMO bridge, comparison, reports, video and rendering | Traffic, city planning, outbreaks in a city |
+| **evolab** | Worlds of evolving neural-network agents, species and brains, statistics, dioramas, gait studies, reports and animations | Origin of life, evolution, life on another world, society |
+| **o5_studio** | The design system: charts, diagrams, decks, reports, media and quality checks | Every workflow that hands the user something to read or present |
 
 How libraries fit in:
 
@@ -249,17 +249,17 @@ The interface follows the same calm. The chat is the centre and everything else 
 We are building about ten showcase projects. Each one brings a new kit, so the list is our roadmap, and each should look as good as it works.
 
 1. **High-fidelity simulation.** An ordinary, calm space such as an empty classroom starts to rotate and turns dramatic. Rendered directly in Blender for the best visual quality. *Blender physics.*
-2. **Reinforcement learning.** A realistic, detailed robot crosses a hostile world of ruins, walls, rocks and falling debris, and the training is presented as a story. *Robot kit: `agentic_rl`, MuJoCo, Blender replay.*
-3. **City planning and traffic.** The best layout or fixes for a city, with alternatives compared. *City kit: `urbansim_toolkit`.*
-4. **Creature evolution.** A creature made of simple parts evolves over generations to cross hard terrain. *Creature kit: `agentic_rl` morphology evolution.*
+2. **Reinforcement learning.** A realistic, detailed robot crosses a hostile world of ruins, walls, rocks and falling debris, and the training is presented as a story. *Robot kit: `agentforge`, MuJoCo, Blender replay.*
+3. **City planning and traffic.** The best layout or fixes for a city, with alternatives compared. *City kit: `cityflow`.*
+4. **Creature evolution.** A creature made of simple parts evolves over generations to cross hard terrain. *Creature kit: `agentforge` morphology evolution.*
 5. **Disease outbreak.** A disease spreads through a city and we test responses to protect people. It reuses the city from demo 3. *City kit with an outbreak model.*
-6. **Life on another world.** What life becomes after evolving on a very different planet, including how an existing creature would change. *World generation with `petrilab`.*
-7. **Society under different rules.** Two rule sets, one comparison, and the visible difference in how each society turns out. *Society kit: `agentic_rl` multi-agent, `petrilab`.*
+6. **Life on another world.** What life becomes after evolving on a very different planet, including how an existing creature would change. *World generation with `evolab`.*
+7. **Society under different rules.** Two rule sets, one comparison, and the visible difference in how each society turns out. *Society kit: `agentforge` multi-agent, `evolab`.*
 8. **High-speed impact and damage.** Kinetic impact, damage or shock absorption, with spectacle and a strong identity. The scenario is still open, and vehicles are one direction. *Blender physics with MuJoCo.*
-9. **Evolution and the origin of life.** How cells became complex creatures, or why life is the way it is. Open and speculative. *Origin kit: `petrilab`.*
+9. **Evolution and the origin of life.** How cells became complex creatures, or why life is the way it is. Open and speculative. *Origin kit: `evolab`.*
 10. **Chain reaction.** A domino chain runs from a starting point to a bell on a peak. It is the simplest to define and the most satisfying to watch. *MuJoCo with Blender replay.*
 
-All ten finish with a report, charts and a deck from `o5_toolkit_v3`.
+All ten finish with a report, charts and a deck from `o5_studio`.
 
 ---
 

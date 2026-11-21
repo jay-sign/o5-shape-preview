@@ -1,7 +1,7 @@
 """kernel.lab: self-contained simulation engines (numpy/scipy/mujoco only).
 
-Quick draft engines for fast iteration. The full libraries (`agentic_rl`,
-`urbansim`, `petrilab`) live in `libs/`. Each module here is import-safe (no
+Quick draft engines for fast iteration. The full libraries (`agentforge`,
+`cityflow`, `evolab`) live in `libs/`. Each module here is import-safe (no
 network, no bpy, no torch) and deterministic given a seed.
 
     epidemic   SIR/SEIR + network agent-based outbreaks, interventions, curve fitting

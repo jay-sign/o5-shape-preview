@@ -1,4 +1,4 @@
-"""Optimise the walk skill's parameters with CMA-ES (agentic_rl). Writes kits/robot/skills/walk.json."""
+"""Optimise the walk skill's parameters with CMA-ES (agentforge). Writes kits/robot/skills/walk.json."""
 from __future__ import annotations
 
 import json
@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import libs_path  # noqa: F401,E402
 
-from agentic_rl.evolve.cma_es import CMAES  # noqa: E402
+from agentforge.evolve.cma_es import CMAES  # noqa: E402
 from kits.robot.controller import PARAM_DEFAULTS, params_from_unit, unit_from_params  # noqa: E402
 
 ROLLOUT_S = 20.0

@@ -7,7 +7,7 @@ try:
     from ai import ToolCollection, ToolResponse
     HAVE_AI = True
 
-    # Enhance ai.ToolCollection with funcs, list, and get for o5_toolkit compatibility
+    # Enhance ai.ToolCollection with funcs, list, and get for o5_studio compatibility
     if not hasattr(ToolCollection, "funcs"):
         @property
         def _get_funcs(self):

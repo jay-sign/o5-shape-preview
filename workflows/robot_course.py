@@ -31,7 +31,7 @@ class RobotCourseWorkflow(BaseWorkflow):
     def description(self) -> str:
         return (
             "A full humanoid (21 joints, feet, PD servos) walks a course in MuJoCo with a walk skill trained by CMA-ES "
-            "(agentic_rl), steering toward gates. Courses: straight, turns, slalom. The trajectory is replayed in Blender "
+            "(agentforge), steering toward gates. Courses: straight, turns, slalom. The trajectory is replayed in Blender "
             "with a follow camera, sky and shadows, and distance, speed and heading are charted. Physics is MuJoCo's, "
             "Blender renders it."
         )

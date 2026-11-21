@@ -1,6 +1,6 @@
 """Simulation, Reinforcement Learning, Evolution, and Cognitive Agent runtime bridge.
 
-Exposes the full agentic_rl suite directly inside kernel.sim for convenient imports:
+Exposes the full agentforge suite directly inside kernel.sim for convenient imports:
   from kernel import sim
   from kernel.sim import AutoMuJoCoEnv, RLTask, Evolver, CognitiveAgent
 """
@@ -9,8 +9,8 @@ from __future__ import annotations
 import sys
 
 try:
-    import agentic_rl as _arl
-    from agentic_rl import (
+    import agentforge as _arl
+    from agentforge import (
         ActorCritic,
         Agent,
         AgentContext,
@@ -141,7 +141,7 @@ try:
     ]
 except ImportError as exc:
     import warnings
-    warnings.warn(f"agentic_rl could not be imported ({exc}). Install its requirements (torch, gymnasium, stable-baselines3) so training workflows use it.", RuntimeWarning, stacklevel=2)
+    warnings.warn(f"agentforge could not be imported ({exc}). Install its requirements (torch, gymnasium, stable-baselines3) so training workflows use it.", RuntimeWarning, stacklevel=2)
 
 # Urban & Geospatial Simulation runtime bridge
 try:
