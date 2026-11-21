@@ -19,6 +19,7 @@ from ai import AgentCancelled
 from tools.tool_scope import tool_scope
 from tools.scratch import make_scratch
 from tools.artifacts import table_tools
+from shape_tools import stage
 from .base import BaseWorkflow, WorkflowContext
 
 
@@ -55,7 +56,8 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         return (
             "Execute cinematic 3D motion, vehicle driving with wheel spin and camera tracking ('vehicle_drive', 'camera_follow'), "
             "room rotation/centrifuging ('room_spin'), earthquake shaking ('room_shake'), or rigid-body physics directly in Blender (bpy). "
-            "Works on any .blend world scene or procedural setup. Exports high-res MP4 video, animated .glb, baked .blend, and telemetry."
+            "Works on any .blend world scene or procedural setup. Lights and colours bare scenes, directs a camera that keeps the action framed, "
+            "checks exposure and framing before rendering, and exports MP4 video, review stills, animated .glb, baked .blend, and motion telemetry."
         )
 
     @property
@@ -79,6 +81,11 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         render_mode: str = "preview_video",
         object_count: int = 12,
         shape: str = "cube",
+        lighting: str = "auto",
+        floor: str = "auto",
+        palette: str = "auto",
+        quality: str = "preview",
+        time_scale: float = 0.0,
         **kwargs,
     ) -> dict[str, Any]:
         """Execute the visual Blender physics simulation and artifact generation."""
@@ -99,6 +106,16 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
             reporter.bind_experiment(experiment)
         tool_scope.set_context(project=project, experiment=experiment)
         experiment.artifacts_dir.mkdir(parents=True, exist_ok=True)
+
+        opts: dict[str, Any] = {"quality": quality, "time_scale": time_scale}
+        if lighting != "auto":
+            opts["lighting"] = lighting
+        if floor != "auto":
+            opts["floor"] = floor
+        if palette != "auto":
+            opts["palette"] = palette
+        if camera_mode in ("orbit", "hero", "wide", "top", "static"):
+            opts["camera_mode"] = camera_mode   # 'chase' is the vehicle default; procedural scenes pick their own shot
 
         if reporter and hasattr(reporter, "phase_started"):
             reporter.phase_started(
@@ -148,6 +165,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 frames=frames,
                 fps=fps,
                 render_mode=render_mode,
+                opts=opts,
             )
         elif action in ("room_spin", "centrifuge", "enclosure_rotation", "room_shake", "seismic_shake"):
             return self._run_enclosure_kinematics(
@@ -161,6 +179,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 fps=fps,
                 gravity=gravity,
                 render_mode=render_mode,
+                opts=opts,
             )
         elif action in ("tower_collapse", "destruction"):
             return self._run_procedural_tower_collapse(
@@ -171,6 +190,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 fps=fps,
                 gravity=gravity,
                 render_mode=render_mode,
+                opts=opts,
             )
         else:
             return self._run_procedural_drop(
@@ -182,6 +202,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 fps=fps,
                 gravity=gravity,
                 render_mode=render_mode,
+                opts=opts,
             )
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -199,6 +220,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         frames: int,
         fps: int,
         render_mode: str,
+        opts: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Animate vehicle motion along a road/path with rolling wheels and smooth camera chase tracking."""
         import bpy
@@ -272,7 +294,8 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
 
         # Telemetry record
         telemetry_rows = [["frame", "time_s", "pos_x", "pos_y", "pos_z", "velocity_mps", "wheel_rot_deg"]]
-        wheel_radius = 0.36
+        wheel_radius = max((0.5 * sorted(w.dimensions)[1] for w in wheels), default=0.36) if wheels else 0.36
+        wheel_radius = wheel_radius if 0.1 < wheel_radius < 1.5 else 0.36
 
         # Keyframe vehicle forward travel
         accel_frames = max(1, int((_run_end - _run_start) * 0.15))
@@ -305,62 +328,31 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
             t_sec = round((f - 1) / fps, 3)
             telemetry_rows.append([f, t_sec, round(new_pos.x, 3), round(new_pos.y, 3), round(new_pos.z, 3), round(v, 2), round(rot_deg, 1)])
 
-        # 4. Configure Camera Follow Rig
-        cam = scene.camera
-        if not cam:
-            bpy.ops.object.camera_add(location=(0, -6, 2), rotation=(math.radians(75), 0, 0))
-            cam = bpy.context.active_object
-            scene.camera = cam
-
-        cam.animation_data_clear()
-        cam_offset = Vector((0.0, -8.5, 2.8)) if drive_dir.y != 0 else Vector((-8.5, 0.0, 2.8))
-        if drive_dir.y < 0:
-            cam_offset = Vector((0.0, 8.5, 2.8))
-
-        for f in range(1, frames + 1):
-            scene.frame_set(f)
-            v_pos = vehicle.location
-            c_pos = v_pos + cam_offset
-            cam.location = c_pos
-            cam.keyframe_insert(data_path="location", frame=f)
-
-            direction = (v_pos + Vector((0, 0, 1.0))) - c_pos
-            rot_quat = direction.to_track_quat("-Z", "Y")
-            cam.rotation_euler = rot_quat.to_euler()
-            cam.keyframe_insert(data_path="rotation_euler", frame=f)
-
-        # 5. Export deliverables
+        # 4. Telemetry first (the drive itself), then the shared finish: camera, probe, render, judge
         artifacts_created = []
-
         telemetry_path = experiment.artifacts_dir / "telemetry.csv"
         with open(telemetry_path, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             writer.writerows(telemetry_rows)
         artifacts_created.append("telemetry.csv")
 
-        glb_path = experiment.artifacts_dir / "animated_scene.glb"
-        try:
-            bpy.ops.export_scene.gltf(filepath=str(glb_path), export_format="GLB", export_animations=True)
-            if glb_path.is_file():
-                artifacts_created.append("animated_scene.glb")
-        except Exception as exc:
-            print(f"Notice: GLB export: {exc}")
-
-        blend_path = experiment.artifacts_dir / "animated_physics_scene.blend"
-        try:
-            bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
-            if blend_path.is_file():
-                artifacts_created.append("animated_physics_scene.blend")
-        except Exception as exc:
-            print(f"Notice: Blend save: {exc}")
-
-        stills = self._render_review_stills(scene, experiment.artifacts_dir, frames)
-        artifacts_created.extend(stills)
-
-        video_filename = f"{action}.mp4" if action in ("vehicle_drive", "camper_highway_drive") else "simulation_preview.mp4"
-        video_name = self._render_preview_video(scene, experiment.artifacts_dir, frames, fps, video_name=video_filename)
-        if video_name:
-            artifacts_created.append(video_name)
+        dims = vehicle.dimensions
+        size = max(dims.x, dims.y, dims.z, 1.0)
+        veh_path = []
+        for f in range(1, frames + 1):
+            scene.frame_set(f)
+            t = vehicle.matrix_world.translation
+            veh_path.append({"frame": f, "center": (t.x, t.y, t.z + 0.4 * dims.z), "radius": 0.5 * size,
+                             "points": [(t.x, t.y, t.z)], "heading": (drive_dir.x, drive_dir.y)})
+        cm = camera_mode if camera_mode in stage.CAMERA_MODES else "chase"
+        if cm in ("static", "wide"):
+            cm = "side"
+        fin = self._finalize(
+            ctx, scene, frames, fps, render_mode, subjects=[vehicle], still_names=["still_start.png", "still_pull_away.png", "still_cruise.png", "still_slowing.png", "still_stopped.png"],
+            camera_mode=cm, quality=(opts or {}).get("quality", "preview"), path_override=veh_path, video_name=f"{action}.mp4" if action == "vehicle_drive" else "simulation_preview.mp4",
+            camera_args={"lens": 32.0, "margin": 1.1, "min_radius": 1.8, "elevation": 20.0, "azimuth": -55.0},
+        )
+        artifacts_created.extend(fin["artifacts"])
 
         report_path = experiment.artifacts_dir / "report.md"
         report_content = (
@@ -370,7 +362,9 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
             f"- **Cruising Velocity**: `{speed} m/s` ({round(speed * 3.6, 1)} km/h)\n"
             f"- **Duration**: `{round(frames / fps, 2)}s` ({frames} frames @ {fps} fps)\n"
             f"- **Camera Rig**: Chase Camera with dynamic look-at tracking\n"
-            f"- **Wheels Synchronized**: {len(wheels)} wheel bodies rolled kinematically (omega = v/R)\n\n"
+            f"- **Wheels Synchronized**: {len(wheels)} wheel bodies rolled kinematically (omega = v/R, R = {wheel_radius:.2f} m)\n"
+            f"- **Camera**: `{fin['camera'].get('mode')}`, render `{fin['render']['engine']}` {fin['render']['width']}x{fin['render']['height']}\n"
+            f"- **Checks**: {fin['note']}\n\n"
             f"### Deliverables\n"
             + "\n".join(f"- `{a}`" for a in artifacts_created)
         )
@@ -387,11 +381,12 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
             "cruising_speed_mps": speed,
             "frames": frames,
             "artifacts": artifacts_created,
+            "quality": fin["quality"],
+            "camera": fin["camera"],
+            "render": fin["render"],
             "summary": (
-                f"Vehicle drive and camera follow simulation completed: animated '{vehicle.name}' "
-                f"forward {round(dist_traveled, 2)}m at {speed} m/s with synchronized wheel roll "
-                f"and smooth chase camera tracking across {frames} frames ({round(frames/fps, 1)}s). "
-                f"Exported MP4 video, animated GLB, telemetry CSV, and stills."
+                f"Vehicle drive completed: '{vehicle.name}' travelled {round(dist_traveled, 2)}m at {speed} m/s with rolling wheels, "
+                f"{fin['camera'].get('mode')} camera, {frames} frames ({round(frames/fps, 1)}s). " + fin["note"]
             ),
         }
 
@@ -411,6 +406,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         fps: int,
         gravity: float,
         render_mode: str,
+        opts: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Generalized enclosure kinematics & rigid body chaos solver."""
         import bpy
@@ -420,24 +416,24 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         experiment = ctx.experiment
         reporter = ctx.reporter
 
+        opts = opts or {}
         if blend_source and blend_source.is_file():
             bpy.ops.wm.open_mainfile(filepath=str(blend_source))
+            own_camera = bpy.context.scene.camera is not None
+            self._ensure_lit(bpy.context.scene)
         else:
             # Build a default modern enclosed room procedurally if no source scene provided
             self._build_procedural_room_scene()
+            own_camera = False
 
         scene = bpy.context.scene
         scene.frame_start = 1
         scene.frame_end = frames
         scene.render.fps = fps
 
-        # Configure Rigid Body World
-        if not scene.rigidbody_world:
-            bpy.ops.rigidbody.world_add()
-        scene.gravity = (0, 0, gravity)
+        # Configure Rigid Body World: more substeps and iterations so stacked props do not jitter or tunnel
+        stage.tune_rigid_body_world(scene, frames, gravity=gravity, time_scale=opts.get("time_scale") or 1.0)
         rb_world = scene.rigidbody_world
-        rb_world.point_cache.frame_start = 1
-        rb_world.point_cache.frame_end = frames
 
         if reporter and hasattr(reporter, "thought"):
             reporter.thought(f"Analyzing scene structure and classifying objects for '{action}'...")
@@ -594,13 +590,17 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         axis_idx = 1 if axis.upper() == "Y" else (0 if axis.upper() == "X" else 2)
 
         if action in ("room_shake", "seismic_shake"):
-            # Sinusoidal lateral ground/room oscillation
+            # An earthquake, not a vibrator: a few seconds of calm, a build to the peak, then a long decay
+            total_s = max(frames / fps, 0.1)
             for f in range(1, frames + 1):
-                t = f / fps
-                # Frequency 2.5 Hz, decaying amplitude
-                disp = 0.18 * math.sin(2.0 * math.pi * 2.5 * t)
+                t = (f - 1) / fps
+                u = t / total_s
+                env = 0.0 if u < 0.08 else (min(1.0, (u - 0.08) / 0.17) if u < 0.25 else math.exp(-3.2 * (u - 0.25)))
+                # two frequencies so the motion is irregular, like real ground motion
+                disp = 0.20 * env * (math.sin(2.0 * math.pi * 2.3 * t) + 0.45 * math.sin(2.0 * math.pi * 3.7 * t + 1.1))
                 root.location.x = pivot_pos.x + disp
-                root.rotation_euler[axis_idx] = 0.08 * math.sin(2.0 * math.pi * 1.5 * t)
+                root.location.y = pivot_pos.y + 0.35 * disp * math.sin(2.0 * math.pi * 0.7 * t)
+                root.rotation_euler[axis_idx] = 0.07 * env * math.sin(2.0 * math.pi * 1.5 * t + 0.6)
                 root.keyframe_insert(data_path="location", frame=f)
                 root.keyframe_insert(data_path="rotation_euler", frame=f)
         else:
@@ -651,42 +651,23 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 obj.keyframe_insert(data_path="location", frame=f)
                 obj.keyframe_insert(data_path="rotation_euler", frame=f)
 
-        # 10. Deliverables & Export
-        artifacts_created = []
-
-        # Export Animated GLB
-        glb_path = experiment.artifacts_dir / "animated_scene.glb"
-        try:
-            bpy.ops.export_scene.gltf(
-                filepath=str(glb_path),
-                export_format="GLB",
-                export_animations=True,
-                export_current_frame=False,
-            )
-            if glb_path.is_file():
-                artifacts_created.append("animated_scene.glb")
-        except Exception as exc:
-            print(f"Warning: could not export animated GLB: {exc}")
-
-        # Save Baked Blender Project (.blend)
-        blend_path = experiment.artifacts_dir / "animated_physics_scene.blend"
-        try:
-            bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
-            if blend_path.is_file():
-                artifacts_created.append("animated_physics_scene.blend")
-        except Exception as exc:
-            print(f"Warning: could not save .blend: {exc}")
-
-        # Render Milestone Review Stills
-        if render_mode in ("preview_stills", "preview_video", "full_video"):
-            stills = self._render_review_stills(scene, experiment.artifacts_dir, frames)
-            artifacts_created.extend(stills)
-
-        # Render Full Preview MP4 Video (EEVEE fast render)
-        if render_mode in ("preview_video", "full_video"):
-            video_name = self._render_preview_video(scene, experiment.artifacts_dir, frames, fps)
-            if video_name:
-                artifacts_created.append(video_name)
+        # 10. Deliverables: export, camera (the scene's own shot is kept when it has one), probe, render, judge
+        quake = action in ("room_shake", "seismic_shake")
+        names = (["still_calm.png", "still_first_tremor.png", "still_peak_shaking.png", "still_aftershocks.png", "still_aftermath.png"] if quake
+                 else ["frame_001_settled.png", "frame_onset_accel.png", "frame_midspin_chaos.png", "frame_decel_settling.png", "frame_aftermath.png"])
+        room_radius = 0.5 * math.sqrt(span_x ** 2 + span_y ** 2 + interior_height ** 2)
+        room_path = []
+        pts_src = activated_props or enclosure_objs
+        for f in range(1, frames + 1):
+            scene.frame_set(f)
+            room_path.append({"frame": f, "center": (calc_center.x, calc_center.y, calc_center.z), "radius": room_radius,
+                              "points": [(o.matrix_world.translation.x, o.matrix_world.translation.y, o.matrix_world.translation.z) for o in pts_src]})
+        fin = self._finalize(
+            ctx, scene, frames, fps, render_mode, subjects=activated_props, still_names=names,
+            camera_mode=opts.get("camera_mode", "hero"), quality=opts.get("quality", "preview"), keep_camera=own_camera,
+            path_override=room_path, camera_args={"azimuth": -62.0, "elevation": 12.0, "margin": 1.05},
+        )
+        artifacts_created = list(fin["artifacts"])
 
         # Summary Deliverable Tables & Report
         self._write_reports(
@@ -698,14 +679,15 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
             active_props=len(activated_props),
             enclosure_objs=len(enclosure_objs),
             artifacts=artifacts_created,
+            note=fin["note"],
+            telemetry=fin.get("telemetry") or {},
         )
         artifacts_created.append("visual_physics_summary.md")
         artifacts_created.append("report.md")
 
         summary_msg = (
             f"Visual {action} simulation completed successfully: {len(activated_props)} dynamic objects "
-            f"simulated inside a kinematic room enclosure across {frames} frames ({round(frames/fps, 1)}s). "
-            f"Exported animated GLB, baked .blend project, and review stills."
+            f"simulated inside a kinematic room enclosure across {frames} frames ({round(frames/fps, 1)}s). " + fin["note"]
         )
 
         return {
@@ -717,6 +699,10 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
             "enclosure_objects": len(enclosure_objs),
             "frames_baked": frames,
             "artifacts": artifacts_created,
+            "quality": fin["quality"],
+            "camera": fin["camera"],
+            "render": fin["render"],
+            "telemetry": fin.get("telemetry"),
             "summary": summary_msg,
         }
 
@@ -794,51 +780,71 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         fps: int,
         gravity: float,
         render_mode: str,
+        opts: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Procedural stacked blocks hit by a bowling projectile."""
+        """A brick wall struck by a heavy ball, shot on a lit stage with a camera that keeps the debris in frame."""
         import bpy
 
+        opts = opts or {}
         experiment = ctx.experiment
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        self._setup_scenic_environment(gravity)
-
         scene = bpy.context.scene
-        scene.frame_start = 1
-        scene.frame_end = frames
+        scene.frame_start, scene.frame_end = 1, frames
         scene.render.fps = fps
-        rb_world = scene.rigidbody_world
-        rb_world.point_cache.frame_start = 1
-        rb_world.point_cache.frame_end = frames
+        stage.tune_rigid_body_world(scene, frames, gravity=gravity, time_scale=opts.get("time_scale") or 0.75)
+        stage_info = stage.build_stage(opts.get("lighting", "golden_hour"), opts.get("floor", "studio"))
 
-        block_w = 0.8
-        block_h = 0.3
-        levels = max(3, min(object_count // 3, 8))
+        # Brick dimensions in metres; courses run along Y and are offset every other row (running bond).
+        bl, bw, bh = 0.9, 0.45, 0.3
+        per_course = 6
+        courses = max(6, min(object_count // 2 + 2, 14))
         spawned = []
-
-        for lvl in range(levels):
-            z = lvl * (block_h + 0.02) + block_h / 2
-            for pos_idx in (-1, 0, 1):
-                x = pos_idx * (block_w * 0.45)
-                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x, 0, z), scale=(block_w / 2, 0.3, block_h / 2))
-                b = bpy.context.active_object
-                b.name = f"Tower_Block_{lvl}_{pos_idx}"
+        for c in range(courses):
+            shift = (bl / 2) if c % 2 else 0.0
+            for k in range(per_course):
+                y = (k - (per_course - 1) / 2) * (bl + 0.004) + shift
+                z = c * (bh + 0.003) + bh / 2
+                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, y, z), scale=(bw, bl, bh))
+                b_obj = bpy.context.active_object
+                b_obj.name = f"Brick_{c}_{k}"
+                bev = b_obj.modifiers.new("Bevel", "BEVEL")
+                bev.width, bev.segments = 0.012, 2
                 bpy.ops.rigidbody.object_add()
-                b.rigid_body.type = "ACTIVE"
-                b.rigid_body.mass = 1.0
-                b.rigid_body.collision_shape = "BOX"
-                spawned.append(b)
+                rbd = b_obj.rigid_body
+                rbd.type, rbd.collision_shape = "ACTIVE", "BOX"
+                rbd.mass, rbd.friction, rbd.restitution = 6.0, 0.75, 0.04
+                rbd.linear_damping, rbd.angular_damping = 0.05, 0.1
+                spawned.append(b_obj)
+        stage.style_bodies(spawned, surface_kind="brick", only_unstyled=False)
 
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.45, location=(-4.0, 0, 0.4))
-        wreck = bpy.context.active_object
-        wreck.name = "Wrecking_Sphere"
+        # The wrecking ball: carried by keyframes (kinematic) until frame `release`, then free, which
+        # hands Blender its velocity. (rigid_body has no initial-velocity property.)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.7, segments=48, ring_count=24, location=(-4.6, 0.0, 0.72))
+        ball = bpy.context.active_object
+        ball.name = "Wrecking_Ball"
+        bpy.ops.object.shade_smooth()
+        stage.style_bodies([ball], surface_kind="metal_rusted", only_unstyled=False)
         bpy.ops.rigidbody.object_add()
-        wreck.rigid_body.type = "ACTIVE"
-        wreck.rigid_body.mass = 25.0
-        wreck.rigid_body.linear_velocity = (10.0, 0, 0.5)
-        spawned.append(wreck)
+        ball.rigid_body.type, ball.rigid_body.collision_shape = "ACTIVE", "SPHERE"
+        ball.rigid_body.mass, ball.rigid_body.friction, ball.rigid_body.restitution = 260.0, 0.5, 0.1
+        speed = 11.0
+        t_fly = 0.45
+        release = max(3, int(t_fly * fps))
+        ball.rigid_body.kinematic = True
+        ball.rigid_body.keyframe_insert("kinematic", frame=1)
+        ball.location = (-4.6, 0.0, 0.72)
+        ball.keyframe_insert("location", frame=1)
+        ball.location = (-4.6 + speed * (release - 1) / fps, 0.0, 0.72)
+        ball.keyframe_insert("location", frame=release)
+        ball.rigid_body.kinematic = False
+        ball.rigid_body.keyframe_insert("kinematic", frame=release + 1)
+        for fc in (ball.animation_data.action.layers[0].strips[0].channelbags[0].fcurves
+                   if hasattr(ball.animation_data.action, "layers") else ball.animation_data.action.fcurves):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR" if fc.data_path == "location" else "CONSTANT"
+        spawned.append(ball)
 
         bpy.ops.ptcache.bake_all(bake=True)
-
         for f in range(1, frames + 1):
             if ctx.is_cancelled():
                 raise AgentCancelled("Cancelled.")
@@ -847,16 +853,21 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 obj.keyframe_insert(data_path="location", frame=f)
                 obj.keyframe_insert(data_path="rotation_euler", frame=f)
 
-        artifacts = self._export_deliverables(experiment, scene, frames, render_mode)
-        return {
-            "success": True,
-            "workflow_id": self.id,
-            "experiment_id": experiment.id,
-            "action": "tower_collapse",
-            "dynamic_objects": len(spawned),
-            "artifacts": artifacts,
-            "summary": f"Procedural tower collapse simulation baked across {frames} frames.",
-        }
+        names = ["still_before_impact.png", "still_impact.png", "still_collapse.png", "still_debris.png", "still_aftermath.png"]
+        out = self._finalize(
+            ctx, scene, frames, fps, render_mode, subjects=spawned, still_names=names,
+            camera_mode=opts.get("camera_mode", "hero"), quality=opts.get("quality", "preview"),
+            camera_args={"azimuth": -58.0, "elevation": 17.0, "margin": 1.2}, keep_fraction=0.55,
+        )
+        out.update({
+            "success": True, "workflow_id": self.id, "experiment_id": experiment.id, "action": "tower_collapse",
+            "dynamic_objects": len(spawned), "bricks": len(spawned) - 1, "stage": stage_info["lighting"]["preset"],
+            "summary": (
+                f"Brick-wall collapse simulated: a {len(spawned) - 1}-brick wall hit by a {ball.rigid_body.mass:.0f} kg ball at {speed:.0f} m/s, "
+                f"{frames} frames ({round(frames / fps, 1)}s). " + out["note"]
+            ),
+        })
+        return out
 
     def _run_procedural_drop(
         self,
@@ -868,55 +879,59 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         fps: int,
         gravity: float,
         render_mode: str,
+        opts: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Procedural dynamic objects dropping and scattering."""
+        """Coloured, bevelled bodies dropped onto a ramp and a floor, filmed on a lit stage with a framing camera."""
         import bpy
 
+        opts = opts or {}
         experiment = ctx.experiment
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        self._setup_scenic_environment(gravity)
-
         scene = bpy.context.scene
-        scene.frame_start = 1
-        scene.frame_end = frames
+        scene.frame_start, scene.frame_end = 1, frames
         scene.render.fps = fps
-        rb_world = scene.rigidbody_world
-        rb_world.point_cache.frame_start = 1
-        rb_world.point_cache.frame_end = frames
+        stage.tune_rigid_body_world(scene, frames, gravity=gravity, time_scale=opts.get("time_scale") or 1.0)
+        stage_info = stage.build_stage(opts.get("lighting", "studio"), opts.get("floor", "studio"))
 
+        # A ramp and a low step give the pile somewhere to go besides straight down.
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.9, 0.0, 0.55), scale=(1.8, 1.6, 0.06), rotation=(0, math.radians(-14), 0))
+        ramp = bpy.context.active_object
+        ramp.name = "Ramp"
+        bpy.ops.rigidbody.object_add()
+        ramp.rigid_body.type, ramp.rigid_body.collision_shape = "PASSIVE", "BOX"
+        ramp.rigid_body.friction, ramp.rigid_body.restitution = 0.6, 0.25
+        stage.style_bodies([ramp], surface_kind="concrete", only_unstyled=False)
+
+        rnd = random.Random(42)
+        kinds = ["cube", "sphere", "cylinder"] if shape == "mixed" else [shape if shape in ("cube", "sphere", "cylinder") else "cube"]
         spawned = []
-        random.seed(42)
         for i in range(object_count):
-            x = random.uniform(-1.5, 1.5)
-            y = random.uniform(-1.5, 1.5)
-            z = 2.0 + i * 0.55
-            rx = random.uniform(0, math.pi)
-            ry = random.uniform(0, math.pi)
-            rz = random.uniform(0, math.pi)
-
-            if shape == "sphere":
-                bpy.ops.mesh.primitive_uv_sphere_add(radius=0.35, location=(x, y, z), rotation=(rx, ry, rz))
-                col_shape = "SPHERE"
-            elif shape == "cylinder":
-                bpy.ops.mesh.primitive_cylinder_add(radius=0.3, depth=0.7, location=(x, y, z), rotation=(rx, ry, rz))
-                col_shape = "CYLINDER"
+            kind = kinds[i % len(kinds)]
+            loc = (rnd.uniform(-0.6, 0.6), rnd.uniform(-0.8, 0.8), 2.6 + i * 0.55)
+            rot = (rnd.uniform(0, math.pi), rnd.uniform(0, math.pi), rnd.uniform(0, math.pi))
+            if kind == "sphere":
+                bpy.ops.mesh.primitive_uv_sphere_add(radius=0.34, segments=40, ring_count=20, location=loc, rotation=rot)
+                bpy.ops.object.shade_smooth()
+                col, restitution = "SPHERE", rnd.uniform(0.35, 0.6)
+            elif kind == "cylinder":
+                bpy.ops.mesh.primitive_cylinder_add(radius=0.28, depth=0.62, vertices=40, location=loc, rotation=rot)
+                bpy.ops.object.shade_smooth()
+                col, restitution = "CYLINDER", rnd.uniform(0.2, 0.4)
             else:
-                size = random.uniform(0.5, 0.8)
-                bpy.ops.mesh.primitive_cube_add(size=size, location=(x, y, z), rotation=(rx, ry, rz))
-                col_shape = "BOX"
-
+                bpy.ops.mesh.primitive_cube_add(size=rnd.uniform(0.5, 0.75), location=loc, rotation=rot)
+                col, restitution = "BOX", rnd.uniform(0.15, 0.4)
+                bev = bpy.context.active_object.modifiers.new("Bevel", "BEVEL")
+                bev.width, bev.segments = 0.03, 3
             obj = bpy.context.active_object
-            obj.name = f"Phys_{shape}_{i+1}"
+            obj.name = f"Body_{kind}_{i + 1}"
             bpy.ops.rigidbody.object_add()
-            obj.rigid_body.type = "ACTIVE"
-            obj.rigid_body.mass = random.uniform(0.8, 2.5)
-            obj.rigid_body.collision_shape = col_shape
-            obj.rigid_body.restitution = random.uniform(0.2, 0.6)
-            obj.rigid_body.friction = 0.5
+            obj.rigid_body.type, obj.rigid_body.collision_shape = "ACTIVE", col
+            obj.rigid_body.mass = rnd.uniform(0.8, 2.5)
+            obj.rigid_body.restitution, obj.rigid_body.friction = restitution, 0.55
             spawned.append(obj)
+        stage.style_bodies(spawned, palette=opts.get("palette", "toy"), only_unstyled=False)
 
         bpy.ops.ptcache.bake_all(bake=True)
-
         for f in range(1, frames + 1):
             if ctx.is_cancelled():
                 raise AgentCancelled("Cancelled.")
@@ -925,16 +940,18 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 obj.keyframe_insert(data_path="location", frame=f)
                 obj.keyframe_insert(data_path="rotation_euler", frame=f)
 
-        artifacts = self._export_deliverables(experiment, scene, frames, render_mode)
-        return {
-            "success": True,
-            "workflow_id": self.id,
-            "experiment_id": experiment.id,
-            "action": "rigid_body_drop",
-            "dynamic_objects": len(spawned),
-            "artifacts": artifacts,
-            "summary": f"Procedural rigid body drop simulation baked across {frames} frames.",
-        }
+        names = ["still_release.png", "still_first_contact.png", "still_scatter.png", "still_settling.png", "still_rest.png"]
+        out = self._finalize(
+            ctx, scene, frames, fps, render_mode, subjects=spawned, still_names=names,
+            camera_mode=opts.get("camera_mode", "orbit"), quality=opts.get("quality", "preview"),
+            camera_args={"azimuth": -50.0, "elevation": 26.0, "margin": 1.3},
+        )
+        out.update({
+            "success": True, "workflow_id": self.id, "experiment_id": experiment.id, "action": "rigid_body_drop",
+            "dynamic_objects": len(spawned), "stage": stage_info["lighting"]["preset"],
+            "summary": f"{len(spawned)} {shape} bodies dropped onto a ramp and settled, {frames} frames ({round(frames / fps, 1)}s). " + out["note"],
+        })
+        return out
 
     # ─────────────────────────────────────────────────────────────────────────
     # Helper Utilities
@@ -1011,28 +1028,6 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         obj.matrix_world = world
         bpy.context.view_layer.update()
 
-    def _setup_scenic_environment(self, gravity: float) -> None:
-        """Create basic plane, lighting, and camera."""
-        import bpy
-        import math
-
-        bpy.ops.mesh.primitive_plane_add(size=25, location=(0, 0, 0))
-        ground = bpy.context.active_object
-        ground.name = "Ground_Plane"
-        bpy.ops.rigidbody.object_add()
-        ground.rigid_body.type = "PASSIVE"
-        ground.rigid_body.collision_shape = "BOX"
-
-        bpy.ops.object.light_add(type="SUN", location=(5, -5, 10))
-        bpy.context.active_object.data.energy = 3.5
-
-        bpy.ops.object.camera_add(location=(7, -8, 5), rotation=(math.radians(65), 0, math.radians(40)))
-        bpy.context.scene.camera = bpy.context.active_object
-
-        bpy.context.scene.gravity = (0, 0, gravity)
-        if not bpy.context.scene.rigidbody_world:
-            bpy.ops.rigidbody.world_add()
-
     def _build_procedural_room_scene(self) -> None:
         """Build a clean procedural enclosed room if no source .blend was provided."""
         import bpy
@@ -1065,74 +1060,26 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 ch = bpy.context.active_object
                 ch.name = f"Chair_{r}_{c}"
 
-        # Sun light
-        bpy.ops.object.light_add(type="SUN", location=(4, -4, 8))
-        bpy.context.active_object.data.energy = 3.0
+        # Two walls on the far sides give a cutaway "dollhouse" view; the camera looks in from the open sides.
+        for name, loc, scl in (("Wall_North", (0, 4.05, 1.5), (3.6, 0.05, 1.55)), ("Wall_West", (-3.55, 0, 1.5), (0.05, 4.0, 1.55))):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, scale=scl)
+            bpy.context.active_object.name = name
 
-        # Camera
-        bpy.ops.object.camera_add(location=(0, -5.5, 1.8), rotation=(math.radians(80), 0, 0))
-        bpy.context.scene.camera = bpy.context.active_object
-
-    def _render_review_stills(self, scene: Any, out_dir: Path, frames: int) -> list[str]:
-        """Render 5 milestone still images across the simulation timeline."""
-        import bpy
-        import math
-
-        if scene.camera is None:
-            bpy.ops.object.camera_add(location=(0, -6, 2), rotation=(math.radians(75), 0, 0))
-            scene.camera = bpy.context.active_object
-
-        milestones = [
-            (1, "frame_001_settled.png"),
-            (max(2, int(frames * 0.15)), "frame_onset_accel.png"),
-            (int(frames * 0.50), "frame_midspin_chaos.png"),
-            (int(frames * 0.85), "frame_decel_settling.png"),
-            (frames, "frame_aftermath.png"),
-        ]
-
-        scene.render.image_settings.file_format = "PNG"
-        scene.render.resolution_x = 960
-        scene.render.resolution_y = 540
-        scene.render.resolution_percentage = 100
-
-        # Fast preview render configuration
-        try:
-            engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
-            override = os.environ.get("O5_SHAPE_BLENDER_ENGINE", "").strip()
-            if override:
-                # e.g. BLENDER_WORKBENCH on machines without a GPU, where EEVEE falls back to very slow software rendering
-                scene.render.engine = override
-            elif "BLENDER_EEVEE_NEXT" in engines:
-                scene.render.engine = "BLENDER_EEVEE_NEXT"
-            elif "BLENDER_EEVEE" in engines:
-                scene.render.engine = "BLENDER_EEVEE"
-            elif "BLENDER_WORKBENCH" in engines:
-                scene.render.engine = "BLENDER_WORKBENCH"
-            elif getattr(scene.render, "engine", None) == "CYCLES" and hasattr(scene, "cycles"):
-                scene.cycles.samples = 8
-        except Exception:
-            pass
-
-        rendered = []
-        total_stills = len(milestones)
-        for idx, (f, filename) in enumerate(milestones):
-            if getattr(self, "reporter", None) and hasattr(self.reporter, "step_progress"):
-                pct = int((idx / max(1, total_stills)) * 100)
-                self.reporter.step_progress(name="run_visual_physics", detail=f"Still {idx + 1} of {total_stills}", progress=pct)
-            scene.frame_set(f)
-            bpy.context.view_layer.update()
-            filepath = out_dir / filename
-            scene.render.filepath = str(filepath)
-            try:
-                bpy.ops.render.render(write_still=True)
-                if filepath.is_file():
-                    rendered.append(filename)
-            except Exception as exc:
-                print(f"Warning: could not render still {filename}: {exc}")
-        return rendered
+        # Light and sky from the shared stage, real surfaces on the architecture, colour on the furniture
+        stage.build_stage("studio", floor=None, physics=False)
+        stage.style_bodies([floor], surface_kind="wood", only_unstyled=False)
+        stage.style_bodies([ceiling] + [o for o in bpy.data.objects if o.name.startswith("Wall_")], surface_kind="plaster", only_unstyled=False)
+        stage.style_bodies([o for o in bpy.data.objects if o.name.startswith("Desk_")], surface_kind="wood", only_unstyled=False)
+        stage.style_bodies([o for o in bpy.data.objects if o.name.startswith("Chair_")], palette="cool", only_unstyled=False)
+        for o in bpy.data.objects:
+            if o.type == "MESH" and not o.name.startswith("Wall_") and o.name != "Ceiling_Acoustic":
+                bev = o.modifiers.new("Bevel", "BEVEL")
+                bev.width, bev.segments = 0.015, 2
+        # the ceiling is hidden from render so the shot can see in; it still takes part in the physics cage
+        ceiling.hide_render = True
 
     def _ensure_lit(self, scene: Any) -> None:
-        """Make sure the render is not black: add a sun and a sky-coloured world when the scene has no usable light."""
+        """Make sure a source scene is not black or flat: give it the stage's sun-and-sky lighting when it has no usable light."""
         import bpy
         has_light = any(o.type == "LIGHT" and getattr(o.data, "energy", 0) > 0 for o in scene.objects)
         world = scene.world
@@ -1144,28 +1091,18 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 bright_world = bg.inputs["Strength"].default_value * (c[0] + c[1] + c[2]) / 3 > 0.15
         if has_light and bright_world:
             return
-        if world is None:
-            world = bpy.data.worlds.new("World"); scene.world = world
-        world.use_nodes = True
-        bg = world.node_tree.nodes.get("Background")
-        if bg is not None and not bright_world:
-            bg.inputs["Color"].default_value = (0.55, 0.68, 0.85, 1.0)
-            bg.inputs["Strength"].default_value = 0.9
-        if not has_light:
-            sun = bpy.data.lights.new("Auto_Sun", "SUN"); sun.energy = 3.5
-            obj = bpy.data.objects.new("Auto_Sun", sun); scene.collection.objects.link(obj)
-            obj.rotation_euler = (0.9, 0.2, 0.6)
+        stage.build_stage("noon", floor=None, physics=False)
         if getattr(self, "reporter", None) and hasattr(self.reporter, "warning"):
-            self.reporter.warning("The scene had no usable lighting, so I added a sun and a sky so the video is not dark.")
+            self.reporter.warning("The scene had no usable lighting, so I lit it with a sun and a gradient sky so the video is not dark or flat.")
 
     def _render_preview_video(self, scene: Any, out_dir: Path, frames: int, fps: int, video_name: str = "simulation_preview.mp4") -> str | None:
-        """Render video frames and encode to MP4 via ffmpeg."""
-        import bpy
-        import math
+        """Compatibility wrapper: render every frame and encode ``video_name``."""
+        video, _ = self._render_video(None, scene, out_dir, frames, fps, video_name, [])
+        return video
 
-        if scene.camera is None:
-            bpy.ops.object.camera_add(location=(0, -6, 2), rotation=(math.radians(75), 0, 0))
-            scene.camera = bpy.context.active_object
+    def _render_video(self, ctx: Any, scene: Any, out_dir: Path, frames: int, fps: int, video_name: str, keep: list[tuple[int, str]]) -> tuple[str | None, list[str]]:
+        """Render frame by frame (so a cancel lands between frames), encode an MP4, and keep ``keep`` frames as stills."""
+        import bpy
 
         ffmpeg = shutil.which("ffmpeg")
         if not ffmpeg:
@@ -1174,92 +1111,190 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
             except ImportError:
                 ffmpeg = None
-
-        if not ffmpeg:
-            return None
-
-        temp_frames_dir = make_scratch("video_frames_")
-
+        temp = make_scratch("video_frames_")
+        keep_map = {f: name for f, name in keep}
+        kept: list[str] = []
         scene.render.image_settings.file_format = "PNG"
-        scene.render.resolution_x = int(os.environ.get("O5_SHAPE_PREVIEW_WIDTH", "1280"))
-        scene.render.resolution_y = int(os.environ.get("O5_SHAPE_PREVIEW_HEIGHT", "720"))
-        scene.render.resolution_percentage = 100
-        scene.render.filepath = str(temp_frames_dir / "frame_")
-
-        # Fast preview video engine
-        try:
-            engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
-            override = os.environ.get("O5_SHAPE_BLENDER_ENGINE", "").strip()
-            if override:
-                # e.g. BLENDER_WORKBENCH on machines without a GPU, where EEVEE falls back to very slow software rendering
-                scene.render.engine = override
-            elif "BLENDER_EEVEE_NEXT" in engines:
-                scene.render.engine = "BLENDER_EEVEE_NEXT"
-            elif "BLENDER_EEVEE" in engines:
-                scene.render.engine = "BLENDER_EEVEE"
-            elif "BLENDER_WORKBENCH" in engines:
-                scene.render.engine = "BLENDER_WORKBENCH"
-            elif getattr(scene.render, "engine", None) == "CYCLES" and hasattr(scene, "cycles"):
-                scene.cycles.samples = 8
-        except Exception:
-            pass
-
-        def _on_frame(s):
-            cf = getattr(s, "frame_current", 0)
-            pct = min(98, max(1, int((cf / max(1, frames)) * 100)))
-            if getattr(self, "reporter", None) and hasattr(self.reporter, "step_progress"):
-                self.reporter.step_progress(name="run_visual_physics", detail=f"Frame {cf} of {frames}", progress=pct)
-
-        if hasattr(bpy.app.handlers, "render_post"):
-            bpy.app.handlers.render_post.append(_on_frame)
-
-        try:
-            bpy.ops.render.render(animation=True)
+        started = time.time()
+        for f in range(1, frames + 1):
+            if ctx is not None and ctx.is_cancelled():
+                shutil.rmtree(temp, ignore_errors=True)
+                raise AgentCancelled("Visual physics rendering cancelled by user.")
+            frame_path = temp / f"frame_{f:04d}.png"
+            scene.frame_set(f)
+            scene.render.filepath = str(frame_path)
+            bpy.ops.render.render(write_still=True)
+            if f in keep_map and frame_path.is_file():
+                shutil.copy2(frame_path, out_dir / keep_map[f])
+                kept.append(keep_map[f])
+            rep = getattr(self, "reporter", None)
+            if rep is not None and hasattr(rep, "step_progress"):
+                done = f / frames
+                eta = (time.time() - started) / max(f, 1) * (frames - f)
+                rep.step_progress(name="run_visual_physics", detail=f"Frame {f} of {frames}" + (f", about {int(eta)}s left" if f > 2 and eta > 5 else ""), progress=min(98, max(1, int(done * 100))))
+        video = None
+        if ffmpeg:
             out_video = out_dir / video_name
-            cmd = [
-                ffmpeg, "-y", "-nostdin", "-hide_banner", "-loglevel", "warning",
-                "-framerate", str(fps), "-start_number", "1",
-                "-i", str(temp_frames_dir / "frame_%04d.png"),
-                "-frames:v", str(frames),
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-                "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-                str(out_video),
-            ]
-            subprocess.run(cmd, stdin=subprocess.DEVNULL, check=True)
-            shutil.rmtree(temp_frames_dir, ignore_errors=True)
-            return video_name if out_video.is_file() else None
-        except Exception as exc:
-            print(f"Warning: could not compile preview video: {exc}")
-            return None
-        finally:
-            if hasattr(bpy.app.handlers, "render_post") and _on_frame in bpy.app.handlers.render_post:
-                bpy.app.handlers.render_post.remove(_on_frame)
+            cmd = [ffmpeg, "-y", "-nostdin", "-hide_banner", "-loglevel", "warning", "-framerate", str(fps), "-start_number", "1",
+                   "-i", str(temp / "frame_%04d.png"), "-frames:v", str(frames), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                   "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out_video)]
+            try:
+                subprocess.run(cmd, stdin=subprocess.DEVNULL, check=True)
+                video = video_name if out_video.is_file() else None
+            except Exception as exc:
+                print(f"Warning: could not compile preview video: {exc}")
+        shutil.rmtree(temp, ignore_errors=True)
+        return video, kept
 
-    def _export_deliverables(self, experiment: Any, scene: Any, frames: int, render_mode: str) -> list[str]:
-        """Export basic GLB and blend deliverables for procedural actions."""
+    def _finalize(
+        self,
+        ctx: WorkflowContext,
+        scene: Any,
+        frames: int,
+        fps: int,
+        render_mode: str,
+        subjects: list[Any],
+        still_names: list[str],
+        camera_mode: str = "orbit",
+        quality: str = "preview",
+        camera_args: dict[str, Any] | None = None,
+        keep_camera: bool = False,
+        video_name: str = "simulation_preview.mp4",
+        path_override: list[dict[str, Any]] | None = None,
+        keep_fraction: float = 0.85,
+    ) -> dict[str, Any]:
+        """Everything after the physics is baked: export, camera, probe, render, judge, telemetry.
+
+        Returns ``artifacts``, ``quality`` (probe + final-still verdict), ``camera``, ``render`` and a one-line ``note``.
+        """
         import bpy
 
-        artifacts = []
-        glb_path = experiment.artifacts_dir / "animated_scene.glb"
+        experiment = ctx.experiment
+        reporter = ctx.reporter
+        out_dir = experiment.artifacts_dir
+        artifacts: list[str] = []
+        glb_path = out_dir / "animated_scene.glb"
         try:
             bpy.ops.export_scene.gltf(filepath=str(glb_path), export_format="GLB", export_animations=True)
             if glb_path.is_file():
                 artifacts.append("animated_scene.glb")
-        except Exception:
-            pass
-
-        blend_path = experiment.artifacts_dir / "animated_physics_scene.blend"
+        except Exception as exc:
+            print(f"Notice: GLB export: {exc}")
+        blend_path = out_dir / "animated_physics_scene.blend"
         try:
             bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
             if blend_path.is_file():
                 artifacts.append("animated_physics_scene.blend")
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"Notice: Blend save: {exc}")
 
-        if render_mode != "none":
-            stills = self._render_review_stills(scene, experiment.artifacts_dir, frames)
-            artifacts.extend(stills)
-        return artifacts
+        styled = stage.style_scene_defaults(scene.objects)
+        if styled and reporter and hasattr(reporter, "thought"):
+            reporter.thought(f"{styled} objects had no material, so I gave them surfaces from their names (road, wheel, wall...) or a neutral colour.")
+        mode = (render_mode or "preview_video").lower()
+        q = "final" if mode == "full_video" else quality
+        render_cfg = stage.configure_render(scene, q, fps=fps)
+        # camera: direct a new one unless the source scene's own shot should be kept
+        path = path_override if path_override is not None else (stage.sample_path(scene, subjects, frames, keep=keep_fraction) if subjects else [])
+        cam_info: dict[str, Any] = {"mode": "scene camera (kept)"}
+        if not keep_camera and path:
+            camera_args = dict(camera_args or {})
+            cam = stage.ensure_camera(scene, lens=float(camera_args.pop("lens", 38.0)))
+            mode_cam = camera_mode if camera_mode in stage.CAMERA_MODES else "orbit"
+            cam_info = stage.direct_camera(scene, cam, path, mode_cam, fps=fps, **camera_args)
+        quality_info: dict[str, Any] = {}
+        telemetry = self._write_motion_telemetry(out_dir, path, fps, frames) if path else {}
+        if telemetry:
+            artifacts.extend(telemetry.pop("files", []))
+        if mode == "none":
+            return {"artifacts": artifacts, "quality": {}, "camera": cam_info, "render": render_cfg, "telemetry": telemetry, "note": "No render requested."}
+
+        if reporter and hasattr(reporter, "thought"):
+            reporter.thought(f"Checking exposure and framing on three small test frames before the full render ({render_cfg['engine']}, {render_cfg['width']}x{render_cfg['height']}).")
+        probe = stage.probe_and_fix(scene, make_scratch("probe_"), frames, subjects if not keep_camera else None)
+        quality_info["probe"] = probe
+
+        milestones = stage.milestone_frames(frames, len(still_names))
+        keep = list(zip(milestones, still_names))
+        stills: list[str] = []
+        video = None
+        if mode in ("preview_video", "full_video"):
+            video, stills = self._render_video(ctx, scene, out_dir, frames, fps, video_name, keep)
+        else:
+            for idx, (f, name) in enumerate(keep):
+                if ctx.is_cancelled():
+                    raise AgentCancelled("Visual physics rendering cancelled by user.")
+                if reporter and hasattr(reporter, "step_progress"):
+                    reporter.step_progress(name="run_visual_physics", detail=f"Still {idx + 1} of {len(keep)}", progress=int(idx / len(keep) * 100))
+                if stage._render_one(scene, out_dir / name, f):
+                    stills.append(name)
+        artifacts.extend(stills)
+        if video:
+            artifacts.append(video)
+        verdict = stage.check_stills([out_dir / n for n in stills]) if stills else {"checked": 0, "passed": False, "problems": ["no stills rendered"]}
+        quality_info["final"] = {k: verdict[k] for k in ("checked", "passed", "problems")}
+        quality_info["passed"] = bool(verdict["passed"]) and (keep_camera or probe.get("subjects_in_frame", 1.0) >= 0.75)
+
+        bits = []
+        if video:
+            bits.append(f"video {video}")
+        bits.append(f"{len(stills)} stills")
+        if not quality_info["passed"]:
+            why = list(verdict["problems"]) + ([f"only {int(probe.get('subjects_in_frame', 1) * 100)}% of the bodies stayed in frame"] if probe.get("subjects_in_frame", 1.0) < 0.75 else [])
+            note = "Rendered " + " and ".join(bits) + f", but the check found problems: {'; '.join(why)}."
+        else:
+            note = "Rendered " + " and ".join(bits) + "; exposure and framing checks passed."
+        return {"artifacts": artifacts, "quality": quality_info, "camera": cam_info, "render": render_cfg, "telemetry": telemetry, "note": note}
+
+    def _write_motion_telemetry(self, out_dir: Path, path: list[dict[str, Any]], fps: int, frames: int) -> dict[str, Any]:
+        """Per-frame motion of the simulated bodies: how many move, how fast, how high, and when they come to rest."""
+        if not path or len(path) < 2:
+            return {}
+        n_bodies = len(path[0]["points"])
+        rows = [["frame", "time_s", "bodies_moving", "mean_speed_mps", "max_speed_mps", "max_height_m"]]
+        moving_series = []
+        for i in range(1, len(path)):
+            speeds = [math.dist(a, b) * fps for a, b in zip(path[i - 1]["points"], path[i]["points"])]
+            moving = sum(1 for v in speeds if v > 0.15)
+            moving_series.append(moving)
+            rows.append([path[i]["frame"], round((path[i]["frame"] - 1) / fps, 3), moving,
+                         round(sum(speeds) / max(1, len(speeds)), 3), round(max(speeds) if speeds else 0.0, 3),
+                         round(max(p[2] for p in path[i]["points"]), 3)])
+        settled = None
+        for i in range(len(moving_series)):
+            if all(m == 0 for m in moving_series[i:]):
+                settled = round(i / fps, 2)
+                break
+        peak = max((r[4] for r in rows[1:]), default=0.0)
+        files = []
+        csv_path = out_dir / "motion_telemetry.csv"
+        with open(csv_path, "w", newline="", encoding="utf-8") as fh:
+            csv.writer(fh).writerows(rows)
+        files.append("motion_telemetry.csv")
+        try:
+            import matplotlib
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
+            xs = [r[1] for r in rows[1:]]
+            fig, ax = plt.subplots(figsize=(8, 3.2), dpi=140)
+            ax.fill_between(xs, [r[2] for r in rows[1:]], color="#2f6f8f", alpha=0.18, linewidth=0)
+            ax.plot(xs, [r[2] for r in rows[1:]], color="#2f6f8f", linewidth=1.8)
+            if settled is not None and settled < xs[-1]:
+                ax.axvline(settled, color="#b5502e", linewidth=1.2, linestyle=(0, (4, 3)))
+                ax.text(settled, ax.get_ylim()[1] * 0.92, f" at rest {settled:g}s", color="#b5502e", fontsize=9, va="top")
+            ax.set_xlabel("time (s)")
+            ax.set_ylabel("bodies moving")
+            ax.set_title(f"Motion over time ({n_bodies} bodies)", loc="left", fontsize=11)
+            for side in ("top", "right"):
+                ax.spines[side].set_visible(False)
+            ax.margins(x=0)
+            fig.tight_layout()
+            fig.savefig(out_dir / "motion_timeline.png")
+            plt.close(fig)
+            files.append("motion_timeline.png")
+        except Exception as exc:
+            print(f"Notice: motion chart: {exc}")
+        return {"bodies": n_bodies, "peak_speed_mps": round(peak, 2), "settled_at_s": settled, "duration_s": round(frames / fps, 2), "files": files}
 
     def _write_reports(
         self,
@@ -1271,6 +1306,8 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         active_props: int,
         enclosure_objs: int,
         artifacts: list[str],
+        note: str = "",
+        telemetry: dict[str, Any] | None = None,
     ) -> None:
         """Output summary table and detailed markdown report."""
         duration = round(frames / fps, 1)
@@ -1287,6 +1324,10 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
             ["Full Project Scene (.blend)", "Saved in artifacts/animated_physics_scene.blend"],
             ["Deliverables Count", f"{len(artifacts)} files generated"],
         ]
+        telemetry = telemetry or {}
+        if telemetry:
+            rows.insert(4, ["Peak body speed", f"{telemetry.get('peak_speed_mps')} m/s"])
+            rows.insert(5, ["Bodies at rest after", f"{telemetry.get('settled_at_s')} s" if telemetry.get("settled_at_s") is not None else "still moving at the end"])
 
         tbl_fn = table_tools.get("make_markdown_table")
         tbl_md = ""
@@ -1308,6 +1349,9 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
 ## Executive Summary
 This simulation executes **{action.replace('_', ' ').title()}** using native Blender rigid-body physics.
 A total of **{active_props}** dynamic objects were simulated inside a kinematic enclosure of **{enclosure_objs}** structural elements across **{frames}** frames ({duration} seconds at {fps} fps).
+
+## Checks
+{note}
 
 ## Deliverables & Artifacts
 The following verification assets were exported to the experiment directory:
@@ -1340,6 +1384,11 @@ The following verification assets were exported to the experiment directory:
             render_mode: str = "preview_video",
             object_count: int = 12,
             shape: str = "cube",
+            lighting: str = "auto",
+            floor: str = "auto",
+            palette: str = "auto",
+            quality: str = "preview",
+            time_scale: float = 0.0,
         ) -> str:
             """Apply visual 3D motion, vehicle driving with camera tracking, room rotation, or physics in Blender (bpy).
 
@@ -1351,13 +1400,13 @@ The following verification assets were exported to the experiment directory:
                         - 'vehicle_drive' (default): Drives the vehicle forward with synchronized rolling wheels and smooth chase camera tracking.
                         - 'room_spin': Rotates the room/enclosure around a pivot axis, creating multi-body tumbling chaos.
                         - 'room_shake': Sinusoidal ground/room earthquake shaking.
-                        - 'tower_collapse': Stacked structure destruction by a bowling projectile.
-                        - 'rigid_body_drop': Procedural falling and scattering shapes.
+                        - 'tower_collapse': A brick wall struck by a heavy ball, in slow motion.
+                        - 'rigid_body_drop': Coloured bodies dropped onto a ramp, scattering and settling.
                         - 'classroom_spin': Dedicated Japanese classroom roll showcase.
                 source_blend: Optional path to a .blend file (defaults to project's 'scene.blend').
                 subject: Target vehicle or moving object name (or 'auto' to auto-detect).
                 speed: Vehicle cruising speed in m/s (default: 10.0 m/s = 36 km/h).
-                camera_mode: Camera tracking rig: 'chase' (smooth chase camera) or 'orbit'.
+                camera_mode: Camera rig. Vehicle: 'chase' (default), 'side', 'orbit', 'hero'. Other actions: 'orbit', 'hero', 'wide', 'top' (default is chosen per action). A source scene's own camera is kept for room actions.
                 pivot: Rotation pivot point [x, y, z] or 'auto' to use the room's geometric centerline.
                 axis: Rotation axis: 'Y' (lengthwise), 'X' (crosswise), or 'Z' (vertical). Default is 'Y'.
                 revolutions: Number of complete 360-degree room turns (default: 3.0).
@@ -1366,7 +1415,12 @@ The following verification assets were exported to the experiment directory:
                 gravity: Downward gravity in m/s² (default: -9.81).
                 render_mode: Review rendering level: 'preview_video' (fast MP4 video), 'preview_stills' (5 milestone images), or 'none'.
                 object_count: Number of physics bodies for procedural drop/tower actions (default: 12).
-                shape: Shape geometry for procedural drop: 'cube', 'sphere', or 'cylinder'.
+                shape: Shape geometry for procedural drop: 'cube', 'sphere', 'cylinder' or 'mixed'.
+                lighting: Named lighting for procedural stages ('studio', 'noon', 'golden_hour', 'overcast', 'blue_hour', 'night'). 'auto' picks per action.
+                floor: Procedural floor: 'studio', 'concrete', 'wood', 'sand', 'grass', 'snow', 'asphalt', 'stone'. 'auto' picks per action.
+                palette: Body colours for procedural drops: 'warm', 'cool', 'toy', 'mono'. 'auto' uses 'toy'.
+                quality: 'draft' (640x360), 'preview' (1280x720, default) or 'final' (1920x1080). render_mode 'full_video' also means final.
+                time_scale: Physics speed relative to the clock. 0 uses each action's default (the collapse runs at 0.75x); 0.5 is slow motion.
             """
             print(f"\033[1;35m[WORKFLOW DISPATCH]\033[0m Invoking BlenderVisualPhysicsWorkflow ({action}, {frames} frames)")
             result = wf_self.run(
@@ -1385,7 +1439,12 @@ The following verification assets were exported to the experiment directory:
                 render_mode=render_mode,
                 object_count=object_count,
                 shape=shape,
+                lighting=lighting,
+                floor=floor,
+                palette=palette,
+                quality=quality,
+                time_scale=time_scale,
             )
-            return json.dumps(result, indent=2)
+            return json.dumps(result, indent=2, default=str)
 
         return run_visual_physics

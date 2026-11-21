@@ -87,7 +87,7 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | `generate_world` | Build or import a 3D world | Blender + MuJoCo compile |
 | `run_experiment` / `resume_experiment` | Reviewed Designer → Worker → Reviewer study | agents + any engine |
 | `run_drop_impact`, `run_seismic_analysis`, `run_domino_cascade`, `run_ballistics_trajectory` | Fast rigid-body studies (seconds) | MuJoCo |
-| `run_visual_physics` | Cinematic Blender physics (room spin/shake, vehicle, collapse) | Blender |
+| `run_visual_physics` | Cinematic Blender physics (room spin/shake, vehicle, brick-wall collapse, drops). Lights and colours bare scenes, keeps the action framed with a directed camera, checks exposure and framing before rendering, and writes motion telemetry | Blender (`shape_tools/stage.py`) |
 | `render_cinematic_replay` | Re-render any recorded MuJoCo rollout as a Blender video + stills + `.glb` | MuJoCo → Blender |
 | `run_flood_mitigation` | Compare levees / drainage | 2D shallow water (proxy) |
 | `run_outbreak_simulation` | Rank interventions or fit an outbreak curve | SEIR + contact network (proxy) |
@@ -101,7 +101,7 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 
 The self-contained engines live in `kernel/lab/` (numpy/scipy/MuJoCo only: no `agentic_rl`, `urbansim` or PyTorch required). Proxy models are labelled as such in their summaries.
 
-> On machines without a GPU, set `O5_SHAPE_BLENDER_ENGINE=BLENDER_WORKBENCH` to make `run_visual_physics` render quickly (EEVEE falls back to very slow software rendering there).
+> On machines without a GPU, set `O5_SHAPE_BLENDER_ENGINE=BLENDER_WORKBENCH` to make `run_visual_physics` render quickly (EEVEE falls back to very slow software rendering there: roughly 20 s per 480x270 frame on a 2-core CPU). `O5_SHAPE_PREVIEW_WIDTH` / `O5_SHAPE_PREVIEW_HEIGHT` override the preview resolution.
 
 > `design.md` was written for the headless library and describes the original roadmap; this section reflects what is implemented in this app.
 
