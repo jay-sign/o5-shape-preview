@@ -347,6 +347,32 @@ class Project:
         return self.dir / "assets"
 
     @property
+    def references_dir(self) -> Path:
+        """Things the user supplies for kits to use: robot models, textures, scenes, maps, data."""
+        return self.dir / "references"
+
+    @property
+    def world_manifest(self) -> Path:
+        """`world.json`: says what form the world takes (mujoco, blender, gltf, 2d, mixed) and which file is primary."""
+        return self.dir / "world.json"
+
+    def world_form(self) -> dict:
+        """The world's form and primary file. Projects without a manifest are MuJoCo worlds (`world.xml`)."""
+        import json as _json
+        try:
+            data = _json.loads(self.world_manifest.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("primary"):
+                return {"form": str(data.get("form", "mixed")), "primary": str(data["primary"]), **{k: v for k, v in data.items() if k not in ("form", "primary")}}
+        except (OSError, ValueError):
+            pass
+        return {"form": "mujoco", "primary": "world.xml"}
+
+    @property
+    def world_primary(self) -> Path:
+        """The world's main file, whatever its form."""
+        return self.dir / self.world_form()["primary"]
+
+    @property
     def source_dir(self) -> Path:
         """Imported source material, such as the original Blender scene."""
         return self.dir / "source"

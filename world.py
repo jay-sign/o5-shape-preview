@@ -283,9 +283,14 @@ class World:
         return self.project.world_xml
 
     @property
+    def form(self) -> str:
+        """mujoco, blender, gltf, 2d or mixed (from world.json; mujoco by default)."""
+        return self.project.world_form()["form"]
+
+    @property
     def has_world(self) -> bool:
-        """True if the world XML has been created or imported."""
-        return self.world_xml_path.is_file()
+        """True if the world exists in any form: world.xml, or the primary file named by world.json."""
+        return self.world_xml_path.is_file() or self.project.world_primary.is_file()
 
     @property
     def active_experiment(self) -> Any | None:

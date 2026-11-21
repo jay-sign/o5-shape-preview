@@ -55,9 +55,13 @@ class RobotCourseWorkflow(BaseWorkflow):
         frames = traj["manifest"]["frames"]
         if frames < 10:
             return s.finish("The robot fell at the start line; try speed 0.8.", success=False)
+        from kits import robot as _robot_kit
+        qc = _robot_kit.KIT.run_check(res)
+        if qc["issues"]:
+            s.progress("Quality check: " + "; ".join(qc["issues"]))
         manifest = save_trajectory(traj, s.exp.dir / "replay_data")
         info = {"course": course, "distance_m": round(res["distance"], 2), "finished": res["finished"],
-                "fell_at_s": res["fell_at"], "duration_s": round(frames / traj["manifest"]["fps"], 2)}
+                "fell_at_s": res["fell_at"], "check": qc, "duration_s": round(frames / traj["manifest"]["fps"], 2)}
         s.record("robot", "humanoid", course, {"seconds": seconds, "speed": speed}, info, seed=seed, stage="evaluation")
 
         s.phase("Blender Render", f"{quality} quality")

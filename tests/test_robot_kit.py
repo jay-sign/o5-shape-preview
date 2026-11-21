@@ -22,3 +22,23 @@ def test_workflow_registered():
     from workflows.registry import default_registry
     reg = default_registry()
     assert reg.get("robot_course") is not None
+
+
+def test_kits_have_playbooks_and_checks():
+    import kits.robot, kits.blender_physics
+    from kits import base
+    for name in ("robot", "blender_physics"):
+        k = base.get(name)
+        assert k and k.playbook().strip()
+    assert base.get("blender_physics").run_check({"quality": {"final": {"problems": ["too dark"]}}})["ok"] is False
+    assert base.get("robot").run_check(run_course("straight", seconds=30))["ok"]
+
+
+def test_project_world_form(tmp_path):
+    import json
+    from project import Project
+    p = Project(tmp_path / "p")
+    assert p.world_form()["form"] == "mujoco"
+    p.world_manifest.write_text(json.dumps({"form": "blender", "primary": "source/scene.blend"}))
+    assert p.world_form()["form"] == "blender" and p.world_primary.name == "scene.blend"
+    assert p.references_dir.name == "references"

@@ -1445,6 +1445,12 @@ The following verification assets were exported to the experiment directory:
                 quality=quality,
                 time_scale=time_scale,
             )
+            try:
+                from kits import blender_physics as _kit
+                if isinstance(result, dict):
+                    result.setdefault("kit_check", _kit.KIT.run_check(result))
+            except Exception:
+                pass
             return json.dumps(result, indent=2, default=str)
 
         return run_visual_physics

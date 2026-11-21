@@ -218,3 +218,8 @@ npm run dist:linux
 - **Author**: Jay
 - **Project**: o5 Shape
 - **License**: MIT License
+
+
+## Kits
+
+A kit (`kits/<name>/`) is a domain in a box: a one-page `PLAYBOOK.md`, bundled references, typed tools, a cheap quality check and a fast loop. Users add their own assets to the project's `references/` folder and kits offer them alongside the bundled ones. Current kits: `robot` (humanoid courses, CMA-ES walk skill) and `blender_physics`. A project's `world.json` (`{"form": "mujoco|blender|gltf|2d|mixed", "primary": "<file>"}`) says what form its world takes; projects without one are MuJoCo worlds.
