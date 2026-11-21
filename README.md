@@ -89,6 +89,7 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | `run_drop_impact`, `run_seismic_analysis`, `run_domino_cascade`, `run_ballistics_trajectory` | Fast rigid-body studies (seconds) | MuJoCo |
 | `run_visual_physics` | Cinematic Blender physics (room spin/shake, vehicle, brick-wall collapse, drops). Lights and colours bare scenes, keeps the action framed with a directed camera, checks exposure and framing before rendering, and writes motion telemetry | Blender (`shape_tools/stage.py`) |
 | `render_cinematic_replay` | Re-render any recorded MuJoCo rollout as a Blender video + stills + `.glb` | MuJoCo → Blender |
+| `run_robot_course` | A 21-joint humanoid walks a straight, turning or slalom course (CMA-ES-trained walk skill, steering to gates), replayed in Blender | MuJoCo + agentic_rl → Blender |
 | `run_flood_mitigation` | Compare levees / drainage | 2D shallow water (proxy) |
 | `run_outbreak_simulation` | Rank interventions or fit an outbreak curve | SEIR + contact network (proxy) |
 | `run_traffic_comparison` | Compare road layouts | Static user equilibrium (proxy) |
