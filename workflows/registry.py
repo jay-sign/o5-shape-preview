@@ -25,6 +25,9 @@ from .origin_of_life import OriginOfLifeWorkflow
 from .planet_survival import PlanetSurvivalWorkflow
 from .cinematic_replay import CinematicReplayWorkflow
 from .robot_course import RobotCourseWorkflow
+from .city_whatif import CityWhatIfWorkflow
+from .petri_evolution import PetriEvolutionWorkflow
+from .rl_training import RLTrainingWorkflow
 
 
 class WorkflowRegistry:
@@ -77,6 +80,9 @@ def default_registry() -> WorkflowRegistry:
         PlanetSurvivalWorkflow(),
         CinematicReplayWorkflow(),
         RobotCourseWorkflow(),
+        CityWhatIfWorkflow(),
+        PetriEvolutionWorkflow(),
+        RLTrainingWorkflow(),
     ))
 
 
