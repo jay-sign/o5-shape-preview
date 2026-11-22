@@ -237,3 +237,11 @@ npm run dist:linux
 ## Kits
 
 A kit (`kits/<name>/`) is a domain in a box: a one-page `PLAYBOOK.md`, bundled references, typed tools, a cheap quality check and a fast loop. Users add their own assets to the project's `references/` folder and kits offer them alongside the bundled ones. Current kits: `robot`, `blender_physics`, `ecosystem`, `crowd`, `chain_reaction`, `impact`, `creature_morphology`, `society`, `alien`, `origin`, `outbreak`. A project's `world.json` (`{"form": "mujoco|blender|gltf|2d|mixed", "primary": "<file>"}`) says what form its world takes; projects without one are MuJoCo worlds.
+
+
+## Core behaviour
+
+- **World forms.** A world can exist as `world.xml` (physics), `scene.blend`, `scene.glb` or a 2D file. A workflow asks for the form it needs (`experiment.world_file("mjcf")`); a Blender-only world is compiled to physics the first time a simulation needs it, and a form that cannot be made says what exists and what to do (`kernel/world_forms.py`).
+- **Waiting well.** `Session.plan({...})` declares the phases, `Session.progress(text, fraction)` / `Session.tracker()` report real progress, and the live line shows the current step with time left. Cinematic films render a fast draft first (`Session.draft_ready`) that shows at once; the final replaces it. Stopping a run keeps everything already made.
+- **Look before delivering.** Every Blender film is checked on its rendered stills (too dark, blown out, empty); problems are written into the workflow result and the agent is told to fix them before presenting.
+- **Hand-over.** A workflow that cannot cover a request returns `hand_over` pointing at `run_experiment` and the kit to start from.
