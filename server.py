@@ -630,6 +630,9 @@ class JsonReporter(Reporter):
         payload = {'call_id': call_id, 'name': name, 'detail': detail, 'progress': progress, 'eta_s': eta_s, 'time': time.time()}
         self._emit('step_progress', payload)
 
+    def draft_ready(self, name, path, note="Draft"):
+        self._emit('draft_ready', {'name': name, 'path': path, 'note': note, 'time': time.time()})
+
     def review_updated(self, review_data: dict):
         self._add({'type': 'review', 'review': review_data, 'time': time.time()})
         self._emit('review_updated', {'review': review_data})

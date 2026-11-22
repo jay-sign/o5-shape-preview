@@ -101,14 +101,18 @@ class RobotCourseWorkflow(BaseWorkflow):
                                                          ax.plot([c["generation"] for c in data["curve"]], [c["mean"] for c in data["curve"]], label="population mean"), ax.legend()),
                  title="Learning to walk (CMA-ES): score per generation", xlabel="generation", ylabel="score")
         clips, rows = [], []
+        s.plan({"Recording Physics": 1.0, "Blender Render": 5.0})
+        s.phase("Recording Physics", "the robot at three stages of training")
         for i, cp in enumerate(data["checkpoints"]):
-            s.phase("Recording Physics", cp["label"])
+            s.progress(f"Recording: {cp['label']}", i / len(data["checkpoints"]))
             res = run_course(course, seconds=40.0 if i else 12.0, seed=seed, speed=speed, params=cp["params"])
             outcome = "finished the course" if res["finished"] else (f"fell after {res['fell_at']:.1f} s" if res["fell_at"] else "ran out of time")
             rows.append([cp["label"], outcome, round(res["distance"], 1)])
             if res["trajectory"]["manifest"]["frames"] < 8:
                 continue
-            s.phase("Blender Render", f"{cp['label']} ({quality})")
+            if i == 0:
+                s.phase("Blender Render", f"filming each stage ({quality})")
+            s.progress(f"Filming: {cp['label']}", i / len(data["checkpoints"]))
             out = film_trajectory(s, res["trajectory"], quality=quality, width=width, height=height, max_frames=max_frames or (50 if quality == "fast" else 120),
                                   video_name=f"story_{i}.mp4", data_dir=f"replay_story_{i}")
             if out["ok"]:

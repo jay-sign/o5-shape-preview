@@ -70,3 +70,40 @@ def test_city_outbreak(tmp_path):
     from workflows.city_outbreak import CityOutbreakWorkflow
     r = CityOutbreakWorkflow().run(_ctx(tmp_path), agents=800, days=40, seeds=1, animate=False, responses="masks")
     assert r["success"], r
+
+
+def test_session_reports_progress_with_time_left(tmp_path):
+    from workflows._lab import Session
+
+    class Rep:
+        def __init__(self): self.steps, self.drafts = [], []
+        def phase_started(self, *a, **k): pass
+        def phase_progress(self, *a, **k): pass
+        def step_progress(self, **k): self.steps.append(k)
+        def draft_ready(self, name, path, note): self.drafts.append(name)
+
+    rep = Rep()
+    ctx = _ctx(tmp_path)
+    ctx.reporter = rep
+    s = Session(ctx, "demo")
+    s.t0 -= 10
+    s.plan({"Compute": 1, "Render": 3})
+    s.phase("Compute")
+    s.progress("half", 0.5)
+    s.phase("Render")
+    s.progress("quarter", 0.25)
+    pcts = [x["progress"] for x in rep.steps]
+    assert pcts == sorted(pcts) and pcts[-1] == 43               # (1 + 0.75) / 4
+    assert rep.steps[-1]["eta_s"] is not None and rep.steps[-1]["eta_s"] > 0
+    s.draft_ready("draft.mp4")
+    assert rep.drafts == ["draft.mp4"] and "draft.mp4" in s.artifacts
+
+
+def test_cancel_inside_a_workflow_stops_it(tmp_path):
+    from ai import AgentCancelled
+    from workflows._lab import Session
+    ctx = _ctx(tmp_path)
+    s = Session(ctx, "demo")
+    ctx.is_cancelled = lambda: True
+    with pytest.raises(AgentCancelled):
+        s.tracker(3, "step").step()

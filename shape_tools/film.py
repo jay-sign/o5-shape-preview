@@ -15,9 +15,19 @@ from .runner import run_bpy
 
 def film_trajectory(session, traj: dict, quality: str = "fast", width: int = 0, height: int = 0, max_frames: int = 0,
                     make_glb: bool = False, video_name: str = "cinematic.mp4", label: str = "", data_dir: str = "replay_data",
-                    orbit_deg: float = 35.0, cam_distance: float = 3.6) -> dict[str, Any]:
-    """Render ``traj`` into the session's artifacts folder. Returns ``{"ok", "video", "frames", "engine", "resolution", "error"}``."""
+                    orbit_deg: float = 35.0, cam_distance: float = 3.6, draft: bool = True) -> dict[str, Any]:
+    """Render ``traj`` into the session's artifacts folder. Returns ``{"ok", "video", "frames", "engine", "resolution", "error"}``.
+
+    A cinematic render takes long, so with ``draft=True`` a fast draft of the same motion is rendered first and shown at once
+    (``session.draft_ready``); the cinematic film then replaces it as the final."""
     exp = session.exp
+    if quality == "cinematic" and draft:
+        stem = video_name.rsplit(".", 1)[0]
+        quick = film_trajectory(session, traj, quality="fast", width=0, height=0, max_frames=48, video_name=f"{stem}_draft.mp4", label=label,
+                                data_dir=f"{data_dir}_draft", orbit_deg=orbit_deg, cam_distance=cam_distance, draft=False)
+        if quick["ok"]:
+            session.draft_ready(quick["video"], "Draft: the final film is still rendering")
+
     manifest = save_trajectory(traj, Path(exp.dir) / data_dir)
     if quality == "cinematic" and not max_frames:
         max_frames = 150

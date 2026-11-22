@@ -49,11 +49,16 @@ class ImpactDamageWorkflow(BaseWorkflow):
             return s.finish(f"absorbers from {', '.join(KINDS)}; mass 50-40000 kg; speed 2-60 m/s; depth 0.2-1.5 m; quality fast|cinematic.", success=False)
 
         results, rows = {}, []
+        s.plan({"Crash tests": 1.0, "Blender Render": 6.0 if film else 0.01})
+        s.phase("Crash tests", "searching absorber strengths")
+        total = sum(1 if k == "none" else len(STRENGTHS) for k in kinds)
+        done = 0
         for kind in kinds:
             tries = [1.0] if kind == "none" else list(STRENGTHS)
             best = None
             for i, st in enumerate(tries):
-                s.phase("Crash tests", f"{kind}, strength {st:g} ({i + 1}/{len(tries)})")
+                s.progress(f"{kind}, strength {st:g}", done / total)
+                done += 1
                 d = design(kind, mass, speed, depth, strength=st)
                 r = run(d)
                 s.check_cancel()

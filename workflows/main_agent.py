@@ -193,6 +193,14 @@ class MainAgent:
         except Exception as exc:
             print(f"Warning: could not save conversation: {exc}")
 
+    def _kept_files(self) -> list[str]:
+        """Deliverables already in the active experiment, so a stop can say what was kept."""
+        try:
+            exp = self.ctx.experiment
+            return sorted(p.name for p in exp.artifacts_dir.iterdir() if p.is_file())[:40] if exp is not None else []
+        except Exception:
+            return []
+
     def _seed_history(self, before_current_turn: bool = True) -> list[dict[str, Any]]:
         """Rebuild the model's memory from conversation.json (text turns only).
 
@@ -492,6 +500,13 @@ class MainAgent:
                 res = None
                 try:
                     res = self.agent.tools.run(tc)
+                except AgentCancelled:
+                    # The user stopped this tool: nothing already made is lost. Hand the model what was kept, then stop the turn.
+                    kept = self._kept_files()
+                    res = ToolResponse(output={"stopped": True, "message": "Stopped by the user. Everything made so far was kept.", "kept": kept},
+                                       files=[])._with_name(tc.name)
+                    error = "stopped"          # the finally block reports it
+                    raise
                 except Exception as exc:
                     error = str(exc)
                     print(f"  \033[31m[ERROR] {tc.name} ({time.time() - t0:.2f}s) ->\033[0m {exc}")

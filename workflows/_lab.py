@@ -73,15 +73,73 @@ class Session:
         self.t0 = time.time()
 
     # ---- progress -----------------------------------------------------------------------
+    def plan(self, phases: dict[str, float]) -> None:
+        """Declare the phases this run will go through and their rough share of the time, e.g. {"Crash tests": 3, "Blender Render": 7}.
+        Progress and the time-left estimate are then reported across the whole run."""
+        self._plan = {k: max(0.01, float(v)) for k, v in phases.items()}
+        self._plan_total = sum(self._plan.values())
+        self._plan_done: dict[str, float] = {}
+
+    def _overall(self, phase_fraction: float = 0.0) -> float | None:
+        plan = getattr(self, "_plan", None)
+        if not plan:
+            return None
+        done = sum(plan[k] for k in self._plan_done if k in plan)
+        cur = plan.get(getattr(self, "_phase", ""), 0.0)
+        return min(0.99, (done + cur * max(0.0, min(1.0, phase_fraction))) / self._plan_total)
+
+    def _emit_progress(self, detail: str, fraction: float | None) -> None:
+        if not (self.reporter and hasattr(self.reporter, "step_progress")):
+            return
+        overall = self._overall(fraction or 0.0)
+        eta = None
+        if overall is not None and overall > 0.03:
+            eta = max(0.0, (time.time() - self.t0) * (1 - overall) / overall)
+        try:
+            self.reporter.step_progress(name=self.workflow_id, detail=detail, progress=None if overall is None else int(overall * 100),
+                                        eta_s=None if eta is None else int(eta))
+        except TypeError:
+            pass
+
     def phase(self, title: str, message: str = "") -> None:
+        prev = getattr(self, "_phase", None)
+        if prev is not None and prev != title and getattr(self, "_plan", None) and prev in self._plan:
+            self._plan_done[prev] = 1.0
+        self._phase = title
         if self.reporter and hasattr(self.reporter, "phase_started"):
             self.reporter.phase_started(title, message)
+        self._emit_progress(message or title, 0.0)
 
-    def progress(self, message: str) -> None:
+    def progress(self, message: str, fraction: float | None = None) -> None:
+        """A note on the live line. `fraction` (0-1) is how far through the current phase this is; it drives the time-left estimate."""
         if self.reporter and hasattr(self.reporter, "phase_progress"):
             try:
-                self.reporter.phase_progress(message)
+                self.reporter.phase_progress(getattr(self, "_phase", "") or self.workflow_id, detail=message,
+                                             progress=None if fraction is None else int(fraction * 100))
             except TypeError:
+                pass
+        self._emit_progress(message, fraction)
+
+    def tracker(self, total: int, label: str = ""):
+        """Count through `total` units in the current phase: `t = s.tracker(30, "generation"); t.step("best 2.1")`."""
+        sess = self
+
+        class _T:
+            n = 0
+
+            def step(self, note: str = "") -> None:
+                self.n += 1
+                sess.check_cancel()
+                sess.progress(f"{label} {self.n}/{total}" + (f": {note}" if note else ""), self.n / max(1, total))
+        return _T()
+
+    def draft_ready(self, name: str, note: str = "Draft") -> None:
+        """Show a finished first version right away (a quick draft film or chart) while the final is still being made."""
+        self._note(name)
+        if self.reporter and hasattr(self.reporter, "draft_ready"):
+            try:
+                self.reporter.draft_ready(name, str(self.path(name)), note)
+            except Exception:
                 pass
 
     def check_cancel(self) -> None:
