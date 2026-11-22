@@ -81,3 +81,13 @@ def test_results_report_from_experiment_outputs(tmp_path):
     assert r["success"], r
     html = (ctx.experiment.artifacts_dir / "results_report.html").read_text(encoding="utf-8")
     assert "Shortest-path walking" in html and "greedy" in html and "<img" in html
+
+
+def test_results_report_also_builds_a_deck(tmp_path):
+    from workflows.crowd_evacuation import CrowdEvacuationWorkflow
+    from workflows.results_report import ResultsReportWorkflow
+    ctx = _ctx(tmp_path)
+    assert CrowdEvacuationWorkflow().run(ctx, layout="partition", seeds=2)["success"]
+    r = ResultsReportWorkflow().run(ctx, finding="Shortest-path walking clears a partitioned room", deck=True)
+    assert r["success"], r
+    assert "results_deck.pptx" in r["artifacts"], r["summary"]

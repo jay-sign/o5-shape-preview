@@ -95,7 +95,7 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | `run_ecosystem_pond` | Open-ended pond of evolving cells, food and hunters; evolving bodies (traits or morphology); no-mutation control | evolab |
 | `run_crowd_evacuation` | People leaving a room: greedy vs shortest-path strategies on pillar, partition or corridor layouts | agentforge |
 | `design_layout` | Build a district, campus, car park, interchange or radial town from scratch and test traffic (plain vs arterial streets) | cityflow |
-| `build_results_report` | Designed self-contained HTML report from an experiment's charts, tables and videos | o5_studio |
+| `build_results_report` | Designed self-contained HTML report from an experiment's charts, tables and videos | o5_studio  (`deck=True` adds a .pptx) |
 | `run_robot_course` | A 21-joint humanoid crosses straight, turning, slalom, ruins (broken walls, rubble) or falling-debris arenas (CMA-ES-trained walk skill); `story=True` films first attempts, learning and the trained walker | MuJoCo + agentforge → Blender |
 | `run_chain_reaction` | Domino chain on a straight, curved, ramp or stair path to a bell; spacing search; Blender film | MuJoCo → Blender |
 | `run_impact_damage` | Vehicle into a wall with no absorber, foam or crumple zone; peak g, stopping distance; slow-motion film | MuJoCo → Blender |
