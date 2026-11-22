@@ -47,14 +47,14 @@ class AlienLifeWorkflow(BaseWorkflow):
         from kits.alien.world import build, planet_effects, run
         from kits import alien as kit
         if planet != "custom" and planet not in PLANETS:
-            return s.finish(f"planet must be 'custom' or one of {', '.join(PLANETS)}.", success=False)
+            return s.refuse(f"planet must be 'custom' or one of {', '.join(PLANETS)}.", kit="alien")
         p = dict(PLANETS.get(planet, PLANETS["earth"]))
         for k, v, unset in (("gravity", gravity, 0.0), ("light", light, 0.0), ("temperature", temperature, -999.0), ("ocean", ocean, -1.0), ("hazard", hazard, -1.0)):
             if v != unset:
                 p[k] = v
         if not (0.5 <= p["gravity"] <= 40) or not (0.05 <= p["light"] <= 2) or not (-250 <= p["temperature"] <= 200) or not (0 <= p["ocean"] <= 0.9) \
                 or not (0 <= p["hazard"] <= 0.5) or not (1000 <= steps <= 40000) or not (1 <= seeds <= 6) or not (0.6 <= size <= 1.8) or not (0.5 <= speed <= 1.7) or not (3 <= sight <= 10):
-            return s.finish("Check ranges: gravity 0.5-40, light 0.05-2, temperature -250..200 C, ocean 0-0.9, hazard 0-0.5, steps 1000-40000, seeds 1-6, size 0.6-1.8, speed 0.5-1.7, sight 3-10.", success=False)
+            return s.refuse("Check ranges: gravity 0.5-40, light 0.05-2, temperature -250..200 C, ocean 0-0.9, hazard 0-0.5, steps 1000-40000, seeds 1-6, size 0.6-1.8, speed 0.5-1.7, sight 3-10.", kit="alien")
         start = {"size": size, "speed": speed, "sight": sight}
         worlds = {"planet": p, "earth": PLANETS["earth"]}
 

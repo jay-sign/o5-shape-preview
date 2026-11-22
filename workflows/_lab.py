@@ -71,6 +71,7 @@ class Session:
         self.video_notes: dict[str, list[str]] = {}
         self.ledger = RunLedger(self.exp.runs_path)
         self.t0 = time.time()
+        self.quality_problems: list[str] = []
 
     # ---- progress -----------------------------------------------------------------------
     def plan(self, phases: dict[str, float]) -> None:
@@ -250,9 +251,19 @@ class Session:
             metrics={k: float(v) for k, v in metrics.items() if _is_num(v)}, error=error))
 
     def finish(self, summary: str, success: bool = True, **extra) -> dict:
+        if self.quality_problems and success:
+            summary += " Quality check on the rendered frames: " + "; ".join(self.quality_problems[:3]) + "."
+            extra.setdefault("quality_issues", list(self.quality_problems))
         return {"success": success, "workflow_id": self.workflow_id, "experiment_id": self.exp.id,
                 "artifacts": list(self.artifacts), "summary": summary,
                 "elapsed_s": round(time.time() - self.t0, 1), **_plain(extra)}
+
+    def refuse(self, message: str, *, kit: str = "") -> dict:
+        """The request is outside what this workflow's parameters cover. Say so and hand over to the open experiment,
+        which can build anything: the workflow's kit (playbook, references, helpers) is what it should start from."""
+        note = ("Use run_experiment for this: describe exactly what the user asked for"
+                + (f" and start from the '{kit}' kit (its playbook and helpers) rather than from scratch." if kit else "."))
+        return self.finish(message, success=False, hand_over={"tool": "run_experiment", "why": message, "note": note})
 
 
 def video_issues(frames: list, fps: int) -> list[str]:

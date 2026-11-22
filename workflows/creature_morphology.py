@@ -46,7 +46,7 @@ class CreatureMorphologyWorkflow(BaseWorkflow):
         from kits.creature_morphology import search as S, terrain as T
         if algorithm not in S.ALGORITHMS or not (2 <= generations <= 300) or not (6 <= population <= 80) or not (0.0 <= roughness <= 1.2) \
                 or not (1.0 <= gravity <= 30.0) or quality not in ("fast", "cinematic"):
-            return s.finish(f"Use algorithm {', '.join(S.ALGORITHMS)}, generations 2-300, population 6-80, roughness 0-1.2, gravity 1-30 m/s^2, quality fast|cinematic.", success=False)
+            return s.refuse(f"Use algorithm {', '.join(S.ALGORITHMS)}, generations 2-300, population 6-80, roughness 0-1.2, gravity 1-30 m/s^2, quality fast|cinematic.", kit="creature_morphology")
 
         s.phase("Evolving", f"{algorithm}: {generations} generations of {population}")
         res = S.evolve(algorithm, generations, population, roughness, gravity, seed, train_seeds=[seed, seed + 1], seconds=6.0, budget_s=150.0,

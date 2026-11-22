@@ -46,7 +46,7 @@ class ImpactDamageWorkflow(BaseWorkflow):
         from kits.impact.model import design, run
         kinds = [k.strip() for k in absorbers.split(",") if k.strip()]
         if not kinds or any(k not in KINDS for k in kinds) or not (50 <= mass <= 40000) or not (2 <= speed <= 60) or not (0.2 <= depth <= 1.5) or quality not in ("fast", "cinematic"):
-            return s.finish(f"absorbers from {', '.join(KINDS)}; mass 50-40000 kg; speed 2-60 m/s; depth 0.2-1.5 m; quality fast|cinematic.", success=False)
+            return s.refuse(f"absorbers from {', '.join(KINDS)}; mass 50-40000 kg; speed 2-60 m/s; depth 0.2-1.5 m; quality fast|cinematic.", kit="impact")
 
         results, rows = {}, []
         s.plan({"Crash tests": 1.0, "Blender Render": 6.0 if film else 0.01})

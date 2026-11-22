@@ -107,3 +107,17 @@ def test_cancel_inside_a_workflow_stops_it(tmp_path):
     ctx.is_cancelled = lambda: True
     with pytest.raises(AgentCancelled):
         s.tracker(3, "step").step()
+
+
+def test_out_of_range_request_hands_over_to_the_open_experiment(tmp_path):
+    from workflows.impact_damage import ImpactDamageWorkflow
+    r = ImpactDamageWorkflow().run(_ctx(tmp_path), speed=900)
+    assert not r["success"] and r["hand_over"]["tool"] == "run_experiment" and "impact" in r["hand_over"]["note"]
+
+
+def test_bad_frames_are_reported_in_the_summary(tmp_path):
+    from workflows._lab import Session
+    s = Session(_ctx(tmp_path), "demo")
+    s.quality_problems.append("frame_0.png: almost black")
+    r = s.finish("Done.")
+    assert "almost black" in r["summary"] and r["quality_issues"]

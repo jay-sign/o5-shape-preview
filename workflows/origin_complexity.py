@@ -53,7 +53,7 @@ class OriginComplexityWorkflow(BaseWorkflow):
     def run(self, ctx: WorkflowContext, steps: int = 12000, hunters: int = 8, cells: int = 110, seeds: int = 2, **kw) -> dict[str, Any]:
         s = Session(ctx, self.id)
         if not (2000 <= steps <= 60000) or not (0 <= hunters <= 30) or not (30 <= cells <= 160) or not (1 <= seeds <= 5):
-            return s.finish("Use steps 2000-60000, hunters 0-30, cells 30-160, seeds 1-5.", success=False)
+            return s.refuse("Use steps 2000-60000, hunters 0-30, cells 30-160, seeds 1-5.", kit="origin")
         from kits.ecosystem.pond import build, make_body, run
         from kits import origin as kit
 

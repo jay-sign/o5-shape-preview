@@ -45,11 +45,11 @@ class RobotCourseWorkflow(BaseWorkflow):
             quality: str = "fast", width: int = 0, height: int = 0, max_frames: int = 0, make_glb: bool = True, story: bool = False, **kw) -> dict[str, Any]:
         s = Session(ctx, self.id)
         if course not in COURSES:
-            return s.finish(f"course must be one of {', '.join(COURSES)}.", success=False)
+            return s.refuse(f"course must be one of {', '.join(COURSES)}.", kit="robot")
         if story:
             return self._story(s, course, speed, seed, quality, width, height, max_frames)
         if quality not in ("fast", "cinematic") or not (3 <= seconds <= 90) or not (0.5 <= speed <= 1.1):
-            return s.finish("Use quality 'fast' or 'cinematic', seconds 3-90, speed 0.5-1.1.", success=False)
+            return s.refuse("Use quality 'fast' or 'cinematic', seconds 3-90, speed 0.5-1.1.", kit="robot")
 
         from kits.robot.course import run_course
         s.phase("Recording Physics", f"humanoid on the {course} course, up to {seconds:g} s")

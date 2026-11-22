@@ -41,5 +41,17 @@ def film_trajectory(session, traj: dict, quality: str = "fast", width: int = 0, 
     d = out["data"]
     for name in d.get("artifacts", []):
         session._note(name)
-    return {"ok": True, "video": d.get("video"), "frames": d.get("frames"), "engine": d.get("engine"),
+    look = _look(session, d.get("artifacts", []), exp.artifacts_dir)
+    return {"look": look, "ok": True, "video": d.get("video"), "frames": d.get("frames"), "engine": d.get("engine"),
             "resolution": d.get("resolution"), "artifacts": d.get("artifacts", [])}
+
+
+def _look(session, names: list[str], folder) -> dict[str, Any]:
+    """The cheap look at the result: judge the rendered stills (too dark, blown out, empty) before anyone watches the film."""
+    from .stage import check_stills
+    stills = [Path(folder) / n for n in names if str(n).lower().endswith((".png", ".jpg", ".jpeg"))]
+    if not stills:
+        return {"checked": 0, "passed": True, "problems": []}
+    res = check_stills(stills)
+    session.quality_problems.extend(p for p in res["problems"] if p not in session.quality_problems)
+    return {"checked": res["checked"], "passed": res["passed"], "problems": res["problems"]}

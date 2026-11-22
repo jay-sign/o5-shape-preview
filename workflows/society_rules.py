@@ -46,7 +46,7 @@ class SocietyRulesWorkflow(BaseWorkflow):
         from kits import society as kit
         if rules_a not in RULES or rules_b not in RULES or rules_a == rules_b or not (500 <= steps <= 30000) or not (1 <= seeds <= 8) \
                 or not (20 <= agents <= 120) or not (0.1 <= scarcity <= 0.7):
-            return s.finish(f"Use two different rules from {', '.join(RULES)}; steps 500-30000, seeds 1-8, agents 20-120, scarcity 0.1-0.7.", success=False)
+            return s.refuse(f"Use two different rules from {', '.join(RULES)}; steps 500-30000, seeds 1-8, agents 20-120, scarcity 0.1-0.7.", kit="society")
 
         series: dict[str, list] = {}
         runs: dict[str, dict] = {}

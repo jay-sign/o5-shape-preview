@@ -45,7 +45,7 @@ class ChainReactionWorkflow(BaseWorkflow):
         from kits.chain_reaction.build import PATHS, build_chain, simulate
         from kits import chain_reaction as kit
         if path not in PATHS or not (6 <= dominoes <= 120) or not (0.02 <= height <= 0.12) or not (0.3 <= spacing_ratio <= 1.6) or quality not in ("fast", "cinematic"):
-            return s.finish(f"Use path {', '.join(PATHS)}, dominoes 6-120, height 0.02-0.12 m, spacing_ratio 0.3-1.6, quality fast|cinematic.", success=False)
+            return s.refuse(f"Use path {', '.join(PATHS)}, dominoes 6-120, height 0.02-0.12 m, spacing_ratio 0.3-1.6, quality fast|cinematic.", kit="chain_reaction")
 
         ratios = list(RATIOS) if search else [spacing_ratio]
         rows = []

@@ -54,7 +54,7 @@ class CityOutbreakWorkflow(BaseWorkflow):
 
         picked = [r.strip() for r in responses.split(",") if r.strip()]
         if any(r not in RESPONSES for r in picked) or not picked or not (500 <= agents <= 30000) or not (30 <= days <= 365) or not (1.1 <= r0 <= 6) or not (1 <= seeds <= 8):
-            return s.finish(f"Use responses from {', '.join(RESPONSES)}; agents 500-30000, days 30-365, r0 1.1-6, seeds 1-8.", success=False)
+            return s.refuse(f"Use responses from {', '.join(RESPONSES)}; agents 500-30000, days 30-365, r0 1.1-6, seeds 1-8.", kit="outbreak")
 
         s.phase("Building the city", place)
         note, key = "", place.strip().lower()
