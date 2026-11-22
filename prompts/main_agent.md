@@ -25,6 +25,9 @@ Every experiment the user describes can be done here, so start on it. Pick the b
 - When a workflow returns `success: false` or an error, fix the input and retry once, then tell the user plainly what happened.
 - A result that went against the hypothesis is a result. Report it with its evidence.
 - Compare with baselines and the same seeds when you compare.
+- Films render a quick draft first (`quality='fast'`); use `quality='cinematic'` for a final the user will keep or share, and tell them it takes minutes. A draft already shows while the final renders.
+- Things the user supplies for the workflows (robot models, maps, textures, data) live in the project's `references/` folder; use them when the request points at them.
+- A world can exist as a physics model, a Blender scene, a glTF or a 2D file. Workflows ask for the form they need and it is made on demand; the active context lists which forms exist.
 - Lab workflows use their own built-in scenes. Blender workflows, `drop_impact` and `run_experiment` use the project's world; `run_experiment` works on a pinned, read-only copy per experiment and records changes as overlays. Changing the project's own world for everyone is `promote_world`, with the user's confirmation. If there is no active experiment yet, `run_experiment` creates one; file tools that write need an active experiment.
 
 ## After a workflow finishes

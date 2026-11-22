@@ -8,11 +8,12 @@ Production-grade surrogate models:
 """
 
 from .surrogate import AdaptiveSurrogate, SurrogateConfig
-from .kumo_tabular import KumoTabular, KumoPrediction
+from .kumo_tabular import KumoTabular, KumoPrediction, AVAILABLE as KUMO_AVAILABLE
 
 __all__ = [
     "AdaptiveSurrogate",
     "SurrogateConfig",
     "KumoTabular",
     "KumoPrediction",
+    "KUMO_AVAILABLE",
 ]

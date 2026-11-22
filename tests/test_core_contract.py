@@ -1,0 +1,30 @@
+"""The commitments in design.md that must not silently disappear."""
+import importlib
+import pkgutil
+
+import kits
+
+ANCHORS = {"world_generation": "generate_world", "experiment_simulation": "run_experiment", "blender_visual_physics": "run_visual_physics"}
+
+
+def test_the_three_anchor_workflows_stay_registered():
+    from workflows.registry import default_registry
+    have = {w.id: w.tool_name for w in default_registry().all()}
+    for wid, tool in ANCHORS.items():
+        assert have.get(wid) == tool, f"anchor workflow {wid} must stay registered as {tool}"
+
+
+def test_every_kit_has_a_playbook_a_check_and_search_tags():
+    for m in pkgutil.iter_modules(kits.__path__):
+        if m.ispkg:
+            importlib.import_module(f"kits.{m.name}")
+    for k in kits.base.all_kits():
+        assert len(k.playbook().strip()) > 80, f"kit {k.name} needs a playbook"
+        assert callable(k.check) and k.tags, f"kit {k.name} needs a check and tags"
+
+
+def test_main_prompt_mentions_each_anchor_tool():
+    from workflows.main_agent import _load_prompt_template
+    # the workflow list is generated; the fixed text must still route to the open experiment and the world promotion rule
+    t = _load_prompt_template()
+    assert "run_experiment" in t and "promote_world" in t and "{workflows}" in t

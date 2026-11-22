@@ -33,7 +33,7 @@ def _record(env: LocomotionEnv, policy: MLPPolicy, label: str = "", width=800, h
 
 
 class PolicyTrainingWorkflow(BaseWorkflow):
-    routing = 'Teach a robot or agent to move or traverse terrain'   # one line telling the main agent when to pick this workflow
+    routing = 'Teach a robot or agent to move or traverse terrain by training a policy and reporting how it does. To see a humanoid cross an arena filmed in Blender use `run_robot_course`'
 
     @property
     def id(self) -> str:

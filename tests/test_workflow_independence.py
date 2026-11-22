@@ -36,3 +36,19 @@ def test_every_workflow_has_routing_and_prompt_is_generated():
     assert "{routing}" in prompt
     for w in reg.all():
         assert f"`{w.tool_name}`" not in prompt.split("### Routing guide")[1].split("## Report what the tools returned")[0].replace("{routing}", "")
+
+
+def test_every_workflow_binds_as_a_tool_with_a_schema():
+    from ai import ToolCollection
+    from workflows.registry import default_registry
+    tools, failed, seen = ToolCollection(), [], set()
+    for wf in default_registry().all():
+        try:
+            fn = wf.as_tool(None)
+            tools(fn)
+        except Exception as exc:  # noqa: BLE001
+            failed.append(f"{wf.id}: {exc}")
+        assert wf.tool_name not in seen, f"duplicate tool name {wf.tool_name}"
+        seen.add(wf.tool_name)
+        assert fn.__name__ == wf.tool_name, f"{wf.id}: function name {fn.__name__} differs from tool_name {wf.tool_name}"
+    assert not failed, failed

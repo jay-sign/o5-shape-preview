@@ -84,7 +84,11 @@ class EcosystemPondWorkflow(BaseWorkflow):
             txt += f" Averaged over the last readings, the evolving pond held {mean_cells(rows):.0f} cells and the no-mutation control {mean_cells(c):.0f}."
         s.save_json("ecosystem_pond.json", {"settings": {"steps": steps, "bodies": bodies, "hunters": hunters, "cells": cells, "seed": seed}, "metrics": metrics, "series": rows})
         s.record("pond", {"bodies": bodies, "hunters": hunters}, "pond", {"steps": steps}, metrics, seed=seed, stage="evaluation")
-        return s.finish(txt, metrics=metrics)
+        from kits import ecosystem as kit
+        qc = kit.KIT.run_check(metrics)
+        if not qc["ok"]:
+            txt += " Check: " + "; ".join(qc["issues"]) + "."
+        return s.finish(txt, metrics=metrics, check=qc)
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:
         wf = self

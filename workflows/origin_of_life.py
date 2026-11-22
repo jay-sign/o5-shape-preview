@@ -27,7 +27,7 @@ def _band(vals):
 
 
 class OriginOfLifeWorkflow(BaseWorkflow):
-    routing = "Origin of life, how chemistry becomes cells, why colonies/multicellularity and division of labour evolve (about 3 min; stylised toy model, say so; use quality='draft' for a quick look)"   # one line telling the main agent when to pick this workflow
+    routing = 'Origin-of-life chemistry (autocatalytic sets, the phase transition) and protocell colonies with division of labour, with a stylised film. For how cells became complex creatures use `run_origin_complexity`'
 
     @property
     def id(self) -> str:

@@ -144,3 +144,6 @@ server/node_modules/
 
 # One-off dev scripts
 scratch/
+
+# MuJoCo writes this in the working directory
+MUJOCO_LOG.TXT

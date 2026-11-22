@@ -127,7 +127,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         # 1. Resolve Target Blender Scene
         # -------------------------------------------------------------
         blend_source = None
-        if source_blend and Path(source_blend).is_file():
+        if source_blend and Path(source_blend).is_file() and Path(source_blend).resolve().is_relative_to(Path(project.dir).resolve()):
             blend_source = Path(source_blend).resolve()
         elif (experiment.dir / "scene.blend").is_file():
             blend_source = experiment.dir / "scene.blend"

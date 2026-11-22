@@ -21,7 +21,7 @@ DEFAULT_SCENARIOS = [
 
 
 class OutbreakResponseWorkflow(BaseWorkflow):
-    routing = 'Disease outbreak, interventions, "which R0 explains this curve"'   # one line telling the main agent when to pick this workflow
+    routing = "Disease outbreak in a generic population, and the inverse problem 'which R0 explains this curve'. For an outbreak in a city or on a map use `run_city_outbreak`"
 
     @property
     def id(self) -> str:

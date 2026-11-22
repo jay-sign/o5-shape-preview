@@ -78,9 +78,11 @@ class CrowdEvacuationWorkflow(BaseWorkflow):
                  title="Mean ticks to clear the room (lower is better; capped at max steps if people stay stuck)", ylabel="ticks")
         metrics = {f"{n}_completion": b.summary["completion_rate"] for n, b in results.items()} | {f"{n}_ticks": b.summary["mean_ticks"] for n, b in results.items()}
         s.record("crowd", {"layout": layout, "people": people}, layout, {"seeds": seeds}, metrics, stage="evaluation")
+        from kits import crowd as kit
+        qc = kit.KIT.run_check(metrics)
         best = min(rows, key=lambda r: (-r[1], r[2]))
         text = "; ".join(f"{r[0]}: {r[1]:.0%} cleared in {r[2]:.0f} ticks" for r in rows)
-        return s.finish(f"{people} people, {layout} layout, {seeds} seeds. {text}. Best: {best[0]}.", metrics=metrics)
+        return s.finish(f"{people} people, {layout} layout, {seeds} seeds. {text}. Best: {best[0]}." + ("" if qc["ok"] else " Check: " + "; ".join(qc["issues"]) + "."), metrics=metrics, check=qc)
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:
         wf = self

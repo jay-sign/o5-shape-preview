@@ -13,7 +13,7 @@ from .base import BaseWorkflow, WorkflowContext
 
 
 class CinematicReplayWorkflow(BaseWorkflow):
-    routing = "Film a simulated creature walk (or an evolved winner) as a polished Blender video (use quality='fast' first; 'cinematic' is slow, warn the user)"   # one line telling the main agent when to pick this workflow
+    routing = 'Film a simulated walking creature, or a trajectory recorded earlier, as a Blender video (draft first, then the final; `cinematic` quality takes minutes)'
 
     @property
     def id(self) -> str:
@@ -57,8 +57,13 @@ class CinematicReplayWorkflow(BaseWorkflow):
             manifest = Path(trajectory_file)
             if not manifest.is_absolute():
                 manifest = s.exp.dir / manifest
+            try:
+                manifest = manifest.resolve()
+                manifest.relative_to(Path(ctx.project.dir).resolve())     # only files inside this project
+            except ValueError:
+                return s.finish("trajectory_file must be a file inside this project (for example under the experiment's replay_data/).", success=False)
             if not manifest.is_file():
-                return s.finish(f"trajectory_file not found: {manifest}", success=False)
+                return s.finish(f"trajectory_file not found: {manifest.name}", success=False)
         elif source == "creature_gait":
             try:
                 morph = Morphology.from_dict(json.loads(morphology_json)) if morphology_json else Morphology()

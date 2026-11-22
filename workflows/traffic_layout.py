@@ -37,7 +37,7 @@ def _variants(base: Network, rows: int, cols: int) -> list[tuple[str, Network]]:
 
 
 class TrafficLayoutWorkflow(BaseWorkflow):
-    routing = 'City layout, traffic, bottlenecks'   # one line telling the main agent when to pick this workflow
+    routing = 'Compare road layouts the user supplies as their own JSON network (static assignment only). For a place, template or invented layout use `run_city_whatif` or `design_layout`'
 
     @property
     def id(self) -> str:

@@ -16,7 +16,7 @@ TEMPLATES = ("demo", "grid", "radial", "roundabout", "parking_lot", "interchange
 
 
 class CityOutbreakWorkflow(BaseWorkflow):
-    routing = "A disease spreading through a city and which responses protect people (close schools or workplaces, lockdown, masks, vaccinate the most-connected, isolate cases), compared with doing nothing, with epidemic curves and a map animation"
+    routing = 'A disease spreading through a city and which responses protect people, compared with doing nothing, with epidemic curves and a map animation; the default for outbreaks in a place'
 
     @property
     def id(self) -> str:

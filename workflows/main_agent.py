@@ -104,16 +104,16 @@ class MainAgent:
         exp = self.experiment
         project_slug = getattr(p, "slug", p.dir.name)
 
-        has_world = p.world_xml.is_file()
-        has_blend = (p.dir / "scene.blend").is_file()
-        has_glb = (p.dir / "scene.glb").is_file()
+        from kernel.world_forms import FORM_LABEL, available
+        forms = available(p.dir)
+        has_world = bool(forms)
 
         lines = [
             "=== ACTIVE CONTEXT ===",
             f"- Project Name: {p.name}",
             f"- Project Slug: {project_slug}",
             f"- Project Directory: {p.dir}",
-            f"- World Exists: {'Yes' if has_world else 'No'} (world.xml: {has_world}, scene.blend: {has_blend}, scene.glb: {has_glb})",
+            f"- World Exists: {'Yes' if has_world else 'No'}" + (f" (forms: {', '.join(FORM_LABEL[f] + ' [' + n + ']' for f, n in forms.items())})" if forms else ""),
         ]
 
         if exp:
@@ -419,6 +419,8 @@ class MainAgent:
                 tools(tool_fn)
             except Exception as exc:
                 print(f"Warning: could not bind workflow '{wf.id}' as tool: {exc}")
+                if main_self.reporter and hasattr(main_self.reporter, "warning"):
+                    main_self.reporter.warning(f"The '{wf.title}' workflow is unavailable this session ({type(exc).__name__}).")
 
         # Include basic tools, workflow tools, and publication artifact tools onto the Agent
         self.agent.tools.include(tools, chart_tools, media_tools)

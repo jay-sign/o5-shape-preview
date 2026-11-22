@@ -12,7 +12,7 @@ from .base import BaseWorkflow, WorkflowContext
 
 
 class SocietyRulesWorkflow(BaseWorkflow):
-    routing = "How a society of evolving agents turns out under two different rule sets (sharing vs raiding vs hoarding) in the same world, compared over several seeds on population, wealth and inequality"
+    routing = "How a society of evolving agents turns out under two different rule sets (sharing vs raiding vs hoarding) in the same world, with a replay of each; the default for 'society under different rules'"
 
     @property
     def id(self) -> str:

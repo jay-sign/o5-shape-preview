@@ -19,7 +19,7 @@ class _OutOfBudget(Exception):
 
 
 class CreatureEvolutionWorkflow(BaseWorkflow):
-    routing = 'Evolve a body or creature, life on another world (set `gravity`)'   # one line telling the main agent when to pick this workflow
+    routing = "Fast open-loop creature evolution with a held-out terrain check and a quality-diversity gallery. For jointed bodies with limbs, a Blender film or another planet's gravity use `run_creature_morphology`"
 
     @property
     def id(self) -> str:

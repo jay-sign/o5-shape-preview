@@ -12,7 +12,7 @@ RATIOS = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.15)
 
 
 class ChainReactionWorkflow(BaseWorkflow):
-    routing = "A domino chain that must reach a bell (straight, curved, up a ramp or a staircase): finds spacings that make it complete, with timings and a Blender film"
+    routing = 'A domino chain that must reach a bell (straight, curved, up a ramp or a staircase): the default for any domino or chain-reaction request, with a spacing search, timings and a Blender film'
 
     @property
     def id(self) -> str:

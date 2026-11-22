@@ -27,8 +27,9 @@ if str(_HEADLESS_ROOT) not in sys.path:
     sys.path.insert(0, str(_HEADLESS_ROOT))
 
 try:
-    from kernel.models import AdaptiveSurrogate, SurrogateConfig, KumoTabular
+    from kernel.models import AdaptiveSurrogate, SurrogateConfig, KumoTabular, KUMO_AVAILABLE
 except ImportError:
+    KUMO_AVAILABLE = False
     AdaptiveSurrogate = None
     SurrogateConfig = None
     KumoTabular = None

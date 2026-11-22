@@ -23,7 +23,7 @@ PRESETS = {
 
 
 class SocietySimulationWorkflow(BaseWorkflow):
-    routing = 'Society, economy, rules, cooperation'   # one line telling the main agent when to pick this workflow
+    routing = 'Economic rules in a society (tax, wealth tax, redistribution, punishment, inheritance, voting) measured as inequality and cooperation. For agents that evolve under sharing, raiding or hoarding use `run_society_rules`'
 
     @property
     def id(self) -> str:

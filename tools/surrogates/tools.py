@@ -32,6 +32,7 @@ from ai import ToolCollection
 from .store import (
     AdaptiveSurrogate,
     KumoTabular,
+    KUMO_AVAILABLE,
     ManagedSurrogate,
     SurrogateStore,
     default_store,
@@ -113,6 +114,11 @@ def _build_surrogate_tools(store: Optional[SurrogateStore] = None) -> ToolCollec
                 chosen_backend = "kumo_tabular"
             else:
                 chosen_backend = "adaptive_ensemble"
+
+        if chosen_backend == "kumo_tabular" and not KUMO_AVAILABLE and not has_non_numeric:
+            chosen_backend = "adaptive_ensemble"      # the foundation model is not installed; numeric data does not need it
+        if chosen_backend == "kumo_tabular" and not KUMO_AVAILABLE:
+            return {"success": False, "error": "Categorical features need the KumoTabular foundation model, which is not installed here (package 'sdm')."}
 
         if chosen_backend == "adaptive_ensemble" and has_non_numeric:
             return {
@@ -634,9 +640,11 @@ def _build_surrogate_tools(store: Optional[SurrogateStore] = None) -> ToolCollec
         from sklearn.model_selection import KFold
         kf = KFold(n_splits=k_folds, shuffle=True, random_state=42)
 
-        models_to_test = ["kumo_tabular"]
+        models_to_test = ["kumo_tabular"] if KUMO_AVAILABLE else []
         if not has_non_numeric:
             models_to_test.append("adaptive_ensemble")
+        if not models_to_test:
+            return {"success": False, "error": "Categorical features need the KumoTabular foundation model, which is not installed here (package 'sdm')."}
 
         leaderboard = []
 

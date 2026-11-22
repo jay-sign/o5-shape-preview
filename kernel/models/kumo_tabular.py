@@ -24,7 +24,13 @@ import sys
 import numpy as np
 import pandas as pd
 import torch
-import sdm
+
+try:                                   # NVIDIA's foundation-model package is optional; the rest of kernel.models must load without it
+    import sdm
+except ImportError:
+    sdm = None
+
+AVAILABLE = sdm is not None
 
 
 def _find_checkpoint(filename: str = "regressor.pt") -> Optional[Path]:
@@ -104,6 +110,8 @@ class KumoTabular:
         size: Literal["small", "medium", "large"] = "large",
         device: Optional[Union[str, torch.device]] = None,
     ):
+        if sdm is None:
+            raise ImportError("The KumoTabular foundation model needs the 'sdm' package, which is not installed here. Use backend='adaptive_ensemble' for numeric data.")
         self.task_str = "regression"
         self.task = sdm.Task.regression
         self.size = size

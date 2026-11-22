@@ -12,7 +12,7 @@ from .base import BaseWorkflow, WorkflowContext
 
 
 class CreatureMorphologyWorkflow(BaseWorkflow):
-    routing = "Evolve a creature's body (trunk, limb count, limb lengths, joints) and gait to cross rough terrain or another planet's gravity, with CMA-ES, a genetic algorithm or MAP-Elites, validated on unseen terrain and filmed in Blender"
+    routing = "Evolve a creature's body (trunk, limbs, joints) and gait to cross rough terrain or another planet's gravity (CMA-ES, genetic algorithm or MAP-Elites), validated on unseen terrain and filmed in Blender; the default for creature evolution"
 
     @property
     def id(self) -> str:
@@ -43,6 +43,7 @@ class CreatureMorphologyWorkflow(BaseWorkflow):
             gravity: float = 9.81, film: bool = True, quality: str = "fast", width: int = 0, height: int = 0, max_frames: int = 0,
             seed: int = 0, **kw) -> dict[str, Any]:
         s = Session(ctx, self.id)
+        from kits import creature_morphology as kit
         from kits.creature_morphology import search as S, terrain as T
         if algorithm not in S.ALGORITHMS or not (2 <= generations <= 300) or not (6 <= population <= 80) or not (0.0 <= roughness <= 1.2) \
                 or not (1.0 <= gravity <= 30.0) or quality not in ("fast", "cinematic"):
@@ -97,8 +98,11 @@ class CreatureMorphologyWorkflow(BaseWorkflow):
                 s.progress("The film did not render: " + out["error"][-200:])
         s.save_json("creature_morphology.json", {"settings": {"algorithm": algorithm, "generations": generations, "roughness": roughness, "gravity": gravity}, "body": body, "metrics": metrics, "history": hist})
         trunc = " (stopped at the time budget)" if res["truncated"] else ""
+        qc = kit.KIT.run_check(metrics)
+        if not qc["ok"]:
+            s.progress("Quality check: " + "; ".join(qc["issues"]))
         return s.finish(f"{algorithm} evolved a {body['limbs']}-limbed creature ({body['mass_kg']} kg) over {len(hist)} generations{trunc}: best fitness {first:.2f} in the first generation to "
-                        f"{res['best_fitness']:.2f}. On {len(held)} unseen terrains it walked {v_dist:.1f} m on average and fell {v_falls} times; the unevolved mid-range body walked {m_dist:.1f} m and fell {m_falls} times.", video=video, body=body, metrics=metrics)
+                        f"{res['best_fitness']:.2f}. On {len(held)} unseen terrains it walked {v_dist:.1f} m on average and fell {v_falls} times; the unevolved mid-range body walked {m_dist:.1f} m and fell {m_falls} times.", video=video, body=body, metrics=metrics, check=qc)
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:
         wf = self
