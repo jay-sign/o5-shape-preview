@@ -18,3 +18,5 @@ WARNING Sat Nov 21 17:33:01 2026: Nan, Inf or huge value in QPOS at DOF 0. The s
 
 WARNING Sat Nov 21 17:53:35 2026: Nan, Inf or huge value in QPOS at DOF 0. The simulation is unstable. Time = 0.0000.
 
+WARNING Sun Nov 22 13:51:59 2026: Nan, Inf or huge value in QPOS at DOF 0. The simulation is unstable. Time = 0.0000.
+

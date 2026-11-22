@@ -32,6 +32,12 @@ from .ecosystem_pond import EcosystemPondWorkflow
 from .crowd_evacuation import CrowdEvacuationWorkflow
 from .layout_design import LayoutDesignWorkflow
 from .results_report import ResultsReportWorkflow
+from .chain_reaction import ChainReactionWorkflow
+from .creature_morphology import CreatureMorphologyWorkflow
+from .society_rules import SocietyRulesWorkflow
+from .alien_life import AlienLifeWorkflow
+from .origin_complexity import OriginComplexityWorkflow
+from .city_outbreak import CityOutbreakWorkflow
 
 
 class WorkflowRegistry:
@@ -91,6 +97,12 @@ def default_registry() -> WorkflowRegistry:
         CrowdEvacuationWorkflow(),
         LayoutDesignWorkflow(),
         ResultsReportWorkflow(),
+        ChainReactionWorkflow(),
+        CreatureMorphologyWorkflow(),
+        SocietyRulesWorkflow(),
+        AlienLifeWorkflow(),
+        OriginComplexityWorkflow(),
+        CityOutbreakWorkflow(),
     ))
 
 
