@@ -109,6 +109,7 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | `run_traffic_comparison` | Compare road layouts | Static user equilibrium (proxy) |
 | `run_creature_evolution` | Evolve bodies and gaits for any terrain/gravity | CMA-ES / GA / MAP-Elites + MuJoCo |
 | `run_policy_training` | Train a locomotion controller | Evolution-strategies RL |
+| `run_route_navigation` | Train a rover to follow a route, race a track, run laps or steer around obstacles | Evolution-strategies RL |
 | `run_society_simulation` | Compare rule sets in an agent-based society | Stylised agent model |
 | `run_origin_of_life` | Autocatalytic chemistry + protocell-to-colony evolution with a film, charts and replicated with/without-grazer worlds | Stylised toy models (numpy/Pillow) |
 | `run_planet_survival` | Screen human survivability across worlds | Threshold model (proxy) |
