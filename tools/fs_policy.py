@@ -23,7 +23,9 @@ from pathlib import Path
 from typing import Any, Iterable
 
 TEMP_PREFIXES = ("temp", "scratch")
-PROJECT_LEVEL_HINTS = ("project/", "assets/", "world.xml", "scene.blend", "scene.glb", "project.json")
+from kernel.world_manifest import FORM_FILES as _FORMS
+
+PROJECT_LEVEL_HINTS = ("project/", "assets/", *_FORMS.values(), "world.json", "project.json")
 
 
 class PolicyError(PermissionError):

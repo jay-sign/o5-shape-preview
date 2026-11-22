@@ -56,6 +56,12 @@ def _bundle_files(project_dir: Path) -> list[Path]:
     return files
 
 
+def has_world_in_any_form(project_dir: str | Path) -> bool:
+    """The project has a world in at least one form (world.xml, scene.blend, scene.glb, a 2D file)."""
+    from .world_forms import available
+    return bool(available(project_dir))
+
+
 def has_project_world(project_dir: str | Path) -> bool:
     """A simulation-ready world exists: world.xml is what every solver loads (a lone scene.blend is not enough)."""
     return (Path(project_dir) / "world.xml").is_file()
@@ -116,7 +122,7 @@ def _write_lock(path: Path, text: str) -> None:
 
 
 def snapshot_world(project_dir: str | Path, experiment_dir: str | Path, *, blob_dir: str | Path | None = None,
-                   refresh: bool = False, large_bytes: int = LARGE_BYTES) -> Path | None:
+                   refresh: bool = False, large_bytes: int = LARGE_BYTES, require: str = "world.xml") -> Path | None:
     """Pin the project's world into the experiment. Returns the snapshot dir, or None if the project has no world.
 
     An existing snapshot is kept (that is the point); pass ``refresh=True`` for an explicit,
@@ -127,7 +133,7 @@ def snapshot_world(project_dir: str | Path, experiment_dir: str | Path, *, blob_
     if lock_path(experiment_dir).is_file() and not refresh:
         return target
     sources = _bundle_files(project_dir)
-    if not sources or not (project_dir / "world.xml").is_file():
+    if not sources or not (project_dir / require).is_file():
         # Nothing simulatable yet (for example a scene.blend whose conversion failed). Do not pin a world-less
         # snapshot: the lock would keep it that way even after the project gets a real world.
         return None
@@ -194,8 +200,17 @@ def world_xml(experiment_dir: str | Path, project_dir: str | Path | None = None,
         snapshot_world(project_dir, exp, blob_dir=blob_dir, refresh=True)
         lock = read_lock(exp)
     if lock is None:
-        if project_dir is None or snapshot_world(project_dir, exp, blob_dir=blob_dir) is None:
+        if project_dir is None:
             return None
+        if snapshot_world(project_dir, exp, blob_dir=blob_dir) is None:
+            # no world.xml yet: if the world exists in another form (a Blender scene), make the physics model from it now
+            from . import world_forms as wf
+            if not wf.available(project_dir):
+                return None
+            try:
+                return wf.pinned(exp, project_dir, "mjcf", blob_dir=blob_dir)
+            except wf.WorldFormUnavailable:
+                return None            # callers that need the reason ask world_file("mjcf"), which raises with it
     problems = verify_world(exp)
     if problems:
         raise WorldError(f"pinned world of {exp.name} no longer matches world.lock: {problems[:3]}")

@@ -12,6 +12,9 @@ import threading
 from typing import Any
 
 
+from kernel.world_manifest import FORM_FILES as _FORMS
+_WORLD_FORM_FILES = tuple(_FORMS.values())
+
 class ToolScope:
     """Resolve one tool invocation's visible and app-data locations."""
 
@@ -254,7 +257,7 @@ class ToolScope:
         project = self.active_project
         if project is not None and hasattr(project, "dir") and root == Path(project.dir).resolve():
             rel = resolved.relative_to(root).as_posix()
-            if rel in ("world.xml", "world.json", "scene.blend", "scene.glb", "project.json") or rel.startswith(("assets/", "project/")):
+            if rel in (*_WORLD_FORM_FILES, "world.json", "project.json") or rel.startswith(("assets/", "project/")):
                 raise ValueError(f"'{original}' is a project-level file; experiments cannot modify it.")
 
     @contextmanager

@@ -569,6 +569,14 @@ class Experiment:
         from kernel.world_bundle import world_xml
         return world_xml(self.dir, self.project.dir, blob_dir=self.project.world_blobs_dir)
 
+    def world_file(self, form: str = "mjcf") -> Path:
+        """This experiment's pinned world in the form a workflow needs (`mjcf`, `blender`, `gltf`, `raster2d`, `svg2d`).
+
+        The form is made from another one when it does not exist yet (a Blender scene is compiled into physics the first time).
+        Raises kernel.world_forms.WorldFormUnavailable with a plain explanation when it cannot be made."""
+        from kernel.world_forms import pinned
+        return pinned(self.dir, self.project.dir, form, blob_dir=self.project.world_blobs_dir)
+
     def world_for_run(self) -> Path | None:
         """The world.xml a solver should load: the pinned world with this experiment's overlays applied (composed in app-data)."""
         from kernel.world_overlay import compose
