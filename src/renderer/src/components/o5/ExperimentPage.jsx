@@ -1633,6 +1633,7 @@ export default function ExperimentPage({
     const images = extractMediaFromEntry(runningLiveEntry)
 
     return {
+      etaSeconds: typeof runningLiveEntry.etaSeconds === 'number' ? runningLiveEntry.etaSeconds : null,
       isPhase: false,
       tool: rawTool,
       label,
@@ -3018,12 +3019,37 @@ export default function ExperimentPage({
                   <span className="ll">
                     {isWaitingForInput ? 'Waiting for you' : (activeStep && activeStep.label) || 'Working'}
                   </span>
-                  <time>{formatDigitalTimer(elapsedSeconds)}</time>
+                  {!isWaitingForInput && activeStep && activeStep.detail && <span className="ld">{activeStep.detail}</span>}
+                  <time>
+                    {formatDigitalTimer(elapsedSeconds)}
+                    {!isWaitingForInput && activeStep && typeof activeStep.etaSeconds === 'number' && activeStep.etaSeconds > 5
+                      ? ` · about ${activeStep.etaSeconds >= 90 ? `${Math.round(activeStep.etaSeconds / 60)} min` : `${Math.round(activeStep.etaSeconds / 5) * 5} s`} left`
+                      : ''}
+                  </time>
                   {!isWaitingForInput && activeStep && typeof activeStep.progress === 'number' && activeStep.progress < 100 && (
                     <i className="pg"><b style={{ width: `${activeStep.progress}%` }} /></i>
                   )}
                 </div>
               )}
+
+              {/* A draft shows up as soon as it exists; the final replaces it */}
+              {isRunning && (() => {
+                const drafts = (Array.isArray(liveLog) ? liveLog : []).filter((e) => e.type === 'draft' && e.path)
+                const d = drafts[drafts.length - 1]
+                if (!d) return null
+                const src = resolveMediaSrc ? resolveMediaSrc(d.path, projectPath) : d.path
+                const isVid = /\.(mp4|webm|mov)$/i.test(d.path)
+                return (
+                  <figure className={`cg draft ${isVid ? 'vid' : ''}`}>
+                    <div className="med">
+                      {isVid
+                        ? <video src={src} controls muted playsInline style={{ width: '100%', height: '100%', display: 'block' }} />
+                        : <img src={src} alt={d.name} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />}
+                    </div>
+                    <figcaption><b>Draft</b><span>{d.text}</span></figcaption>
+                  </figure>
+                )
+              })()}
 
               {/* Interactive Question Card inside #now */}
               {activeQuestion && !answeredQuestions[activeQuestion.id] && !activeQuestion.answer && (

@@ -568,11 +568,20 @@ export default function App() {
                 ...list[actual],
                 progress: msg.data?.progress != null ? msg.data.progress : list[actual].progress,
                 detail: msg.data?.detail || list[actual].detail,
+                etaSeconds: msg.data?.eta_s != null ? msg.data.eta_s : list[actual].etaSeconds,
               }
               return list
             }
             return prev
           })
+          break
+
+        case 'draft_ready':
+          // A quick first version of a film or chart: shown at once while the final is still being made.
+          setLiveLog((prev) => [
+            ...prev.filter((e) => !(e.type === 'draft' && e.name === msg.data?.name)),
+            { id: nextLogId(), type: 'draft', name: msg.data?.name, path: msg.data?.path, text: msg.data?.note || 'Draft', time: Date.now() / 1000 },
+          ])
           break
 
         case 'review_updated':

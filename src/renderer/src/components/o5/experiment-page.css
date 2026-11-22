@@ -903,3 +903,22 @@ svg .lb {
 .grp .sr { position: relative; }
 .grp .sr .tn { position: absolute; right: 0; top: 50%; transform: translateY(-50%); margin: 0; padding-left: 14px; background: linear-gradient(90deg, transparent, var(--bg, #161513) 40%); }
 .grp .sr em { flex: 0 1 auto; }
+
+/* what the live line is doing right now, and the draft that shows before the final */
+.lc .ld {
+  color: var(--mut);
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lc time { margin-left: auto; white-space: nowrap; }
+.cg.draft { opacity: 0.92; }
+.cg.draft figcaption b::after {
+  content: "still rendering the final";
+  margin-left: 10px;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--soft);
+}
