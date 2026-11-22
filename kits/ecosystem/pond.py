@@ -50,12 +50,12 @@ def build(seed=0, mutation="normal", body=None, hunters=8, cells=110, epochs=(0,
     return exp, dict(algae=algae, bay=bay, acid=acid, cell=cell, hunter=hunter)
 
 
-def make_body(kind: str):
+def make_body(kind: str, organs: float = 0.45):
     import evolab as pt
     if kind == "traits":
         return pt.Body([pt.traits.size(), pt.traits.speed(), pt.traits.sight()])
     if kind == "morphology":
-        return pt.Morphology()
+        return pt.Morphology(organs=organs)
     return None
 
 

@@ -228,6 +228,20 @@ def render_replay(manifest_path: str, out_dir: str, quality: str = "fast", width
         lo, hi = allp.min(0), allp.max(0)
         look = np.tile((lo + hi) / 2 + np.array([0, 0, 0.1]), (n, 1))
         cam_distance = max(cam_distance, float(np.max(hi[:2] - lo[:2])) * 0.55 + 0.8)
+    elif man.get("camera") == "action":
+        # follow wherever things are moving: the centroid of the bodies that moved around each frame
+        mv = np.zeros((n, poses.shape[1]), bool)
+        d = np.linalg.norm(np.diff(poses[:, :, :3], axis=0), axis=2) + 0.05 * np.linalg.norm(np.diff(poses[:, :, 3:], axis=0), axis=2)
+        mv[1:] = d > 2e-4
+        win = max(2, n // 40)
+        look = np.zeros((n, 3))
+        last = poses[0, :, :3].mean(0)
+        for f in range(n):
+            sel = mv[max(0, f - win):f + win + 1].any(0)
+            if sel.any():
+                last = poses[f, sel, :3].mean(0)
+            look[f] = last
+        look = _smooth(look, 1 - (1 - 0.18) ** step) + np.array([0, 0, 0.03])
     else:
         subject = poses[:, 0, :3]
         look = _smooth(subject, 1 - (1 - 0.12) ** step) + np.array([0, 0, 0.1])

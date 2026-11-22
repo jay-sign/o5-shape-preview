@@ -1,0 +1,35 @@
+"""Film a recorded MuJoCo trajectory in Blender from a workflow (parent process side).
+
+``film_trajectory`` saves the trajectory, renders it with :func:`shape_tools.replay.render_replay` in a fresh Blender
+process, and returns the render summary. Workflows call it so every kit shares one presentation path.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from kernel.lab.trajectory import save_trajectory
+
+from .runner import run_bpy
+
+
+def film_trajectory(session, traj: dict, quality: str = "fast", width: int = 0, height: int = 0, max_frames: int = 0,
+                    make_glb: bool = False, video_name: str = "cinematic.mp4", label: str = "", data_dir: str = "replay_data",
+                    orbit_deg: float = 35.0, cam_distance: float = 3.6) -> dict[str, Any]:
+    """Render ``traj`` into the session's artifacts folder. Returns ``{"ok", "video", "frames", "engine", "resolution", "error"}``."""
+    exp = session.exp
+    manifest = save_trajectory(traj, Path(exp.dir) / data_dir)
+    if quality == "cinematic" and not max_frames:
+        max_frames = 150
+    args = {"manifest_path": str(manifest), "out_dir": str(exp.artifacts_dir), "quality": quality, "width": width, "height": height,
+            "max_frames": max_frames, "video_name": video_name, "stills": True, "make_glb": make_glb, "make_blend": False,
+            "label": label, "orbit_deg": orbit_deg, "cam_distance": cam_distance}
+    out = run_bpy(f"from shape_tools.replay import render_replay\nemit(render_replay(**{args!r}))\n", cwd=exp.dir,
+                  timeout=900 if quality == "fast" else 3600)
+    if not out["ok"] or not out.get("data"):
+        return {"ok": False, "error": (out.get("error") or out.get("stderr") or "")[-500:]}
+    d = out["data"]
+    for name in d.get("artifacts", []):
+        session._note(name)
+    return {"ok": True, "video": d.get("video"), "frames": d.get("frames"), "engine": d.get("engine"),
+            "resolution": d.get("resolution"), "artifacts": d.get("artifacts", [])}

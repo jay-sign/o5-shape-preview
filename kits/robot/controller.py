@@ -80,6 +80,7 @@ class Walker:
         self.body = {n: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, n) for n in ("pelvis", "torso", "right_foot", "left_foot")}
         self.geom_sole = {s: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{s}_sole") for s in ("right", "left")}
         self.geom_floor = {mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor")}
+        self.root = int(model.jnt_bodyid[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "root")])   # the robot only, not other free bodies in the world
         self.reset()
         self.speed_scale = 1.0     # 0..1.3 scales stride (via swing hip / duration)
         self.target_heading = 0.0  # where to walk (rad, + = left)
@@ -115,8 +116,8 @@ class Walker:
         stance, swing = (("right", "left") if self.stance == "right" else ("left", "right"))
 
         mj.mj_subtreeVel(m, d)
-        com = d.subtree_com[0].copy()
-        vcom = d.subtree_linvel[0].copy()
+        com = d.subtree_com[self.root].copy()
+        vcom = d.subtree_linvel[self.root].copy()
         Rp = d.xmat[self.body["pelvis"]].reshape(3, 3)
         Rt = d.xmat[self.body["torso"]].reshape(3, 3)
         yaw = self._yaw_of(Rp)

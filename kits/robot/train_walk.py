@@ -53,11 +53,11 @@ def course_fitness(x):
     from kits.robot.course import run_course
     p = params_from_unit(x)
     total = 0.0
-    for kind in ("straight", "turns", "slalom"):
+    for kind in ("straight", "turns", "slalom", "ruins", "debris"):
         r = run_course(kind, seconds=50.0, params=p, fps=5)
         n_wp = len(__import__("kits.robot.course", fromlist=["build_course"]).build_course(kind)[1])
         total += 10.0 * r["progress"] / n_wp + (10.0 + 5.0 * (1.0 - r["time"] / 50.0) if r["finished"] else 0.0) + (2.0 if r["fell_at"] is None else 0.0)
-    return total / 3.0
+    return total / 5.0
 
 
 def fitness(x):
