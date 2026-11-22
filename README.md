@@ -96,7 +96,14 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | `run_crowd_evacuation` | People leaving a room: greedy vs shortest-path strategies on pillar, partition or corridor layouts | agentforge |
 | `design_layout` | Build a district, campus, car park, interchange or radial town from scratch and test traffic (plain vs arterial streets) | cityflow |
 | `build_results_report` | Designed self-contained HTML report from an experiment's charts, tables and videos | o5_studio |
-| `run_robot_course` | A 21-joint humanoid walks a straight, turning or slalom course (CMA-ES-trained walk skill, steering to gates), replayed in Blender | MuJoCo + agentforge → Blender |
+| `run_robot_course` | A 21-joint humanoid crosses straight, turning, slalom, ruins (broken walls, rubble) or falling-debris arenas (CMA-ES-trained walk skill); `story=True` films first attempts, learning and the trained walker | MuJoCo + agentforge → Blender |
+| `run_chain_reaction` | Domino chain on a straight, curved, ramp or stair path to a bell; spacing search; Blender film | MuJoCo → Blender |
+| `run_impact_damage` | Vehicle into a wall with no absorber, foam or crumple zone; peak g, stopping distance; slow-motion film | MuJoCo → Blender |
+| `run_creature_morphology` | Evolve a legged body and gait over rough terrain (CMA-ES or random search), filmed | MuJoCo + agentforge → Blender |
+| `run_society_rules` | Agents under two rule sets (sharing, raiding, ...) compared across seeds, with replay | agentforge |
+| `run_alien_life` | Evolve life on a planet with chosen gravity, light, temperature, ocean and hazards | evolab |
+| `run_origin_complexity` | Open-ended chemistry-like world: how complexity starts, with a no-mutation control | evolab |
+| `run_city_outbreak` | Agent-based epidemic on a city (households, places) with response policies compared | cityflow |
 | `run_flood_mitigation` | Compare levees / drainage | 2D shallow water (proxy) |
 | `run_outbreak_simulation` | Rank interventions or fit an outbreak curve | SEIR + contact network (proxy) |
 | `run_traffic_comparison` | Compare road layouts | Static user equilibrium (proxy) |
@@ -229,4 +236,4 @@ npm run dist:linux
 
 ## Kits
 
-A kit (`kits/<name>/`) is a domain in a box: a one-page `PLAYBOOK.md`, bundled references, typed tools, a cheap quality check and a fast loop. Users add their own assets to the project's `references/` folder and kits offer them alongside the bundled ones. Current kits: `robot` (humanoid courses, CMA-ES walk skill) and `blender_physics`. A project's `world.json` (`{"form": "mujoco|blender|gltf|2d|mixed", "primary": "<file>"}`) says what form its world takes; projects without one are MuJoCo worlds.
+A kit (`kits/<name>/`) is a domain in a box: a one-page `PLAYBOOK.md`, bundled references, typed tools, a cheap quality check and a fast loop. Users add their own assets to the project's `references/` folder and kits offer them alongside the bundled ones. Current kits: `robot`, `blender_physics`, `ecosystem`, `crowd`, `chain_reaction`, `impact`, `creature_morphology`, `society`, `alien`, `origin`, `outbreak`. A project's `world.json` (`{"form": "mujoco|blender|gltf|2d|mixed", "primary": "<file>"}`) says what form its world takes; projects without one are MuJoCo worlds.

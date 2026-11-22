@@ -38,6 +38,7 @@ from .society_rules import SocietyRulesWorkflow
 from .alien_life import AlienLifeWorkflow
 from .origin_complexity import OriginComplexityWorkflow
 from .city_outbreak import CityOutbreakWorkflow
+from .impact_damage import ImpactDamageWorkflow
 
 
 class WorkflowRegistry:
@@ -103,6 +104,7 @@ def default_registry() -> WorkflowRegistry:
         AlienLifeWorkflow(),
         OriginComplexityWorkflow(),
         CityOutbreakWorkflow(),
+        ImpactDamageWorkflow(),
     ))
 
 
