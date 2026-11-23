@@ -32,6 +32,7 @@ The two facts worth knowing before editing:
 
 from pathlib import Path
 from atomic_io import write_text_atomic
+from kernel.world_manifest import detect_forms
 import json
 import os
 import re
@@ -350,7 +351,7 @@ class ProjectStore:
             if (
                 data.get("kind") == "o5-shape-preview-project"
                 or (p_dir / "experiments").is_dir()
-                or (p_dir / "world.xml").is_file()
+                or bool(detect_forms(p_dir))
             ):
                 return sanitize_for_json(data)
 
@@ -535,7 +536,7 @@ class ProjectStore:
                     is_modern = bool(
                         (data and data.get("kind") == "o5-shape-preview-project")
                         or (p / "experiments").is_dir()
-                        or (p / "world.xml").is_file()
+                        or bool(detect_forms(p))
                     )
                     if not is_modern and (not data or 'log' in data or 'prompt' in data or not (p / 'chats').exists()):
                         self.migrate_project(p)
@@ -551,6 +552,13 @@ class ProjectStore:
     # ─────────────────────────────────────────────────────────────────────
     # Scene and Asset Resolution (Backward Compatible)
     # ─────────────────────────────────────────────────────────────────────
+
+    def primary_world_path(self, project_dir: Path | str) -> Path | None:
+        """The one file to show or open for a world: physics model, else Blender scene, else any other form."""
+        p_dir = self._resolve_dir(project_dir)
+        if (p_dir / "world.xml").is_file():
+            return p_dir / "world.xml"
+        return self.blend_for(p_dir) or self.scene_for(p_dir) or self.glb_for(p_dir)
 
     def scene_for(self, project_dir: Path | str) -> Path | None:
         """
@@ -569,6 +577,9 @@ class ProjectStore:
             glbs = sorted(p_dir.glob("*.glb"))
             if glbs:
                 return glbs[0]
+            for flat in ("world.svg", "world.png"):          # 2D worlds (a map or plane)
+                if (p_dir / flat).is_file():
+                    return p_dir / flat
 
             # Check chat subdirectories if this is a project dir (newest chat first)
             chats_dir = p_dir / "chats"
@@ -888,7 +899,7 @@ class ProjectStore:
         is_modern = bool(
             (data and data.get("kind") == "o5-shape-preview-project")
             or (p_dir / "experiments").is_dir()
-            or (p_dir / "world.xml").is_file()
+            or bool(detect_forms(p_dir))
         )
         if not is_modern and (not data or 'log' in data or 'prompt' in data or not (p_dir / "chats").exists()):
             data = self.migrate_project(p_dir)
@@ -927,7 +938,7 @@ class ProjectStore:
         has_world_xml = world_xml.is_file()
         has_world = bool(has_world_xml or has_scene or blend_file is not None)
         world_name = name or derive_world_name(data.get("prompt") or slug)
-        world_path = str(world_xml) if has_world_xml else (str(scene) if has_scene else (str(blend_file) if blend_file else None))
+        world_path = str(self.primary_world_path(p_dir)) if has_world else None
 
         return {
             "slug": slug,
@@ -1023,7 +1034,7 @@ class ProjectStore:
         is_modern = bool(
             (data and data.get("kind") == "o5-shape-preview-project")
             or (project_dir / "experiments").is_dir()
-            or (project_dir / "world.xml").is_file()
+            or bool(detect_forms(project_dir))
         )
         if not is_modern and (not data or 'log' in data or 'prompt' in data or not (project_dir / "chats").exists()):
             data = self.migrate_project(project_dir)
@@ -1523,10 +1534,10 @@ class ProjectStore:
             world_name = derive_world_name(project_slug)
 
         world_xml = project_dir / "world.xml"
-        has_scene = world_xml.is_file()
+        has_scene = self.scene_for(project_dir) is not None
         blend_file = self.blend_for(project_dir)
         glb_file = self.glb_for(project_dir)
-        has_world = has_scene or (blend_file is not None)
+        has_world = has_scene or (blend_file is not None) or (glb_file is not None)
 
         return {
             "slug": project_slug,
@@ -1537,7 +1548,7 @@ class ProjectStore:
             "title": title,
             "world_name": world_name,
             "has_world": has_world,
-            "world_path": str(world_xml) if has_scene else (str(blend_file) if blend_file else None),
+            "world_path": str(self.primary_world_path(project_dir)) if has_world else None,
             "status": status,
             "created": created,
             "completed": completed,
@@ -1546,7 +1557,7 @@ class ProjectStore:
             "log_count": len(artifacts),
             "artifacts_count": len(artifacts),
             "has_scene": has_scene,
-            "scene_path": str(world_xml) if has_scene else (str(blend_file) if blend_file else None),
+            "scene_path": str(self.primary_world_path(project_dir)) if has_scene else None,
             "has_blend": blend_file is not None,
             "blend_path": str(blend_file) if blend_file else None,
             "has_glb": glb_file is not None,
@@ -1603,7 +1614,7 @@ class ProjectStore:
         has_world_xml = (project_dir / "world.xml").is_file()
         blend_file = self.blend_for(project_dir)
         glb_file = self.glb_for(project_dir)
-        has_scene = has_world_xml or blend_file is not None or glb_file is not None
+        has_scene = has_world_xml or blend_file is not None or glb_file is not None or bool(detect_forms(project_dir))
 
         raw_log = p_data.get("log") or []
         prompt = p_data.get("prompt")
@@ -1658,7 +1669,7 @@ class ProjectStore:
             "blend_path": str(blend_file) if blend_file else None,
             "has_glb": glb_file is not None,
             "glb_path": str(glb_file) if glb_file else None,
-            "scene_path": str(project_dir / "world.xml") if has_world_xml else (str(blend_file) if blend_file else None),
+            "scene_path": str(self.primary_world_path(project_dir)) if has_scene else None,
             "files": p_data.get("files") or [],
             "artifacts": artifacts,
             "is_world": True,
@@ -1681,7 +1692,7 @@ class ProjectStore:
         has_world_xml = (project_dir / "world.xml").is_file()
         blend_file = self.blend_for(project_dir)
         glb_file = self.glb_for(project_dir)
-        has_scene = has_world_xml or blend_file is not None or glb_file is not None
+        has_scene = has_world_xml or blend_file is not None or glb_file is not None or bool(detect_forms(project_dir))
 
         raw_log = p_data.get("log") or []
         log_entries = self.normalize_log(raw_log)

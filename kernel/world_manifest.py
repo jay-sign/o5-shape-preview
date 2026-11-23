@@ -114,8 +114,9 @@ def ensure_manifest(directory: str | Path) -> WorldManifest | None:
     xml = Path(directory) / "world.xml"
     if xml.is_file():
         manifest = derive_from_mjcf(xml)
-    elif (Path(directory) / "scene.blend").is_file() or (Path(directory) / "scene.glb").is_file():
-        manifest = WorldManifest(forms=detect_forms(directory))
+    elif detect_forms(directory):
+        from .world_import import refresh_manifest        # Blender, glTF and 2D worlds: dimension, units and bounds from the file
+        return refresh_manifest(directory)
     else:
         return None
     write_manifest(manifest, directory)

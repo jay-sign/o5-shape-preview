@@ -1195,7 +1195,7 @@ export default function ProjectView({
               <span className="context-pill-text">Local</span>
             </div>
 
-            {(currentTarget?.has_blend || currentTarget?.has_scene) && (
+            {currentTarget?.has_blend && (
               <button
                 type="button"
                 className="input-project-pill input-context-pill explore-world-pill"

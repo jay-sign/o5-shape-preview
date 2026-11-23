@@ -85,6 +85,7 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | Tool | What it does | Engine |
 |---|---|---|
 | `generate_world` | Build or import a 3D world | Blender + MuJoCo compile |
+| `import_world` | Use a world you already have: MuJoCo `.xml`, `.blend`, `.glb`, or a 2D map as `.png`/`.svg` | Copy, validate, keep history |
 | `run_experiment` / `resume_experiment` | Reviewed Designer → Worker → Reviewer study | agents + any engine |
 | `run_drop_impact`, `run_seismic_analysis`, `run_domino_cascade`, `run_ballistics_trajectory` | Fast rigid-body studies (seconds) | MuJoCo |
 | `run_visual_physics` | Cinematic Blender physics (room spin/shake, vehicle, brick-wall collapse, drops). Lights and colours bare scenes, keeps the action framed with a directed camera, checks exposure and framing before rendering, and writes motion telemetry | Blender (`shape_tools/stage.py`) |

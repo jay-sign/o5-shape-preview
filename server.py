@@ -1052,8 +1052,8 @@ class Server:
 
                 blend_file = self.store.blend_for(project_dir)
                 glb_file = self.store.glb_for(project_dir)
-                world_xml = project_dir / "world.xml"
-                has_scene = world_xml.is_file() or blend_file is not None
+                primary_world = self.store.primary_world_path(project_dir)
+                has_scene = primary_world is not None
 
                 # Emit build_started IMMEDIATELY at t=0 so UI opens the experiment tab and streams logs
                 emit({'id': req_id, 'event': 'build_started',
@@ -1066,7 +1066,7 @@ class Server:
                                'experiment_prompt': prompt,
                                'project_dir': str(project_dir),
                                'has_scene': has_scene,
-                               'scene_path': str(world_xml) if world_xml.is_file() else None,
+                               'scene_path': str(primary_world) if primary_world else None,
                                'has_blend': blend_file is not None,
                                'blend_path': str(blend_file) if blend_file else None,
                                'has_glb': glb_file is not None,
@@ -1290,10 +1290,10 @@ class Server:
             # every event and UI update.
             slug = getattr(reporter, 'project_slug', None) or project_dir.name
             has_scene = env.has_world
-            world_xml = env.world_xml_path if has_scene else None
             blend_file = self.store.blend_for(project_dir)
             glb_file = self.store.glb_for(project_dir)
-            scene_path = str(world_xml) if world_xml else (str(blend_file) if blend_file else None)
+            primary_world = self.store.primary_world_path(project_dir) if has_scene else None
+            scene_path = str(primary_world) if primary_world else None
 
             if experiment is None and getattr(env, '_active_experiment', None) is not None:
                 experiment = env._active_experiment
@@ -1733,11 +1733,8 @@ class Server:
                     break
 
         if not blend_path or not blend_path.exists():
-            world_xml = p_dir / "world.xml"
-            if world_xml.exists():
-                emit({'id': req_id, 'error': f'Project {slug} uses MuJoCo world.xml. Direct 3D explorer requires a .blend file or MJCF interactive viewer.', 'slug': slug})
-            else:
-                emit({'id': req_id, 'error': f'No .blend or world.xml file found in project {slug}', 'slug': slug})
+            from kernel.world_forms import explain
+            emit({'id': req_id, 'error': "The 3D explorer needs the world as a Blender scene. " + explain(p_dir, "blender"), 'slug': slug})
             return
 
         def run():

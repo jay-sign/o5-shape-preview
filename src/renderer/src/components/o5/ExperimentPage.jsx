@@ -141,11 +141,14 @@ export const TYPE_NAMES = {
   file: 'File',
 }
 
+// every file a world can be kept as (MuJoCo physics, Blender, glTF, 2D image or vector)
+const WORLD_FORM_FILES = ['world.xml', 'scene.blend', 'scene.glb', 'world.png', 'world.svg']
+
 export function getArtifactInfo(name = '') {
   const ext = String(name || '').split('.').pop()?.toLowerCase() || ''
 
   // MuJoCo World Stage Deliverable
-  if (name === 'world.xml' || (ext === 'xml' && name.includes('world'))) {
+  if (name === 'world.xml' || (ext === 'xml' && name.includes('world')) || name === 'scene.blend' || name === 'scene.glb') {
     return {
       category: 'media',
       type: 'world',
@@ -1284,7 +1287,7 @@ export default function ExperimentPage({
     project?.scene_path ||
     hasBlend ||
     hasGlb ||
-    artifacts.some((a) => a.name === 'world.xml' || a.name.endsWith('.blend'))
+    artifacts.some((a) => WORLD_FORM_FILES.includes(a.name) || a.name.endsWith('.blend'))
   )
   const worldName = hasWorld
     ? (project?.slug || project?.project_slug || projectName || project?.name || 'Simulation World')
@@ -2438,7 +2441,7 @@ export default function ExperimentPage({
                 onClick={() => {
                   if (!hasWorld) return
                   const worldArt = artifacts.find(
-                    (a) => a.name === 'world.xml' || a.name.endsWith('.blend') || a.name.endsWith('.glb')
+                    (a) => WORLD_FORM_FILES.includes(a.name) || a.name.endsWith('.blend') || a.name.endsWith('.glb')
                   )
                   if (worldArt) {
                     highlightArtifactInPanel(worldArt)
@@ -2451,7 +2454,7 @@ export default function ExperimentPage({
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault()
                     const worldArt = artifacts.find(
-                      (a) => a.name === 'world.xml' || a.name.endsWith('.blend') || a.name.endsWith('.glb')
+                      (a) => WORLD_FORM_FILES.includes(a.name) || a.name.endsWith('.blend') || a.name.endsWith('.glb')
                     )
                     if (worldArt) {
                       highlightArtifactInPanel(worldArt)
@@ -2939,7 +2942,7 @@ export default function ExperimentPage({
                 const tool = activeStep.tool || ''
                 let skelInfo = null
                 if (/generate_world|cube:plus|build_mjcf|blend_to_mujoco/.test(tool)) {
-                  const hasWorldDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && (b.artifact?.name === 'world.xml' || b.artifact?.type === 'world'))
+                  const hasWorldDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && (WORLD_FORM_FILES.includes(b.artifact?.name) || b.artifact?.type === 'world'))
                   if (!hasWorldDeliverable) {
                     skelInfo = {
                       title: worldName !== 'No world yet' ? worldName : 'World simulation stage',

@@ -431,6 +431,39 @@ class MainAgent:
                 return f"Error: {exc}"
             return f"Promoted. Changed: {result['changed']}, added: {result['added']}. Previous world kept at {result['previous_world']}."
 
+        # Basic Tool 9: import_world (bring the user's own world in, in any form)
+        @tools
+        def import_world(path: str) -> str:
+            """Use a world the user already has as the project's world: a MuJoCo .xml, a Blender .blend, a binary .glb,
+            or a 2D map/plane as .png/.svg (.jpg is converted). Asks the user to confirm first when the project already
+            has a world of that kind; the old file is kept in history. Experiments already started keep their own pinned
+            copy; new experiments use the imported world. A physics model is made from a Blender scene when needed.
+            Args:
+                path: The attached file (bare name, relative or absolute path).
+            """
+            from kernel.world_import import WorldImportError, form_of, import_world as _import
+            from kernel.world_manifest import FORM_FILES, detect_forms
+            try:
+                src = _read_policy().resolve_read(path)
+                if not src.is_file():
+                    return f"Error: file not found: {path}. Ask the user to attach it."
+                form = form_of(src)
+                replaces = FORM_FILES[form] in detect_forms(main_self.project.dir).values()
+                if replaces:
+                    ask = main_self.ask_user
+                    if ask is None:
+                        return "Error: the project already has this kind of world and replacing it needs the user's confirmation; no interactive channel is available. Nothing was changed."
+                    yes, no = "Yes, replace it", "No, keep the current world"
+                    if str(ask(f"Replace the project's current {FORM_FILES[form]} with {src.name}? The old file is kept in history.", options=[yes, no], default=no)).strip() != yes:
+                        return "Not imported: the user did not confirm."
+                res = _import(main_self.project.dir, src, history_dir=main_self.project.world_history_dir)
+            except WorldImportError as exc:
+                return f"Error: {exc}"
+            except Exception as exc:
+                return f"Error: could not import {path}: {type(exc).__name__}: {exc}"
+            note = f" Retired (rebuilt on demand): {', '.join(res['retired'])}." if res["retired"] else ""
+            return f"Imported {src.name} as the project's {res['form']} world ({res['file']}, {res['dimension']}). World now exists as: {', '.join(res['forms'].values())}.{note}"
+
         # Bind tool scope and direct studio capabilities
         tool_scope.set_context(project=main_self.project, experiment=main_self.experiment)
 
