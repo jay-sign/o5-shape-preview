@@ -98,3 +98,20 @@ def test_custom_arena_is_validated_with_messages_that_name_the_entry():
             custom_arena(spec)
     a = custom_arena({"waypoints": [[2, 0]]})
     assert a["wps"] == [(2.0, 0.0)] and a["tol"] == [1.2]
+
+
+def test_users_own_planets_extend_the_alien_kit(tmp_path):
+    from kits import alien
+    from workflows.alien_life import AlienLifeWorkflow
+    ctx = _ctx(tmp_path)
+    ctx.project.references_dir.mkdir(parents=True, exist_ok=True)
+    mine = {"my_moon": {"gravity": 1.6, "light": 0.5, "temperature": -20, "ocean": 0.1, "hazard": 0.1},
+            "half_done": {"gravity": 5}}
+    (ctx.project.references_dir / "planets.json").write_text(json.dumps(mine))
+    planets, note = alien.planets(ctx.project)
+    assert "my_moon" in planets and "mars" in planets and "half_done" not in planets and "half_done" in note
+    r = AlienLifeWorkflow().run(ctx, planet="my_moon", steps=1000, seeds=1)
+    assert r["success"], r
+    assert "my_moon" in r["summary"]
+    bad = AlienLifeWorkflow().run(_ctx(tmp_path / "other"), planet="my_moon")
+    assert not bad["success"] and "my_moon" not in bad["summary"].split("one of")[-1]

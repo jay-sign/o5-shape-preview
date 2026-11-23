@@ -43,9 +43,11 @@ class AlienLifeWorkflow(BaseWorkflow):
             ocean: float = -1.0, hazard: float = -1.0, size: float = 1.0, speed: float = 1.0, sight: float = 6.0, steps: int = 6000,
             seeds: int = 2, **kw) -> dict[str, Any]:
         s = Session(ctx, self.id)
-        from kits.alien import PLANETS
         from kits.alien.world import build, planet_effects, run
         from kits import alien as kit
+        PLANETS, planets_note = kit.planets(ctx.project)
+        if planets_note:
+            s.progress(planets_note)
         if planet != "custom" and planet not in PLANETS:
             return s.refuse(f"planet must be 'custom' or one of {', '.join(PLANETS)}.", kit="alien")
         p = dict(PLANETS.get(planet, PLANETS["earth"]))

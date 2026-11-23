@@ -6,3 +6,5 @@
 4. **Responses.** `close_schools`, `close_workplaces`, `lockdown` (a share of everyone stays home), `masks` (lower transmission), `vaccinate_hubs` (immunise the people with the most contacts first) and `vaccinate_random` (same number, chosen at random), `isolate_cases` (detected cases stay home).
 5. **Compare.** Every response runs on the same seeds as the do-nothing baseline: peak, day of peak, share ever infected.
 6. **Draft** 90 days with 3 seeds takes about 20 s.
+
+**Starting points.** The cityflow templates (demo, grid, radial, campus, ...) and a named real place are this kit's references; a user's own city goes in the project's `references/` folder.

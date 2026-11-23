@@ -6,3 +6,5 @@
 4. **Check.** `check_crowd`: a strategy that clears nobody means the layout has no reachable exit.
 5. **Look.** The HTML replays show the grid frame by frame; open one to see where people jam.
 6. **Scope.** A grid model of movement, not a crowd-dynamics model of pushing or panic.
+
+**Starting points.** The policies in `policies.py` (and the cityflow templates for the place) are this kit's references; a user's layout or place goes in the project's `references/` folder.

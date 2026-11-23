@@ -6,3 +6,5 @@
 4. **Check.** `check_pond`: a pond where every cell died, or one pinned at the population cap, taught nothing; the result says so.
 5. **Look.** The population curve marks the world changes; the gallery and trait plots show what the survivors became.
 6. **Scope.** Nobody sets a goal: survival is the only selection, and the model is a pond, not a real ecology.
+
+**Starting points.** The pond species and their parameters in `pond.py` are this kit's references; a user's own species table goes in the project's `references/` folder.

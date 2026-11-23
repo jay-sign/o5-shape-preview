@@ -5,3 +5,5 @@
 3. **Draft.** 3000 steps and 2 seeds take about 20 s. Compare population, mean energy and the Gini index of energy.
 4. **Look.** The chart pairs the two societies per seed; the replay shows where agents cluster and who survives.
 5. **Final.** More steps and seeds before claiming a difference; the workflow reports each seed so the spread is visible.
+
+**Starting points.** The rule sets in `world.py` are this kit's references; a user's own rules go in the project's `references/` folder.

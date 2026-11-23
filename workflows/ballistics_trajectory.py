@@ -64,6 +64,15 @@ class BallisticsTrajectoryWorkflow(BaseWorkflow):
         project = ctx.project
         reporter = ctx.reporter
 
+        if not (0 < ramp_angle_deg < 90 and ramp_length_m > 0 and ramp_height_m >= 0 and ball_mass_kg > 0
+                and ball_radius_m > 0 and friction >= 0 and 0 < duration_s <= 60):
+            return {
+                "success": False,
+                "workflow_id": self.id,
+                "summary": "ramp_angle_deg must be in (0, 90), duration_s in (0, 60], and lengths and mass positive.",
+                "artifacts": [],
+            }
+
         if ctx.experiment is None:
             ctx.experiment = project.experiment()
         experiment = ctx.experiment
@@ -222,14 +231,17 @@ class BallisticsTrajectoryWorkflow(BaseWorkflow):
                 indices = np.linspace(0, len(trajectory_x) - 1, min(50, len(trajectory_x)), dtype=int)
                 sample_x = [trajectory_x[i] for i in indices]
                 sample_z = [trajectory_z[i] for i in indices]
-                chart_fn(
+                made = chart_fn(
                     path=chart_rel,
                     title=f"2D Flight Trajectory Profile ({ramp_angle_deg}° Incline)",
-                    series_json=json.dumps([{"name": "Trajectory (Z vs X)", "x": sample_x, "y": sample_z}]),
+                    series_json=json.dumps({"Trajectory (Z vs X)": {"x": sample_x, "y": sample_z}}),
                     x_label="Downrange Distance X (m)",
                     y_label="Altitude Z (m)",
                 )
-                artifacts_created.append("trajectory_profile.png")
+                if isinstance(made, dict) and made.get("ok") is False:
+                    print(f"Warning: trajectory chart failed: {made.get('message')}")
+                else:
+                    artifacts_created.append("trajectory_profile.png")
         except Exception as exc:
             print(f"Warning: could not generate trajectory chart: {exc}")
 

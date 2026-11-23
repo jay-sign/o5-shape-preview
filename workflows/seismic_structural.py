@@ -64,6 +64,15 @@ class SeismicStructuralWorkflow(BaseWorkflow):
         project = ctx.project
         reporter = ctx.reporter
 
+        if not (1 <= int(floors) <= 40 and 0 < duration_s <= 60 and floor_mass_kg > 0
+                and story_height_m > 0 and freq_hz > 0 and amplitude_m >= 0):
+            return {
+                "success": False,
+                "workflow_id": self.id,
+                "summary": "floors must be 1-40, duration_s in (0, 60], and mass, height and frequency positive.",
+                "artifacts": [],
+            }
+
         _wall0 = time.time()
 
         if ctx.experiment is None:

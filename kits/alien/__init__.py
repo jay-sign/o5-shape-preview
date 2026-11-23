@@ -1,13 +1,34 @@
+import json
+from pathlib import Path
+
 from ..base import Kit, register
 
-PLANETS = {   # gravity m/s^2, light (food growth), temperature C, ocean share, hazard share
-    "earth": dict(gravity=9.81, light=1.0, temperature=15, ocean=0.3, hazard=0.05),
-    "mars": dict(gravity=3.71, light=0.45, temperature=-60, ocean=0.0, hazard=0.15),
-    "titan": dict(gravity=1.35, light=0.15, temperature=-179, ocean=0.4, hazard=0.1),
-    "super_earth": dict(gravity=19.6, light=0.9, temperature=25, ocean=0.6, hazard=0.05),
-    "venus": dict(gravity=8.87, light=0.7, temperature=60, ocean=0.0, hazard=0.35),
-    "ocean_world": dict(gravity=11.0, light=0.8, temperature=20, ocean=0.8, hazard=0.02),
-}
+_KEYS = ("gravity", "light", "temperature", "ocean", "hazard")
+
+
+def _planets_from(data: dict) -> dict[str, dict]:
+    return {n: {k: float(v[k]) for k in _KEYS} for n, v in data.items()
+            if not n.startswith("_") and isinstance(v, dict) and all(isinstance(v.get(k), (int, float)) and not isinstance(v.get(k), bool) for k in _KEYS)}
+
+
+# gravity m/s^2, light (food growth), temperature C, ocean share, hazard share: the bundled references/planets.json
+PLANETS = _planets_from(json.loads((Path(__file__).parent / "references" / "planets.json").read_text(encoding="utf-8")))
+
+
+def planets(project=None) -> tuple[dict[str, dict], str]:
+    """The bundled planets plus the user's own ``references/planets.json`` (theirs add to or replace ours), and a note about
+    any entry that was left out because it lacks one of the five numbers."""
+    from ..base import get
+    out = dict(PLANETS)
+    note = ""
+    if project is not None and get("alien") is not None:
+        data, note = KIT.preset(project, "planets", use_bundled=False)
+        mine = _planets_from(data)
+        skipped = [n for n in data if not n.startswith("_") and n not in mine]
+        if skipped:
+            note = (note + " " if note else "") + f"Planets left out of references/planets.json (each needs {', '.join(_KEYS)} as numbers): {', '.join(skipped)}."
+        out.update(mine)
+    return out, note
 
 
 def check_alien(res: dict) -> dict:

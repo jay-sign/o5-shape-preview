@@ -1,0 +1,45 @@
+{
+  "_about": "Planets the alien-life kit knows. Copy this file to the project's references/ folder as planets.json and add your own: gravity in m/s^2, light (food growth, Earth = 1), temperature in C, ocean and hazard as shares of the surface (0-0.9 and 0-0.5). Your entries add to, or replace, these.",
+  "earth": {
+    "gravity": 9.81,
+    "light": 1.0,
+    "temperature": 15,
+    "ocean": 0.3,
+    "hazard": 0.05
+  },
+  "mars": {
+    "gravity": 3.71,
+    "light": 0.45,
+    "temperature": -60,
+    "ocean": 0.0,
+    "hazard": 0.15
+  },
+  "titan": {
+    "gravity": 1.35,
+    "light": 0.15,
+    "temperature": -179,
+    "ocean": 0.4,
+    "hazard": 0.1
+  },
+  "super_earth": {
+    "gravity": 19.6,
+    "light": 0.9,
+    "temperature": 25,
+    "ocean": 0.6,
+    "hazard": 0.05
+  },
+  "venus": {
+    "gravity": 8.87,
+    "light": 0.7,
+    "temperature": 60,
+    "ocean": 0.0,
+    "hazard": 0.35
+  },
+  "ocean_world": {
+    "gravity": 11.0,
+    "light": 0.8,
+    "temperature": 20,
+    "ocean": 0.8,
+    "hazard": 0.02
+  }
+}

@@ -28,3 +28,16 @@ def test_main_prompt_mentions_each_anchor_tool():
     # the workflow list is generated; the fixed text must still route to the open experiment and the world promotion rule
     t = _load_prompt_template()
     assert "run_experiment" in t and "promote_world" in t and "{workflows}" in t
+
+
+def test_every_kit_names_its_references_and_filming_kits_ship_a_film_preset():
+    for m in pkgutil.iter_modules(kits.__path__):
+        if m.ispkg:
+            importlib.import_module(f"kits.{m.name}")
+    filming = {"chain_reaction", "creature_morphology", "impact", "robot"}
+    for k in kits.base.all_kits():
+        assert "reference" in k.playbook().lower(), f"kit {k.name}: the playbook must say where its references live"
+        if k.name in filming:
+            data, note = k.preset(None, "film")
+            assert data.get("cam_distance") and not note, f"kit {k.name} films, so it needs references/film.json"
+        assert isinstance(k.references(None), list)

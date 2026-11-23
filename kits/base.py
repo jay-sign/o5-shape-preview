@@ -39,11 +39,12 @@ class Kit:
                         out.append({"name": f.stem, "path": str(f), "source": source})
         return out
 
-    def preset(self, project: Any, kind: str) -> tuple[dict, str]:
+    def preset(self, project: Any, kind: str, use_bundled: bool = True) -> tuple[dict, str]:
         """The ``<kind>.json`` reference as ``(data, note)``: the user's own file in the project's ``references/`` wins over the
-        one the kit ships. A user file that cannot be read is skipped with a ``note`` saying why; ``({}, "")`` means no preset."""
+        one the kit ships. ``use_bundled=False`` looks only at the user's file (for presets the kit merges itself). A user file that cannot be read is skipped with a ``note`` saying why; ``({}, "")`` means no preset."""
         note = ""
-        for source, base in (("project", getattr(project, "references_dir", None)), ("kit", self.root / "references")):
+        sources = (("project", getattr(project, "references_dir", None)),) + ((("kit", self.root / "references"),) if use_bundled else ())
+        for source, base in sources:
             f = Path(base) / f"{kind}.json" if base else None
             if f and f.is_file():
                 try:
