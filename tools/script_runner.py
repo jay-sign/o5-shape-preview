@@ -33,6 +33,10 @@ def _clean_env(policy: FsPolicy) -> dict[str, str]:
         "O5_WRITE_ROOTS": os.pathsep.join(str(r) for r in policy.write_roots),
         "O5_DENY_ROOTS": str(policy.experiment_dir / "world"),
     })
+    # scripts import kernel, kits, shape_tools and the libraries wherever the app was started from
+    import libs_path
+    root = str(Path(__file__).resolve().parent.parent)
+    env["PYTHONPATH"] = os.pathsep.join(dict.fromkeys([root, *libs_path.lib_paths(), *[x for x in env.get("PYTHONPATH", "").split(os.pathsep) if x]]))
     return env
 
 

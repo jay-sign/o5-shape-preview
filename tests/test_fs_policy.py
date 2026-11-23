@@ -110,3 +110,14 @@ def test_guard_blocks_escape_attempts(env):
         out = _run(pol, name, body)
         assert "failed" in out and "o5-guard" in out, (name, out)
     assert (proj / "world.xml").read_text() == "<mujoco/>"
+
+
+def test_deliverables_are_found_by_bare_file_name(tmp_path):
+    """A workflow reports 'chart.png'; view_image/read_file must find it in the experiment's artifacts folder."""
+    from project import Project
+    from tools.fs_policy import FsPolicy
+    pr = Project(tmp_path / "p")
+    exp = pr.experiment()
+    exp.artifacts_dir.mkdir(parents=True, exist_ok=True)
+    (exp.artifacts_dir / "chart.png").write_bytes(b"png")
+    assert FsPolicy.for_experiment(exp, pr).resolve_read("chart.png") == (exp.artifacts_dir / "chart.png").resolve()

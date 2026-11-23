@@ -108,7 +108,7 @@ class FsPolicy:
         candidate = Path(raw).expanduser()
         if candidate.is_absolute():
             return candidate.resolve()
-        for base in (self.experiment_dir, self.project_dir):
+        for base in (self.experiment_dir, self.experiment_dir / "artifacts", self.project_dir):
             if base is not None and (base / candidate).resolve().exists():
                 return (base / candidate).resolve()
         return (self.experiment_dir / candidate).resolve()

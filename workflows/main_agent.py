@@ -61,7 +61,8 @@ class MainAgent:
         registry: WorkflowRegistry | None = None,
     ):
         self.project = project
-        self.experiment = experiment
+        self._experiment = experiment
+        self._conv_dir = Path(experiment.dir if experiment else project.dir)     # a turn's messages stay in one conversation file
         self.reporter = reporter
         self.cancel_token = cancel_token
         self.guidance_drainer = guidance_drainer
@@ -85,6 +86,20 @@ class MainAgent:
         self.agent.system_prompt = self._build_system_prompt()
 
         self._init_tools()
+
+    @property
+    def experiment(self):
+        """The experiment the file tools act in. A workflow that starts one during the turn (from a project-level chat)
+        makes it the active experiment, so the agent can look at what it made."""
+        ctx = getattr(self, "ctx", None)
+        return (ctx.experiment if ctx is not None and ctx.experiment is not None else None) or self._experiment
+
+    @experiment.setter
+    def experiment(self, value) -> None:
+        self._experiment = value
+        ctx = getattr(self, "ctx", None)
+        if ctx is not None:
+            ctx.experiment = value
 
     def _build_system_prompt(self) -> str:
         """System prompt = prompts/main_agent.md with the live workflow registry filled in."""
@@ -138,6 +153,9 @@ class MainAgent:
 
     def _conversation_file(self) -> Path:
         """Determine whether conversation is scoped to the active experiment or project root."""
+        conv = getattr(self, "_conv_dir", None)
+        if conv is not None:
+            return conv / "conversation.json"
         if self.experiment:
             return self.experiment.dir / "conversation.json"
         return self.project.dir / "conversation.json"
@@ -182,7 +200,7 @@ class MainAgent:
         project_slug = getattr(self.project, "slug", self.project.dir.name)
         payload = {
             "project_slug": project_slug,
-            "experiment_id": self.experiment.id if self.experiment else None,
+            "experiment_id": getattr(self._experiment, "id", None),
             "messages": messages,
             "updated": time.time(),
         }
@@ -287,6 +305,10 @@ class MainAgent:
             target = _read_policy().resolve_read(path)
             if not target.is_file():
                 return ToolResponse(output={"error": f"Image file not found: {path}"}, files=[])
+            if target.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+                return ToolResponse(output={"error": f"{target.name} is not a png, jpg or webp image. To look at a video, view one of its still frames."}, files=[])
+            if target.stat().st_size > 15_000_000:
+                return ToolResponse(output={"error": f"{target.name} is too large to attach ({target.stat().st_size // 1_000_000} MB); view a smaller render."}, files=[])
             mime_type, _ = mimetypes.guess_type(target.name)
             return ToolResponse(
                 output={
@@ -321,10 +343,10 @@ class MainAgent:
             matches = []
             q_lower = query.lower()
             for p in root.rglob("*"):
-                if p.is_file() and not any(part.startswith(".") for part in p.parts):
+                rel = p.relative_to(root).as_posix()
+                if p.is_file() and not any(part.startswith(".") for part in rel.split("/")):
                     if extension and not p.name.endswith(extension):
                         continue
-                    rel = p.relative_to(root).as_posix()
                     if q_lower in rel.lower():
                         matches.append(f"[Filename Match] {rel}")
                     elif p.stat().st_size < 1_000_000:
@@ -526,6 +548,15 @@ class MainAgent:
         if not self.agent.history:
             self.agent.history = self._seed_history()
         tools_used: list[str] = []
+        try:
+            return self._chat_turn(contextual_prompt, files, _render_stream, _run_tools, tools_used, reporter)
+        except AgentCancelled:
+            kept = self._kept_files()
+            note = "(The user stopped this turn.)" + (f" Files already made and kept: {', '.join(kept[:15])}." if kept else "")
+            self.record_turn("assistant", note, tools=list(dict.fromkeys(tools_used)) or None)
+            raise
+
+    def _chat_turn(self, contextual_prompt, files, _render_stream, _run_tools, tools_used, reporter) -> str:
         response = self.agent.chat(contextual_prompt, files=files, stream=True)
         _render_stream(response)
 

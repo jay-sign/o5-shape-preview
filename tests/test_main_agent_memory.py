@@ -37,3 +37,16 @@ def test_conversation_file_is_valid_json(tmp_path):
     ma.record_turn("user", "x")
     assert json.loads((tmp_path / "conversation.json").read_text())["messages"][0]["content"] == "x"
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_experiment_started_by_a_workflow_becomes_the_active_one_but_the_conversation_stays_put(tmp_path):
+    ma = make(tmp_path)
+    ma._conv_dir = tmp_path
+    ma.ctx = SimpleNamespace(experiment=None)
+    ma.record_turn("user", "film a robot")
+    ma.ctx.experiment = SimpleNamespace(id="exp_01", dir=tmp_path / "experiments" / "exp_01")     # what Session does at project level
+    assert ma.experiment.id == "exp_01"                                  # file tools now work on what the workflow made
+    ma.record_turn("assistant", "Here it is.")
+    msgs = json.loads((tmp_path / "conversation.json").read_text())["messages"]
+    assert [m["role"] for m in msgs] == ["user", "assistant"]            # both turns in the same file
+    assert not (tmp_path / "experiments").exists()
