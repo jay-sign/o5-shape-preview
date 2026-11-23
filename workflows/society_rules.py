@@ -93,6 +93,9 @@ class SocietyRulesWorkflow(BaseWorkflow):
                  {f"{r}_{k}": v for r, d in res["rules"].items() for k, v in d.items()}, stage="evaluation")
         s.save_json("society_rules.json", {"settings": {"steps": steps, "seeds": seeds, "agents": agents, "scarcity": scarcity}, **res, "series": series, "check": qc})
         verdict = ("and the seed ranges do not overlap, so the difference is robust" if separated else "but the seed ranges overlap, so more seeds are needed before calling it")
+        s.headline([(f"{a['final_population']:.0f}", f"agents under '{rules_a}'"), (f"{b['final_population']:.0f}", f"agents under '{rules_b}'"),
+                    (f"{a['final_gini']:.2f}", f"inequality (Gini) under '{rules_a}'"), (f"{b['final_gini']:.2f}", f"inequality (Gini) under '{rules_b}'")],
+                   next_steps="" if separated else "Run more seeds before calling the difference")
         return s.finish(f"After {steps} steps over {seeds} seeds, '{rules_a}' held {a['final_population']:.0f} agents (Gini {a['final_gini']:.2f}) and '{rules_b}' held "
                         f"{b['final_population']:.0f} (Gini {b['final_gini']:.2f}), {verdict}.", check=qc, comparison=res)
 

@@ -87,6 +87,7 @@ class RobotCourseWorkflow(BaseWorkflow):
                                           "physics": "MuJoCo (Blender renders only)", "skill": "walk (CMA-ES)"})
         outcome = ("finished the course" if res["finished"] else
                    (f"fell after {res['fell_at']:.1f} s" if res["fell_at"] else "reached the time limit"))
+        s.headline([(f"{info['distance_m']} m", "walked"), (f"{info['duration_s']} s", "on the course"), ("yes" if res["finished"] else "no", "finished the course")])
         return s.finish(f"The humanoid {outcome} on the {course} course: {info['distance_m']} m in {info['duration_s']} s. "
                         f"Rendered {d['frames']} frames with {d['engine']}.", video=d.get("video"), **info)
 

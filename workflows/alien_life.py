@@ -102,6 +102,8 @@ class AlienLifeWorkflow(BaseWorkflow):
         s.save_json("alien_life.json", {"planet": p, "effects": planet_effects(p), "start": start, "final": mean_final, "series": data, "check": qc})
         txt = (f"On {planet} (gravity {p['gravity']:g} m/s2, light {p['light']:g}, {p['temperature']:g} C) the creature evolved to be " + (", ".join(words) if words else "much like its Earth cousin")
                + f". Populations ended at {mean_final['planet']['final_population']:.0f} against {mean_final['earth']['final_population']:.0f} on Earth ({seeds} seeds).")
+        s.headline([(f"{mean_final['planet']['final_population']:.0f}", f"creatures on {planet}"), (f"{mean_final['earth']['final_population']:.0f}", "creatures on Earth"),
+                    (f"{p['gravity']:g} m/s2", "gravity"), (f"{p['temperature']:g} C", "temperature")])
         return s.finish(txt, check=qc, final=mean_final)
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:

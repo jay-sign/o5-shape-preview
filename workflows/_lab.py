@@ -4,6 +4,8 @@ Keeps each workflow file down to its science. Everything here is import-light (m
 """
 from __future__ import annotations
 
+import re
+
 import json
 import time
 from pathlib import Path
@@ -250,7 +252,22 @@ class Session:
             started_at=now, finished_at=now, duration_s=round(duration_s if duration_s is not None else time.time() - self.t0, 3),
             metrics={k: float(v) for k, v in metrics.items() if _is_num(v)}, error=error))
 
+    def headline(self, numbers: list[tuple[str, str]] | None = None, finding: str = "", next_steps: str = "") -> None:
+        """What the results report leads with: ``numbers`` as ``(value, label)`` (2 to 4 read best), optionally the finding
+        sentence and ``;``-separated next steps. Without a finding the first sentence of the summary is used."""
+        self._headline = {"finding": finding, "numbers": [{"value": str(v), "label": str(l)} for v, l in (numbers or [])][:4], "next_steps": next_steps}
+
+    def _save_headline(self, summary: str) -> None:
+        h = getattr(self, "_headline", None) or {"finding": "", "numbers": [], "next_steps": ""}
+        first = re.split(r"(?<=[a-z0-9\)])\.\s+(?=[A-Z])", summary.strip(), maxsplit=1)[0].rstrip(".")
+        try:
+            (self.exp.dir / "headline.json").write_text(json.dumps({**h, "finding": h["finding"] or first, "workflow": self.workflow_id}, indent=2), encoding="utf-8")
+        except OSError:
+            pass
+
     def finish(self, summary: str, success: bool = True, **extra) -> dict:
+        if success:
+            self._save_headline(summary)
         if self.quality_problems and success:
             summary += " Quality check on the rendered frames: " + "; ".join(self.quality_problems[:3]) + "."
             extra.setdefault("quality_issues", list(self.quality_problems))

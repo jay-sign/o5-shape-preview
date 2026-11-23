@@ -96,6 +96,8 @@ class ImpactDamageWorkflow(BaseWorkflow):
         s.save_json("impact_summary.json", {"best": bk, "designs": {k: {kk: vv for kk, vv in v["res"].items() if isinstance(vv, (int, float, bool, str))} for k, v in results.items()}, "check": qc})
         parts = "; ".join(f"{k}: {v['res']['peak_g']:.0f} g peak, stops in {v['res']['stop_distance_m']:.2f} m" for k, v in results.items())
         verdict = "within the 40 g limit" if qc["ok"] else "; ".join(qc["issues"])
+        s.headline([(f"{results[bk]['res']['peak_g']:.0f} g", f"peak deceleration with {bk}"), (f"{results['none']['res']['peak_g']:.0f} g" if "none" in results else "-", "with no absorber"),
+                    (f"{results[bk]['res']['stop_distance_m']:.2f} m", "stopping distance"), ("40 g", "survivable limit used")], next_steps="Try a different impact speed or mass; Compare a second absorber geometry")
         return s.finish(f"{mass:g} kg at {speed:g} m/s ({0.5 * mass * speed ** 2 / 1000:.0f} kJ). {parts}. Best: {bk}, {verdict}.", video=video, designs=rows, check=qc)
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:

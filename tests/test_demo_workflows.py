@@ -121,3 +121,30 @@ def test_bad_frames_are_reported_in_the_summary(tmp_path):
     s.quality_problems.append("frame_0.png: almost black")
     r = s.finish("Done.")
     assert "almost black" in r["summary"] and r["quality_issues"]
+
+
+def test_a_finished_demo_leaves_a_headline_that_the_report_and_deck_use(tmp_path):
+    from workflows.alien_life import AlienLifeWorkflow
+    from workflows.results_report import ResultsReportWorkflow
+    ctx = _ctx(tmp_path)
+    r = AlienLifeWorkflow().run(ctx, steps=1000, seeds=1)
+    assert r["success"], r
+    import json
+    from project import Project
+    exp_dir = Project(tmp_path / "p").experiment(r["experiment_id"]).dir
+    hl = json.loads((exp_dir / "headline.json").read_text())
+    assert hl["workflow"] == "alien_life" and 2 <= len(hl["numbers"]) <= 4 and hl["finding"].startswith("On ")
+    rep = ResultsReportWorkflow().run(ctx, deck=True)
+    assert rep["success"], rep
+    art = exp_dir / "artifacts"
+    assert (art / "results_report.html").is_file() and (art / "results_deck.pptx").is_file()
+    html = (art / "results_report.html").read_text(encoding="utf-8")
+    assert hl["finding"][:30] in html and hl["numbers"][0]["label"] in html
+
+
+def test_a_failed_demo_leaves_no_headline(tmp_path):
+    from workflows.alien_life import AlienLifeWorkflow
+    ctx = _ctx(tmp_path)
+    r = AlienLifeWorkflow().run(ctx, planet="nowhere")
+    assert not r["success"]
+    assert not list((tmp_path / "p").rglob("headline.json"))

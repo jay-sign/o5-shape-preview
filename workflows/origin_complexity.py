@@ -105,6 +105,8 @@ class OriginComplexityWorkflow(BaseWorkflow):
         s.save_json("origin_complexity.json", {"metrics": metrics, "milestones": first, "check": qc})
         said = (f"Organs per cell rose from {organs[0]:.2f} to {organs[-1]:.2f} over {steps} steps ({seeds} seeds), while the no-mutation control ended at {c_org[-1]:.2f}."
                 + (f" The lineage first averaged 1 organ at step {first[1]}" + (f", 2 at step {first[2]}" if first[2] else "") + (f" and 3 at step {first[3]}." if first[3] else ".") if first[1] else " The lineage never averaged a full organ."))
+        s.headline([(f"{organs[0]:.2f} to {organs[-1]:.2f}", "organs per cell"), (f"{c_org[-1]:.2f}", "organs in the no-mutation control"),
+                    (f"step {first[1]}" if first[1] else "never", "first reached 1 organ")])
         return s.finish(said, check=qc, milestones=first, metrics=metrics)
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:

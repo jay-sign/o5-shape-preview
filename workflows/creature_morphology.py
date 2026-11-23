@@ -101,6 +101,7 @@ class CreatureMorphologyWorkflow(BaseWorkflow):
         qc = kit.KIT.run_check(metrics)
         if not qc["ok"]:
             s.progress("Quality check: " + "; ".join(qc["issues"]))
+        s.headline([(f"{res['best_fitness']:.2f}", f"best fitness (from {first:.2f})"), (f"{v_dist:.1f} m", "average walk on unseen terrain"), (str(v_falls), "falls on unseen terrain"), (f"{m_dist:.1f} m", "walked by the unevolved body")])
         return s.finish(f"{algorithm} evolved a {body['limbs']}-limbed creature ({body['mass_kg']} kg) over {len(hist)} generations{trunc}: best fitness {first:.2f} in the first generation to "
                         f"{res['best_fitness']:.2f}. On {len(held)} unseen terrains it walked {v_dist:.1f} m on average and fell {v_falls} times; the unevolved mid-range body walked {m_dist:.1f} m and fell {m_falls} times.", video=video, body=body, metrics=metrics, check=qc)
 

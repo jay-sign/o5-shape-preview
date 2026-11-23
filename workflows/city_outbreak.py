@@ -106,6 +106,8 @@ class CityOutbreakWorkflow(BaseWorkflow):
         s.record("outbreak", {"place": place, "responses": picked}, place, {"days": days, "agents": agents, "seeds": seeds}, metrics, stage="evaluation")
         s.save_json("city_outbreak.json", {"city": city.name, "r0": r0, "beta": beta, "results": res, "check": qc})
         b = res["baseline"]
+        s.headline([(f"{b['attack_rate'] * 100:.0f}%", "infected with no response"), (f"{res[best]['attack_rate'] * 100:.0f}%", f"infected with {best}"),
+                    (f"{b['peak_infectious']:.0f}", f"peak infectious (day {b['peak_day']:.0f})"), (f"{res[best]['peak_infectious']:.0f}", f"peak infectious with {best}")])
         return s.finish(f"In {city.name}{note}, doing nothing infected {b['attack_rate'] * 100:.0f}% of {agents} people (peak {b['peak_infectious']:.0f} infectious around day {b['peak_day']:.0f}). "
                         f"The best response, {best}, cut that to {res[best]['attack_rate'] * 100:.0f}% (peak {res[best]['peak_infectious']:.0f}); "
                         + ", ".join(f"{n} {res[n]['attack_rate'] * 100:.0f}%" for n in names if n not in ("baseline", best)) + f" (mean of {seeds} seeds).",

@@ -91,6 +91,8 @@ class ChainReactionWorkflow(BaseWorkflow):
         said = (f"The {path} chain of {dominoes} dominoes at spacing {best['ratio']:g} rang the bell at {res['bell_ring_s']:.2f} s" if res["completes"]
                 else f"The {path} chain of {dominoes} dominoes stalled after {res['fallen']} dominoes at every spacing tried" if search
                 else f"The {path} chain stalled after {res['fallen']} of {dominoes} dominoes at spacing {best['ratio']:g}")
+        s.headline([(f"{res['fallen']} of {dominoes}", "dominoes fell"), (f"{res['front_speed_m_s']:.2f} m/s" if res.get("front_speed_m_s") else "-", "speed of the falling front"),
+                    (f"{best['ratio']:g}", "spacing (fraction of domino height)")] + ([(f"{res['bell_ring_s']:.2f} s", "until the bell rang")] if res["completes"] else []))
         return s.finish(said + (f", front speed {res['front_speed_m_s']:.2f} m/s." if res.get("front_speed_m_s") else "."), video=video, chain=summary)
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:

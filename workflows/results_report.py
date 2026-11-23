@@ -68,10 +68,18 @@ class ResultsReportWorkflow(BaseWorkflow):
         tables = [t for p in sorted(art.glob("*.md")) for t in _md_tables(p.read_text(encoding="utf-8", errors="replace"))]
         if not (images or videos or tables):
             return s.finish("There is nothing to report on yet: run a workflow first so the experiment has charts, tables or videos.", success=False)
+        hl_path = s.exp.dir / "headline.json"
         try:
-            nums = json.loads(key_numbers_json) if key_numbers_json else []
+            hl = json.loads(hl_path.read_text(encoding="utf-8")) if hl_path.is_file() else {}
+        except ValueError:
+            hl = {}
+        try:
+            nums = json.loads(key_numbers_json) if key_numbers_json else list(hl.get("numbers") or [])
         except ValueError:
             return s.finish("key_numbers_json must be a JSON list of {value, label}.", success=False)
+        next_steps = next_steps or str(hl.get("next_steps") or "")
+        if not finding and hl.get("finding"):
+            finding = str(hl["finding"])
         if not finding:
             finding = (s.exp.dir / "answer.md").read_text(encoding="utf-8").splitlines()[0].lstrip("# ").strip() if (s.exp.dir / "answer.md").is_file() else "Experiment results"
 
