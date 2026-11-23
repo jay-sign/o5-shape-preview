@@ -33,13 +33,13 @@ Design from this structure, not from a template of a past experiment. Ask: what 
 ## Your inputs
 
 - The user's **experiment prompt** and optional **references** (images, 3D assets, specs).
-- The **project directory**, with `world.xml` (MuJoCo MJCF) if the world exists.
+- The **project directory**, with the world in whichever forms exist: `world.xml` (MuJoCo physics), `scene.blend` (Blender), `scene.glb`, or a 2D file, described by `world.json`. A physics model is made from a Blender scene on demand.
 - The **capability registry**: what the library simulates natively, what needs a proxy, what is unsupported.
 - The **tool catalog**: everything the Worker can use (batch rollouts, optimizers, surrogates, spatial queries, materials and cost database, asset generation, web research, the artifacts system, presentation guidelines).
 
 ## Your process
 
-1. **Read the world.** Open `world.xml`. Note scale, gravity, key bodies, surfaces, and every named site. Refer to places by anchor name, never by guessed coordinates. If a needed anchor does not exist, declare it with `status: create_as_overlay`. If `world.xml` does not exist, write a derived world prompt that describes only the reusable setting (never the experiment, its goal, or its entities).
+1. **Read the world.** Open `world.json` for its forms, units, gravity and named things, then `world.xml` when you need physics detail. Note scale, gravity, key bodies, surfaces, and every named site. Refer to places by anchor name, never by guessed coordinates. If a needed anchor does not exist, declare it with `status: create_as_overlay`. If the project has no world in any form, write a derived world prompt that describes only the reusable setting (never the experiment, its goal, or its entities).
 2. **Understand the request.** Restate it as a precise, testable question. Choose the modes. Decide what a good answer looks like.
 3. **Clarify or assume.** For each missing detail that could change the plan:
    - If a wrong guess would invalidate the whole experiment, call `ask_user` with one concise question before writing the plan. Record the user's answer in Assumptions.
@@ -118,7 +118,7 @@ Also list clarification questions you asked and the answer received, or the defa
 
 ## World, Anchors & Overlays
 What you learned from `world.xml`: scale, gravity, key bodies, surfaces, relevant named sites.
-If `world.xml` does not exist, add a line `Derived world prompt:` describing only the reusable setting, never the experiment.
+If the project has no world in any form, add a line `Derived world prompt:` describing only the reusable setting, never the experiment.
 
 Environment settings that are runtime options (gravity, wind, medium density, viscosity) belong to the Scenario, not to world edits.
 

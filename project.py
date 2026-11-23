@@ -365,7 +365,13 @@ class Project:
                 return {"form": str(data.get("form", "mixed")), "primary": str(data["primary"]), **{k: v for k, v in data.items() if k not in ("form", "primary")}}
         except (OSError, ValueError):
             pass
-        return {"form": "mujoco", "primary": "world.xml"}
+        from kernel.world_manifest import detect_forms
+        have = detect_forms(self.dir)
+        if not have:
+            return {"form": "mujoco", "primary": "world.xml"}
+        order = [f for f in ("mjcf", "blender", "gltf", "raster2d", "svg2d") if f in have]
+        names = {"mjcf": "mujoco", "blender": "blender", "gltf": "gltf", "raster2d": "2d", "svg2d": "2d"}
+        return {"form": names[order[0]] if len(order) == 1 or order[0] == "mjcf" else "mixed", "primary": have[order[0]], "forms": have}
 
     @property
     def world_primary(self) -> Path:

@@ -262,7 +262,8 @@ def _refresh_manifest(project) -> None:
 
 def ensure_project_world(ctx: WorkflowContext, prompt: str) -> bool:
     """Create a world only if the project has none (never replaces one). Returns True if one was created."""
-    if ctx.project.world_xml.is_file():
-        return False
+    from kernel.world_bundle import has_world_in_any_form
+    if has_world_in_any_form(ctx.project.dir):
+        return False          # a world in any form counts: a Blender-only project must not be regenerated over
     create_world(ctx, prompt=f"Environment for experiment: {prompt}")
-    return ctx.project.world_xml.is_file()
+    return has_world_in_any_form(ctx.project.dir)

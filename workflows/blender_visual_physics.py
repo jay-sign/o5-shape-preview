@@ -131,8 +131,10 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
             blend_source = Path(source_blend).resolve()
         elif (experiment.dir / "scene.blend").is_file():
             blend_source = experiment.dir / "scene.blend"
-        elif (project.dir / "scene.blend").is_file():
-            blend_source = project.dir / "scene.blend"
+        else:
+            from kernel.world_forms import can_provide
+            if can_provide(project.dir, "blender"):
+                blend_source = experiment.world_file("blender")      # the pinned scene (read-only), same as every other workflow
 
         # Check for dedicated custom simulation script in experiment or project
         custom_sim_script = None

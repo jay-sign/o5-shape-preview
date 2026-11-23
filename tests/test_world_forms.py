@@ -75,3 +75,18 @@ def test_project_without_world_has_no_form(tmp_path):
     assert pr.experiment().ensure_world() is None
     with pytest.raises(wf.WorldFormUnavailable):
         pr.experiment().world_file("mjcf")
+
+
+def test_blender_only_project_is_never_regenerated_and_reports_its_form(tmp_path):
+    from project import Project
+    from workflows._world_service import ensure_project_world
+    pr = Project(tmp_path / "p")
+    (pr.dir / "scene.blend").write_bytes(b"BLENDER-fake")
+
+    class Ctx:
+        project = pr
+        extra = {}
+        reporter = None
+    assert ensure_project_world(Ctx(), "drop an egg") is False      # would have regenerated (and replaced) the scene before
+    assert (pr.dir / "scene.blend").read_bytes() == b"BLENDER-fake"
+    assert pr.world_form()["form"] == "blender"

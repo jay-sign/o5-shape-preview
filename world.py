@@ -290,7 +290,8 @@ class World:
     @property
     def has_world(self) -> bool:
         """True if the world exists in any form: world.xml, or the primary file named by world.json."""
-        return self.world_xml_path.is_file() or self.project.world_primary.is_file()
+        from kernel.world_bundle import has_world_in_any_form
+        return has_world_in_any_form(self.project.dir)
 
     @property
     def active_experiment(self) -> Any | None:
