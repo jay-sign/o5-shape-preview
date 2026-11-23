@@ -1,5 +1,0 @@
-<mujoco model="e_goal_summit_beacon">
-  <worldbody>
-    <site name="waypoint_slope_summit" pos="0 14.0 3.0" size="0.3" rgba="0.9 0.2 0.2 0.8"/>
-  </worldbody>
-</mujoco>

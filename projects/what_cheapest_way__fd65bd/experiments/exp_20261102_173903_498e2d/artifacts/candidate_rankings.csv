@@ -1,9 +1,0 @@
-candidate_id,unit_cost_usd,peak_force_n,peak_decel_g,impact_vel_mps,survival_prob,overall_rank
-c_parachute_cone,0.05,14.95,22.63,2.37,1.0,1
-c_bubblewrap_box,1.95,18.69,31.97,8.62,1.0,2
-c_balloon_tetra,0.13,36.75,54.88,5.27,0.0,3
-c_straw_tensegrity,0.19,41.67,51.80,6.97,0.0,4
-c_autorotor_nest,0.14,46.80,83.51,4.48,0.0,5
-c_cup_granules,0.14,102.73,130.79,8.89,0.0,6
-c_tissue_airbrake,0.03,738.24,2134.02,8.34,0.0,7
-c_baseline,0.00,1904.20,3329.27,11.81,0.0,8

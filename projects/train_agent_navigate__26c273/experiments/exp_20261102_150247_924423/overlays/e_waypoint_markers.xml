@@ -1,8 +1,0 @@
-<mujoco model="e_waypoint_markers">
-  <worldbody>
-    <!-- Waypoints relative to midpoint_site anchor [0, 15, 3.1] -->
-    <site name="wp_ramp_start" pos="0 -15 -3.0" size="0.25" rgba="0.95 0.61 0.07 0.8"/>
-    <site name="wp_midpoint" pos="0 0 0" size="0.3" rgba="0.15 0.68 0.38 0.8"/>
-    <site name="wp_peak" pos="0 5 6.0" size="0.3" rgba="0.75 0.22 0.17 0.8"/>
-  </worldbody>
-</mujoco>

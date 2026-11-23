@@ -1,7 +1,0 @@
-<mujocoinclude>
-  <!-- Overlay: 30-degree ramp bridging ground to hill_base -->
-  <worldbody>
-    <geom name="overlay_ramp_entry" type="box" size="2.5 3.0 0.06" pos="0 -1.90 1.50" quat="0.9659258 0.258819 0 0" material="rock_mat" friction="0.8 0.02 0.01"/>
-    <site name="ramp_entry_site" pos="0 -4.5 0.1" size="0.3" rgba="0.2 0.6 0.9 1"/>
-  </worldbody>
-</mujocoinclude>

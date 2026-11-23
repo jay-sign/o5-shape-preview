@@ -147,3 +147,6 @@ scratch/
 
 # MuJoCo writes this in the working directory
 MUJOCO_LOG.TXT
+
+# Local project data (created by the app at run time; never commit)
+projects/

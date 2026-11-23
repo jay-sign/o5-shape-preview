@@ -31,3 +31,20 @@ def ensure() -> list[str]:
 
 
 ensure()
+
+
+def ensure_gl_backend() -> str | None:
+    """Pick an off-screen OpenGL backend for MuJoCo when the machine has no display (servers, CI, containers).
+
+    MuJoCo reads ``MUJOCO_GL`` when it is first imported, so this runs from ``kernel`` before any simulation module.
+    A value the user set is never changed, and Windows and macOS (which always have a window system) are left alone.
+    """
+    if os.environ.get("MUJOCO_GL") or not sys.platform.startswith("linux"):
+        return os.environ.get("MUJOCO_GL")
+    if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        return None
+    os.environ["MUJOCO_GL"] = "egl"
+    return "egl"
+
+
+ensure_gl_backend()
