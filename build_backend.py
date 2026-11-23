@@ -63,6 +63,9 @@ BLACKLIST = {
     "google_cloud",
 }
 
+# development-only folders inside libs/ (tests, examples, generated outputs) that the app never imports
+LIB_DEV_DIRS = ["tests", "examples", "outputs", "showcase", "docs", ".pytest_cache", ".github", "build", "dist"]
+
 STDLIB_SKIP = {
     "site-packages",
     "test",
@@ -186,30 +189,92 @@ def has_doc(name: str) -> bool:
 
 
 def compile_and_strip_project_source(bundle_dir: Path):
-    """Compile all project Python files to legacy .pyc (optimize=2) and delete .py source."""
-    print("  Compiling project modules to optimized bytecode (.pyc, optimize=2)...")
+    """Compile all project Python files to legacy .pyc and delete .py source. Docstrings are kept (optimize=1): tool descriptions are read from them."""
+    print("  Compiling project modules to bytecode (.pyc; docstrings kept because tool descriptions come from them)...")
 
     project_subdirs = [
         "ai", "shape_tools", "reasoning_tools", "explorer",
-        "shape", "tools", "kernel", "utils", "workflows",
+        "shape", "tools", "kernel", "utils", "workflows", "kits",
     ]
 
     # 1. Compile root python files
     for f in list(bundle_dir.glob("*.py")):
-        compileall.compile_file(str(f), legacy=True, optimize=2, force=True, quiet=1)
+        compileall.compile_file(str(f), legacy=True, optimize=1, force=True, quiet=1)
         f.unlink()
 
     # 2. Compile project subdirectories
     for sdir in project_subdirs:
         target_path = bundle_dir / sdir
         if target_path.exists():
-            compileall.compile_dir(str(target_path), maxlevels=20, legacy=True, optimize=2, force=True, quiet=1)
+            compileall.compile_dir(str(target_path), maxlevels=20, legacy=True, optimize=1, force=True, quiet=1)
             # Remove all original .py files
             for py_file in target_path.rglob("*.py"):
                 py_file.unlink()
             # Clean any leftover __pycache__ dirs
             for pycache in target_path.rglob("__pycache__"):
                 shutil.rmtree(pycache, ignore_errors=True)
+
+
+def assemble_sources(bundle: Path) -> None:
+    """Copy every Python package and data folder the backend imports at run time into ``bundle`` (steps 2 to 7).
+
+    Kept separate from ``main`` so a test can lay the bundle out exactly as the build does and run a workflow from it.
+    """
+    # 2. Copy Python source files (to be compiled)
+    NOT_BACKEND = {"build_backend.py"}
+    for f in sorted(ROOT.glob("*.py")):
+        if f.name in NOT_BACKEND or f.name.startswith("_"):
+            continue
+        shutil.copy2(f, bundle / f.name)
+        print(f"  Copied {f.name}")
+
+    # 3. Copy ai/ module (excluding auth scripts and docs)
+    print("  Copying ai/ module...")
+    copy_tree_no_cache(ROOT / "ai", bundle / "ai", skip_names=["auth", "thirdparty"], skip_extensions=[".md", ".txt"])
+
+    # 4. Copy shape_tools/ (excluding dev inspection tools, reports, out trace, and docs)
+    print("  Copying shape_tools/...")
+    copy_tree_no_cache(
+        ROOT / "shape_tools",
+        bundle / "shape_tools",
+        skip_names=["_inspect", "reports", "out"],
+        skip_extensions=[".md", ".txt"],
+    )
+
+    # 5. Copy reasoning_tools/
+    print("  Copying reasoning_tools/...")
+    copy_tree_no_cache(ROOT / "reasoning_tools", bundle / "reasoning_tools", skip_extensions=[".md", ".txt"])
+
+    # 6. Copy explorer/
+    if (ROOT / "explorer").exists():
+        print("  Copying explorer/ module & web assets...")
+        copy_tree_no_cache(ROOT / "explorer", bundle / "explorer", skip_extensions=[".md", ".txt"])
+
+    # 7. Copy prompt templates that Agent.with_context() loads by filename.
+    # prompts_data.py below is used by generator documentation tools, but does
+    # not replace these runtime prompt files (including the .md templates).
+    print("  Copying runtime prompts/...")
+    copy_tree_no_cache(ROOT / "prompts", bundle / "prompts")
+
+    # kernel/models contains application Python modules, unlike large model
+    # weight directories that should stay excluded from portable bundles.
+    print("  Copying required runtime modules...")
+    for module_name in ("shape", "tools", "kernel", "utils", "workflows"):
+        options = {"include_names": ["models"]} if module_name == "kernel" else {}
+        copy_tree_no_cache(
+            ROOT / module_name,
+            bundle / module_name,
+            skip_extensions=[".md", ".txt"],
+            **options,
+        )
+
+    # kits/ holds the domain workflows' code and PLAYBOOK.md files (the playbooks are .md, so no extension is skipped)
+    print("  Copying kits/...")
+    copy_tree_no_cache(ROOT / "kits", bundle / "kits")
+
+    # libs/ holds the engines (agentforge, cityflow, evolab, o5_studio); libs_path.py finds them next to the code.
+    print("  Copying libs/...")
+    copy_tree_no_cache(ROOT / "libs", bundle / "libs", skip_names=LIB_DEV_DIRS)
 
 
 def main():
@@ -223,53 +288,7 @@ def main():
         shutil.rmtree(BUNDLE)
     BUNDLE.mkdir()
 
-    # 2. Copy Python source files (to be compiled)
-    NOT_BACKEND = {"build_backend.py"}
-    for f in sorted(ROOT.glob("*.py")):
-        if f.name in NOT_BACKEND or f.name.startswith("_"):
-            continue
-        shutil.copy2(f, BUNDLE / f.name)
-        print(f"  Copied {f.name}")
-
-    # 3. Copy ai/ module (excluding auth scripts and docs)
-    print("  Copying ai/ module...")
-    copy_tree_no_cache(ROOT / "ai", BUNDLE / "ai", skip_names=["auth", "thirdparty"], skip_extensions=[".md", ".txt"])
-
-    # 4. Copy shape_tools/ (excluding dev inspection tools, reports, out trace, and docs)
-    print("  Copying shape_tools/...")
-    copy_tree_no_cache(
-        ROOT / "shape_tools",
-        BUNDLE / "shape_tools",
-        skip_names=["_inspect", "reports", "out"],
-        skip_extensions=[".md", ".txt"],
-    )
-
-    # 5. Copy reasoning_tools/
-    print("  Copying reasoning_tools/...")
-    copy_tree_no_cache(ROOT / "reasoning_tools", BUNDLE / "reasoning_tools", skip_extensions=[".md", ".txt"])
-
-    # 6. Copy explorer/
-    if (ROOT / "explorer").exists():
-        print("  Copying explorer/ module & web assets...")
-        copy_tree_no_cache(ROOT / "explorer", BUNDLE / "explorer", skip_extensions=[".md", ".txt"])
-
-    # 7. Copy prompt templates that Agent.with_context() loads by filename.
-    # prompts_data.py below is used by generator documentation tools, but does
-    # not replace these runtime prompt files (including the .md templates).
-    print("  Copying runtime prompts/...")
-    copy_tree_no_cache(ROOT / "prompts", BUNDLE / "prompts")
-
-    # kernel/models contains application Python modules, unlike large model
-    # weight directories that should stay excluded from portable bundles.
-    print("  Copying required runtime modules...")
-    for module_name in ("shape", "tools", "kernel", "utils", "workflows"):
-        options = {"include_names": ["models"]} if module_name == "kernel" else {}
-        copy_tree_no_cache(
-            ROOT / module_name,
-            BUNDLE / module_name,
-            skip_extensions=[".md", ".txt"],
-            **options,
-        )
+    assemble_sources(BUNDLE)
 
     # 8. Embed Prompts & Documentation into compiled module
     print("  Embedding system prompts & docs into prompts_data...")
