@@ -1,0 +1,7 @@
+{
+  "_about": "Camera framing and film length for this kit. Copy to the project's references/ folder as film.json and edit to use your own framing; orbit_deg is the sweep of the camera around the subject, cam_distance its distance in metres.",
+  "cam_distance": 3.6,
+  "orbit_deg": 35,
+  "max_frames_fast": 50,
+  "max_frames_cinematic": 120
+}

@@ -92,7 +92,7 @@ class CreatureMorphologyWorkflow(BaseWorkflow):
             s.phase("Blender Render", f"{quality} quality")
             show = max(val, key=lambda v: v["distance"])
             ro = T.rollout(best_x, roughness, gravity, held[val.index(show)], seconds=8.0, record=True)
-            out = film_trajectory(s, ro["trajectory"], quality=quality, width=width, height=height, max_frames=max_frames or (90 if quality == "fast" else 150), cam_distance=4.0)
+            out = film_trajectory(s, ro["trajectory"], quality=quality, width=width, height=height, max_frames=max_frames, kit="creature_morphology")
             video = out.get("video") if out["ok"] else None
             if not out["ok"]:
                 s.progress("The film did not render: " + out["error"][-200:])

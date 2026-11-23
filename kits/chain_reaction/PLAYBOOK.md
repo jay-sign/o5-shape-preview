@@ -7,3 +7,5 @@
 5. **Final.** `quality='cinematic'`.
 
 Physics is plain rigid-body MuJoCo: a ball rolls down a short ramp and nothing is pushed by script afterwards.
+
+**Camera and length.** `references/film.json` (`cam_distance`, `orbit_deg`, `max_frames_fast`, `max_frames_cinematic`); a copy in the project's `references/` overrides the bundled one.

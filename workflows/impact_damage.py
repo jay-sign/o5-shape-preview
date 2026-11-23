@@ -88,7 +88,7 @@ class ImpactDamageWorkflow(BaseWorkflow):
             s.phase("Blender Render", f"{bk}, slow motion, {quality} quality")
             rr = run(best["design"], record=True, capture_fps=300.0)
             traj = rr["recorder"].finish(30, camera="action")
-            out = film_trajectory(s, traj, quality=quality, width=width, height=height, max_frames=max_frames or (80 if quality == "fast" else 160), cam_distance=5.0)
+            out = film_trajectory(s, traj, quality=quality, width=width, height=height, max_frames=max_frames, kit="impact")
             if out["ok"]:
                 video = out["video"]
             else:

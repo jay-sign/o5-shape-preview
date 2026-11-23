@@ -6,6 +6,7 @@ final render) and an optional ``references/`` folder of bundled assets. The user
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -31,12 +32,28 @@ class Kit:
     def references(self, project: Any = None) -> list[dict]:
         """Bundled references plus the user's, as ``{name, path, source}``."""
         out = []
-        for source, base in (("kit", self.root / "references"), ("project", getattr(project, "references_dir", None))):
+        for source, base in (("project", getattr(project, "references_dir", None)), ("kit", self.root / "references")):
             if base and Path(base).is_dir():
                 for f in sorted(Path(base).rglob("*")):
                     if f.is_file() and not f.name.startswith("."):
                         out.append({"name": f.stem, "path": str(f), "source": source})
         return out
+
+    def preset(self, project: Any, kind: str) -> tuple[dict, str]:
+        """The ``<kind>.json`` reference as ``(data, note)``: the user's own file in the project's ``references/`` wins over the
+        one the kit ships. A user file that cannot be read is skipped with a ``note`` saying why; ``({}, "")`` means no preset."""
+        note = ""
+        for source, base in (("project", getattr(project, "references_dir", None)), ("kit", self.root / "references")):
+            f = Path(base) / f"{kind}.json" if base else None
+            if f and f.is_file():
+                try:
+                    data = json.loads(f.read_text(encoding="utf-8"))
+                    if isinstance(data, dict):
+                        return data, note
+                    raise ValueError("expected a JSON object")
+                except (OSError, ValueError) as exc:
+                    note = f"{f.name} in {source} references was not used: {exc}"
+        return {}, note
 
     def run_check(self, result: dict) -> dict:
         """Cheap quality check on a result: ``{ok, issues, notes}``. Kits without a check always pass."""

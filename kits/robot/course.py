@@ -156,6 +156,50 @@ def build_arena(kind: str = "straight", length: float = 18.0, seed: int = 0) -> 
             "dynamic_xml": "\n".join(dyn)}
 
 
+def custom_arena(spec: dict, name: str = "custom") -> dict:
+    """An arena from the user's ``references/arena_<name>.json``: waypoints to pass, plus blocks and rocks on a flat floor.
+
+    ``{"waypoints": [[x, y], ...], "tolerance": 1.2, "floor": [r, g, b],
+       "blocks": [{"pos": [x, y], "size": [half_x, half_y, half_z], "yaw": 0.3, "color": [r, g, b]}],
+       "rocks": [{"pos": [x, y], "size": [rx, ry, rz]}]}`` in metres; the robot starts at the origin facing +x.
+    Anything outside sensible limits raises ValueError saying which entry is wrong, so a typo is fixed, not silently simulated."""
+    def num(v, what, lo, hi):
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or not (lo <= v <= hi):
+            raise ValueError(f"{what} must be a number between {lo} and {hi}, got {v!r}")
+        return float(v)
+
+    def pair(v, what, lim=100.0):
+        if not (isinstance(v, (list, tuple)) and len(v) == 2):
+            raise ValueError(f"{what} must be [x, y]")
+        return num(v[0], what + " x", -lim, lim), num(v[1], what + " y", -lim, lim)
+
+    wps_in = spec.get("waypoints")
+    if not (isinstance(wps_in, list) and 1 <= len(wps_in) <= 40):
+        raise ValueError("waypoints must be a list of 1 to 40 [x, y] points")
+    wps = [pair(w, f"waypoint {i + 1}") for i, w in enumerate(wps_in)]
+    floor = spec.get("floor", [0.55, 0.57, 0.6])
+    floor_rgb = " ".join(f"{num(c, 'floor colour', 0, 1):.2f}" for c in floor[:3])
+    geoms = [f'<geom name="floor" type="plane" size="120 120 0.1" contype="1" conaffinity="2" friction="1.0 0.02 0.002" rgba="{floor_rgb} 1"/>']
+    obstacles = []
+    for i, b in enumerate(spec.get("blocks", [])[:200]):
+        x, y = pair(b.get("pos"), f"block {i + 1} pos")
+        hx, hy, hz = (num(v, f"block {i + 1} size", 0.02, 6.0) for v in (b.get("size") or [None] * 3))
+        col = tuple(num(v, f"block {i + 1} colour", 0, 1) for v in b.get("color", (0.5, 0.48, 0.44)))
+        geoms.append(_box(f"blk{i}", x, y, hz, hx, hy, num(b.get("yaw", 0.0), f"block {i + 1} yaw", -7, 7), col))
+        obstacles.append((x, y, max(hx, hy) + 0.3))
+    for i, r in enumerate(spec.get("rocks", [])[:200]):
+        x, y = pair(r.get("pos"), f"rock {i + 1} pos")
+        rx, ry, rz = (num(v, f"rock {i + 1} size", 0.05, 4.0) for v in (r.get("size") or [None] * 3))
+        geoms.append(_rock(f"rock{i}", x, y, rx, ry, rz))
+        obstacles.append((x, y, max(rx, ry) + 0.3))
+    tol = num(spec.get("tolerance", 1.2), "tolerance", 0.3, 5.0)
+    for i, (x, y) in enumerate(wps):
+        for sgn in (-1, 1):
+            geoms.append(f'<geom name="gate{i}_{sgn}" type="cylinder" pos="{x:.2f} {y + sgn * 1.0:.2f} 0.5" size="0.07 0.5" contype="1" conaffinity="2" rgba="0.95 0.45 0.1 1"/>')
+    geoms.append('<geom name="startline" type="box" pos="0 0 0.003" size="0.05 3 0.003" contype="0" conaffinity="0" rgba="1 1 1 1"/>')
+    return {"kind": name, "geoms": geoms, "wps": wps, "tol": [tol] * len(wps), "obstacles": obstacles, "debris": [], "dynamic_xml": ""}
+
+
 def build_course(kind: str = "straight", length: float = 18.0, seed: int = 0):
     """World geoms (floor, lane markers, gates/obstacles) and waypoints ``[(x, y), ...]``."""
     a = build_arena(kind, length, seed)
@@ -205,10 +249,10 @@ def steer_heading(pos, goal, obstacles, heading, reach=2.4):
     return math.atan2(ay, ax)
 
 
-def run_course(kind="straight", seconds=30.0, seed=0, skill="walk", fps=30, speed=1.0, params=None):
+def run_course(kind="straight", seconds=30.0, seed=0, skill="walk", fps=30, speed=1.0, params=None, arena=None):
     import mujoco
 
-    arena = build_arena(kind, seed=seed)
+    arena = arena or build_arena(kind, seed=seed)
     wps, tols = arena["wps"], arena["tol"]
     xml = humanoid_xml("\n".join(arena["geoms"]))
     if arena["dynamic_xml"]:

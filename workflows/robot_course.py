@@ -44,8 +44,19 @@ class RobotCourseWorkflow(BaseWorkflow):
     def run(self, ctx: WorkflowContext, course: str = "straight", seconds: float = 30.0, speed: float = 1.0, seed: int = 0,
             quality: str = "fast", width: int = 0, height: int = 0, max_frames: int = 0, make_glb: bool = True, story: bool = False, **kw) -> dict[str, Any]:
         s = Session(ctx, self.id)
+        arena = None
         if course not in COURSES:
-            return s.refuse(f"course must be one of {', '.join(COURSES)}.", kit="robot")
+            from kits import robot as _kit
+            spec, note = _kit.KIT.preset(ctx.project, f"arena_{course}")
+            if not spec:
+                have = [r["name"][6:] for r in _kit.KIT.references(ctx.project) if r["name"].startswith("arena_")]
+                return s.refuse(f"course must be one of {', '.join(COURSES)}" + (f", or one of your arenas: {', '.join(have)}" if have else "")
+                                + (f". {note}" if note else ". To use your own arena, save it as references/arena_<name>.json (see the robot playbook)."), kit="robot")
+            from kits.robot.course import custom_arena
+            try:
+                arena = custom_arena(spec, course)
+            except ValueError as exc:
+                return s.refuse(f"arena_{course}.json cannot be used: {exc}", kit="robot")
         if story:
             return self._story(s, course, speed, seed, quality, width, height, max_frames)
         if quality not in ("fast", "cinematic") or not (3 <= seconds <= 90) or not (0.5 <= speed <= 1.1):
@@ -53,7 +64,7 @@ class RobotCourseWorkflow(BaseWorkflow):
 
         from kits.robot.course import run_course
         s.phase("Recording Physics", f"humanoid on the {course} course, up to {seconds:g} s")
-        res = run_course(course, seconds=seconds, seed=seed, speed=speed)
+        res = run_course(course, seconds=seconds, seed=seed, speed=speed, arena=arena)
         s.figure("robot_result.png", lambda ax: _card(ax, course, res), title=f"Humanoid on the {course} arena")
         traj = res["trajectory"]
         frames = traj["manifest"]["frames"]
@@ -63,24 +74,15 @@ class RobotCourseWorkflow(BaseWorkflow):
         qc = _robot_kit.KIT.run_check(res)
         if qc["issues"]:
             s.progress("Quality check: " + "; ".join(qc["issues"]))
-        manifest = save_trajectory(traj, s.exp.dir / "replay_data")
         info = {"course": course, "distance_m": round(res["distance"], 2), "finished": res["finished"],
                 "fell_at_s": res["fell_at"], "check": qc, "duration_s": round(frames / traj["manifest"]["fps"], 2)}
         s.record("robot", {"skill": "walk"}, course, {"seconds": seconds, "speed": speed}, info, seed=seed, stage="evaluation")
 
         s.phase("Blender Render", f"{quality} quality")
-        if quality == "cinematic" and not max_frames:
-            max_frames = 150
-        args = {"manifest_path": str(manifest), "out_dir": str(s.exp.artifacts_dir), "quality": quality, "width": width,
-                "height": height, "max_frames": max_frames, "stills": True, "make_glb": make_glb, "make_blend": False, "label": ""}
-        from shape_tools.runner import run_bpy
-        out = run_bpy(f"from shape_tools.replay import render_replay\nemit(render_replay(**{args!r}))\n",
-                      cwd=s.exp.dir, timeout=900 if quality == "fast" else 3600)
-        if not out["ok"] or not out.get("data"):
-            return s.finish(f"Blender render failed. {(out.get('error') or out.get('stderr') or '')[-500:]}".strip(), success=False, **info)
-        d = out["data"]
-        for name in d.get("artifacts", []):
-            s._note(name)
+        from shape_tools.film import film_trajectory
+        d = film_trajectory(s, traj, quality=quality, width=width, height=height, max_frames=max_frames, make_glb=make_glb, kit="robot")
+        if not d["ok"]:
+            return s.finish(f"Blender render failed. {d.get('error', '')}".strip(), success=False, **info)
         s.save_json("robot_course.json", {**info, "engine": d["engine"], "frames": d["frames"], "resolution": d["resolution"],
                                           "physics": "MuJoCo (Blender renders only)", "skill": "walk (CMA-ES)"})
         outcome = ("finished the course" if res["finished"] else
@@ -113,7 +115,7 @@ class RobotCourseWorkflow(BaseWorkflow):
             if i == 0:
                 s.phase("Blender Render", f"filming each stage ({quality})")
             s.progress(f"Filming: {cp['label']}", i / len(data["checkpoints"]))
-            out = film_trajectory(s, res["trajectory"], quality=quality, width=width, height=height, max_frames=max_frames or (50 if quality == "fast" else 120),
+            out = film_trajectory(s, res["trajectory"], quality=quality, width=width, height=height, max_frames=max_frames, kit="robot",
                                   video_name=f"story_{i}.mp4", data_dir=f"replay_story_{i}")
             if out["ok"]:
                 clips.append((cp["label"], outcome, out["video"]))

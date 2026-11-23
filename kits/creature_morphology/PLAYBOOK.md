@@ -6,3 +6,5 @@
 4. **Look.** Read the progress curve and the held-out table: the winner is judged on terrains the search never saw, against the agentforge default body.
 5. **Film.** `film=true` replays the saved MuJoCo trajectory in Blender with `quality='fast'`. Physics stays MuJoCo's.
 6. **Honest scope.** Bodies are agentforge's capsule creatures driven by one open-loop oscillator (plus an evolved frequency). They learn to stand and shuffle forward, not to run.
+
+**Camera and length.** `references/film.json` (`cam_distance`, `orbit_deg`, `max_frames_fast`, `max_frames_cinematic`); a copy in the project's `references/` overrides the bundled one.

@@ -15,16 +15,21 @@ from .runner import run_bpy
 
 def film_trajectory(session, traj: dict, quality: str = "fast", width: int = 0, height: int = 0, max_frames: int = 0,
                     make_glb: bool = False, video_name: str = "cinematic.mp4", label: str = "", data_dir: str = "replay_data",
-                    orbit_deg: float = 35.0, cam_distance: float = 3.6, draft: bool = True) -> dict[str, Any]:
+                    orbit_deg: float | None = None, cam_distance: float | None = None, draft: bool = True, kit: str = "") -> dict[str, Any]:
     """Render ``traj`` into the session's artifacts folder. Returns ``{"ok", "video", "frames", "engine", "resolution", "error"}``.
 
     A cinematic render takes long, so with ``draft=True`` a fast draft of the same motion is rendered first and shown at once
     (``session.draft_ready``); the cinematic film then replaces it as the final."""
     exp = session.exp
+    preset = _film_preset(session, kit)
+    orbit_deg = float(orbit_deg if orbit_deg is not None else preset.get("orbit_deg", 35.0))
+    cam_distance = float(cam_distance if cam_distance is not None else preset.get("cam_distance", 3.6))
+    if not max_frames:
+        max_frames = int(preset.get("max_frames_" + ("fast" if quality == "fast" else "cinematic"), 0) or 0)
     if quality == "cinematic" and draft:
         stem = video_name.rsplit(".", 1)[0]
         quick = film_trajectory(session, traj, quality="fast", width=0, height=0, max_frames=48, video_name=f"{stem}_draft.mp4", label=label,
-                                data_dir=f"{data_dir}_draft", orbit_deg=orbit_deg, cam_distance=cam_distance, draft=False)
+                                data_dir=f"{data_dir}_draft", orbit_deg=orbit_deg, cam_distance=cam_distance, draft=False, kit=kit)
         if quick["ok"]:
             session.draft_ready(quick["video"], "Draft: the final film is still rendering")
 
@@ -44,6 +49,25 @@ def film_trajectory(session, traj: dict, quality: str = "fast", width: int = 0, 
     look = _look(session, d.get("artifacts", []), exp.artifacts_dir)
     return {"look": look, "ok": True, "video": d.get("video"), "frames": d.get("frames"), "engine": d.get("engine"),
             "resolution": d.get("resolution"), "artifacts": d.get("artifacts", [])}
+
+
+def _film_preset(session, kit: str) -> dict[str, Any]:
+    """Camera framing and length from the kit's ``film.json`` reference (the user's own copy in the project wins)."""
+    if not kit:
+        return {}
+    import importlib
+    from kits.base import get
+    try:
+        importlib.import_module(f"kits.{kit}")
+    except ImportError:
+        return {}
+    k = get(kit)
+    if k is None:
+        return {}
+    data, note = k.preset(session.ctx.project, "film")
+    if note:
+        session.progress(note)
+    return data
 
 
 def _look(session, names: list[str], folder) -> dict[str, Any]:

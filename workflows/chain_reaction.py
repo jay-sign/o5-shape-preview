@@ -82,7 +82,7 @@ class ChainReactionWorkflow(BaseWorkflow):
             from shape_tools.film import film_trajectory
             s.phase("Blender Render", f"{quality} quality")
             traj = res["recorder"].finish(30, camera="action")
-            out = film_trajectory(s, traj, quality=quality, width=width, height=height_px, max_frames=max_frames or (90 if quality == "fast" else 150), cam_distance=0.55)
+            out = film_trajectory(s, traj, quality=quality, width=width, height=height_px, max_frames=max_frames, kit="chain_reaction")
             if out["ok"]:
                 video = out["video"]
             else:

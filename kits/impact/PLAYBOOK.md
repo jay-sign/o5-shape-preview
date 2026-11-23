@@ -7,3 +7,5 @@
 5. **Slow motion.** The impact lasts a tenth of a second; the film is recorded at 300 fps and played at 30 (10x slower).
 
 Physics is plain rigid-body MuJoCo. The block starts with a velocity and contacts do the rest.
+
+**Camera and length.** `references/film.json` (`cam_distance`, `orbit_deg`, `max_frames_fast`, `max_frames_cinematic`); a copy in the project's `references/` overrides the bundled one.
