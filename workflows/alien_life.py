@@ -60,12 +60,16 @@ class AlienLifeWorkflow(BaseWorkflow):
 
         data: dict[str, list] = {k: [] for k in worlds}
         keep = {}
+        s.plan({"Evolving": 1.0})
+        done_runs = 0
         for label, params in worlds.items():
             for sd in range(seeds):
                 s.phase("Evolving", f"{label if label == 'earth' else planet}, seed {sd + 1}/{seeds}")
                 exp, parts = build(params, start, seed=sd)
                 sim, rows = run(exp, steps, every=max(25, steps // 100), check=s.check_cancel)
                 data[label].append(rows)
+                done_runs += 1
+                s.progress(f"{label if label == 'earth' else planet}, seed {sd + 1}/{seeds} done", done_runs / (len(worlds) * seeds))
                 if sd == 0:
                     keep[label] = exp
 

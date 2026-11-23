@@ -148,3 +148,62 @@ def test_a_failed_demo_leaves_no_headline(tmp_path):
     r = AlienLifeWorkflow().run(ctx, planet="nowhere")
     assert not r["success"]
     assert not list((tmp_path / "p").rglob("headline.json"))
+
+
+class _Rep:
+    def __init__(self):
+        self.steps = []
+
+    def phase_started(self, *a, **k): pass
+    def phase_progress(self, *a, **k): pass
+    def step_progress(self, **k): self.steps.append(k)
+    def draft_ready(self, *a, **k): pass
+
+
+DEMOS = [
+    ("workflows.chain_reaction", "ChainReactionWorkflow", dict(path="straight", dominoes=12, search=True, trials=2, film=False)),
+    ("workflows.creature_morphology", "CreatureMorphologyWorkflow", dict(generations=3, film=False)),
+    ("workflows.society_rules", "SocietyRulesWorkflow", dict(steps=500, seeds=2)),
+    ("workflows.alien_life", "AlienLifeWorkflow", dict(steps=1000, seeds=2)),
+    ("workflows.origin_complexity", "OriginComplexityWorkflow", dict(steps=2000, seeds=2)),
+    ("workflows.city_outbreak", "CityOutbreakWorkflow", dict(agents=800, days=40, seeds=2, animate=False, responses="masks")),
+]
+
+
+@pytest.mark.parametrize("module,cls,kw", DEMOS, ids=[d[1] for d in DEMOS])
+def test_every_demo_reports_real_progress_with_time_left(tmp_path, module, cls, kw):
+    import importlib
+    ctx = _ctx(tmp_path)
+    ctx.reporter = _Rep()
+    r = getattr(importlib.import_module(module), cls)().run(ctx, **kw)
+    assert r["success"], r
+    pcts = [x["progress"] for x in ctx.reporter.steps if x.get("progress") is not None]
+    assert len(pcts) >= 3 and pcts == sorted(pcts) and 0 <= pcts[0] and pcts[-1] < 100, pcts
+    assert any(x.get("eta_s") is not None for x in ctx.reporter.steps), "no time-left estimate was ever given"
+
+
+def test_robot_declares_a_plan_for_its_physics_and_render_phases(tmp_path, monkeypatch):
+    import shape_tools.film as film
+    monkeypatch.setattr(film, "film_trajectory", lambda *a, **k: {"ok": False, "error": "skipped in test"})
+    from workflows.robot_course import RobotCourseWorkflow
+    ctx = _ctx(tmp_path)
+    ctx.reporter = _Rep()
+    RobotCourseWorkflow().run(ctx, course="straight", seconds=5)
+    assert any(x.get("progress") is not None for x in ctx.reporter.steps)
+
+
+def test_stop_before_the_render_keeps_what_was_already_made(tmp_path):
+    """A stop request after the search ends the run cleanly; the results written so far stay in the experiment."""
+    from ai import AgentCancelled
+    from workflows.chain_reaction import ChainReactionWorkflow
+    from project import Project
+    ctx = _ctx(tmp_path)
+
+    def stopped():
+        return bool(list((tmp_path / "p").rglob("chain_search.md")))
+    ctx.cancel_token = stopped
+    with pytest.raises(AgentCancelled):
+        ChainReactionWorkflow().run(ctx, path="straight", dominoes=12, search=True, trials=1, film=True, quality="fast")
+    kept = sorted(p.name for p in (tmp_path / "p").rglob("*") if p.is_file() and p.name.startswith(("chain_search", "chain_spacing")))
+    assert "chain_search.md" in kept and "chain_spacing.png" in kept
+    assert not list((tmp_path / "p").rglob("*.mp4"))                      # the render never started

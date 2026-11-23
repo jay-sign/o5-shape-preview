@@ -94,7 +94,12 @@ class Session:
     def _emit_progress(self, detail: str, fraction: float | None) -> None:
         if not (self.reporter and hasattr(self.reporter, "step_progress")):
             return
-        overall = self._overall(fraction or 0.0)
+        if fraction is not None:
+            self._frac = fraction
+        overall = self._overall(getattr(self, "_frac", 0.0) if fraction is None else fraction)
+        if overall is not None:                       # a bar that only moves forward: repeating a phase per seed must not rewind it
+            overall = max(overall, getattr(self, "_last_overall", 0.0))
+            self._last_overall = overall
         eta = None
         if overall is not None and overall > 0.03:
             eta = max(0.0, (time.time() - self.t0) * (1 - overall) / overall)
@@ -108,10 +113,12 @@ class Session:
         prev = getattr(self, "_phase", None)
         if prev is not None and prev != title and getattr(self, "_plan", None) and prev in self._plan:
             self._plan_done[prev] = 1.0
+        if prev != title:
+            self._frac = 0.0
         self._phase = title
         if self.reporter and hasattr(self.reporter, "phase_started"):
             self.reporter.phase_started(title, message)
-        self._emit_progress(message or title, 0.0)
+        self._emit_progress(message or title, None)
 
     def progress(self, message: str, fraction: float | None = None) -> None:
         """A note on the live line. `fraction` (0-1) is how far through the current phase this is; it drives the time-left estimate."""

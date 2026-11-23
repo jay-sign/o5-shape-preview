@@ -85,6 +85,7 @@ class ImpactDamageWorkflow(BaseWorkflow):
         video = None
         if film:
             from shape_tools.film import film_trajectory
+            s.check_cancel()          # a stop here keeps everything made so far and skips the long render
             s.phase("Blender Render", f"{bk}, slow motion, {quality} quality")
             rr = run(best["design"], record=True, capture_fps=300.0)
             traj = rr["recorder"].finish(30, camera="action")

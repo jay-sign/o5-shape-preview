@@ -49,6 +49,9 @@ class ChainReactionWorkflow(BaseWorkflow):
 
         ratios = list(RATIOS) if search else [spacing_ratio]
         rows = []
+        per = max(1, trials) if search else 1
+        total_runs = len(ratios) * per
+        s.plan({"Testing spacings": max(0.5, total_runs * 0.2), "Final run": 0.5, "Blender Render": (35.0 if quality == "fast" else 300.0) if film else 0.01})
         for i, r in enumerate(ratios):
             s.phase("Testing spacings", f"ratio {r:g} ({i + 1}/{len(ratios)})")
             ok, times = 0, []
@@ -56,6 +59,7 @@ class ChainReactionWorkflow(BaseWorkflow):
                 m, info = build_chain(path, n=dominoes, height=height, spacing_ratio=r, jitter=jitter if search else 0.0, seed=seed + tr)
                 res = simulate(m, info, cancel=lambda: False)
                 ok += int(res["completes"]); times.append(res["bell_ring_s"])
+                s.progress(f"spacing {r:g}, trial {tr + 1}/{per}", (i * per + tr + 1) / total_runs)
                 s.check_cancel()
             ring = [t for t in times if t is not None]
             rows.append({"ratio": r, "success": ok / max(1, len(times)), "bell_s": min(ring) if ring else None})
@@ -80,6 +84,7 @@ class ChainReactionWorkflow(BaseWorkflow):
         video = None
         if film and res.get("recorder") is not None:
             from shape_tools.film import film_trajectory
+            s.check_cancel()          # a stop here keeps everything made so far and skips the long render
             s.phase("Blender Render", f"{quality} quality")
             traj = res["recorder"].finish(30, camera="action")
             out = film_trajectory(s, traj, quality=quality, width=width, height=height_px, max_frames=max_frames, kit="chain_reaction")

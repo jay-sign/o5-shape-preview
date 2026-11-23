@@ -56,6 +56,7 @@ class CityOutbreakWorkflow(BaseWorkflow):
         if any(r not in RESPONSES for r in picked) or not picked or not (500 <= agents <= 30000) or not (30 <= days <= 365) or not (1.1 <= r0 <= 6) or not (1 <= seeds <= 8):
             return s.refuse(f"Use responses from {', '.join(RESPONSES)}; agents 500-30000, days 30-365, r0 1.1-6, seeds 1-8.", kit="outbreak")
 
+        s.plan({"Building the city": 1.0, "Calibrating the disease": 0.3, "Simulating": 1.0 + 0.8 * len(picked) * seeds, "Rendering the map": 6.0 if animate else 0.01})
         s.phase("Building the city", place)
         note, key = "", place.strip().lower()
         try:
@@ -71,12 +72,15 @@ class CityOutbreakWorkflow(BaseWorkflow):
 
         scenarios = {"baseline": ()} | {r: (r,) for r in picked}
         runs: dict[str, list] = {}
+        n_runs, done_runs = len(scenarios) * seeds, 0
         for name, resp in scenarios.items():
             s.phase("Simulating", name)
             runs[name] = []
             for sd in range(seeds):
                 pop_sd = build_population(city, agents, sd)
                 runs[name].append(simulate(pop_sd, beta, days, sd, resp))
+                done_runs += 1
+                s.progress(f"{name}, seed {sd + 1}/{seeds} done", done_runs / n_runs)
                 s.check_cancel()
 
         def mean(name, key):

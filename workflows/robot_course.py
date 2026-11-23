@@ -63,6 +63,7 @@ class RobotCourseWorkflow(BaseWorkflow):
             return s.refuse("Use quality 'fast' or 'cinematic', seconds 3-90, speed 0.5-1.1.", kit="robot")
 
         from kits.robot.course import run_course
+        s.plan({"Recording Physics": 1.0, "Blender Render": 25.0 if quality == "fast" else 300.0})
         s.phase("Recording Physics", f"humanoid on the {course} course, up to {seconds:g} s")
         res = run_course(course, seconds=seconds, seed=seed, speed=speed, arena=arena)
         s.figure("robot_result.png", lambda ax: _card(ax, course, res), title=f"Humanoid on the {course} arena")
@@ -78,6 +79,7 @@ class RobotCourseWorkflow(BaseWorkflow):
                 "fell_at_s": res["fell_at"], "check": qc, "duration_s": round(frames / traj["manifest"]["fps"], 2)}
         s.record("robot", {"skill": "walk"}, course, {"seconds": seconds, "speed": speed}, info, seed=seed, stage="evaluation")
 
+        s.check_cancel()          # a stop here keeps everything made so far and skips the long render
         s.phase("Blender Render", f"{quality} quality")
         from shape_tools.film import film_trajectory
         d = film_trajectory(s, traj, quality=quality, width=width, height=height, max_frames=max_frames, make_glb=make_glb, kit="robot")

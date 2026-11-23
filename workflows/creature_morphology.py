@@ -49,9 +49,10 @@ class CreatureMorphologyWorkflow(BaseWorkflow):
                 or not (1.0 <= gravity <= 30.0) or quality not in ("fast", "cinematic"):
             return s.refuse(f"Use algorithm {', '.join(S.ALGORITHMS)}, generations 2-300, population 6-80, roughness 0-1.2, gravity 1-30 m/s^2, quality fast|cinematic.", kit="creature_morphology")
 
+        s.plan({"Evolving": min(150.0, generations * population * 0.05), "Validating": 4.0, "Blender Render": (35.0 if quality == "fast" else 300.0) if film else 0.01})
         s.phase("Evolving", f"{algorithm}: {generations} generations of {population}")
         res = S.evolve(algorithm, generations, population, roughness, gravity, seed, train_seeds=[seed, seed + 1], seconds=6.0, budget_s=150.0,
-                       on_gen=lambda r: s.progress(f"generation {r['generation']}/{generations}: best {r['best']:.2f}"), check=s.check_cancel)
+                       on_gen=lambda r: s.progress(f"generation {r['generation']}/{generations}: best {r['best']:.2f}", r["generation"] / generations), check=s.check_cancel)
         hist = res["history"]
         best_x = res["best_x"]
 
@@ -89,6 +90,7 @@ class CreatureMorphologyWorkflow(BaseWorkflow):
         video = None
         if film:
             from shape_tools.film import film_trajectory
+            s.check_cancel()          # a stop here keeps everything made so far and skips the long render
             s.phase("Blender Render", f"{quality} quality")
             show = max(val, key=lambda v: v["distance"])
             ro = T.rollout(best_x, roughness, gravity, held[val.index(show)], seconds=8.0, record=True)

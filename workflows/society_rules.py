@@ -50,6 +50,8 @@ class SocietyRulesWorkflow(BaseWorkflow):
 
         series: dict[str, list] = {}
         runs: dict[str, dict] = {}
+        s.plan({"Simulating": 1.0})
+        done_runs = 0
         for rule in (rules_a, rules_b):
             series[rule] = []
             for sd in range(seeds):
@@ -57,6 +59,8 @@ class SocietyRulesWorkflow(BaseWorkflow):
                 exp, parts = build(rule, seed=sd, agents=agents, scarcity=scarcity)
                 sim, rows = run(exp, parts, steps, every=max(25, steps // 100), check=s.check_cancel)
                 series[rule].append(rows)
+                done_runs += 1
+                s.progress(f"{rule}, seed {sd + 1}/{seeds} done", done_runs / (2 * seeds))
                 if sd == 0 and replay:
                     runs[rule] = {"exp": exp}
                     try:

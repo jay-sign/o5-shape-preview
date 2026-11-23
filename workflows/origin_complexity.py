@@ -61,6 +61,8 @@ class OriginComplexityWorkflow(BaseWorkflow):
         epochs = (0, third, 2 * third)
         runs = {"evolving": [], "control": []}
         keep = None
+        s.plan({"Simulating": 1.0})
+        done_runs = 0
         for label, mutation in (("evolving", "normal"), ("control", "none")):
             for sd in range(seeds):
                 s.phase("Simulating", f"{label}, seed {sd + 1}/{seeds}")
@@ -69,6 +71,8 @@ class OriginComplexityWorkflow(BaseWorkflow):
                 cid = parts["cell"].id
                 runs[label].append({"rows": rows, "organs": _series(sim, cid, "organs"), "defense": _series(sim, cid, "defense"), "speed": _series(sim, cid, "speed"),
                                     "sight": _series(sim, cid, "sight"), "pop": rows[-1]["cells"]})
+                done_runs += 1
+                s.progress(f"{label}, seed {sd + 1}/{seeds} done", done_runs / (2 * seeds))
                 if label == "evolving" and sd == 0:
                     keep = exp
 
