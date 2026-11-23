@@ -39,6 +39,18 @@ def _check(target, action: str) -> None:
         raise PermissionError(f"[o5-guard] {action} denied: {real} is outside this experiment. Write inside the experiment folder or temp/.")
 
 
+# read-only system queries that library loaders make; nothing else may start a process
+_HARMLESS_PROBES = {"ldconfig", "uname", "getconf", "ldd", "lsb_release"}
+
+
+def _is_library_probe(args: tuple) -> bool:
+    argv = args[1] if len(args) > 1 and isinstance(args[1], (list, tuple)) else []
+    if os.path.basename(str(args[0] or "")) in _HARMLESS_PROBES:
+        return True
+    # glfw checks the version of the shared library it found by running the interpreter on a fixed snippet
+    return len(argv) == 3 and argv[1] == "-c" and "glfwGetVersion" in str(argv[2]) and "ctypes.CDLL(filename)" in str(argv[2])
+
+
 def _hook(event: str, args: tuple) -> None:
     if event == "open":
         path, mode, flags = args[0], args[1], args[2]
@@ -53,6 +65,8 @@ def _hook(event: str, args: tuple) -> None:
         _check(args[1], "write")
     elif os.environ.get("O5_ALLOW_SPAWN") == "1" and event in ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty"):
         return    # worker commands may start helper programs (ffmpeg, blender); file writes by this process stay confined
+    elif event == "subprocess.Popen" and _is_library_probe(args):
+        return    # library loaders (ctypes.util.find_library, glfw's version check; both run when importing mujoco on Linux)
     elif event in ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty"):
         raise PermissionError(f"[o5-guard] starting processes is not allowed in run_script ({event}). Use the dedicated workflows for rendering and heavy compute.")
     elif event in ("socket.connect", "socket.getaddrinfo", "socket.bind"):
