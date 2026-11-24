@@ -15,6 +15,7 @@ LAYOUTS = ("none", "pillars", "partition", "corridor")
 
 class CrowdEvacuationWorkflow(BaseWorkflow):
     routing = "People leaving a room, building or venue through an exit: compare movement strategies (greedy vs shortest-path) on layouts with pillars, a partition or a corridor, with clearance times and replays"
+    kit = "crowd"   # the kit this workflow's own agent works from (playbook, references, check)
 
     @property
     def id(self) -> str:

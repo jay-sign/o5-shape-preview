@@ -13,6 +13,7 @@ from .base import BaseWorkflow, WorkflowContext
 
 class AlienLifeWorkflow(BaseWorkflow):
     routing = "What life evolves into on a very different planet (Mars, Titan, a super-Earth, Venus, an ocean world or custom gravity, light, temperature, ocean and hazard), including how an existing creature would change, against an Earth control"
+    kit = "alien"   # the kit this workflow's own agent works from (playbook, references, check)
 
     @property
     def id(self) -> str:

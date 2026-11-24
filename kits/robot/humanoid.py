@@ -75,10 +75,11 @@ def _arm(side: str, sy: float) -> str:
       </body>'''
 
 
-def humanoid_xml(world_xml: str = "", start_xy: tuple[float, float] = (0.0, 0.0), yaw: float = 0.0, timestep: float = 0.004, extra_assets: str = "", actuation: str = "torque") -> str:
+def humanoid_xml(world_xml: str = "", start_xy: tuple[float, float] = (0.0, 0.0), yaw: float = 0.0, timestep: float = 0.004, extra_assets: str = "", actuation: str = "torque", body_xml: str = "") -> str:
     """Complete model: ``world_xml`` (floor, obstacles, markers) plus the humanoid standing at ``start_xy``.
 
     ``actuation="torque"`` gives torque motors (a controller computes torques); ``"position"`` gives PD servos (a controller writes joint targets).
+    ``body_xml`` is the user's own robot body (see ``custom_body``): it replaces the bundled body, the actuators stay ours.
     """
     import math
 
@@ -94,14 +95,14 @@ def humanoid_xml(world_xml: str = "", start_xy: tuple[float, float] = (0.0, 0.0)
         else:
             actuators.append(f'<motor name="{name}" joint="{name}" gear="1" ctrllimited="true" ctrlrange="-{fl} {fl}"/>')
     qz = math.sin(yaw / 2); qw = math.cos(yaw / 2)
-    return f'''<mujoco model="o5_humanoid">
-  <compiler angle="radian" inertiafromgeom="auto" autolimits="true"/>
-  <option timestep="{timestep}" integrator="implicitfast" cone="pyramidal" iterations="30" ls_iterations="12"/>
-  <statistic center="0 0 0.9" extent="2"/>
-  <asset>{extra_assets}</asset>
-  <worldbody>
-{world_xml}
-    <body name="pelvis" pos="{start_xy[0]} {start_xy[1]} {PELVIS_Z}" quat="{qw} 0 0 {qz}">
+    if body_xml:
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(body_xml)
+        root.set("pos", f"{start_xy[0]} {start_xy[1]} {root.get('pos', f'0 0 {PELVIS_Z}').split()[2]}")
+        root.set("quat", f"{qw} 0 0 {qz}")
+        body = ET.tostring(root, encoding="unicode")
+    else:
+        body = f'''<body name="pelvis" pos="{start_xy[0]} {start_xy[1]} {PELVIS_Z}" quat="{qw} 0 0 {qz}">
       <freejoint name="root"/>
       <{g} name="hips" type="capsule" fromto="0 -0.09 0 0 0.09 0" size="0.09" rgba="0.2 0.25 0.35 1" mass="12"/>
       <body name="torso" pos="0 0 0.08">
@@ -115,7 +116,15 @@ def humanoid_xml(world_xml: str = "", start_xy: tuple[float, float] = (0.0, 0.0)
 {arms}
       </body>
 {legs}
-    </body>
+    </body>'''
+    return f'''<mujoco model="o5_humanoid">
+  <compiler angle="radian" inertiafromgeom="auto" autolimits="true"/>
+  <option timestep="{timestep}" integrator="implicitfast" cone="pyramidal" iterations="30" ls_iterations="12"/>
+  <statistic center="0 0 0.9" extent="2"/>
+  <asset>{extra_assets}</asset>
+  <worldbody>
+{world_xml}
+    {body}
   </worldbody>
   <actuator>
     {chr(10).join("    " + a for a in actuators)}
@@ -125,3 +134,29 @@ def humanoid_xml(world_xml: str = "", start_xy: tuple[float, float] = (0.0, 0.0)
     <gyro name="pelvis_gyro" site="head_cam"/>
   </sensor>
 </mujoco>'''
+
+
+def custom_body(project) -> tuple[str, str]:
+    """The user's own robot: ``references/humanoid_body.xml`` in the project, one ``<body name="pelvis">`` with a freejoint and
+    a ``<site name="head_cam">`` and every joint in ``JOINTS`` under its bundled name (the walk skill drives them). Returns ``(body_xml, note)``; ``body_xml`` is
+    empty when the user has none, and then ``note`` says why a file that exists could not be used."""
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+    ref = getattr(project, "references_dir", None)
+    path = Path(ref) / "humanoid_body.xml" if ref else None
+    if not path or not path.is_file():
+        return "", ""
+    text = path.read_text(encoding="utf-8")
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as exc:
+        return "", f"references/humanoid_body.xml is not valid XML ({exc}); the bundled humanoid was used."
+    if root.tag != "body" or root.get("name") != "pelvis" or root.find("freejoint") is None:
+        return "", 'references/humanoid_body.xml must be one <body name="pelvis"> containing a <freejoint>; the bundled humanoid was used.'
+    have = {j.get("name") for j in root.iter("joint")}
+    if not any(x.get("name") == "head_cam" for x in root.iter("site")):
+        return "", 'references/humanoid_body.xml needs a <site name="head_cam"> (the balance sensor sits there); the bundled humanoid was used.'
+    missing = [j for j in JOINTS if j not in have]
+    if missing:
+        return "", f"references/humanoid_body.xml lacks joints {', '.join(missing)}; the bundled humanoid was used."
+    return text, "Using your robot body from references/humanoid_body.xml."

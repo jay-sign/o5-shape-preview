@@ -5,18 +5,6 @@ from project import Project
 from workflows.base import WorkflowContext
 
 
-@pytest.fixture(autouse=True)
-def _restore_tool_scope():
-    from tools.tool_scope import tool_scope
-    saved = {k: v for k, v in vars(tool_scope).items() if k.startswith("_default_")}
-    bound = {n: getattr(tool_scope, n).get() for n in dir(tool_scope) if n.startswith("_bound_")}
-    yield
-    for k, v in saved.items():
-        setattr(tool_scope, k, v)
-    for n, v in bound.items():
-        getattr(tool_scope, n).set(v)
-
-
 def _ctx(tmp_path):
     return WorkflowContext(project=Project(tmp_path / "p"), experiment=None, reporter=None, cancel_token=lambda: False)
 
@@ -207,3 +195,24 @@ def test_stop_before_the_render_keeps_what_was_already_made(tmp_path):
     kept = sorted(p.name for p in (tmp_path / "p").rglob("*") if p.is_file() and p.name.startswith(("chain_search", "chain_spacing")))
     assert "chain_search.md" in kept and "chain_spacing.png" in kept
     assert not list((tmp_path / "p").rglob("*.mp4"))                      # the render never started
+
+
+@pytest.mark.parametrize("module,cls,kw", DEMOS, ids=[d[1] for d in DEMOS])
+def test_demos_never_touch_the_projects_own_world(tmp_path, module, cls, kw):
+    """A demo builds its own scene inside its experiment; the project's world and every other file stay as they were."""
+    import hashlib
+    import importlib
+    ctx = _ctx(tmp_path)
+    proj = ctx.project.dir
+    world = proj / "world.xml"
+    world.write_text("<mujoco><worldbody><geom type='plane' size='3 3 .1'/></worldbody></mujoco>")
+    (proj / "world.json").write_text('{"forms": {"mjcf": "world.xml"}}')
+
+    def snap():
+        return {str(p.relative_to(proj)): hashlib.md5(p.read_bytes()).hexdigest() for p in proj.rglob("*") if p.is_file()}
+
+    before = snap()
+    assert getattr(importlib.import_module(module), cls)().run(ctx, **kw)["success"]
+    changed = [k for k, v in before.items() if snap().get(k) != v and not k.startswith("experiments/")]
+    added = [k for k in snap() if k not in before and not k.startswith("experiments/")]
+    assert not changed and not [a for a in added if not a.startswith(("experiments", "history", "runs"))], (changed, added)

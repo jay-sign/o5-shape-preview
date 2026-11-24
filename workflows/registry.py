@@ -7,21 +7,15 @@ from .base import BaseWorkflow
 from .world_generation import WorldGenerationWorkflow
 from .experiment_simulation import ExperimentSimulationWorkflow
 from .experiment_resume import ExperimentResumeWorkflow
-from .drop_impact import DropImpactWorkflow
 from .surrogate_optimize import SurrogateOptimizeWorkflow
 from .executive_deck import ExecutiveDeckWorkflow
 from .seismic_structural import SeismicStructuralWorkflow
-from .domino_cascade import DominoCascadeWorkflow
 from .ballistics_trajectory import BallisticsTrajectoryWorkflow
 from .blender_visual_physics import BlenderVisualPhysicsWorkflow
-from .outbreak_response import OutbreakResponseWorkflow
 from .flood_mitigation import FloodMitigationWorkflow
 from .traffic_layout import TrafficLayoutWorkflow
-from .creature_evolution import CreatureEvolutionWorkflow
 from .policy_training import PolicyTrainingWorkflow
 from .route_navigation import RouteNavigationWorkflow
-from .society_simulation import SocietySimulationWorkflow
-from .origin_of_life import OriginOfLifeWorkflow
 from .planet_survival import PlanetSurvivalWorkflow
 from .cinematic_replay import CinematicReplayWorkflow
 from .robot_course import RobotCourseWorkflow
@@ -73,21 +67,15 @@ def default_registry() -> WorkflowRegistry:
         WorldGenerationWorkflow(),
         ExperimentSimulationWorkflow(),
         ExperimentResumeWorkflow(),
-        DropImpactWorkflow(),
         SurrogateOptimizeWorkflow(),
         ExecutiveDeckWorkflow(),
         SeismicStructuralWorkflow(),
-        DominoCascadeWorkflow(),
         BallisticsTrajectoryWorkflow(),
         BlenderVisualPhysicsWorkflow(),
-        OutbreakResponseWorkflow(),
         FloodMitigationWorkflow(),
         TrafficLayoutWorkflow(),
-        CreatureEvolutionWorkflow(),
         PolicyTrainingWorkflow(),
         RouteNavigationWorkflow(),
-        SocietySimulationWorkflow(),
-        OriginOfLifeWorkflow(),
         PlanetSurvivalWorkflow(),
         CinematicReplayWorkflow(),
         RobotCourseWorkflow(),

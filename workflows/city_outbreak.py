@@ -17,6 +17,7 @@ TEMPLATES = ("demo", "grid", "radial", "roundabout", "parking_lot", "interchange
 
 class CityOutbreakWorkflow(BaseWorkflow):
     routing = 'A disease spreading through a city and which responses protect people, compared with doing nothing, with epidemic curves and a map animation; the default for outbreaks in a place'
+    kit = "outbreak"   # the kit this workflow's own agent works from (playbook, references, check)
 
     @property
     def id(self) -> str:

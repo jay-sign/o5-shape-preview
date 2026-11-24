@@ -33,7 +33,7 @@ class CinematicReplayWorkflow(BaseWorkflow):
             "Re-render a MuJoCo simulation as a Blender video with a follow camera, sky, shadows and terrain, plus review "
             "stills and an animated .glb. The physics stays MuJoCo's: Blender is only the renderer, so the motion is "
             "exactly what was simulated. Source: a walking creature (default body or a morphology from "
-            "run_creature_evolution) on terrain of a chosen roughness and gravity, or a trajectory file recorded earlier. "
+            "run_creature_morphology) on terrain of a chosen roughness and gravity, or a trajectory file recorded earlier. "
             "quality='fast' renders in about a minute; quality='cinematic' (path tracing) is much slower, minutes to tens "
             "of minutes depending on hardware."
         )
@@ -122,7 +122,7 @@ class CinematicReplayWorkflow(BaseWorkflow):
 
             Args:
                 source: 'creature_gait' (record a new rollout) or 'trajectory_file' (re-render one recorded earlier).
-                morphology_json: Optional JSON body (n_legs, body_len, thigh, shin, gear, ...) such as the 'winner' from run_creature_evolution.
+                morphology_json: Optional JSON body (n_legs, body_len, thigh, shin, gear, ...) such as the 'winner' from run_creature_morphology.
                 roughness: Terrain relief in metres (0 flat to 0.6).
                 gravity: Gravity in m/s^2 (Earth 9.81, Mars 3.71, Moon 1.62).
                 seconds: Length of the simulated walk (1-30 s).

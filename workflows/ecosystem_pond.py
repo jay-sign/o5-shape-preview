@@ -13,6 +13,7 @@ BODIES = ("none", "traits", "morphology")
 
 class EcosystemPondWorkflow(BaseWorkflow):
     routing = "An evolving ecosystem of cells, food and hunters where nobody sets a goal: populations rise and fall, adapt to a drought or moving food, and can evolve bodies (size, speed, sight, organs); includes a no-mutation control"
+    kit = "ecosystem"   # the kit this workflow's own agent works from (playbook, references, check)
 
     @property
     def id(self) -> str:

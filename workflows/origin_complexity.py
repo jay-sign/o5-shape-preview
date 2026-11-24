@@ -24,6 +24,7 @@ def _series(sim, species_id: int, key: str):
 
 class OriginComplexityWorkflow(BaseWorkflow):
     routing = "How simple cells became complex creatures: evolve organs, armour, speed and senses from plain cells under rising pressure, with a no-mutation control; the default for 'evolution of complexity'"
+    kit = "origin"   # the kit this workflow's own agent works from (playbook, references, check)
 
     @property
     def id(self) -> str:

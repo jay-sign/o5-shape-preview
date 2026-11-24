@@ -133,7 +133,7 @@ class PolicyTrainingWorkflow(BaseWorkflow):
                 population: Perturbations per iteration (4-48).
                 roughness: Terrain relief in metres (0 flat ... 0.5 very rugged).
                 gravity: Gravity in m/s^2.
-                morphology_json: Optional JSON object of body fields (n_legs, body_len, thigh, shin, gear, ...), e.g. the winner from run_creature_evolution. Default quadruped if omitted.
+                morphology_json: Optional JSON object of body fields (n_legs, body_len, thigh, shin, gear, ...), e.g. the winner from run_creature_morphology. Default quadruped if omitted.
                 seed: Random seed.
                 budget_s: Wall-clock training budget in seconds.
                 render: Render a before/after video.

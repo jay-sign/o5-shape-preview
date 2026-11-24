@@ -470,7 +470,11 @@ class MainAgent:
         # Dynamically register all active workflows from WorkflowRegistry
         for wf in main_self.registry.all():
             try:
-                tool_fn = wf.as_tool(main_self.ctx)
+                if getattr(wf, "kit", ""):
+                    from ._kit_agent import kit_agent_tool
+                    tool_fn = kit_agent_tool(wf, main_self.ctx)
+                else:
+                    tool_fn = wf.as_tool(main_self.ctx)
                 tools(tool_fn)
             except Exception as exc:
                 print(f"Warning: could not bind workflow '{wf.id}' as tool: {exc}")

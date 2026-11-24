@@ -101,7 +101,7 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
                 "workflow_id": self.id,
                 "summary": f"Not enough real simulation records with metric '{target_metric}' to fit a surrogate "
                            f"(found {len(rows)}). Run the simulation across several parameter values in this experiment first, "
-                           "then call this again (for example run_drop_impact with sweep=true).",
+                           "then call this again (for example run_impact_damage over several speeds).",
             }
 
         df = pd.DataFrame(rows)

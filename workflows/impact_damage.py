@@ -14,6 +14,7 @@ STRENGTHS = (0.8, 1.0, 1.15, 1.3, 1.6, 2.0, 2.5)
 
 class ImpactDamageWorkflow(BaseWorkflow):
     routing = "A high-speed crash into a wall (car, block, projectile): compares no absorber, foam and a crumple zone on peak deceleration and energy absorbed, filmed in slow motion"
+    kit = "impact"   # the kit this workflow's own agent works from (playbook, references, check)
 
     @property
     def id(self) -> str:

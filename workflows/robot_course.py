@@ -14,6 +14,7 @@ COURSES = ("straight", "turns", "slalom", "ruins", "debris")
 
 class RobotCourseWorkflow(BaseWorkflow):
     routing = "A humanoid robot walking, racing, turning or weaving through gates, ruins with walls and rubble, or falling debris, filmed in Blender, optionally as a training story (first attempts, learning, trained walker)"
+    kit = "robot"   # the kit this workflow's own agent works from (playbook, references, check)
 
     @property
     def id(self) -> str:
@@ -63,9 +64,11 @@ class RobotCourseWorkflow(BaseWorkflow):
             return s.refuse("Use quality 'fast' or 'cinematic', seconds 3-90, speed 0.5-1.1.", kit="robot")
 
         from kits.robot.course import run_course
+        from kits.robot.humanoid import custom_body
+        body_xml, body_note = custom_body(ctx.project)
         s.plan({"Recording Physics": 1.0, "Blender Render": 25.0 if quality == "fast" else 300.0})
         s.phase("Recording Physics", f"humanoid on the {course} course, up to {seconds:g} s")
-        res = run_course(course, seconds=seconds, seed=seed, speed=speed, arena=arena)
+        res = run_course(course, seconds=seconds, seed=seed, speed=speed, arena=arena, body_xml=body_xml)
         s.figure("robot_result.png", lambda ax: _card(ax, course, res), title=f"Humanoid on the {course} arena")
         traj = res["trajectory"]
         frames = traj["manifest"]["frames"]
@@ -91,7 +94,7 @@ class RobotCourseWorkflow(BaseWorkflow):
                    (f"fell after {res['fell_at']:.1f} s" if res["fell_at"] else "reached the time limit"))
         s.headline([(f"{info['distance_m']} m", "walked"), (f"{info['duration_s']} s", "on the course"), ("yes" if res["finished"] else "no", "finished the course")])
         return s.finish(f"The humanoid {outcome} on the {course} course: {info['distance_m']} m in {info['duration_s']} s. "
-                        f"Rendered {d['frames']} frames with {d['engine']}.", video=d.get("video"), **info)
+                        f"Rendered {d['frames']} frames with {d['engine']}." + (f" {body_note}" if body_note else ""), video=d.get("video"), **info)
 
     def _story(self, s, course, speed, seed, quality, width, height, max_frames):
         import shutil

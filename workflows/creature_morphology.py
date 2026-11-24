@@ -13,6 +13,7 @@ from .base import BaseWorkflow, WorkflowContext
 
 class CreatureMorphologyWorkflow(BaseWorkflow):
     routing = "Evolve a creature's body (trunk, limbs, joints) and gait to cross rough terrain or another planet's gravity (CMA-ES, genetic algorithm or MAP-Elites), validated on unseen terrain and filmed in Blender; the default for creature evolution"
+    kit = "creature_morphology"   # the kit this workflow's own agent works from (playbook, references, check)
 
     @property
     def id(self) -> str:

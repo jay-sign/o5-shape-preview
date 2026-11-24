@@ -87,7 +87,7 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | `generate_world` | Build or import a 3D world | Blender + MuJoCo compile |
 | `import_world` | Use a world you already have: MuJoCo `.xml`, `.blend`, `.glb`, or a 2D map as `.png`/`.svg` | Copy, validate, keep history |
 | `run_experiment` / `resume_experiment` | Reviewed Designer → Worker → Reviewer study | agents + any engine |
-| `run_drop_impact`, `run_seismic_analysis`, `run_domino_cascade`, `run_ballistics_trajectory` | Fast rigid-body studies (seconds) | MuJoCo |
+| `run_seismic_analysis`, `run_ballistics_trajectory` | Fast rigid-body studies (seconds) | MuJoCo |
 | `run_visual_physics` | Cinematic Blender physics (room spin/shake, vehicle, brick-wall collapse, drops). Lights and colours bare scenes, keeps the action framed with a directed camera, checks exposure and framing before rendering, and writes motion telemetry | Blender (`shape_tools/stage.py`) |
 | `render_cinematic_replay` | Re-render any recorded MuJoCo rollout as a Blender video + stills + `.glb` | MuJoCo → Blender |
 | `run_city_whatif` | Traffic on a real, template or demo layout: bottlenecks, a change (close/widen/roundabout/signals/incident), IDM microsimulation, comparison report | cityflow |
@@ -97,6 +97,7 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | `run_crowd_evacuation` | People leaving a room: greedy vs shortest-path strategies on pillar, partition or corridor layouts | agentforge |
 | `design_layout` | Build a district, campus, car park, interchange or radial town from scratch and test traffic (plain vs arterial streets) | cityflow |
 | `build_results_report` | Designed self-contained HTML report from an experiment's charts, tables and videos | o5_studio  (`deck=True` adds a .pptx) |
+| Domain workflows below (`run_robot_course` to `run_city_outbreak`, plus crowd and ecosystem) | Each runs **its own agent**: the main agent passes a `brief`; the agent reads the kit's playbook and references, drafts, looks at the result and runs the final with the workflow's simulation tool | kit + agent |
 | `run_robot_course` | A 21-joint humanoid crosses straight, turning, slalom, ruins (broken walls, rubble) or falling-debris arenas (CMA-ES-trained walk skill); `story=True` films first attempts, learning and the trained walker | MuJoCo + agentforge → Blender |
 | `run_chain_reaction` | Domino chain on a straight, curved, ramp or stair path to a bell; spacing search; Blender film | MuJoCo → Blender |
 | `run_impact_damage` | Vehicle into a wall with no absorber, foam or crumple zone; peak g, stopping distance; slow-motion film | MuJoCo → Blender |
@@ -106,13 +107,9 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 | `run_origin_complexity` | Open-ended chemistry-like world: how complexity starts, with a no-mutation control | evolab |
 | `run_city_outbreak` | Agent-based epidemic on a city (households, places) with response policies compared | cityflow |
 | `run_flood_mitigation` | Compare levees / drainage | 2D shallow water (proxy) |
-| `run_outbreak_simulation` | Rank interventions or fit an outbreak curve | SEIR + contact network (proxy) |
 | `run_traffic_comparison` | Compare road layouts | Static user equilibrium (proxy) |
-| `run_creature_evolution` | Evolve bodies and gaits for any terrain/gravity | CMA-ES / GA / MAP-Elites + MuJoCo |
 | `run_policy_training` | Train a locomotion controller | Evolution-strategies RL |
 | `run_route_navigation` | Train a rover to follow a route, race a track, run laps or steer around obstacles | Evolution-strategies RL |
-| `run_society_simulation` | Compare rule sets in an agent-based society | Stylised agent model |
-| `run_origin_of_life` | Autocatalytic chemistry + protocell-to-colony evolution with a film, charts and replicated with/without-grazer worlds | Stylised toy models (numpy/Pillow) |
 | `run_planet_survival` | Screen human survivability across worlds | Threshold model (proxy) |
 | `run_surrogate_optimization`, `generate_executive_deck` | Surrogate search (needs PyTorch) and slide deck | — |
 

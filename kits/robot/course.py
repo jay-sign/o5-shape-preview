@@ -249,12 +249,12 @@ def steer_heading(pos, goal, obstacles, heading, reach=2.4):
     return math.atan2(ay, ax)
 
 
-def run_course(kind="straight", seconds=30.0, seed=0, skill="walk", fps=30, speed=1.0, params=None, arena=None):
+def run_course(kind="straight", seconds=30.0, seed=0, skill="walk", fps=30, speed=1.0, params=None, arena=None, body_xml=""):
     import mujoco
 
     arena = arena or build_arena(kind, seed=seed)
     wps, tols = arena["wps"], arena["tol"]
-    xml = humanoid_xml("\n".join(arena["geoms"]))
+    xml = humanoid_xml("\n".join(arena["geoms"]), body_xml=body_xml)
     if arena["dynamic_xml"]:
         xml = xml.replace("</worldbody>", arena["dynamic_xml"] + "\n  </worldbody>", 1)
     m = mujoco.MjModel.from_xml_string(xml)

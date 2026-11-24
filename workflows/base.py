@@ -64,6 +64,9 @@ class BaseWorkflow(ABC):
         """Detailed description used in LLM tool selection."""
         pass
 
+    kit: str = ""
+    """Name of the kit this workflow's own agent works from; empty for workflows that are not kit-based."""
+
     routing: str = ""
     """One line telling the main agent when to choose this workflow (feeds the generated routing guide)."""
 

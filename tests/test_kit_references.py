@@ -115,3 +115,27 @@ def test_users_own_planets_extend_the_alien_kit(tmp_path):
     assert "my_moon" in r["summary"]
     bad = AlienLifeWorkflow().run(_ctx(tmp_path / "other"), planet="my_moon")
     assert not bad["success"] and "my_moon" not in bad["summary"].split("one of")[-1]
+
+
+def test_users_own_robot_body_is_used_when_valid_and_refused_with_the_reason_when_not(tmp_path):
+    import mujoco
+    from kits.robot.humanoid import JOINTS, custom_body, humanoid_xml
+    from project import Project
+    proj = Project(tmp_path / "p")
+    proj.references_dir.mkdir(parents=True, exist_ok=True)
+    assert custom_body(proj) == ("", "")                                     # nothing supplied: the bundled humanoid
+    f = proj.references_dir / "humanoid_body.xml"
+    f.write_text("<body name='pelvis' pos='0 0 1.0'><freejoint name='root'/><site name='head_cam' size='.01'/></body>")
+    body, note = custom_body(proj)
+    assert not body and "lacks joints" in note and JOINTS[0] in note
+    f.write_text("<oops")
+    assert "not valid XML" in custom_body(proj)[1]
+    f.write_text("<body name='pelvis'><freejoint name='root'/></body>")
+    assert "head_cam" in custom_body(proj)[1]
+    # a complete body: every joint present
+    joints = "".join(f"<body name='b{i}' pos='0 0 -.1'><joint name='{j}' axis='0 1 0' range='-1 1'/><geom type='sphere' size='.03' mass='.5'/>" for i, j in enumerate(JOINTS))
+    f.write_text(f"<body name='pelvis' pos='0 0 1.0'><freejoint name='root'/><geom type='sphere' size='.1' mass='5'/><site name='head_cam' pos='0 0 .2' size='.01'/>{joints}{'</body>' * len(JOINTS)}</body>")
+    body, note = custom_body(proj)
+    assert body and "Using your robot" in note
+    m = mujoco.MjModel.from_xml_string(humanoid_xml("<geom type='plane' size='5 5 .1'/>", start_xy=(2, 3), body_xml=body))
+    assert m.nu == len(JOINTS) and abs(m.body("pelvis").pos[0] - 2) < 1e-9
