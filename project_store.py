@@ -1306,6 +1306,11 @@ class ProjectStore:
                             break
             except Exception:
                 pass
+        if not title:                                          # a workflow started on its own leaves no contract: use its headline title
+            try:
+                title = (json.loads((exp_dir / "headline.json").read_text(encoding="utf-8")).get("title") or "").strip()
+            except (OSError, ValueError):
+                title = ""
         if not title:
             title = experiment_id.replace("_", " ").title()
 
@@ -1650,15 +1655,18 @@ class ProjectStore:
 
         artifacts = []
         for f in sorted(project_dir.iterdir(), key=lambda x: x.name):
-            if f.is_file() and f.suffix.lower() in ('.blend', '.glb', '.png', '.jpg', '.xml', '.md'):
+            if f.is_file() and f.suffix.lower() in ('.blend', '.glb', '.png', '.jpg', '.xml', '.svg', '.md'):
                 artifacts.append(f.name)
 
+        _forms = detect_forms(project_dir)
+        _default_prompt = ("Create a world" if not _forms
+                           else "Create 2D world" if set(_forms) <= {"raster2d", "svg2d"} else "Create 3D environment")
         return {
             "id": "world_setup",
             "experiment_id": "world_setup",
             "chat_id": "world_setup",
             "title": title,
-            "prompt": prompt or "Create 3D environment",
+            "prompt": prompt or _default_prompt,
             "project_slug": project_slug,
             "status": status,
             "created": created,
@@ -1811,7 +1819,7 @@ class ProjectStore:
                 if search_dir.is_dir():
                     for f in sorted(search_dir.iterdir(), key=lambda x: x.name):
                         if (f.is_file()
-                                and not f.name.startswith(('.', 'chat.json', 'project.json', 'activity.json', 'runs.jsonl', 'conversation.json', 'conversation_archive.jsonl'))
+                                and not f.name.startswith(('.', 'chat.json', 'project.json', 'activity.json', 'runs.jsonl', 'headline.json', 'conversation.json', 'conversation_archive.jsonl'))
                                 and f.name not in ref_names
                                 and f.name not in seen_names
                                 and f.suffix.lower() in ('.blend', '.glb', '.gltf', '.png', '.jpg', '.jpeg', '.mp4', '.webm', '.xml', '.md', '.py', '.json', '.csv', '.html')):

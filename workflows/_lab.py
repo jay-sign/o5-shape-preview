@@ -264,11 +264,19 @@ class Session:
         sentence and ``;``-separated next steps. Without a finding the first sentence of the summary is used."""
         self._headline = {"finding": finding, "numbers": [{"value": str(v), "label": str(l)} for v, l in (numbers or [])][:4], "next_steps": next_steps}
 
+    def _title(self) -> str:
+        """The workflow's own name, which titles an experiment that has no contract."""
+        try:
+            from .registry import default_registry
+            return default_registry().get(self.workflow_id).title
+        except Exception:
+            return ""
+
     def _save_headline(self, summary: str) -> None:
         h = getattr(self, "_headline", None) or {"finding": "", "numbers": [], "next_steps": ""}
         first = re.split(r"(?<=[a-z0-9\)])\.\s+(?=[A-Z])", summary.strip(), maxsplit=1)[0].rstrip(".")
         try:
-            (self.exp.dir / "headline.json").write_text(json.dumps({**h, "finding": h["finding"] or first, "workflow": self.workflow_id}, indent=2), encoding="utf-8")
+            (self.exp.dir / "headline.json").write_text(json.dumps({**h, "title": self._title(), "finding": h["finding"] or first, "workflow": self.workflow_id}, indent=2), encoding="utf-8")
         except OSError:
             pass
 

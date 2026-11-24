@@ -75,6 +75,8 @@ npm run pack                                           # Windows installer (see 
 - Model: `O5_MODEL` env var, default in `model_config.py`.
 - The cloud dev container has **no Blender** and **no OpenStreetMap network access**; anything needing them is only testable on the owner's machine (the `demo` city works offline).
 
+**UI check without Electron.** `scripts/ui-check/` runs the real renderer against the real backend in a headless browser and takes screenshots (see its README). It already found and fixed: experiments named "Exp 01 Action", `headline.json` shown as a user file, "Explore 3D" offered on a 2D world (it opened a spinner forever), "Create 3D environment" on a 2D project, and a server folder path shown as the sign-in error. Image thumbnails (`media://`) and model replies cannot be checked this way.
+
 ## 6. Rules that tests enforce
 
 - Workflows must not import each other (`tests/test_workflow_independence.py`); shared code goes in `_lab`, `_kit_agent`, `_world_service`, `base`, `registry` or a library.
@@ -99,7 +101,7 @@ Phases 0-3 of the completion plan are finished: bundler and packaging fixes, rep
 ## 9. What is left
 
 **Needs the owner's computer (phase 4, cannot be checked from the cloud container):**
-1. Run the real app and click through every screen (home, project, experiment, chat, artifacts, explorer); fix what looks wrong.
+1. Run the real app and click through every screen (home, project, experiment, chat, artifacts, explorer); fix what looks wrong. The headless tour in `scripts/ui-check/` already covered the layout and data flow; the desktop pass is for thumbnails, the 3D explorer, drag and drop, file pickers and sign-in.
 2. Run the real main-agent loop with the real model on each demo and read the transcripts. In particular check the new kit agents: do they draft, look, adjust and finish within 6 runs? Tune `prompts/kit_agent.md` and the playbooks from what you see.
 3. Cinematic renders: Blender is needed. Check quality of the final films (robot, chain reaction, impact, creature) and the reports/decks.
 4. Packaged installer: `npm run pack`, install on a clean machine, run one demo from the installed app.

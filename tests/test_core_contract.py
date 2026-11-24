@@ -41,3 +41,10 @@ def test_every_kit_names_its_references_and_filming_kits_ship_a_film_preset():
             data, note = k.preset(None, "film")
             assert data.get("cam_distance") and not note, f"kit {k.name} films, so it needs references/film.json"
         assert isinstance(k.references(None), list)
+
+
+def test_a_missing_sign_in_is_reported_in_plain_words_not_as_a_folder_path():
+    import server
+    msg = server._user_message(ValueError("No valid credentials found in /opt/app/ai/.credentials/antigravity"))
+    assert "not signed in" in msg and "/opt" not in msg
+    assert server._user_message(RuntimeError("solver blew up")) == "solver blew up"

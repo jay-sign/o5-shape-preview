@@ -361,6 +361,14 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
     return urls
 
 
+def _user_message(error: Any) -> str:
+    """The text a user sees for a failed run. Sign-in problems get a plain instruction instead of an internal folder path."""
+    text = str(error)
+    if text.startswith("No valid credentials found"):
+        return "You are not signed in to a model provider. Open the app's sign-in (account) settings, sign in, then send your message again."
+    return text
+
+
 class JsonReporter(Reporter):
     """
     Sends the workflow's progress to Electron, and saves it to project.json.
@@ -1451,7 +1459,7 @@ class Server:
         if warnings:
             data['warnings'] = warnings
         if event == 'error':
-            data['message'] = str(error) if error else 'Build failed'
+            data['message'] = _user_message(error) if error else 'Build failed'
 
         emit({'id': req_id, 'event': event, 'data': data})
 

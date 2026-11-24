@@ -1489,7 +1489,7 @@ export default function ProjectView({
   const errorMessage = project?.error || ''
 
   const isLiveSelected = currentTargetSlug === generatingSlug
-  const hasBlend = Boolean(project?.has_blend || currentTarget?.has_blend || project?.has_scene || currentTarget?.has_scene || (isLiveSelected && liveBlendPath))
+  const hasBlend = Boolean(project?.has_blend || currentTarget?.has_blend || (isLiveSelected && liveBlendPath))
   const blendPath = (hasBlend && (project?.blend_path || currentTarget?.blend_path || project?.scene_path || currentTarget?.scene_path)) || (isLiveSelected ? liveBlendPath : null)
   const hasGlb = Boolean(project?.has_glb || currentTarget?.has_glb || (isLiveSelected && liveGlbPath))
   const glbPath = (hasGlb && (project?.glb_path || currentTarget?.glb_path)) || (isLiveSelected ? liveGlbPath : null)

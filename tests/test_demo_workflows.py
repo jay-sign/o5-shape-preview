@@ -216,3 +216,18 @@ def test_demos_never_touch_the_projects_own_world(tmp_path, module, cls, kw):
     changed = [k for k, v in before.items() if snap().get(k) != v and not k.startswith("experiments/")]
     added = [k for k in snap() if k not in before and not k.startswith("experiments/")]
     assert not changed and not [a for a in added if not a.startswith(("experiments", "history", "runs"))], (changed, added)
+
+
+def test_a_workflow_run_on_its_own_titles_the_experiment_and_hides_its_bookkeeping(tmp_path):
+    """What the user sees in the sidebar: the workflow's name, not 'Exp 01 Action', and no headline.json in the file list."""
+    from project_store import ProjectStore
+    from workflows.alien_life import AlienLifeWorkflow
+    ctx = _ctx(tmp_path)
+    r = AlienLifeWorkflow().run(ctx, planet="mars", steps=1000, seeds=1)
+    assert r["success"]
+    store = ProjectStore(tmp_path / "data")
+    slug = store.register_project(str(ctx.project.dir))["slug"]
+    summary = store.experiment_summary(slug, r["experiment_id"])
+    assert summary["title"] == AlienLifeWorkflow().title
+    names = [a["name"] for a in store.load_chat(slug, r["experiment_id"])["artifacts_list"]]
+    assert "headline.json" not in names and any(n.endswith(".png") for n in names)
