@@ -175,3 +175,11 @@ def test_generate_world_2d_tool_makes_both_forms_confirms_a_replacement_and_keep
     assert 'data-role="wall"' in (proj / "world.svg").read_text() and 'id="wall_' in (proj / "world.svg").read_text()
     assert "rooms" in tool(kind="rooms", seed=1)                            # user said yes
     assert load_manifest(proj).name == "rooms_1" and len(asked) == 2
+
+
+def test_export_world_tool_returns_the_glb_or_the_reason(tmp_path):
+    agent, _ = _agent_tools(tmp_path, None)
+    tool = agent.agent.tools.found["export_world"]
+    assert "Error" in tool() and "no world" in tool().lower()
+    (agent.project.dir / "world.xml").write_text(XML)
+    assert "scene.glb" in tool() and (agent.project.dir / "scene.glb").is_file()

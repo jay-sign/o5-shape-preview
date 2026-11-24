@@ -431,6 +431,19 @@ class MainAgent:
                 return f"Error: {exc}"
             return f"Promoted. Changed: {result['changed']}, added: {result['added']}. Previous world kept at {result['previous_world']}."
 
+        # Basic Tool 9a: export_world (a shareable .glb of the project's world)
+        @tools
+        def export_world() -> str:
+            """Make a shareable 3D model (.glb, opens in any viewer) of the project's world, from its Blender scene
+            or, when the world is only a physics model, from the physics geometry at its start pose. Returns the file.
+            """
+            from kernel.world_forms import WorldFormUnavailable, provide
+            try:
+                p = provide(main_self.project.dir, "gltf", reporter=main_self.reporter)
+            except WorldFormUnavailable as exc:
+                return f"Error: {exc}"
+            return f"Exported the world as {p.name} ({p.stat().st_size // 1024} KB) in the project folder."
+
         # Basic Tool 9b: generate_world_2d (a plane for agents: maze, rooms, terrain or streets)
         @tools
         def generate_world_2d(kind: str = "maze", seed: int = 0, width_m: int = 40, height_m: int = 40) -> str:

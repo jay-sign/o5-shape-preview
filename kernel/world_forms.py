@@ -20,7 +20,7 @@ from .world_manifest import FORM_FILES, detect_forms
 FORM_LABEL = {"mjcf": "MuJoCo physics model", "blender": "Blender scene", "gltf": "glTF model", "raster2d": "2D image world", "svg2d": "2D vector world"}
 ALIASES = {"mujoco": "mjcf", "xml": "mjcf", "physics": "mjcf", "blend": "blender", "glb": "gltf", "2d": "raster2d", "png": "raster2d", "svg": "svg2d"}
 # form -> forms it can be made from, tried in order
-MAKEABLE_FROM = {"mjcf": ("blender",), "gltf": ("blender",)}
+MAKEABLE_FROM = {"mjcf": ("blender",), "gltf": ("blender", "mjcf")}
 
 
 class WorldFormUnavailable(RuntimeError):
@@ -64,8 +64,12 @@ def _compile_mjcf(project_dir: Path, reporter) -> None:
 
 
 def _export_gltf(project_dir: Path, reporter) -> None:
-    from shape_tools.export import export_glb
-    export_glb(project_dir / "scene.blend", project_dir / "scene.glb")
+    if (project_dir / FORM_FILES["blender"]).is_file():
+        from shape_tools.export import export_glb
+        export_glb(project_dir / "scene.blend", project_dir / "scene.glb")
+    else:                                                          # a physics-only world: export its geoms directly
+        from .mjcf_to_gltf import export
+        export(project_dir / FORM_FILES["mjcf"], project_dir / "scene.glb")
 
 
 _MAKERS: dict[str, Callable] = {"mjcf": _compile_mjcf, "gltf": _export_gltf}
@@ -79,17 +83,19 @@ def provide(project_dir: str | Path, form: str, *, reporter=None) -> Path:
         return target
     if not can_provide(project_dir, form):
         raise WorldFormUnavailable(explain(project_dir, form))
+    have = available(project_dir)
+    source = next(src for src in MAKEABLE_FROM[form] if src in have)
     if reporter is not None and hasattr(reporter, "phase_started"):
-        reporter.phase_started("Preparing the world", f"making the {FORM_LABEL[form]} from the {FORM_LABEL['blender']}")
+        reporter.phase_started("Preparing the world", f"making the {FORM_LABEL[form]} from the {FORM_LABEL[source]}")
     try:
         _MAKERS[form](project_dir, reporter)
     except WorldFormUnavailable:
         raise
     except Exception as exc:                                      # converter failures surface with the reason, not a traceback
         reason = getattr(exc, "summary", None) or f"{type(exc).__name__}: {exc}"
-        raise WorldFormUnavailable(f"The {FORM_LABEL[form]} could not be made from the {FORM_LABEL['blender']}: {reason}") from exc
+        raise WorldFormUnavailable(f"The {FORM_LABEL[form]} could not be made from the {FORM_LABEL[source]}: {reason}") from exc
     if not target.is_file():
-        raise WorldFormUnavailable(f"The {FORM_LABEL[form]} was not produced from the {FORM_LABEL['blender']}.")
+        raise WorldFormUnavailable(f"The {FORM_LABEL[form]} was not produced from the {FORM_LABEL[source]}.")
     return target
 
 

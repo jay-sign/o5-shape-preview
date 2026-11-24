@@ -90,3 +90,23 @@ def test_blender_only_project_is_never_regenerated_and_reports_its_form(tmp_path
     assert ensure_project_world(Ctx(), "drop an egg") is False      # would have regenerated (and replaced) the scene before
     assert (pr.dir / "scene.blend").read_bytes() == b"BLENDER-fake"
     assert pr.world_form()["form"] == "blender"
+
+
+def test_a_physics_only_world_can_be_exported_to_glb(tmp_path):
+    import trimesh
+    from kernel.world_forms import can_provide, provide
+    (tmp_path / "world.xml").write_text('<mujoco><worldbody><geom name="floor" type="plane" size="0 0 .1" rgba="0.2 0.5 0.2 1"/>'
+                                        '<body pos="0 0 1"><freejoint/><geom name="ball" type="sphere" size=".3"/></body></worldbody></mujoco>')
+    assert can_provide(tmp_path, "gltf")
+    p = provide(tmp_path, "gltf")
+    assert p.name == "scene.glb" and p.read_bytes()[:4] == b"glTF"
+    assert {"floor", "ball"} <= set(trimesh.load(p).geometry)
+    assert abs(trimesh.load(p).bounds[1][2] - 1.3) < 1e-3                          # the ball sits at its start pose
+
+
+def test_exporting_a_world_with_nothing_visible_says_why(tmp_path):
+    import pytest
+    from kernel.world_forms import WorldFormUnavailable, provide
+    (tmp_path / "world.xml").write_text('<mujoco><worldbody><geom type="sphere" size=".1" group="4"/></worldbody></mujoco>')
+    with pytest.raises(WorldFormUnavailable, match="no visible geoms"):
+        provide(tmp_path, "gltf")

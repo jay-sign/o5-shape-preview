@@ -86,6 +86,7 @@ The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) pi
 |---|---|---|
 | `generate_world` | Build or import a 3D world | Blender + MuJoCo compile |
 | `generate_world_2d` | Make a 2D world (maze, rooms, terrain, streets) with a start and goal; PNG + SVG + manifest | Pillow/numpy |
+| `export_world` | A shareable `.glb` of the world, from its Blender scene or straight from the physics model | Blender or trimesh |
 | `import_world` | Use a world you already have: MuJoCo `.xml`, `.blend`, `.glb`, or a 2D map as `.png`/`.svg` | Copy, validate, keep history |
 | `run_experiment` / `resume_experiment` | Reviewed Designer → Worker → Reviewer study | agents + any engine |
 | `run_seismic_analysis`, `run_ballistics_trajectory` | Fast rigid-body studies (seconds) | MuJoCo |
