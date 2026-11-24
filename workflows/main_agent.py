@@ -431,6 +431,45 @@ class MainAgent:
                 return f"Error: {exc}"
             return f"Promoted. Changed: {result['changed']}, added: {result['added']}. Previous world kept at {result['previous_world']}."
 
+        # Basic Tool 9b: generate_world_2d (a plane for agents: maze, rooms, terrain or streets)
+        @tools
+        def generate_world_2d(kind: str = "maze", seed: int = 0, width_m: int = 40, height_m: int = 40) -> str:
+            """Make a 2D world (a plane to run agents on) as the project's world: a maze, a floor plan of rooms,
+            terrain (water, sand, grass, forest, rock) or a street grid with buildings and parks. 1 cell = 1 m.
+            It has a start and a goal. Asks the user to confirm first when the project already has a world; the old
+            files are kept in history. Use this when the user wants a 2D map or no 3D scene; for a 3D scene use generate_world.
+            Args:
+                kind: maze, rooms, terrain or streets.
+                seed: Same seed, same world.
+                width_m: Width in metres (8-120).
+                height_m: Height in metres (8-120).
+            """
+            from kernel import world_2d
+            from kernel.world_import import import_world as _import
+            from kernel.world_manifest import detect_forms, write_manifest
+            from tools.scratch import scratch
+            try:
+                plan = world_2d.generate(kind, seed, width_m, height_m)
+            except ValueError as exc:
+                return f"Error: {exc}"
+            if detect_forms(main_self.project.dir):
+                ask = main_self.ask_user
+                if ask is None:
+                    return "Error: the project already has a world and replacing it needs the user's confirmation; no interactive channel is available. Nothing was changed."
+                yes, no = "Yes, replace it", "No, keep the current world"
+                if str(ask("Replace the project's current world with a new 2D world? The old files are kept in history.", options=[yes, no], default=no)).strip() != yes:
+                    return "Not generated: the user did not confirm."
+            with scratch("w2d_") as tmp:
+                world_2d.write(plan, tmp)
+                for f in ("world.svg", "world.png"):
+                    _import(main_self.project.dir, tmp / f, history_dir=main_self.project.world_history_dir)
+            from kernel.world_2d import manifest
+            m = manifest(plan)
+            m.forms = detect_forms(main_self.project.dir)
+            write_manifest(m, main_self.project.dir)
+            return (f"Made a {plan.width} x {plan.height} m {plan.kind} (seed {plan.seed}) as the project's 2D world: world.png and world.svg. "
+                    f"Start {plan.start}, goal {plan.goal}.")
+
         # Basic Tool 9: import_world (bring the user's own world in, in any form)
         @tools
         def import_world(path: str) -> str:

@@ -153,3 +153,25 @@ def test_store_reports_a_world_in_every_form_with_a_real_primary_file(tmp_path):
     assert store.primary_world_path(both).name == "world.xml"
     empty = tmp_path / "empty"; empty.mkdir()
     assert store.primary_world_path(empty) is None
+
+
+def test_generate_world_2d_tool_makes_both_forms_confirms_a_replacement_and_keeps_history(tmp_path):
+    asked = []
+    answers = iter(["No, keep the current world", "Yes, replace it"])
+
+    def ask(q, options, default):
+        asked.append(q)
+        return next(answers)
+
+    ma_mod_agent, _ = _agent_tools(tmp_path, ask)
+    tool = ma_mod_agent.agent.tools.found["generate_world_2d"]
+    assert "Error" in tool(kind="castle")
+    out = tool(kind="maze", seed=2, width_m=20, height_m=20)
+    assert "maze" in out and not asked                                       # nothing to replace: no question
+    proj = ma_mod_agent.project.dir
+    from kernel.world_manifest import detect_forms, load_manifest
+    assert set(detect_forms(proj)) == {"raster2d", "svg2d"} and load_manifest(proj).dimension == "2d"
+    assert "Not generated" in tool(kind="rooms", seed=1)                    # user said no
+    assert 'data-role="wall"' in (proj / "world.svg").read_text() and 'id="wall_' in (proj / "world.svg").read_text()
+    assert "rooms" in tool(kind="rooms", seed=1)                            # user said yes
+    assert load_manifest(proj).name == "rooms_1" and len(asked) == 2
