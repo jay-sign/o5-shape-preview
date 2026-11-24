@@ -183,3 +183,25 @@ def test_export_world_tool_returns_the_glb_or_the_reason(tmp_path):
     assert "Error" in tool() and "no world" in tool().lower()
     (agent.project.dir / "world.xml").write_text(XML)
     assert "scene.glb" in tool() and (agent.project.dir / "scene.glb").is_file()
+
+
+def test_generate_world_from_place_builds_physics_and_map_and_never_swaps_the_place(tmp_path, monkeypatch):
+    agent, _ = _agent_tools(tmp_path, None)
+    tool = agent.agent.tools.found["generate_world_from_place"]
+    assert "Error" in tool("demo", radius_m=50)                                      # radius out of range
+    out = tool("demo", radius_m=1500)
+    assert "Harbor Demo" in out
+    from kernel.world_manifest import detect_forms, load_manifest
+    proj = agent.project.dir
+    assert set(detect_forms(proj)) == {"mjcf", "raster2d"} and load_manifest(proj).dimension == "3d"
+    import mujoco
+    assert mujoco.MjModel.from_xml_path(str(proj / "world.xml")).ngeom > 100
+    out = tool("Nowhere Land at the end of the map")                                 # replacing needs a user; none here, nothing changes
+    assert out.startswith("Error") and "confirmation" in out
+
+
+def test_an_unknown_place_is_reported_not_replaced_by_the_demo_city(tmp_path):
+    import pytest
+    from kernel import city_world
+    with pytest.raises(city_world.CityWorldError, match="Could not load"):
+        city_world.build("Nowhere Land", 800, tmp_path / "o")

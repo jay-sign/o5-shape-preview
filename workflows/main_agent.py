@@ -444,6 +444,40 @@ class MainAgent:
                 return f"Error: {exc}"
             return f"Exported the world as {p.name} ({p.stat().st_size // 1024} KB) in the project folder."
 
+        # Basic Tool 9c: generate_world_from_place (a real place from OpenStreetMap, a template or the demo city)
+        @tools
+        def generate_world_from_place(place: str, radius_m: int = 800) -> str:
+            """Make a real place the project's world: its roads, bridges and buildings from OpenStreetMap as a physics
+            model (metres), plus the same place as a 2D map image. Also takes a template (grid, radial, roundabout,
+            parking_lot, interchange, campus) or 'demo' for the offline demo city. A name that cannot be found is
+            reported, never replaced by another place. Asks the user to confirm first when the project already has a world.
+            Args:
+                place: A place name ('Savona, Italy'), 'lat, lon', a template name or 'demo'.
+                radius_m: Metres of map around the place (200-6000).
+            """
+            from kernel import city_world
+            from kernel.world_import import import_world as _import
+            from kernel.world_manifest import detect_forms
+            from tools.scratch import scratch
+            if detect_forms(main_self.project.dir):
+                ask = main_self.ask_user
+                if ask is None:
+                    return "Error: the project already has a world and replacing it needs the user's confirmation; no interactive channel is available. Nothing was changed."
+                yes, no = "Yes, replace it", "No, keep the current world"
+                if str(ask(f"Replace the project's current world with {place}? The old files are kept in history.", options=[yes, no], default=no)).strip() != yes:
+                    return "Not generated: the user did not confirm."
+            with scratch("city_") as tmp:
+                try:
+                    info = city_world.build(place, radius_m, tmp)
+                except city_world.CityWorldError as exc:
+                    return f"Error: {exc}"
+                except Exception as exc:
+                    return f"Error: could not build the world for {place}: {type(exc).__name__}: {exc}"
+                for f in info["files"]:
+                    _import(main_self.project.dir, tmp / f, history_dir=main_self.project.world_history_dir)
+            return (f"Made {info['name']} the project's world: {info['roads']} road segments and {info['buildings']} buildings as a physics model "
+                    f"(world.xml) and a 2D map (world.png).")
+
         # Basic Tool 9b: generate_world_2d (a plane for agents: maze, rooms, terrain or streets)
         @tools
         def generate_world_2d(kind: str = "maze", seed: int = 0, width_m: int = 40, height_m: int = 40) -> str:
