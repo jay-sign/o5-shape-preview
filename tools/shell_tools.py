@@ -355,7 +355,7 @@ class ShellEngine:
             args, use_shell = self._shell_argv(command)
         else:
             if not isinstance(command, list) or not command or not all(isinstance(p, str) and p for p in command):
-                raise ValueError("command must be a non-empty list of non-empty strings, e.g. [\"python\", \"run.py\", \"--steps\", \"100\"]; for pipes or redirects use run_shell")
+                raise ValueError("command must be a non-empty list of non-empty strings, e.g. [\"python\", \"run.py\", \"--steps\", \"100\"]; there is no shell, so for pipes or redirects write a small Python script")
             args, use_shell = command, False
         workdir = self._resolve(cwd)
         timeout = cfg.default_timeout_s if timeout_s is None else int(timeout_s)
@@ -838,7 +838,7 @@ def run_command(command: list[str], cwd: str = ".", timeout_s: int = 120, wait_s
     job_id back with state "running" and keep going with wait_command; the command is NOT stopped (timeout_s stops it).
 
     Args:
-        command: Program and arguments, for example ["python", "train.py", "--steps", "100"]. Use run_shell for pipes, redirects, globs or && chains.
+        command: Program and arguments, for example ["python", "train.py", "--steps", "100"]. There is no shell: for pipes, redirects, globs or && chains, write a small Python script and run that.
         cwd: Working directory inside the project.
         timeout_s: Kill the command (process tree) after this many seconds, 1 to 3600.
         wait_s: Seconds to wait here before handing back a running job_id, 0 to 600.

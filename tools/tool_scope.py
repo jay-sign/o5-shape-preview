@@ -229,6 +229,12 @@ class ToolScope:
             if temp_candidate.exists():
                 return temp_candidate
 
+        if must_exist and not resolved.exists() and not write and not candidate.is_absolute():
+            from .fs_policy import APP_DIR, in_app_readable
+            app_candidate = (APP_DIR / candidate).resolve()
+            if app_candidate.exists() and in_app_readable(app_candidate):     # kits/<name>/PLAYBOOK.md, libs/..., docs/...
+                return app_candidate
+
         if must_exist and not resolved.exists():
             raise ValueError(f"path does not exist: {path}")
         return resolved
@@ -240,13 +246,16 @@ class ToolScope:
             roots.append(Path(project.dir).resolve())
         if self.temp_dir is not None:
             roots.append(self.temp_dir.parent)
+        from .fs_policy import in_app_readable, is_secret
+        if is_secret(resolved):
+            return False
         for r in roots:
             try:
                 resolved.relative_to(r)
                 return True
             except ValueError:
                 continue
-        return False
+        return in_app_readable(resolved)
 
     def _check_write_target(self, resolved: Path, original: str | Path) -> None:
         """Writes may not touch the pinned world or, when no experiment is bound, project-level files."""

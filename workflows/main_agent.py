@@ -530,7 +530,14 @@ class MainAgent:
             from kernel.world_import import WorldImportError, form_of, import_world as _import
             from kernel.world_manifest import FORM_FILES, detect_forms
             try:
-                src = _read_policy().resolve_read(path)
+                from tools.fs_policy import PolicyError, is_secret
+                try:
+                    src = _read_policy().resolve_read(path)
+                except PolicyError:
+                    # A file the user attached may sit outside the project; importing copies it in. Secrets stay refused.
+                    src = Path(path).expanduser().resolve()
+                    if is_secret(src):
+                        return f"Error: {path} is not an importable file."
                 if not src.is_file():
                     return f"Error: file not found: {path}. Ask the user to attach it."
                 form = form_of(src)
@@ -750,6 +757,9 @@ class MainAgent:
         if not full_reply.strip() and rounds > MAX_TOOL_ROUNDS:
             full_reply = (f"I used the full tool budget for this turn ({MAX_TOOL_ROUNDS} rounds) without a final write-up. "
                           "Everything created so far is saved in the experiment's artifacts; tell me to continue and I will pick up from there.")
+        if not full_reply.strip():
+            full_reply = ("I finished the step but did not write a reply. Ask me for the result and I will summarize it."
+                          if tools_used else "I did not get a reply from the model. Please send your message again.")
         seen: list[str] = []
         for name in tools_used:
             if name not in seen:

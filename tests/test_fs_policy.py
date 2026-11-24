@@ -121,3 +121,55 @@ def test_deliverables_are_found_by_bare_file_name(tmp_path):
     exp.artifacts_dir.mkdir(parents=True, exist_ok=True)
     (exp.artifacts_dir / "chart.png").write_bytes(b"png")
     assert FsPolicy.for_experiment(exp, pr).resolve_read("chart.png") == (exp.artifacts_dir / "chart.png").resolve()
+
+
+def test_reads_stay_in_the_project_and_never_reach_credentials(env, tmp_path):
+    from tools.fs_policy import APP_DIR
+    pol, proj, exp, app = env
+    outside = tmp_path / "elsewhere.txt"
+    outside.write_text("secret")
+    assert read_text(pol, str(outside)).startswith("Error") and "outside this project" in read_text(pol, str(outside))
+    assert "credentials" in read_text(pol, str(APP_DIR / ".credentials" / "gemini-cli" / "me@example.com.json"))
+    assert read_text(None, "x").startswith("Error")
+
+
+def test_agents_can_read_a_kit_playbook_and_the_catalog_but_not_write_there(env):
+    from tools.tool_scope import tool_scope
+    pol, proj, exp, app = env
+    assert "robot" in read_text(pol, "kits/robot/PLAYBOOK.md").lower()
+    assert "kernel.lab" in read_text(pol, "tools/CATALOG.md")
+    assert tool_scope.resolve("kits/robot/PLAYBOOK.md", must_exist=True).name == "PLAYBOOK.md"
+    from tools.fs_policy import APP_DIR
+    assert write_text(pol, str(APP_DIR / "kits" / "robot" / "PLAYBOOK.md"), "x").startswith("Error")      # the app's files are read-only
+
+
+def test_edit_file_refuses_an_ambiguous_target(env):
+    pol, proj, exp, app = env
+    write_text(pol, "a.py", "x = 1\nx = 1\n")
+    out = edit_text(pol, "a.py", "x = 1", "x = 2")
+    assert out.startswith("Error") and "2 times" in out and (exp / "a.py").read_text() == "x = 1\nx = 1\n"
+    assert edit_text(pol, "a.py", "x = 1\nx = 1", "x = 3").startswith("Successfully")
+
+
+def test_guard_blocks_reading_credentials(env):
+    pol, proj, exp, app = env
+    cred = proj / ".credentials" / "gemini-cli"
+    cred.mkdir(parents=True)
+    (cred / "me@example.com.json").write_text('{"refresh_token": "x"}')
+    out = _run(pol, "cred", f"print(open(r'{cred / 'me@example.com.json'}').read())")
+    assert "failed" in out and "credentials" in out and "refresh_token" not in out
+    out = _run(pol, "envfile", f"open(r'{proj / '.env'}').read()")
+    assert "failed" in out
+
+
+def test_worker_commands_may_start_helpers_but_not_shells(env):
+    from tools.script_runner import guard_command
+    pol, proj, exp, app = env
+    write_text(pol, "scripts/helpers.py", "import subprocess, sys\n"
+               "print(subprocess.run([sys.executable, '--version'], capture_output=True, text=True).stdout.strip() or 'py')\n"
+               "try:\n    subprocess.run(['bash', '-c', 'echo hi'])\nexcept PermissionError as e:\n    print('blocked', e)\n"
+               "try:\n    import os; os.system('echo hi')\nexcept PermissionError as e:\n    print('blocked system')\n")
+    argv, extra = guard_command(pol, ["python", "scripts/helpers.py"])
+    import subprocess, os
+    res = subprocess.run(argv, capture_output=True, text=True, env={**os.environ, **extra}, cwd=exp)
+    assert "Python" in res.stdout and "blocked" in res.stdout and res.stdout.count("blocked") == 2, res.stdout + res.stderr

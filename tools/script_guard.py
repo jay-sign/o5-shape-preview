@@ -5,7 +5,8 @@ Usage (internal): ``python script_guard.py <script.py> [args...]`` with
   O5_DENY_ROOTS   os.pathsep-joined directories inside those that stay read-only (the pinned world)
 
 A ``sys.addaudithook`` hook refuses file writes, deletes, renames, permission changes and links
-outside the allowed roots, and refuses spawning processes and network access. Reads are unrestricted.
+outside the allowed roots, and refuses spawning processes and network access. Reads are unrestricted except for
+credential stores and key files. Worker commands may start helper programs, but never shells or file/network utilities.
 This stops accidents and sloppy generated code from touching the project, other experiments or the
 system. It is not a hostile-code sandbox (ctypes and native extensions can bypass audit hooks).
 """
@@ -17,6 +18,9 @@ import sys
 
 _roots = [os.path.realpath(p) for p in os.environ.get("O5_WRITE_ROOTS", "").split(os.pathsep) if p]
 _deny = [os.path.realpath(p) for p in os.environ.get("O5_DENY_ROOTS", "").split(os.pathsep) if p]
+_SECRET_PARTS = {".credentials", ".ssh", ".aws", ".gnupg"}
+_NO_SPAWN = {"sh", "bash", "zsh", "dash", "fish", "ksh", "csh", "tcsh", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh",
+             "rm", "rmdir", "del", "mv", "cp", "chmod", "chown", "curl", "wget", "ssh", "scp", "nc", "ncat", "sudo"}
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 
 
@@ -51,9 +55,23 @@ def _is_library_probe(args: tuple) -> bool:
     return len(argv) == 3 and argv[1] == "-c" and "glfwGetVersion" in str(argv[2]) and "ctypes.CDLL(filename)" in str(argv[2])
 
 
+def _is_secret(path) -> bool:
+    if isinstance(path, int) or path is None:
+        return False
+    try:
+        real = os.path.realpath(os.fsdecode(path))
+    except (TypeError, ValueError):
+        return False
+    low = [p.lower() for p in real.replace("\\", "/").split("/")]
+    name = low[-1] if low else ""
+    return bool(set(low) & _SECRET_PARTS) or name.startswith(".env") or name.endswith((".pem", ".key", ".p12", ".pfx"))
+
+
 def _hook(event: str, args: tuple) -> None:
     if event == "open":
         path, mode, flags = args[0], args[1], args[2]
+        if _is_secret(path):
+            raise PermissionError("[o5-guard] credentials and key files cannot be opened from a script.")
         writing = bool(flags & _WRITE_FLAGS) if isinstance(flags, int) else any(c in str(mode or "") for c in "wax+")
         if writing:
             _check(path, "write")
@@ -64,13 +82,17 @@ def _hook(event: str, args: tuple) -> None:
             _check(args[0], "move from")
         _check(args[1], "write")
     elif os.environ.get("O5_ALLOW_SPAWN") == "1" and event in ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty"):
-        return    # worker commands may start helper programs (ffmpeg, blender); file writes by this process stay confined
+        # worker commands may start helper programs (ffmpeg, blender) and worker processes of their own interpreter;
+        # a shell string or a file/network utility would step around the write confinement above
+        if event == "os.system" or os.path.basename(str(args[0] or "")).lower() in _NO_SPAWN:
+            raise PermissionError("[o5-guard] shells and file or network utilities cannot be started from a script. Call the library or program directly.")
+        return
     elif event == "subprocess.Popen" and _is_library_probe(args):
         return    # library loaders (ctypes.util.find_library, glfw's version check; both run when importing mujoco on Linux)
     elif event in ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty"):
         raise PermissionError(f"[o5-guard] starting processes is not allowed in run_script ({event}). Use the dedicated workflows for rendering and heavy compute.")
     elif event in ("socket.connect", "socket.getaddrinfo", "socket.bind"):
-        raise PermissionError("[o5-guard] network access is not allowed in run_script. Use the web tools to fetch data first.")
+        raise PermissionError("[o5-guard] network access is not allowed in run_script. Fetch data with the web tools before the script runs and read it from a file.")
 
 
 def main() -> None:

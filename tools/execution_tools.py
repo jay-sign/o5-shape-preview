@@ -175,12 +175,17 @@ def run_evaluations(evaluations_json: str) -> dict[str, Any]:
 
 
 @execution_tools
-def read_run_records(stage: str | None = None, status: str | None = None) -> dict[str, Any]:
+def read_run_records(stage: str | None = None, status: str | None = None, limit: int = 100, offset: int = 0) -> dict[str, Any]:
     """Read recorded evaluations from the active experiment's runs.jsonl ledger.
+
+    Returns the matching records (oldest first, at most ``limit`` from ``offset``), the total match count and the counts
+    by status, so a large ledger never floods the conversation. Page with ``offset``.
 
     Args:
         stage: Optional stage filter, such as search or validation.
         status: Optional status filter: succeeded, failed, or invalid.
+        limit: Most records to return (1-500).
+        offset: How many matching records to skip.
     """
     try:
         experiment = _experiment()
@@ -189,11 +194,21 @@ def read_run_records(stage: str | None = None, status: str | None = None) -> dic
             records = [record for record in records if record.stage == stage]
         if status:
             records = [record for record in records if record.status.value == status]
+        limit = max(1, min(int(limit), 500))
+        offset = max(0, int(offset))
+        by_status: dict[str, int] = {}
+        for record in records:
+            by_status[record.status.value] = by_status.get(record.status.value, 0) + 1
+        page = records[offset:offset + limit]
         return {
             "success": True,
             "runs_path": str(experiment.runs_path.relative_to(tool_scope.root)).replace("\\", "/"),
             "count": len(records),
-            "records": [record.to_dict() for record in records],
+            "by_status": by_status,
+            "returned": len(page),
+            "offset": offset,
+            "truncated": offset + len(page) < len(records),
+            "records": [record.to_dict() for record in page],
         }
     except (RuntimeError, ValueError) as exc:
         return {"success": False, "error": str(exc)}

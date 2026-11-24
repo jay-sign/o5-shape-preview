@@ -371,7 +371,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
         )
         reviewer.response_format = Review
 
-        max_reviews_turns = 2
+        max_reviews_turns = _contract.review_rounds(experiment)
         review: Review | None = None
         for round_num in range(1, max_reviews_turns + 1):
             if ctx.is_cancelled():
@@ -413,7 +413,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
         experiment.review_approved = approved
         experiment.review_summary = review.summary if review else ""
 
-        artifacts_list = [f.name for f in experiment.artifacts_dir.glob("*") if f.is_file()]
+        artifacts_list = _contract.list_artifacts(experiment)
 
         return {
             "success": True,

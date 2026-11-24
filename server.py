@@ -1280,7 +1280,7 @@ class Server:
         """
         if env is None:
             emit({'id': req_id, 'event': 'error',
-                  'data': {'message': str(error) if error else status}})
+                  'data': {'message': _user_message(error) if error else status}})
             return
 
         reporter = getattr(env, 'reporter', None)
@@ -1337,7 +1337,7 @@ class Server:
             if getattr(reporter, 'run_id', None):
                 data['run_id'] = reporter.run_id
             if error is not None:
-                data['message'] = str(error)
+                data['message'] = _user_message(error)
 
             fields = {'status': status, 'completed': time.time(), 'duration': total_duration}
             if getattr(reporter, 'run_id', None):

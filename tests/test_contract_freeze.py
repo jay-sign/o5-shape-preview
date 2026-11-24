@@ -51,3 +51,20 @@ def test_invalid_contract_gets_one_repair_then_fails(tmp_path):
     except RuntimeError as exc:
         raised = "invalid" in str(exc)
     assert len(calls) == 1 and raised
+
+
+def test_review_rounds_follow_the_contract(tmp_path):
+    e = make(tmp_path)
+    assert _contract.review_rounds(e) == 2                                   # a contract that says nothing: one revision
+    for declared, rounds in ((0, 1), (1, 2), (3, 4), (9, 4)):
+        e.design_path.write_text(GOOD + f"\n```yaml budget\nmax_runs: 5\nmax_wall_clock_min: 5\nmax_revision_rounds: {declared}\n```\n")
+        assert _contract.review_rounds(e) == rounds, declared
+
+
+def test_artifact_list_includes_subfolders_like_replay_data(tmp_path):
+    e = make(tmp_path)
+    (e.artifacts_dir / "replay_data").mkdir(parents=True)
+    (e.artifacts_dir / "replay_data" / "run.json").write_text("{}")
+    (e.artifacts_dir / "report.md").write_text("x")
+    (e.artifacts_dir / ".hidden").write_text("x")
+    assert _contract.list_artifacts(e) == ["replay_data/run.json", "report.md"]

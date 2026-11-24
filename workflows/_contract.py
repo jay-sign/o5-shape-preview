@@ -82,3 +82,27 @@ def ensure_valid(experiment, repair: Callable[[str], None]) -> list[str]:
     if not ok:
         raise RuntimeError("The experiment contract is invalid and could not be repaired:\n" + "\n".join(diagnostics[:15]))
     return diagnostics
+
+
+def review_rounds(experiment) -> int:
+    """Review rounds for this experiment: one, plus the revisions the contract allows (``max_revision_rounds``, 0-3).
+    A contract that says nothing gets one revision, as before."""
+    revisions = 1
+    try:
+        from kernel.plan import load_plan
+        declared = load_plan(experiment.design_path).budget.max_revision_rounds
+        if declared is not None:
+            revisions = declared
+    except Exception:
+        pass
+    return 1 + max(0, min(int(revisions), 3))
+
+
+def list_artifacts(experiment, limit: int = 200) -> list[str]:
+    """Every deliverable under ``artifacts/`` as a path relative to it (``replay_data/run.json``, not just top-level files)."""
+    root = experiment.artifacts_dir
+    out = []
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and not any(part.startswith(".") or part == "__pycache__" for part in p.relative_to(root).parts):
+            out.append(p.relative_to(root).as_posix())
+    return out[:limit]

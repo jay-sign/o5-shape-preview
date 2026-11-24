@@ -1756,6 +1756,27 @@ class ProjectStore:
 
         return sanitize_for_json(data)
 
+    _NESTED_SKIP = {"replay_data", "frames", "__pycache__", "temp", "scratch", "overlays", "world", "node_modules"}
+    _NESTED_EXT = (".png", ".jpg", ".jpeg", ".mp4", ".webm", ".glb", ".gltf", ".html", ".csv", ".md", ".pptx", ".pdf")
+
+    @classmethod
+    def _nested_deliverables(cls, artifacts_dir: Path, max_files: int = 100) -> list[Path]:
+        """Media and documents in sub-folders of ``artifacts/`` (two levels deep), without internal data folders."""
+        out: list[Path] = []
+        if not artifacts_dir.is_dir():
+            return out
+        for sub in sorted(artifacts_dir.iterdir(), key=lambda x: x.name):
+            if not sub.is_dir() or sub.name.startswith(".") or sub.name in cls._NESTED_SKIP:
+                continue
+            for f in sorted(sub.rglob("*"), key=lambda x: x.as_posix()):
+                rel_parts = f.relative_to(sub).parts
+                if (f.is_file() and len(rel_parts) <= 2 and not any(x.startswith(".") or x in cls._NESTED_SKIP for x in rel_parts)
+                        and f.suffix.lower() in cls._NESTED_EXT):
+                    out.append(f)
+                    if len(out) >= max_files:
+                        return out
+        return out
+
     def load_chat(self, project_slug: str, chat_id: str, *, is_active: bool = False) -> dict | None:
         """
         Loads full experiment or chat data.
@@ -1832,6 +1853,14 @@ class ProjectStore:
                                 "size": f.stat().st_size,
                                 "ext": f.suffix.lower(),
                             })
+            # Deliverables a worker put in a sub-folder of artifacts/ (charts/, renders/, ...) are listed too
+            known = {a["relative_path"] for a in artifacts_list}
+            for f in self._nested_deliverables(artifacts_dir):
+                rel = str(f.relative_to(project_dir)).replace("\\", "/")
+                if rel not in known and f.name not in ref_names:
+                    known.add(rel)
+                    artifacts_list.append({"name": f.name, "path": str(f.resolve()), "relative_path": rel,
+                                           "size": f.stat().st_size, "ext": f.suffix.lower()})
 
             runs_summary = []
             if runs_path.is_file():

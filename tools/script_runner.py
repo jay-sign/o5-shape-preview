@@ -62,7 +62,7 @@ def guard_command(policy: FsPolicy, command: list[str]) -> tuple[list[str], dict
     if rest and rest[0] == "-m" and len(rest) > 1 and rest[1] in ("pytest", "unittest"):
         return command, {}
     if not rest or rest[0].startswith("-"):
-        raise ValueError("inline Python (-c, -m, stdin) is not available. Write the code to a .py file in the experiment with write_file, then run it with run_script or run_command.")
+        raise ValueError("inline Python (-c, -m, stdin) is not available. Write the code to a .py file in the experiment with write_file, then run it with run_command(['python', 'file.py']).")
     script = policy.resolve_write(rest[0])        # PolicyError (a PermissionError) if outside the experiment
     if script.suffix != ".py" or not script.is_file():
         raise ValueError(f"'{rest[0]}' is not an existing .py file inside the experiment.")

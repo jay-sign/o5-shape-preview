@@ -23,6 +23,13 @@ from pathlib import Path
 from typing import Any, Iterable
 
 TEMP_PREFIXES = ("temp", "scratch")
+
+# What an agent may read beyond its project: the app's own libraries, kits and docs (read-only, so a Worker can open a
+# kit's PLAYBOOK.md), never the app's secrets. Credentials live under ``<app>/.credentials``.
+APP_DIR = Path(__file__).resolve().parent.parent
+APP_READ_DIRS = ("kits", "libs", "kernel", "shape", "shape_tools", "docs")
+APP_READ_FILES = ("tools/CATALOG.md", "README.md", "design.md")
+_SECRET_PARTS = {".credentials", ".ssh", ".aws", ".gnupg"}
 from kernel.world_manifest import FORM_FILES as _FORMS
 
 PROJECT_LEVEL_HINTS = ("project/", "assets/", *_FORMS.values(), "world.json", "project.json")
@@ -30,6 +37,26 @@ PROJECT_LEVEL_HINTS = ("project/", "assets/", *_FORMS.values(), "world.json", "p
 
 class PolicyError(PermissionError):
     """Raised when a path is outside what the agent may touch."""
+
+
+def is_secret(path: Path) -> bool:
+    """Credential stores and key files: never readable by an agent, wherever they are."""
+    parts = {p.lower() for p in Path(path).parts}
+    name = Path(path).name.lower()
+    return bool(parts & _SECRET_PARTS) or name.startswith(".env") or name.endswith((".pem", ".key", ".p12", ".pfx"))
+
+
+def app_read_roots() -> tuple[Path, ...]:
+    return tuple((APP_DIR / d).resolve() for d in APP_READ_DIRS)
+
+
+def in_app_readable(path: Path) -> bool:
+    path = Path(path).resolve()
+    if is_secret(path):
+        return False
+    if any(_inside(path, r) for r in app_read_roots()):
+        return True
+    return any(path == (APP_DIR / f).resolve() for f in APP_READ_FILES)
 
 
 def _inside(path: Path, root: Path) -> bool:
@@ -98,20 +125,37 @@ class FsPolicy:
         return target
 
     # ------------------------------------------------------------------- reads
+    def _readable_roots(self) -> tuple[Path, ...]:
+        roots = [self.experiment_dir, self.temp_dir.parent]
+        if self.project_dir is not None:
+            roots.append(self.project_dir)
+        return tuple(roots)
+
     def resolve_read(self, path: str | Path) -> Path:
-        """Reads are allowed anywhere; relative paths try the experiment, then the project."""
+        """Reads stay in the project, this experiment's app data and the app's own libraries, kits and docs.
+        Relative paths try the experiment, its artifacts, the project, then the app. Secrets are never readable."""
         raw = str(path).replace("\\", "/").strip()
         head = raw.split("/", 1)[0]
         if head in TEMP_PREFIXES:
             rest = raw.split("/", 1)[1] if "/" in raw else "."
-            return (self.temp_dir / rest).resolve()
-        candidate = Path(raw).expanduser()
-        if candidate.is_absolute():
-            return candidate.resolve()
-        for base in (self.experiment_dir, self.experiment_dir / "artifacts", self.project_dir):
-            if base is not None and (base / candidate).resolve().exists():
-                return (base / candidate).resolve()
-        return (self.experiment_dir / candidate).resolve()
+            target = (self.temp_dir / rest).resolve()
+        else:
+            candidate = Path(raw).expanduser()
+            if candidate.is_absolute():
+                target = candidate.resolve()
+            else:
+                target = None
+                for base in (self.experiment_dir, self.experiment_dir / "artifacts", self.project_dir, APP_DIR):
+                    if base is not None and (base / candidate).resolve().exists():
+                        target = (base / candidate).resolve()
+                        break
+                if target is None:
+                    target = (self.experiment_dir / candidate).resolve()
+        if is_secret(target):
+            raise PolicyError(f"'{path}' holds credentials or keys and cannot be read.")
+        if not (any(_inside(target, r) for r in self._readable_roots()) or in_app_readable(target)):
+            raise PolicyError(f"'{path}' is outside this project. Reads stay in the project, the experiment and the app's libraries, kits and docs.")
+        return target
 
 
 # ---------------------------------------------------------------- tool bodies
@@ -145,14 +189,22 @@ def edit_text(policy: FsPolicy | None, path: str, target: str, replacement: str)
         if target not in content:
             return f"Error: Target text not found in {path}. Make sure whitespace and casing match exactly."
         count = content.count(target)
+        if count > 1:
+            return (f"Error: Target text appears {count} times in {path}; nothing was changed. "
+                    "Include more surrounding text so it matches exactly once.")
         fpath.write_text(content.replace(target, replacement), encoding="utf-8")
-        return f"Successfully replaced {count} occurrence(s) of target in {path}."
+        return f"Successfully replaced the target in {path}."
     except Exception as exc:
         return f"Error editing {path}: {exc}"
 
 
-def read_text(policy: FsPolicy, path: str, offset: int = 0, limit: int = 2000) -> str:
-    target = policy.resolve_read(path)
+def read_text(policy: FsPolicy | None, path: str, offset: int = 0, limit: int = 2000) -> str:
+    if policy is None:
+        return "Error: no active project to read from."
+    try:
+        target = policy.resolve_read(path)
+    except PolicyError as exc:
+        return f"Error: {exc}"
     if not target.is_file():
         return f"Error: File not found: {path}"
     try:
