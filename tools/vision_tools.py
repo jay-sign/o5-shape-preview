@@ -21,6 +21,8 @@ from .tool_scope import tool_scope
 
 vision_tools = ToolCollection()
 
+MAX_ATTACH_BYTES = 20_000_000
+
 
 @vision_tools
 def attach_file(path: str) -> ToolResponse:
@@ -44,6 +46,10 @@ def attach_file(path: str) -> ToolResponse:
         )
     if not file_path.is_file():
         return ToolResponse(output={"success": False, "error": f"not a file: {path}"}, files=[])
+    size = file_path.stat().st_size
+    if size > MAX_ATTACH_BYTES:
+        hint = " Use sample_video_frames to look at a video." if (mimetypes.guess_type(file_path.name)[0] or "").startswith("video/") else ""
+        return ToolResponse(output={"success": False, "error": f"file is too large to attach ({size / 1e6:.0f} MB; limit {MAX_ATTACH_BYTES // 1_000_000} MB).{hint}"}, files=[])
     mime_type, _ = mimetypes.guess_type(file_path.name)
     return ToolResponse(
         output={

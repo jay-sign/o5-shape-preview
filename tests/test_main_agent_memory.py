@@ -50,3 +50,15 @@ def test_experiment_started_by_a_workflow_becomes_the_active_one_but_the_convers
     msgs = json.loads((tmp_path / "conversation.json").read_text())["messages"]
     assert [m["role"] for m in msgs] == ["user", "assistant"]            # both turns in the same file
     assert not (tmp_path / "experiments").exists()
+
+
+def test_old_turns_are_archived_not_lost_and_memory_is_kept(tmp_path):
+    ma = make(tmp_path)
+    (tmp_path / "conversation.json").write_text(json.dumps({"messages": [], "memory": "user likes metric units"}))
+    for i in range(105):
+        ma.record_turn("user" if i % 2 == 0 else "assistant", f"m{i}")
+    data = json.loads((tmp_path / "conversation.json").read_text())
+    assert len(data["messages"]) == 100 and data["messages"][0]["content"] == "m5"
+    assert data["history_truncated"] is True and data["memory"] == "user likes metric units"
+    archived = [json.loads(line)["content"] for line in (tmp_path / "conversation_archive.jsonl").read_text().splitlines()]
+    assert archived == [f"m{i}" for i in range(5)]

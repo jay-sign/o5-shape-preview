@@ -40,7 +40,8 @@ def _first_message(wf: BaseWorkflow, kit, project, brief: str, engine_doc: str) 
 def kit_agent_tool(wf: BaseWorkflow, ctx: WorkflowContext) -> Callable:
     """The tool the main agent sees: ``<tool_name>(brief)``. It runs the workflow's own agent."""
     from kits import base as kits_base
-    engine = wf.as_tool(ctx)
+    from ._args import forgiving
+    engine = forgiving(wf.as_tool(ctx))
     engine_doc = inspect.getdoc(engine) or ""
     import importlib
     importlib.import_module(f"kits.{wf.kit}")        # registers the kit
@@ -83,6 +84,7 @@ def kit_agent_tool(wf: BaseWorkflow, ctx: WorkflowContext) -> Callable:
 
     def runner(brief: str = "") -> str:
         from .experiment_simulation import ExperimentSimulationWorkflow
+        state.update(runs=0, last_ok=None, last=None)       # each call is its own job: no draft budget or result carried over
         note = ""
         try:
             agent = _make_agent()("kit_agent.md")

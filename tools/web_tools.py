@@ -214,6 +214,8 @@ class WebClient:
 
                 return result
 
+            except ValueError as e:      # refused by policy or malformed: retrying cannot help
+                return {'success': False, 'error': str(e)}
             except Exception as e:
                 last_error = str(e)
                 if attempt < retries:
@@ -371,8 +373,11 @@ class WebClient:
                 else:
                     post_data = None
                 
+                class _NoRedirect(urllib.request.HTTPRedirectHandler):
+                    def redirect_request(self, req, fp, code, msg, headers, newurl):
+                        return None
                 req = urllib.request.Request(url, data=post_data, headers=all_headers)
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                with urllib.request.build_opener(_NoRedirect).open(req, timeout=self.timeout) as resp:
                     content = resp.read(self.max_response_bytes + 1)
                     if len(content) > self.max_response_bytes:
                         return {'success': False, 'error': f"Response exceeds {self.max_response_bytes} byte limit"}
@@ -526,10 +531,9 @@ class WebScraper:
             links = extractor.get_links()[:50]
 
             # Make links absolute
+            base = result.get('url') or url
             for link in links:
-                if link['url'].startswith('/'):
-                    parsed = urllib.parse.urlparse(url)
-                    link['url'] = f"{parsed.scheme}://{parsed.netloc}{link['url']}"
+                link['url'] = urllib.parse.urljoin(base, link['url'])
             response['links'] = links
         
         return response
@@ -568,10 +572,22 @@ _scraper = WebScraper()
 
 web_tools = ToolCollection()
 
+MAX_REPLY_CHARS = 20_000
+
+
+def _clip(result: dict, max_chars: int) -> dict:
+    """Keep a response from flooding the model's context: long content is cut and says so."""
+    content = result.get('content') if isinstance(result, dict) else None
+    if isinstance(content, str) and len(content) > max_chars:
+        result = {**result, 'content': content[:max_chars], 'truncated': True, 'total_chars': len(content)}
+    return result
+
+
 @web_tools
 def fetch_url(
     url: str,
     headers: dict = None,
+    max_chars: int = MAX_REPLY_CHARS,
 ) -> dict:
     """
     Fetch content from a URL (GET request).
@@ -579,11 +595,12 @@ def fetch_url(
     Args:
         url: URL to fetch
         headers: Optional custom headers
+        max_chars: Longest content to return; longer content is cut and marked truncated (default 20000)
 
     Returns:
         Response with status, content, and headers
     """
-    return _client.get(url, headers)
+    return _clip(_client.get(url, headers), max(1, int(max_chars)))
 
 @web_tools
 def post_url(
@@ -591,6 +608,7 @@ def post_url(
     data: dict = None,
     json_data: dict = None,
     headers: dict = None,
+    max_chars: int = MAX_REPLY_CHARS,
 ) -> dict:
     """
     Send POST request to URL.
@@ -600,11 +618,12 @@ def post_url(
         data: Form data (optional)
         json_data: JSON body (optional)
         headers: Extra request headers (optional)
+        max_chars: Longest content to return; longer content is cut and marked truncated (default 20000)
 
     Returns:
         Response with status and content
     """
-    return _client.post(url, data, json_data, headers)
+    return _clip(_client.post(url, data, json_data, headers), max(1, int(max_chars)))
 
 @web_tools
 def scrape_page(
@@ -653,10 +672,15 @@ def fetch_json(url: str) -> dict:
     Fetch and parse JSON from URL.
 
     Args:
-    url: JSON API URL
+        url: JSON API URL
 
     Returns:
-    Parsed JSON data
+        Parsed JSON data (a very large document comes back as a text preview marked truncated)
     """
-    return _scraper.extract_json(url)
+    result = _scraper.extract_json(url)
+    if result.get('success'):
+        text = json.dumps(result['data'], ensure_ascii=False, default=str)
+        if len(text) > MAX_REPLY_CHARS * 2:
+            return {'success': True, 'truncated': True, 'total_chars': len(text), 'preview': text[:MAX_REPLY_CHARS * 2]}
+    return result
 

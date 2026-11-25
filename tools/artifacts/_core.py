@@ -86,6 +86,9 @@ class Workspace:
         p = self.safe(rel)
         if p.suffix.lower() != suffix.lower():
             raise ValueError(f"output path must end with {suffix}")
+        if self._explicit_root is None:
+            from tools.tool_scope import tool_scope
+            tool_scope._check_write_target(p, rel)          # same rule as every other writer: not the pinned world, not project files
         p.parent.mkdir(parents=True, exist_ok=True)
         return p
 

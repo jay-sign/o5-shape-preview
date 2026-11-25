@@ -66,8 +66,17 @@ class FloodMitigationWorkflow(BaseWorkflow):
     def run(self, ctx: WorkflowContext, inflow_m3s: float = 600.0, duration_h: float = 1.0, rain_mm_h: float = 0.0,
             manning: float = 0.04, seed: int = 0, **kw) -> dict[str, Any]:
         s = Session(ctx, self.id)
-        if not (0 < inflow_m3s <= 50_000) or not (0 < duration_h <= 48):
-            return s.finish("inflow_m3s must be in (0, 50000] and duration_h in (0, 48].", success=False)
+        problems = []
+        if not 0 < inflow_m3s <= 50_000:
+            problems.append("inflow_m3s must be in (0, 50000]")
+        if not 0 < duration_h <= 48:
+            problems.append("duration_h must be in (0, 48]")
+        if not 0 <= rain_mm_h <= 500:
+            problems.append("rain_mm_h must be in [0, 500]")
+        if not 0.01 <= manning <= 0.3:
+            problems.append("manning must be in [0.01, 0.3] (0.03 smooth ... 0.1 dense vegetation)")
+        if problems:
+            return s.finish("Not run: " + "; ".join(problems) + ".", success=False)
         terr = make_valley_terrain(seed=seed)
         dx, z, village = terr["dx"], terr["z"], terr["village"]
         dur = duration_h * 3600.0

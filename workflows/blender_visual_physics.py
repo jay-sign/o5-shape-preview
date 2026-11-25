@@ -64,6 +64,32 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
     def kind(self) -> str:
         return "visual_sim"
 
+    ACTIONS = ("vehicle_drive", "car_run", "drive", "camera_follow", "path_follow", "room_spin", "centrifuge",
+               "enclosure_rotation", "room_shake", "seismic_shake", "tower_collapse", "destruction", "rigid_body_drop",
+               "classroom_spin", "custom_script")
+
+    @classmethod
+    def _check_inputs(cls, action, frames, fps, speed, revolutions, object_count, gravity, time_scale) -> str:
+        """Why this request cannot be rendered, or '' when it can. An unknown action must not quietly become a cube drop."""
+        problems = []
+        if action not in cls.ACTIONS:
+            problems.append(f"unknown action '{action}' (use one of: vehicle_drive, room_spin, room_shake, tower_collapse, rigid_body_drop, classroom_spin)")
+        if not 0 <= int(frames) <= 2400:
+            problems.append("frames must be 0-2400")
+        if not 1 <= int(fps) <= 60:
+            problems.append("fps must be 1-60")
+        if not 0 <= float(speed) <= 100:
+            problems.append("speed must be 0-100 m/s")
+        if not 0 < float(revolutions) <= 20:
+            problems.append("revolutions must be in (0, 20]")
+        if not 1 <= int(object_count) <= 200:
+            problems.append("object_count must be 1-200")
+        if not -100 <= float(gravity) <= 100:
+            problems.append("gravity must be between -100 and 100 m/s^2")
+        if not 0 <= float(time_scale) <= 4:
+            problems.append("time_scale must be 0 (default) to 4")
+        return ("Not rendered: " + "; ".join(problems) + ".") if problems else ""
+
     def run(
         self,
         ctx: WorkflowContext,
@@ -89,6 +115,9 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         **kwargs,
     ) -> dict[str, Any]:
         """Execute the visual Blender physics simulation and artifact generation."""
+        refusal = self._check_inputs(action, frames, fps, speed, revolutions, object_count, gravity, time_scale)
+        if refusal:
+            return {"success": False, "workflow_id": self.id, "summary": refusal, "artifacts": []}
         import bpy
         if frames <= 0 and action not in ("vehicle_drive", "car_run", "drive", "camera_follow", "path_follow"):
             frames = 120
@@ -127,7 +156,12 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         # 1. Resolve Target Blender Scene
         # -------------------------------------------------------------
         blend_source = None
-        if source_blend and Path(source_blend).is_file() and Path(source_blend).resolve().is_relative_to(Path(project.dir).resolve()):
+        if source_blend and not (Path(source_blend).is_file() and Path(source_blend).resolve().is_relative_to(Path(project.dir).resolve())):
+            # the user pointed at a scene: rendering a different one instead would be the wrong film
+            return {"success": False, "workflow_id": self.id, "artifacts": [],
+                    "summary": f"Not rendered: source_blend '{source_blend}' was not found inside the project. Put the .blend in the project's references/ folder "
+                               "(or import it as the world with import_world) and pass its path, or leave source_blend empty to use the project's scene."}
+        if source_blend:
             blend_source = Path(source_blend).resolve()
         elif (experiment.dir / "scene.blend").is_file():
             blend_source = experiment.dir / "scene.blend"

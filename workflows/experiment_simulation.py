@@ -161,6 +161,8 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             result = None
             try:
                 result = tool_kit.run(tc)
+            except AgentCancelled:
+                raise                  # a nested cancel must stop the stage, not become a tool error the agent reads and retries
             except Exception as exc:
                 error = str(exc)
                 result = ToolResponse(output={"error": f"Tool execution failed: {exc}"}, files=[])._with_name(tc.name)
@@ -239,6 +241,56 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
 
         return response
 
+    def _review_and_revise(self, ctx: WorkflowContext, base_agent, worker, experiment, experiment_design_path: str,
+                           artifacts_rel: str, references: list[str]) -> bool:
+        """The Reviewer audits the deliverables; on a rejection the Worker fixes and the Reviewer looks again,
+        for as many rounds as the contract allows. Used by both the first run and a resume. Returns True when approved."""
+        reporter = ctx.reporter
+        reviewer = base_agent("reviewer.md", experiment_design_path=experiment_design_path)
+        reviewer.tools.include(search_tools, vision_tools, qa_tools, reviewer_extra_tools)
+        reviewer.response_format = Review
+
+        max_rounds = _contract.review_rounds(experiment)
+        review: Review | None = None
+        for round_num in range(1, max_rounds + 1):
+            if ctx.is_cancelled():
+                raise AgentCancelled("Execution cancelled by user.")
+
+            _contract.restore_if_changed(experiment, getattr(reporter, "warning", None))
+            if reporter and hasattr(reporter, "phase_started"):
+                reporter.phase_started(f"Review Round {round_num}", f"Auditing deliverables (Round {round_num})")
+
+            reviewer_prompt = (
+                f"Audit the deliverables in {artifacts_rel} against {experiment_design_path}. "
+                f"Check correctness gates, plan-versus-delivered, and acceptance criteria. "
+                f"Return your structured review decision for Round {round_num}."
+            )
+            response = self._execute_agent_loop(reviewer, reviewer_prompt, files=references, ctx=ctx)
+
+            review = parse_review(response, round_num)
+
+            experiment.review_path.write_text(review.to_markdown(), encoding="utf-8")
+            if reporter and hasattr(reporter, "review_updated"):
+                try:
+                    reporter.review_updated(review.model_dump())
+                except Exception:
+                    pass
+
+            if review.is_approved:
+                print(f"\n\033[1;32m[APPROVED] Deliverables passed review on round {round_num}!\033[0m")
+                break
+            print(
+                f"\n\033[1;33m[REVISE] Reviewer requested fixes (Round {round_num}/{max_rounds}). "
+                f"Blockers: {len(review.blockers)}, Majors: {len(review.majors)}\033[0m"
+            )
+            if round_num < max_rounds:
+                self._execute_agent_loop(worker, build_worker_feedback(review, artifacts_rel), ctx=ctx)
+
+        approved = bool(review and review.is_approved)
+        experiment.review_approved = approved
+        experiment.review_summary = review.summary if review else ""
+        return approved
+
     def _resolve_references(self, project, experiment, references: list[str | Path] | None, reporter) -> list[str]:
         if not references:
             return []
@@ -248,8 +300,8 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
                 continue
             source = Path(ref).expanduser().resolve()
             if not source.is_file():
-                if reporter and hasattr(reporter, "log_warning"):
-                    reporter.log_warning(f"Reference file not found: {source}")
+                if reporter and hasattr(reporter, "warning"):
+                    reporter.warning(f"Reference file not found: {source}")
                 continue
             destination = experiment.references_dir / source.name
             suffix = 2
@@ -362,56 +414,8 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
         self._execute_agent_loop(worker, worker_prompt, files=resolved_references, ctx=ctx)
 
         # ── Stage 3: Reviewer ────────────────────────────────────────────────
-        reviewer = base_agent("reviewer.md", experiment_design_path=experiment_design_path)
-        reviewer.tools.include(
-            search_tools,
-            vision_tools,
-            qa_tools,
-            reviewer_extra_tools,
-        )
-        reviewer.response_format = Review
-
-        max_reviews_turns = _contract.review_rounds(experiment)
-        review: Review | None = None
-        for round_num in range(1, max_reviews_turns + 1):
-            if ctx.is_cancelled():
-                raise AgentCancelled("Execution cancelled by user.")
-
-            _contract.restore_if_changed(experiment, getattr(reporter, "warn", None))
-            if reporter and hasattr(reporter, "phase_started"):
-                reporter.phase_started(f"Review Round {round_num}", f"Auditing deliverables (Round {round_num})")
-
-            reviewer_prompt = (
-                f"Audit the deliverables in {artifacts_rel} against {experiment_design_path}. "
-                f"Check correctness gates, plan-versus-delivered, and acceptance criteria. "
-                f"Return your structured review decision for Round {round_num}."
-            )
-            response = self._execute_agent_loop(reviewer, reviewer_prompt, files=resolved_references, ctx=ctx)
-
-            review = parse_review(response, round_num)
-
-            experiment.review_path.write_text(review.to_markdown(), encoding="utf-8")
-            if reporter and hasattr(reporter, "review_updated"):
-                try:
-                    reporter.review_updated(review.model_dump())
-                except Exception:
-                    pass
-
-            if review.is_approved:
-                print(f"\n\033[1;32m[APPROVED] Deliverables passed review on round {round_num}!\033[0m")
-                break
-            else:
-                print(
-                    f"\n\033[1;33m[REVISE] Reviewer requested fixes (Round {round_num}/{max_reviews_turns}). "
-                    f"Blockers: {len(review.blockers)}, Majors: {len(review.majors)}\033[0m"
-                )
-                if round_num < max_reviews_turns:
-                    worker_feedback = build_worker_feedback(review, artifacts_rel)
-                    self._execute_agent_loop(worker, worker_feedback, ctx=ctx)
-
-        approved = bool(review and review.is_approved)
-        experiment.review_approved = approved
-        experiment.review_summary = review.summary if review else ""
+        approved = self._review_and_revise(
+            ctx, base_agent, worker, experiment, experiment_design_path, artifacts_rel, resolved_references)
 
         artifacts_list = _contract.list_artifacts(experiment)
 

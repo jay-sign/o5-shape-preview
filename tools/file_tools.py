@@ -495,20 +495,26 @@ class FileSystemManager:
         if os.path.isdir(dst_abs):
             dst_abs = os.path.join(dst_abs, os.path.basename(src_abs))
         
+        if os.path.realpath(dst_abs) == os.path.realpath(src_abs):
+            return {"success": True, "source": src_abs, "destination": dst_abs, "message": "Source and destination are the same; nothing moved"}
+        if os.path.commonpath([os.path.realpath(dst_abs), os.path.realpath(src_abs)]) == os.path.realpath(src_abs):
+            return {"success": False, "error": "Cannot move a directory into itself"}
+        
         if os.path.exists(dst_abs) and not overwrite:
             return {"success": False, "error": f"Destination exists: {dst_abs}. Use overwrite=True"}
         
-        if os.path.exists(dst_abs) and overwrite:
-            if os.path.isdir(dst_abs):
-                shutil.rmtree(dst_abs)
-            else:
-                os.remove(dst_abs)
-        
+        aside = None
         try:
             # Create parent directory if needed
             os.makedirs(os.path.dirname(dst_abs) or '.', exist_ok=True)
             
+            if os.path.exists(dst_abs):
+                # Keep the old target until the move has worked, so a failed move loses nothing
+                aside = dst_abs + f".replaced-{os.getpid()}"
+                os.replace(dst_abs, aside)
             shutil.move(src_abs, dst_abs)
+            if aside:
+                shutil.rmtree(aside) if os.path.isdir(aside) else os.remove(aside)
             
             return {
                 "success": True,
@@ -517,8 +523,12 @@ class FileSystemManager:
             }
             
         except PermissionError:
+            if aside and not os.path.exists(dst_abs):
+                os.replace(aside, dst_abs)
             return {"success": False, "error": "Permission denied"}
         except Exception as e:
+            if aside and not os.path.exists(dst_abs):
+                os.replace(aside, dst_abs)
             return {"success": False, "error": str(e)}
     
     def delete_file(
@@ -653,8 +663,9 @@ class FileSystemManager:
                                     break
                     
                     for name in files:
-                        if fnmatch.fnmatch(name, pattern):
-                            matches.append(os.path.relpath(os.path.join(root, name), abs_path))
+                        rel = os.path.relpath(os.path.join(root, name), abs_path)
+                        if fnmatch.fnmatch(name, pattern) or (('/' in pattern) and fnmatch.fnmatch(rel.replace(os.sep, '/'), pattern.lstrip('./'))):
+                            matches.append(rel)
                             if len(matches) >= max_results:
                                 break
                     

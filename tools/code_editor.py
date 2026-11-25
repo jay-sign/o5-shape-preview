@@ -1229,8 +1229,16 @@ class CodeEditor:
                 new_content = content.replace(old, new)
                 replacements = content.count(old)
             else:
+                found = content.count(old)
+                if count == 1 and found > 1:
+                    return EditResponse(
+                        success=False,
+                        result=EditResult.ERROR,
+                        message=(f"Target text appears {found} times. Add surrounding lines to make it unique, "
+                                 f"or pass count={found} (or 0) to replace every occurrence."),
+                    )
                 new_content = content.replace(old, new, count)
-                replacements = min(count, content.count(old))
+                replacements = min(count, found)
             
             if replacements == 0:
                 return EditResponse(

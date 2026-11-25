@@ -15,6 +15,14 @@ _FUNCS = {n: getattr(math, n) for n in (
 _FUNCS.update({"abs": abs, "round": round, "min": min, "max": max, "sum": sum})
 _CONSTS = {"pi": math.pi, "e": math.e, "tau": math.tau}
 _MAX_POW = 10_000
+_MAX_BITS = 100_000          # largest integer result we compute (about 30,000 digits)
+_MAX_COMBINATORIAL = 5_000   # factorial / comb / perm arguments above this take unbounded time
+
+
+def _check_size(value):
+    if isinstance(value, int) and value.bit_length() > _MAX_BITS:
+        raise ValueError("result too large")
+    return value
 
 
 def _eval(node: ast.AST):
@@ -24,15 +32,21 @@ def _eval(node: ast.AST):
         return _CONSTS[node.id]
     if isinstance(node, ast.BinOp) and type(node.op) in _BIN:
         a, b = _eval(node.left), _eval(node.right)
-        if isinstance(node.op, ast.Pow) and abs(b) > _MAX_POW:
-            raise ValueError("exponent too large")
-        return _BIN[type(node.op)](a, b)
+        if isinstance(node.op, ast.Pow):
+            if abs(b) > _MAX_POW:
+                raise ValueError("exponent too large")
+            if isinstance(a, int) and isinstance(b, int) and b > 0 and a.bit_length() * b > _MAX_BITS:
+                raise ValueError("result too large")
+        return _check_size(_BIN[type(node.op)](a, b))
     if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY:
         return _UNARY[type(node.op)](_eval(node.operand))
     if isinstance(node, (ast.List, ast.Tuple)):
         return [_eval(x) for x in node.elts]
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _FUNCS and not node.keywords:
-        return _FUNCS[node.func.id](*[_eval(a) for a in node.args])
+        args = [_eval(a) for a in node.args]
+        if node.func.id in {"factorial", "comb", "perm"} and any(isinstance(a, int) and abs(a) > _MAX_COMBINATORIAL for a in args):
+            raise ValueError(f"{node.func.id} arguments are limited to {_MAX_COMBINATORIAL}")
+        return _check_size(_FUNCS[node.func.id](*args))
     raise ValueError("unsupported expression")
 
 

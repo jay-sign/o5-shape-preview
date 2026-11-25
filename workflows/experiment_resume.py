@@ -134,7 +134,8 @@ class ExperimentResumeWorkflow(BaseWorkflow):
         if experiment.review_path.is_file():
             review_text = experiment.review_path.read_text(encoding="utf-8")
             worker_feedback = (
-                f"The experiment is resumed. The Reviewer previously audited your deliverables and reported the following issues in {experiment.review_path.relative_to(project.dir)}:\n\n"
+                f"The experiment is resumed. The Reviewer's previous audit of your deliverables is in {experiment.review_path.relative_to(project.dir)} (below). "
+                f"Address every issue it lists; if it approved the work, there is nothing to repair and the instruction is the task:\n\n"
                 f"{review_text}\n\n"
             )
             if instruction:
@@ -150,48 +151,8 @@ class ExperimentResumeWorkflow(BaseWorkflow):
         sim_workflow._execute_agent_loop(worker, worker_feedback, files=resolved_references, ctx=ctx)
 
         # Reviewer Loop
-        reviewer = base_agent("reviewer.md", experiment_design_path=experiment_design_path)
-        reviewer.tools.include(search_tools, vision_tools, qa_tools, reviewer_extra_tools)
-        reviewer.response_format = Review
-
-        max_reviews_turns = _contract.review_rounds(experiment)
-        review: Review | None = None
-        for round_num in range(1, max_reviews_turns + 1):
-            if ctx.is_cancelled():
-                raise AgentCancelled("Execution cancelled by user.")
-
-            _contract.restore_if_changed(experiment, getattr(reporter, "warn", None))
-            if reporter and hasattr(reporter, "phase_started"):
-                reporter.phase_started(f"Review Round {round_num}", f"Auditing deliverables (Round {round_num})")
-
-            reviewer_prompt = (
-                f"Audit the deliverables in {artifacts_rel} against {experiment_design_path}. "
-                f"Check correctness gates, plan-versus-delivered, and acceptance criteria. "
-                f"Return your structured review decision for Round {round_num}."
-            )
-            response = sim_workflow._execute_agent_loop(reviewer, reviewer_prompt, files=resolved_references, ctx=ctx)
-
-            review = parse_review(response, round_num)
-
-            experiment.review_path.write_text(review.to_markdown(), encoding="utf-8")
-            if reporter and hasattr(reporter, "review_updated"):
-                try:
-                    reporter.review_updated(review.model_dump())
-                except Exception:
-                    pass
-
-            if review.is_approved:
-                print(f"\n\033[1;32m[APPROVED] Deliverables passed review on round {round_num}!\033[0m")
-                break
-            else:
-                print(f"\n\033[1;33m[REVISE] Reviewer requested fixes (Round {round_num}/{max_reviews_turns}).\033[0m")
-                if round_num < max_reviews_turns:
-                    worker_feedback = build_worker_feedback(review, artifacts_rel)
-                    sim_workflow._execute_agent_loop(worker, worker_feedback, ctx=ctx)
-
-        approved = bool(review and review.is_approved)
-        experiment.review_approved = approved
-        experiment.review_summary = review.summary if review else ""
+        approved = sim_workflow._review_and_revise(
+            ctx, base_agent, worker, experiment, experiment_design_path, artifacts_rel, resolved_references)
         artifacts_list = _contract.list_artifacts(experiment)
 
         return {

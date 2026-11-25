@@ -64,12 +64,24 @@ class SeismicStructuralWorkflow(BaseWorkflow):
         project = ctx.project
         reporter = ctx.reporter
 
-        if not (1 <= int(floors) <= 40 and 0 < duration_s <= 60 and floor_mass_kg > 0
-                and story_height_m > 0 and freq_hz > 0 and amplitude_m >= 0):
+        problems = []
+        if not 1 <= int(floors) <= 40:
+            problems.append("floors must be 1-40")
+        if not 0 < duration_s <= 60:
+            problems.append("duration_s must be in (0, 60]")
+        if not 0 < floor_mass_kg <= 1e8:
+            problems.append("floor_mass_kg must be in (0, 100,000,000]")
+        if not 0 < story_height_m <= 20:
+            problems.append("story_height_m must be in (0, 20]")
+        if not 0 < freq_hz <= 50:
+            problems.append("freq_hz must be in (0, 50] (earthquake shaking is below about 20 Hz)")
+        if not 0 <= amplitude_m <= 5:
+            problems.append("amplitude_m must be in [0, 5] metres")
+        if problems:
             return {
                 "success": False,
                 "workflow_id": self.id,
-                "summary": "floors must be 1-40, duration_s in (0, 60], and mass, height and frequency positive.",
+                "summary": "Not run: " + "; ".join(problems) + ".",
                 "artifacts": [],
             }
 

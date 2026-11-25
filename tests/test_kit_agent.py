@@ -99,3 +99,21 @@ def test_without_an_agent_the_workflow_still_runs_with_defaults(tmp_path, monkey
     monkeypatch.setattr(wf.__class__, "as_tool", lambda self, ctx: (lambda **kw: json.dumps({"success": True, "summary": "ok", "kw": kw})))
     out = json.loads(_kit_agent.kit_agent_tool(wf, _ctx(tmp_path))(brief="x"))
     assert out["success"] and "could not start" in out["agent_note"]
+
+
+def test_each_call_gets_its_own_draft_budget_and_result(tmp_path, monkeypatch):
+    wf = default_registry().get("alien_life")
+    calls = {"n": 0}
+
+    def script(t):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            for _ in range(_kit_agent.MAX_DRAFTS):
+                t["run_alien_life"](planet="mars", steps=1000, seeds=1)
+        # the second call runs nothing at all
+
+    _patch(monkeypatch, script)
+    fn = _kit_agent.kit_agent_tool(wf, _ctx(tmp_path))
+    assert json.loads(fn(brief="first"))["success"]
+    second = json.loads(fn(brief="second"))
+    assert not second["success"] and "without running" in second["summary"]   # not the first call's result

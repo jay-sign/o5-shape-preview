@@ -299,26 +299,24 @@ class ChunkedFileReader:
         """Read all lines from file with caching."""
         abs_path = os.path.abspath(file_path)
         
-        # Check cache
-        cached = _chunk_cache.get(f"lines:{abs_path}")
+        try:
+            stat = os.stat(abs_path)
+        except OSError:
+            return []
+        size = stat.st_size
+        if size > self.config.max_file_size_mb * 1024 * 1024:
+            return []
+        
+        # The key includes the modification time and size, so an edited file is never served from an old copy
+        key = f"lines:{abs_path}:{stat.st_mtime_ns}:{size}"
+        cached = _chunk_cache.get(key)
         if cached is not None:
             return cached
         
-        # Check file size
-        try:
-            size = os.path.getsize(abs_path)
-            if size > self.config.max_file_size_mb * 1024 * 1024:
-                return []
-        except OSError:
-            return []
-        
-        # Read file
         try:
             with open(abs_path, 'r', encoding='utf-8', errors='replace') as f:
                 lines = f.readlines()
-            
-            # Cache it
-            _chunk_cache.put(f"lines:{abs_path}", lines, size)
+            _chunk_cache.put(key, lines, size)
             return lines
         except (IOError, OSError):
             return []
@@ -1583,7 +1581,7 @@ def search_code(
     Args:
         query: Search pattern (text, regex, or AST pattern like "def $FUNC($_)")
         path: Root directory or file to search (default: current directory)
-        mode: Search mode - auto (smart detection), text (literal), regex, structural (AST pattern), or ast (Python AST)
+        mode: auto (smart detection), text (literal), regex, structural (ast-grep pattern such as "def $F($_)"), or ast (query is a Python function or class NAME, finds its definition)
         max_results: Maximum results to return (default: 50)
         context_lines: Lines of context around each match (default: 3)
         file_types: File extensions to include (e.g., [".py", ".js"])
@@ -1593,6 +1591,13 @@ def search_code(
     Returns:
         Dictionary with matches, stats, and optional summaries
     """
+    if not isinstance(query, str) or not query.strip():
+        return {"matches": [], "stats": {"errors": ["query is empty: give the text, pattern or symbol name to look for"]}}
+    if mode == "regex":
+        try:
+            re.compile(query)
+        except re.error as exc:
+            return {"matches": [], "stats": {"errors": [f"invalid regular expression: {exc}"]}}
     try:
         safe_path = tool_scope.resolve(path, must_exist=True)
         return _tool.search(
@@ -1639,6 +1644,10 @@ def get_symbol_definition(file_path: str, symbol_name: str) -> dict:
     result = _tool.get_symbol_info(safe_path, symbol_name)
     return result or {"error": f"Symbol '{symbol_name}' not found in {file_path}"}
 
+MAX_CHUNK_LINES = 600
+MAX_CHUNK_CHARS = 60_000
+
+
 @search_tools
 def read_file_chunk(
     file_path: str,
@@ -1646,22 +1655,46 @@ def read_file_chunk(
     end_line: int = None,
 ) -> dict:
     """
-    Read a chunk of a file with line numbers.
+    Read a range of lines from a file.
 
-    Memory-efficient for large files - reads only the requested portion.
+    Reads at most 600 lines (60,000 characters) per call. A longer range comes back cut, with
+    truncated=true and next_start_line to continue from.
 
     Args:
         file_path: Path to the file
         start_line: Starting line (1-indexed, default: 1)
-        end_line: Ending line (1-indexed, default: end of file)
+        end_line: Ending line (1-indexed, inclusive; default: as far as one call allows)
 
     Returns:
-        Dictionary with file chunk content and metadata
+        Dictionary with file, start_line, end_line, content, total_lines (and truncated, next_start_line)
     """
     try:
         safe_path = str(tool_scope.resolve(file_path, must_exist=True))
     except ValueError as exc:
         return {"error": str(exc)}
-    result = _tool.read_chunk(safe_path, start_line, end_line)
-    return result or {"error": f"Could not read {file_path}"}
-
+    if not os.path.isfile(safe_path):
+        return {"error": f"not a file: {file_path}"}
+    start_line = max(1, int(start_line or 1))
+    lines = _tool._reader.read_lines(safe_path)
+    if not lines:
+        if os.path.getsize(safe_path) == 0:
+            return {"file": safe_path, "start_line": 1, "end_line": 0, "content": "", "total_lines": 0}
+        return {"error": f"Could not read {file_path} (binary, unreadable, or larger than the size limit)"}
+    total = len(lines)
+    if start_line > total:
+        return {"error": f"start_line {start_line} is past the end of the file ({total} lines)", "total_lines": total}
+    last = min(total, int(end_line)) if end_line else total
+    if last < start_line:
+        return {"error": f"end_line {last} is before start_line {start_line}", "total_lines": total}
+    stop = min(last, start_line + MAX_CHUNK_LINES - 1)
+    body = ""
+    for i in range(start_line - 1, stop):
+        if len(body) + len(lines[i]) > MAX_CHUNK_CHARS and body:
+            stop = i
+            break
+        body += lines[i]
+    result = {"file": safe_path, "start_line": start_line, "end_line": stop, "content": body, "total_lines": total}
+    if stop < last:
+        result["truncated"] = True
+        result["next_start_line"] = stop + 1
+    return result

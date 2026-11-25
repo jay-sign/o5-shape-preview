@@ -117,3 +117,18 @@ Phases 0-3 of the completion plan are finished: bundler and packaging fixes, rep
 ## 10. Adding a workflow
 
 Follow the eight steps at the end of `design.md` ("Adding a workflow"). In this codebase that means: a file in `workflows/`, `kit = "<name>"` and a `routing` line, a kit folder with PLAYBOOK, check and references, register it in `registry.py`, add it to `tests/test_demo_workflows.py` (run, progress, headline, write boundary), and a README row.
+
+## Audit notes (tools and workflows)
+
+Fixed in the deep audit; tests are in `tests/test_audit_tools.py` and neighbours.
+- `read_file_chunk` served stale text after a file changed (cache now keyed on mtime and size) and is capped at 600 lines per call.
+- `calc` could hang on `comb`/`factorial`/huge powers; now bounded.
+- Web tools: policy refusals are not retried; long content is clipped (`max_chars`); relative links in `scrape_page` resolve.
+- `move_file` could delete the only copy (same path, or a failed overwrite); `find_files` now matches `src/**/*.py`; `replace_in_file` refuses an ambiguous target.
+- Artifact writers obey the pinned-world rule; kit agent no longer shares its draft budget and last result across calls.
+- Reporter warnings were sent to methods that do not exist (`warn`, `log_warning`); chart/video failures in lab workflows now surface as warnings.
+- Chat history past 100 messages goes to `conversation_archive.jsonl` (with `history_truncated`), memory is preserved.
+- Workflow tools go through `workflows/_args.py:forgiving` (negative seeds, ValueError becomes a refusal).
+- Range checks added: flood, seismic, chain reaction, visual physics (unknown `action` no longer becomes a cube drop; a missing `source_blend` is refused).
+- Review loop is one shared method (`_review_and_revise`) for run and resume.
+Not changed: web tools for the Designer/Worker, `calc` for the Reviewer (decision for the owner).

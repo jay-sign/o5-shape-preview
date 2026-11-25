@@ -1,0 +1,108 @@
+"""Regression tests for the tool and workflow audit."""
+import json
+import os
+import time
+
+import pytest
+
+from tools.calc import calculate
+from tools.code_editor import CodeEditor
+from tools.file_tools import FileSystemManager
+from tools.web_tools import WebClient, _clip
+from workflows._args import forgiving
+from workflows.blender_visual_physics import BlenderVisualPhysicsWorkflow
+
+
+def test_calc_refuses_runaway_inputs_quickly():
+    start = time.time()
+    for expr in ("comb(10**7, 5*10**6)", "factorial(200000)", "(10**3000)**9999"):
+        assert "rror" in calculate(expr) or "large" in calculate(expr) or "limited" in calculate(expr)
+    assert time.time() - start < 5
+    assert calculate("comb(10,3)").endswith("120") or "120" in calculate("comb(10,3)")
+
+
+def test_web_refusal_is_final_and_long_content_is_clipped():
+    start = time.time()
+    result = WebClient().get("http://127.0.0.1:1/x")
+    assert not result["success"] and time.time() - start < 3       # no retry/backoff on a policy refusal
+    clipped = _clip({"success": True, "content": "a" * 50}, 10)
+    assert clipped["truncated"] and len(clipped["content"]) == 10 and clipped["total_chars"] == 50
+
+
+def test_move_never_destroys_the_only_copy(tmp_path):
+    fm = FileSystemManager()
+    a, b = tmp_path / "a.txt", tmp_path / "b.txt"
+    a.write_text("A"); b.write_text("B")
+    assert fm.move(str(a), str(a), True)["success"] and a.read_text() == "A"
+    assert fm.move(str(a), str(b), True)["success"] and b.read_text() == "A" and not a.exists()
+    assert [p.name for p in tmp_path.iterdir()] == ["b.txt"]
+    (tmp_path / "d").mkdir()
+    assert "into itself" in fm.move(str(tmp_path / "d"), str(tmp_path / "d" / "in"))["error"]
+
+
+def test_find_files_matches_folder_patterns(tmp_path):
+    (tmp_path / "s" / "t").mkdir(parents=True)
+    (tmp_path / "s" / "t" / "x.py").write_text("")
+    fm = FileSystemManager()
+    assert fm.find_files("s/**/*.py", str(tmp_path))["matches"] == [os.path.join("s", "t", "x.py")]
+    assert fm.find_files("*.py", str(tmp_path))["matches"] == [os.path.join("s", "t", "x.py")]
+
+
+def test_replace_in_file_refuses_ambiguous_target(tmp_path):
+    f = tmp_path / "c.txt"
+    f.write_text("x x")
+    ed = CodeEditor()
+    refused = ed.replace_in_file(str(f), "x", "y")
+    assert not refused.success and "2 times" in refused.message and f.read_text() == "x x"
+    assert ed.replace_in_file(str(f), "x", "y", count=0).success and f.read_text() == "y y"
+
+
+def test_read_file_chunk_sees_edits_and_is_bounded(tmp_path, monkeypatch):
+    import pathlib
+    import tools.code_search as cs
+    monkeypatch.setattr(cs.tool_scope, "resolve", lambda p, **k: pathlib.Path(p))
+    f = tmp_path / "a.py"
+    f.write_text("x = 1\n")
+    assert cs.read_file_chunk(str(f))["content"] == "x = 1\n"
+    f.write_text("x = 2\ny = 3\n")
+    assert cs.read_file_chunk(str(f))["content"] == "x = 2\ny = 3\n"      # not the cached first version
+    f.write_text("\n".join(str(i) for i in range(1500)))
+    r = cs.read_file_chunk(str(f))
+    assert r["truncated"] and r["next_start_line"] == r["end_line"] + 1 <= 601
+    f.write_text("")
+    assert cs.read_file_chunk(str(f))["content"] == ""
+    assert "empty" in cs.search_code("  ", str(tmp_path))["stats"]["errors"][0]
+
+
+def test_forgiving_fixes_seeds_and_turns_value_errors_into_refusals():
+    seen = {}
+
+    def tool(seed: int = 0, n: int = 1) -> str:
+        seen["seed"] = seed
+        if n < 0:
+            raise ValueError("n must be positive")
+        return "ok"
+
+    wrapped = forgiving(tool)
+    assert wrapped(seed=-7) == "ok" and seen["seed"] == 7
+    refused = json.loads(wrapped(n=-1))
+    assert refused["success"] is False and "n must be positive" in refused["summary"]
+
+
+def test_visual_physics_refuses_unknown_action_and_absurd_sizes():
+    check = BlenderVisualPhysicsWorkflow._check_inputs
+    assert check("vehicle_drive", 0, 24, 10, 3, 12, -9.81, 0.0) == ""
+    msg = check("rotate", 10 ** 7, 0, 500, 0, 0, -9.8, 9)
+    assert "unknown action" in msg and "frames" in msg and "fps" in msg
+
+
+def test_flood_and_seismic_refuse_nonphysical_values(tmp_path):
+    from project import Project
+    from workflows.base import WorkflowContext
+    from workflows.flood_mitigation import FloodMitigationWorkflow
+    from workflows.seismic_structural import SeismicStructuralWorkflow
+    ctx = WorkflowContext(project=Project(tmp_path / "p"))
+    assert not FloodMitigationWorkflow().run(ctx, manning=0)["success"]
+    assert not FloodMitigationWorkflow().run(ctx, rain_mm_h=1e9)["success"]
+    assert not SeismicStructuralWorkflow().run(ctx, freq_hz=1e9)["success"]
+    assert not SeismicStructuralWorkflow().run(ctx, amplitude_m=1e9)["success"]

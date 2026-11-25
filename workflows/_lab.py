@@ -8,6 +8,7 @@ import re
 
 import json
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -152,6 +153,16 @@ class Session:
             except Exception:
                 pass
 
+    def _warn(self, message: str) -> None:
+        """A non-fatal problem the user should be able to see, and that the result lists."""
+        self.problems = getattr(self, "problems", [])
+        self.problems.append(message)
+        if self.reporter and hasattr(self.reporter, "warning"):
+            try:
+                self.reporter.warning(message)
+            except Exception:
+                pass
+
     def check_cancel(self) -> None:
         if self.ctx.is_cancelled():
             from ai import AgentCancelled
@@ -191,6 +202,7 @@ class Session:
     def figure_grid(self, name: str, draw, nrows: int = 1, ncols: int = 1, size=(9, 5), title: str = "", xlabel: str = "",
                     ylabel: str = "", subtitle: str = "", theme: str = "paper", sharex: bool = False) -> str | None:
         """`draw(fig, axs)` with axs a 2-D array of themed axes. A multi-panel figure with one consistent look."""
+        fig = None
         try:
             import matplotlib
             matplotlib.use("Agg")
@@ -221,9 +233,17 @@ class Session:
                 fig.savefig(self.path(name))
                 plt.close(fig)
             return self._note(name)
-        except Exception as exc:                      # a chart failure must not kill the science
+        except Exception as exc:                      # a chart failure must not kill the science, but it must not be silent either
             print(f"Warning: chart {name} failed: {exc}")
+            self._warn(f"Chart {name} could not be drawn: {type(exc).__name__}: {exc}")
             return None
+        finally:
+            if fig is not None:
+                try:
+                    import matplotlib.pyplot as plt
+                    plt.close(fig)
+                except Exception:
+                    pass
 
     def video(self, name: str, frames: list, fps: int = 25) -> str | None:
         """Encode frames as an H.264 mp4 (plays everywhere, starts fast) and check the result before handing it over."""
@@ -239,6 +259,7 @@ class Session:
             imageio.mimsave(self.path(name), frames, fps=fps, macro_block_size=1, quality=8)
         except Exception as exc:
             print(f"Warning: video {name} failed: {exc}")
+            self._warn(f"Video {name} could not be written: {type(exc).__name__}: {exc}")
             return None
         for msg in issues:
             self.progress(f"Video check: {msg}")
@@ -253,7 +274,7 @@ class Session:
                duration_s: float | None = None) -> None:
         now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         self.ledger.append(RunRecord(
-            run_id=f"run_{self.workflow_id}_{int(time.time() * 1000)}_{np.random.randint(1e6)}",
+            run_id=f"run_{self.workflow_id}_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}",     # not np.random: that would shift a workflow's seeded stream
             candidate_id=candidate_id, scenario_id=scenario_id,
             candidate=_plain(candidate), scenario=_plain(scenario), seed=int(seed), stage=stage, status=status,
             started_at=now, finished_at=now, duration_s=round(duration_s if duration_s is not None else time.time() - self.t0, 3),
@@ -286,6 +307,8 @@ class Session:
         if self.quality_problems and success:
             summary += " Quality check on the rendered frames: " + "; ".join(self.quality_problems[:3]) + "."
             extra.setdefault("quality_issues", list(self.quality_problems))
+        if getattr(self, "problems", None):
+            extra.setdefault("warnings", list(self.problems))
         return {"success": success, "workflow_id": self.workflow_id, "experiment_id": self.exp.id,
                 "artifacts": list(self.artifacts), "summary": summary,
                 "elapsed_s": round(time.time() - self.t0, 1), **_plain(extra)}

@@ -160,6 +160,17 @@ class MainAgent:
             return self.experiment.dir / "conversation.json"
         return self.project.dir / "conversation.json"
 
+    def _read_conversation_payload(self) -> dict[str, Any]:
+        """The whole conversation file as a dict (messages plus any memory or truncation marker)."""
+        cfile = self._conversation_file()
+        try:
+            data = json.loads(cfile.read_text(encoding="utf-8")) if cfile.is_file() else {}
+        except Exception:
+            data = {}
+        if isinstance(data, list):
+            return {"messages": data}
+        return data if isinstance(data, dict) else {}
+
     def load_conversation(self) -> list[dict[str, Any]]:
         """Load conversation history from disk."""
         cfile = self._conversation_file()
@@ -179,7 +190,8 @@ class MainAgent:
         """Append a message turn to disk conversation.json."""
         cfile = self._conversation_file()
         cfile.parent.mkdir(parents=True, exist_ok=True)
-        messages = self.load_conversation()
+        previous = self._read_conversation_payload()
+        messages = list(previous.get("messages", []))
 
         msg = {
             "id": f"msg_{uuid4().hex[:10]}",
@@ -193,9 +205,17 @@ class MainAgent:
             msg["tools"] = tools
 
         messages.append(msg)
-        # Cap to recent 100 messages to prevent excessive file bloat
+        # Keep the file the UI loads small, but never lose the older turns: they move to an archive next to it
+        truncated = bool(previous.get("history_truncated"))
         if len(messages) > 100:
-            messages = messages[-100:]
+            dropped, messages = messages[:-100], messages[-100:]
+            try:
+                with (cfile.parent / "conversation_archive.jsonl").open("a", encoding="utf-8") as archive:
+                    for old in dropped:
+                        archive.write(json.dumps(old, ensure_ascii=False) + "\n")
+                truncated = True
+            except OSError as exc:
+                print(f"Warning: could not archive older messages: {exc}")
 
         project_slug = getattr(self.project, "slug", self.project.dir.name)
         payload = {
@@ -204,6 +224,10 @@ class MainAgent:
             "messages": messages,
             "updated": time.time(),
         }
+        if previous.get("memory"):
+            payload["memory"] = previous["memory"]
+        if truncated:
+            payload["history_truncated"] = True
         try:
             tmp = cfile.with_suffix(".json.tmp")
             tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -567,7 +591,8 @@ class MainAgent:
                     from ._kit_agent import kit_agent_tool
                     tool_fn = kit_agent_tool(wf, main_self.ctx)
                 else:
-                    tool_fn = wf.as_tool(main_self.ctx)
+                    from ._args import forgiving
+                    tool_fn = forgiving(wf.as_tool(main_self.ctx))
                 tools(tool_fn)
             except Exception as exc:
                 print(f"Warning: could not bind workflow '{wf.id}' as tool: {exc}")
