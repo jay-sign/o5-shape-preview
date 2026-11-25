@@ -1145,12 +1145,17 @@ class ToolKit:
         Returns:
             ToolResponse with the result.
 
+        Returns an error response (listing the real tool names) for an unknown tool, and an error response for a tool that raises.
+
         Raises:
-            ValueError: If no handler registered for the tool.
+            AgentCancelled: If the tool was stopped; the caller decides how to unwind.
         """
         handler = self._handlers.get(call.name)
         if handler is None:
-            raise ValueError(f"No handler registered for tool: {call.name}")
+            # A model that names a tool that does not exist should be told, with the real names, so it can correct itself;
+            # raising here would end a whole auto-execute loop over one wrong word.
+            names = ", ".join(sorted(self._handlers)) or "none"
+            return ToolResponse(output={"error": f"There is no tool called '{call.name}'. The tools you can call are: {names}."})._with_name(call.name)
 
         try:
             result = handler(**call.args)
@@ -1159,6 +1164,8 @@ class ToolKit:
                 return result._with_name(call.name)
             # Otherwise wrap the result in a ToolResponse
             return ToolResponse(output=result)._with_name(call.name)
+        except AgentCancelled:
+            raise                                # a stop request is not a tool failure: it must reach the caller, never be handed back to the model
         except Exception as e:
             return ToolResponse(output={"error": str(e) or repr(e)})._with_name(call.name)
 
@@ -1173,19 +1180,19 @@ class ToolKit:
             List of ToolResponses in same order.
 
         Note:
-            Automatically deduplicates identical calls (same name + args)
-            to prevent redundant executions from model response errors.
+            Identical calls (same name + args) are executed once and share the result,
+            so a model that repeats a call does not run it twice, and every call is answered.
         """
-        # Deduplicate identical tool calls
-        seen = set()
-        unique_calls = []
+        # Identical calls (same name + args) run once, but every call still gets its own response: providers pair each
+        # function call with an output, and a missing output is an API error (HTTP 400 on Codex).
+        done: dict[tuple, ToolResponse] = {}
+        results = []
         for call in calls:
-            key = (call.name, json.dumps(call.args, sort_keys=True))
-            if key not in seen:
-                seen.add(key)
-                unique_calls.append(call)
-
-        return [self.run(call) for call in unique_calls]
+            key = (call.name, json.dumps(call.args, sort_keys=True, default=str))
+            if key not in done:
+                done[key] = self.run(call)
+            results.append(done[key])
+        return results
 
     # -------------------------------------------------------------------------
     # Context Management Helpers
@@ -3440,6 +3447,36 @@ class Agent:
         )
 
         return url, system_prompt
+
+    def repair_history(self, history: list[dict[str, Any]] | None = None) -> int:
+        """Answer every function call that has no response, so an interrupted turn cannot break the conversation.
+
+        A turn that is stopped, or fails, between the model asking for a tool and the tool's answer being recorded leaves a
+        function call with no response. Providers reject such a history (HTTP 400 on Codex, an error on Gemini), and since the
+        history is kept, every later message would fail too. Each missing response is filled with a short "not run" note.
+        Works on the default session's history unless one is given. Returns how many notes were added."""
+        hist = self.history if history is None else history
+        added = 0
+        i = 0
+        while i < len(hist):
+            msg = hist[i]
+            calls = [p["functionCall"].get("name", "") for p in msg.get("parts", []) if isinstance(p, dict) and p.get("functionCall")] if msg.get("role") == "model" else []
+            if calls:
+                nxt = hist[i + 1] if i + 1 < len(hist) else None
+                have = [p["functionResponse"].get("name", "") for p in (nxt or {}).get("parts", []) if isinstance(p, dict) and p.get("functionResponse")] if nxt and nxt.get("role") == "user" else []
+                missing = list(calls)
+                for name in have:
+                    if name in missing:
+                        missing.remove(name)
+                if missing:
+                    stubs = [{"functionResponse": {"name": n, "response": {"error": "This tool did not run: the turn was stopped or failed before it finished."}}} for n in missing]
+                    if nxt and nxt.get("role") == "user" and have:
+                        nxt["parts"] = [p for p in nxt["parts"] if isinstance(p, dict) and p.get("functionResponse")] + stubs + [p for p in nxt["parts"] if not (isinstance(p, dict) and p.get("functionResponse"))]
+                    else:
+                        hist.insert(i + 1, {"role": "user", "parts": stubs})
+                    added += len(stubs)
+            i += 1
+        return added
 
     def clear_memory(self):
         """Resets the conversation history for the default session."""

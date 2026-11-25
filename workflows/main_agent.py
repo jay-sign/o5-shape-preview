@@ -705,7 +705,10 @@ class MainAgent:
         tools_used: list[str] = []
         try:
             return self._chat_turn(contextual_prompt, files, _render_stream, _run_tools, tools_used, reporter)
-        except AgentCancelled:
+        except Exception as exc:
+            self.agent.repair_history()            # a stop or failure mid-round must not leave a tool call unanswered in the kept history
+            if not isinstance(exc, AgentCancelled):
+                raise
             kept = self._kept_files()
             note = "(The user stopped this turn.)" + (f" Files already made and kept: {', '.join(kept[:15])}." if kept else "")
             self.record_turn("assistant", note, tools=list(dict.fromkeys(tools_used)) or None)
