@@ -26,6 +26,14 @@ QUALITY = {
 }
 
 
+# A bright, quiet "studio" look shared by every film: a cool light floor that melts into the backdrop, a faint grid for scale and
+# motion cues, and subjects that stand out as the only saturated things in the frame.
+STUDIO_FLOOR = (0.60, 0.61, 0.66, 1.0)      # linear values: about 80% grey on screen, bright but not blown out
+STUDIO_GRID = (0.47, 0.49, 0.55, 1.0)
+STUDIO_SKY = (0.60, 0.61, 0.66)
+WB_LIGHT = "FLAT"      # flat lighting keeps the floor and backdrop exactly the chosen colour; depth comes from shadows, cavity and outlines
+
+
 def _ffmpeg() -> str | None:
     exe = shutil.which("ffmpeg")
     if exe:
@@ -114,8 +122,33 @@ def _build_terrain(bpy, terrain: dict, hfield: np.ndarray, mats: dict):
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
     ob = bpy.data.objects.new("Terrain", me)
     bpy.context.collection.objects.link(ob)
-    ob.data.materials.append(_material(bpy, mats, (0.78, 0.66, 0.45, 1), roughness=0.95))
+    ob.data.materials.append(_material(bpy, mats, (0.50, 0.46, 0.38, 1), roughness=0.95))
     return ob
+
+
+def _add_floor_grid(bpy, mats: dict, poses: np.ndarray) -> None:
+    """Thin grid lines on the floor, one mesh, spaced to the size of the scene (1 / 2 / 5 x 10^n metres), so distance and speed read."""
+    allp = poses[:, :, :2].reshape(-1, 2)
+    extent = float(max(np.ptp(allp[:, 0]), np.ptp(allp[:, 1]), 0.5))
+    raw = extent / 5.0
+    mag = 10 ** math.floor(math.log10(raw))
+    spacing = next(m * mag for m in (1, 2, 5, 10) if m * mag >= raw)
+    half = spacing * 24
+    cx, cy = round(float(allp[:, 0].mean()) / spacing) * spacing, round(float(allp[:, 1].mean()) / spacing) * spacing
+    w = spacing * 0.007
+    verts, faces = [], []
+    for k in range(-24, 25):
+        o = k * spacing
+        for (x0, y0, x1, y1) in ((cx + o - w, cy - half, cx + o + w, cy + half), (cx - half, cy + o - w, cx + half, cy + o + w)):
+            i = len(verts)
+            verts += [(x0, y0, -0.012), (x1, y0, -0.012), (x1, y1, -0.012), (x0, y1, -0.012)]
+            faces.append((i, i + 1, i + 2, i + 3))
+    me = bpy.data.meshes.new("grid_mesh")
+    me.from_pydata(verts, [], faces)
+    me.update()
+    ob = bpy.data.objects.new("FloorGrid", me)
+    bpy.context.collection.objects.link(ob)
+    ob.data.materials.append(_material(bpy, mats, STUDIO_GRID, roughness=1.0))
 
 
 def _smooth(a: np.ndarray, k: float) -> np.ndarray:
@@ -146,8 +179,13 @@ def _set_engine(bpy, scene, quality: str, samples: int) -> str:
             pass
     elif engine == "BLENDER_WORKBENCH":
         sh = scene.display.shading
-        for attr, val in (("light", "STUDIO"), ("color_type", "MATERIAL"), ("show_shadows", True), ("show_cavity", True),
-                          ("show_object_outline", False)):
+        for attr, val in (("light", WB_LIGHT), ("color_type", "MATERIAL"), ("show_shadows", True), ("show_cavity", True),
+                          ("show_object_outline", True)):
+            try:
+                setattr(sh, attr, val)
+            except Exception:
+                pass
+        for attr, val in (("studiolight_intensity", 1.9), ("shadow_intensity", 0.45), ("cavity_ridge_factor", 0.5), ("cavity_valley_factor", 0.6)):
             try:
                 setattr(sh, attr, val)
             except Exception:
@@ -200,7 +238,8 @@ def render_replay(manifest_path: str, out_dir: str, quality: str = "fast", width
         _build_terrain(bpy, man["terrain"], hfield, mats)
     bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, -0.02))
     ground = bpy.context.active_object; ground.name = "Ground"
-    _assign(ground, _material(bpy, mats, (0.72, 0.64, 0.48, 1), roughness=1.0))
+    _assign(ground, _material(bpy, mats, STUDIO_FLOOR, roughness=1.0))
+    _add_floor_grid(bpy, mats, poses)
 
     body_objs = []
     for b in man["bodies"]:
@@ -255,7 +294,7 @@ def render_replay(manifest_path: str, out_dir: str, quality: str = "fast", width
     con.target, con.track_axis, con.up_axis = target, "TRACK_NEGATIVE_Z", "UP_Y"
     for f in range(n):
         az = math.radians(150 + orbit_deg * f / max(n - 1, 1))
-        off = np.array([math.cos(az) * cam_distance, math.sin(az) * cam_distance, cam_distance * 0.24])
+        off = np.array([math.cos(az) * cam_distance, math.sin(az) * cam_distance, cam_distance * 0.36])
         target.location = look[f].tolist()
         cam.location = (look[f] + off).tolist()
         target.keyframe_insert("location", frame=f + 1)
@@ -273,9 +312,9 @@ def render_replay(manifest_path: str, out_dir: str, quality: str = "fast", width
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
     if bg is not None:
-        bg.inputs["Color"].default_value = (0.55, 0.7, 0.92, 1)
-        bg.inputs["Strength"].default_value = 1.0 if quality == "fast" else 0.7
-    world.color = (0.55, 0.7, 0.92)
+        bg.inputs["Color"].default_value = (*STUDIO_SKY, 1)
+        bg.inputs["Strength"].default_value = 1.0 if quality == "fast" else 0.8
+    world.color = STUDIO_SKY
     scene.world = world
     try:
         scene.display.shading.background_type = "WORLD"
