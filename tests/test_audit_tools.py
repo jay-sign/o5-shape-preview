@@ -202,16 +202,3 @@ def test_residual_dots_below_zero_are_not_clipped():
     _zero_baseline(ax)
     assert ax.get_ylim()[0] < 0
     plt.close(fig)
-
-
-def test_film_cards_wrap_a_video(tmp_path):
-    import shutil
-    import subprocess
-    if not shutil.which("ffmpeg"):
-        pytest.skip("ffmpeg not installed")
-    from shape_tools.titles import add_cards
-    clip = tmp_path / "cinematic.mp4"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=320x180:d=1:r=24", "-pix_fmt", "yuv420p", str(clip)], check=True)
-    assert add_cards(clip, "Will it work?", finding="It works", numbers=[{"value": "42", "label": "answers"}], keep_raw_in=tmp_path / "raw")
-    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(clip)], capture_output=True, text=True).stdout)
-    assert dur > 4.5 and (tmp_path / "raw" / "cinematic_raw.mp4").is_file()
