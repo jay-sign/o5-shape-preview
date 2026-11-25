@@ -80,6 +80,7 @@ class LayoutDesignWorkflow(BaseWorkflow):
         for name, major in variants.items():
             s.phase("Designing", f"{kind}: {name}")
             city = make_layout(us, kind, size, spacing, density, mix, major, hubs, seed)
+            city.scenario = name.replace("_", " ")            # the comparison page labels its columns by scenario, so they must differ
             if "demand" in kw and kw["demand"] == "rush_hour":
                 city.set_sim(profile=[0.5, 1.0, 1.7, 1.0])
             city.assign()

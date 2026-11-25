@@ -36,6 +36,9 @@ def _finish(fig, path, dpi=220):
 
 
 def _sub(ax, text, tk):
+    title = ax.get_title(loc="left") or ax.get_title()
+    if title:                                       # leave room so the subtitle never sits on the title
+        ax.set_title(title, loc="left", pad=26)
     ax.text(0, 1.04, text, transform=ax.transAxes, fontsize=8.5, color=tk["mute"], va="bottom")
 
 
@@ -289,6 +292,7 @@ def plot_traits(exp, path: Optional[str] = None, *, theme_name: str = "light", s
     sim = exp.last_open
     for j, tr in enumerate(body.traits):
         ax = axes[j, 0]
+        ends = []
         for sp in sps:
             if exp.mode == "open" and sim is not None:
                 xs = [e["t"] for e in sim.log if e["traits"].get(sp.id)]
@@ -304,7 +308,14 @@ def plot_traits(exp, path: Optional[str] = None, *, theme_name: str = "light", s
             m, sd = sm_(m), sm_(sd)
             ax.fill_between(xs, m - sd, m + sd, color=sp.color, alpha=.14, lw=0)
             ax.plot(xs, m, color=sp.color, lw=2)
-            ax.annotate(sp.name, (xs[-1], m[-1]), xytext=(8, 0), textcoords="offset points", va="center", color=sp.color, fontsize=9, weight="bold")
+            ends.append((float(m[-1]), xs[-1], sp))
+        gap = .13 * (tr.high - tr.low)              # end labels that would overlap are pushed apart, never stacked
+        placed = []
+        for yv, xv, sp in sorted(ends, key=lambda e: e[0]):
+            ly = yv if not placed or yv - placed[-1] >= gap else placed[-1] + gap
+            placed.append(ly)
+            ax.annotate(sp.name, (xv, yv), xytext=(8, 0), textcoords="offset points", va="center", color=sp.color, fontsize=9, weight="bold") if ly == yv else \
+                ax.annotate(sp.name, (xv, yv), xytext=(8, (ly - yv) / (tr.high - tr.low) * 150), textcoords="offset points", va="center", color=sp.color, fontsize=9, weight="bold")
         ax.set_ylim(tr.low, tr.high); ax.set_title(f"{tr.name}" + (f" ({tr.unit})" if tr.unit else ""), fontsize=10.5)
         ax.axhline(tr.init, color=tk["mute"], lw=.8, ls=(0, (2, 3)), alpha=.7)
     axes[-1, 0].set_xlabel("step" if exp.mode == "open" else "generation", labelpad=8)

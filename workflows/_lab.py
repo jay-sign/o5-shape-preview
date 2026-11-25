@@ -215,7 +215,7 @@ class Session:
                 for ax in axs.ravel():
                     if ax.get_title() and (nrows > 1 or ncols > 1):
                         ax.set_title(ax.get_title(), fontsize=12.5)
-                    if ax.get_legend_handles_labels()[0]:
+                    if ax.get_legend_handles_labels()[0] and ax.get_legend() is None:
                         ax.legend(loc="best", fontsize=10, labelcolor=t["ink"])
                 top = 0.93
                 if title and nrows == 1 and ncols == 1:

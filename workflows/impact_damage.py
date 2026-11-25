@@ -76,7 +76,12 @@ class ImpactDamageWorkflow(BaseWorkflow):
         def curves(ax):
             for i, (k, v) in enumerate(results.items()):
                 ax.plot([t * 1000 for t in v["res"]["times"]], v["res"]["decel_g"], label=f"{k}: {v['res']['peak_g']:.0f} g", color=PALETTE[i % len(PALETTE)] if PALETTE else None)
-            ax.axhline(kit.LIMIT_G, color="#b33", ls="--", lw=1); ax.legend(); ax.set_xlim(0, 150); ax.set_ylim(-10, max(60, kit.LIMIT_G * 1.6))
+            top = max(60, kit.LIMIT_G * 1.6)
+            ax.axhline(kit.LIMIT_G, color="#b33", ls="--", lw=1); ax.legend(loc="upper right"); ax.set_xlim(0, 150); ax.set_ylim(0, top)
+            for k, v in results.items():                      # a spike far above the scale is marked, not left as an unexplained vertical line
+                if v["res"]["peak_g"] > top:
+                    i = max(range(len(v["res"]["decel_g"])), key=lambda j: v["res"]["decel_g"][j])
+                    ax.annotate(f"{v['res']['peak_g']:.0f} g (off the scale)", (v["res"]["times"][i] * 1000, top * 0.97), xytext=(8, -4), textcoords="offset points", fontsize=9, va="top")
         s.figure("impact_deceleration.png", curves, title="Deceleration of the vehicle during the crash (dashed: 40 g limit)", xlabel="milliseconds", ylabel="g")
 
         bk = min(results, key=lambda k: (not kit.check_impact(results[k]["res"])["ok"], results[k]["res"]["peak_g"]))

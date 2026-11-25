@@ -78,7 +78,8 @@ class PlanetSurvivalWorkflow(BaseWorkflow):
             ax.barh(y - 0.2, [r["bare"]["survivability"] for r in rows], 0.4, color=PALETTE[1], label="bare")
             if suited:
                 ax.barh(y + 0.2, [r["suit"]["survivability"] for r in rows], 0.4, color=PALETTE[2], label="pressure suit + life support")
-            ax.set_yticks(y); ax.set_yticklabels(names); ax.invert_yaxis(); ax.set_xlim(0, 1)
+            ax.set_yticks(y); ax.set_yticklabels(names); ax.invert_yaxis(); ax.set_xlim(0, 1.08)
+            if suited: ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.07), ncol=2, frameon=False)
         s.figure("planet_survivability.png", draw, size=(9, 5.5), title="Survivability score by world (1 = no acute hazard)")
 
         def heat(ax):

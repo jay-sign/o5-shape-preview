@@ -131,3 +131,26 @@ def test_headline_title_is_shortened_for_slides():
     assert _headline_title(long) == "A" * 20 + " is the best"
     assert len(_headline_title("word " * 100)) <= 111
     assert _headline_title("Short one") == "Short one"
+
+
+def test_every_generated_replay_page_has_valid_javascript(tmp_path):
+    """The evacuation replay once shipped a raw newline inside a JS string, so its page was dead."""
+    import re
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    from project import Project
+    from workflows.base import WorkflowContext
+    from workflows.crowd_evacuation import CrowdEvacuationWorkflow
+    ctx = WorkflowContext(project=Project(tmp_path / "p"))
+    r = CrowdEvacuationWorkflow().run(ctx)
+    assert r["success"], r
+    pages = list(ctx.project.root.rglob("evacuation_*.html")) if hasattr(ctx.project, "root") else list(tmp_path.rglob("evacuation_*.html"))
+    assert pages
+    for page in pages:
+        for n, m in enumerate(re.finditer(r"<script(?![^>]*src)[^>]*>(.*?)</script>", page.read_text(encoding="utf-8"), re.S)):
+            js = tmp_path / f"s{n}.js"
+            js.write_text(m.group(1), encoding="utf-8")
+            res = subprocess.run(["node", "--check", str(js)], capture_output=True, text=True)
+            assert res.returncode == 0, res.stderr[:300]

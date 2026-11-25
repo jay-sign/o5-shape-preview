@@ -62,6 +62,22 @@ def _zero_baseline(ax) -> None:
         ax.set_ylim(bottom=0)
 
 
+def _steady_axis(ax) -> None:
+    """A line that barely moves (spread under 0.1% of its level) gets a calm window instead of matplotlib's '1e-7+4.5e-1' offset ticks."""
+    try:
+        ys = [v for line in ax.get_lines() if len(line.get_ydata()) > 2 for v in line.get_ydata() if v == v and abs(v) != float("inf")]
+        if not ys or ax.get_yscale() != "linear":
+            return
+        lo, hi = min(ys), max(ys)
+        if hi - lo <= 1e-3 * max(abs(lo), abs(hi), 1e-9):
+            mid = (lo + hi) / 2
+            pad = max(0.05 * abs(mid), 0.05)
+            ax.set_ylim(mid - pad, mid + pad)
+        ax.ticklabel_format(axis="y", useOffset=False)
+    except Exception:
+        pass
+
+
 def polish(fig, axs, title_artists=()) -> None:
     ink = "#1f2937"
     try:
@@ -73,6 +89,7 @@ def polish(fig, axs, title_artists=()) -> None:
         _label_bars(ax, ink)
         _whole_numbers(ax)
         _zero_baseline(ax)
+        _steady_axis(ax)
         for axis in (ax.xaxis, ax.yaxis):
             labels = axis.get_ticklabels()
             texts = [t.get_text() for t in labels]
