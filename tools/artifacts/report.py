@@ -37,7 +37,7 @@ figcaption{color:var(--muted);font-size:.86rem;padding:.8em .6em .3em}
 table{border-collapse:separate;border-spacing:0;width:100%;font-size:.94rem}th{text-align:left;color:var(--muted);font-weight:500;font-size:.82rem;padding:.8em 1em}
 td{padding:.8em 1em;border-top:1px solid var(--line);color:var(--ink2)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 tr.hl td{background:var(--accent-soft);color:var(--ink);font-weight:600;border-top-color:transparent}tr.hl td:first-child{border-radius:var(--r-pill) 0 0 var(--r-pill)}tr.hl td:last-child{border-radius:0 var(--r-pill) var(--r-pill) 0}
-.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:2em 0}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:2em 0}.metrics.m4{grid-template-columns:repeat(2,1fr)}@media(max-width:520px){.metrics.m4{grid-template-columns:1fr}}.metric.long b{font-size:clamp(1.7rem,4vw,2.3rem);line-height:1.1}
 .metric{background:var(--surface);border-radius:var(--r-lg);padding:clamp(20px,3vw,28px)}.metric:first-child{background:var(--accent);color:var(--on-accent)}
 .metric b{display:block;font:var(--w-display) clamp(2.2rem,5vw,3.2rem)/1 var(--font-display);letter-spacing:var(--track-display);font-variant-numeric:tabular-nums}.metric span{display:block;font-size:.92rem;margin-top:.7em;color:var(--muted)}.metric:first-child span{color:inherit;opacity:.86}
 .callout{background:var(--accent-soft);padding:clamp(18px,2.6vw,26px) clamp(20px,3vw,30px);border-radius:var(--r-lg);margin:2em 0;color:var(--ink)}.callout p{color:inherit;margin:0}
@@ -127,7 +127,7 @@ def build(root) -> ToolCollection:
             elif t == "metrics":
                 it = b.get("items")
                 if not isinstance(it, list) or not 2 <= len(it) <= 4 or any(not isinstance(x, dict) or "value" not in x or "label" not in x for x in it): return err("bad_block", f"block {i}: metrics needs 2 to 4 items with value and label")
-                body.append('<div class="metrics">' + "".join(f'<div class="metric"><b>{html.escape(str(x["value"]))}</b><span>{html.escape(str(x["label"]))}</span></div>' for x in it) + "</div>")
+                body.append(f'<div class="metrics m{len(it)}">' + "".join(f'<div class="metric{" long" if len(str(x["value"])) > 6 else ""}"><b>{html.escape(str(x["value"]))}</b><span>{html.escape(str(x["label"]))}</span></div>' for x in it) + "</div>")
             elif t == "callout":
                 tone = b.get("tone", "info"); txt = str(b.get("text", "")).strip()
                 if not txt: return err("bad_block", f"block {i}: callout needs text")

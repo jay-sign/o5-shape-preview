@@ -104,9 +104,15 @@ class FloodMitigationWorkflow(BaseWorkflow):
         s.figure("flood_layout_comparison.png", draw, title="Village area flooded by layout", xlabel="% of village flooded (>10 cm)")
 
         def draw_map(ax):
-            ax.imshow(depth_maps[best["name"]], cmap="Blues", origin="lower", vmin=0, vmax=max(1.0, float(depth_maps[best["name"]].max())))
+            im = ax.imshow(depth_maps[best["name"]], cmap="Blues", origin="lower", vmin=0, vmax=max(1.0, float(depth_maps[best["name"]].max())))
             ax.contour(village.astype(float), levels=[0.5], colors="#d94f70", linewidths=1.5)
+            from matplotlib.lines import Line2D
+            ax.legend(handles=[Line2D([0], [0], color="#d94f70", lw=2, label="Village")], loc="upper left", fontsize=10, frameon=True, facecolor="white", edgecolor="none")
+            cbar = ax.figure.colorbar(im, ax=ax, fraction=0.04, pad=0.02)
+            cbar.set_label("Maximum water depth (m)"); cbar.outline.set_visible(False)
             ax.set_xticks([]); ax.set_yticks([]); ax.grid(False)
+            for side in ("left", "bottom"):
+                ax.spines[side].set_visible(False)
         s.figure("flood_depth_map_best.png", draw_map, size=(9, 5.5), title=f"Maximum depth: {best['name']}")
         s.save_table("flood_layouts.md", ["Layout", "Village flooded", "Max depth (m)", "Damage index", "Rel. cost", "Mass balance"],
                      [[r["name"], f"{100*r['flooded_fraction']:.0f}%", r["max_depth_m"], r["damage_index"], r["cost_units"], "ok" if r["mass_balance_ok"] else "CHECK"] for r in rows_sorted],

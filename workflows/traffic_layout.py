@@ -108,9 +108,15 @@ class TrafficLayoutWorkflow(BaseWorkflow):
             for e, v in zip(net.edges, vc):
                 if e["u"] < e["v"]:
                     x = [net.coords[e["u"]][0], net.coords[e["v"]][0]]; y = [net.coords[e["u"]][1], net.coords[e["v"]][1]]
-                    ax.plot(x, y, color=("#d94f70" if v > 1 else "#e8a13b" if v > .7 else "#2aa876"), lw=1 + 1.2 * e["lanes"])
+                    ax.plot(x, y, color=("#d94f70" if v > 1 else "#e8a13b" if v > .7 else "#2aa876"), lw=1 + 1.2 * e["lanes"], solid_capstyle="round")
+            from matplotlib.lines import Line2D
+            ax.legend(handles=[Line2D([0], [0], color=c, lw=3, label=t) for c, t in
+                               (("#2aa876", "Flowing (under 70% of capacity)"), ("#e8a13b", "Busy (70-100%)"), ("#d94f70", "Over capacity (above 100%)"))],
+                      loc="upper center", bbox_to_anchor=(0.5, -0.02), ncol=1, fontsize=9.5, frameon=False)
             ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([]); ax.grid(False)
-        s.figure("traffic_congestion_map_best.png", draw_map, size=(7, 7), title=f"Congestion: {best['name']} (red = over capacity)")
+            for side in ("left", "bottom"):
+                ax.spines[side].set_visible(False)
+        s.figure("traffic_congestion_map_best.png", draw_map, size=(7, 8), title=f"Congestion: {best['name']}", subtitle="Line width = number of lanes")
         s.save_table("traffic_layouts.md", ["Layout", "Total delay (veh-h)", "vs current", "Avg trip (min)", "Congested links", "Top bottleneck"],
                      [[r["name"], r["delay_vehicle_hours"], f"{100*(r['delay_vehicle_hours']-ref)/max(ref,1e-9):+.0f}%", r["avg_trip_time_min"], r["congested_edges"],
                        r["bottlenecks"][0]["edge"] if r["bottlenecks"] else "-"] for r in ranked], "Layouts ranked by total travel time")

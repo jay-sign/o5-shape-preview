@@ -109,7 +109,8 @@ class CinematicReplayWorkflow(BaseWorkflow):
         extra = f" Distance walked {info['distance_m']:.1f} m." if "distance_m" in info else ""
         warn = f" Warnings: {'; '.join(d['warnings'])}." if d.get("warnings") else ""
         return s.finish(f"Rendered {d['frames']} frames at {d['resolution'][0]}x{d['resolution'][1]} with {d['engine']} in {d['seconds']:.0f} s.{extra} "
-                        f"Physics is MuJoCo's; Blender only renders it.{warn}", video=d["video"], engine=d["engine"])
+                        f"Physics is MuJoCo's; Blender only renders it.{warn}", video=d["video"], engine=d["engine"],
+                        keep_headline=(source == "trajectory_file"))      # a film of an earlier study must not replace that study's finding
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:
         wf = self

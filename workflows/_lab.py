@@ -24,8 +24,9 @@ PALETTE = ["#3b6cf6", "#f08a3c", "#25a88a", "#8b5cf6", "#e3b23c", "#e5486f", "#5
 THEMES = {
     "light": dict(fig="#ffffff", ax="#ffffff", ink="#101828", muted="#667085", grid="#e9edf2", spine="#d0d5dd",
                   palette=PALETTE),
-    "paper": dict(fig="#f6f3ec", ax="#f6f3ec", ink="#1f2937", muted="#707680", grid="#e4dfd3", spine="#cfc8b8",
-                  palette=["#34738a", "#b07a16", "#963824", "#6b7a99", "#7a8f5b", "#9c6b8f", "#5b6b7d"]),
+    # "paper" (the default) is the fog design-system look: white surface, cool ink, ultramarine lead, so charts sit cleanly in reports and decks
+    "paper": dict(fig="#ffffff", ax="#ffffff", ink="#10131A", muted="#5E6881", grid="#E8EBF2", spine="#DCE1EB",
+                  palette=["#4B3FE0", "#12A37F", "#E0872B", "#D6457A", "#2E86C9", "#8E7CF0", "#5E6881"]),
     "deep": dict(fig="#050b14", ax="#050b14", ink="#e8f1f8", muted="#8ca5b9", grid="#14263a", spine="#24405a",
                  palette=["#4fe3d0", "#ffb347", "#ff5d8f", "#8f9bff", "#7ae0aa", "#ffd166", "#60cdf0"]),
 }
@@ -229,6 +230,8 @@ class Session:
                     axs[0, 0].set_xlabel(xlabel)
                 if ylabel and nrows * ncols == 1:
                     axs[0, 0].set_ylabel(ylabel)
+                from ._chart_polish import polish
+                polish(fig, axs, [t for t in fig.texts if t.get_text()])
                 fig.tight_layout(rect=(0, 0, 1, top if (nrows > 1 or ncols > 1) else 1))
                 fig.savefig(self.path(name))
                 plt.close(fig)
@@ -301,8 +304,9 @@ class Session:
         except OSError:
             pass
 
-    def finish(self, summary: str, success: bool = True, **extra) -> dict:
-        if success:
+    def finish(self, summary: str, success: bool = True, keep_headline: bool = False, **extra) -> dict:
+        """`keep_headline=True` for workflows that present a study (report, deck): they must not replace its headline with their own status line."""
+        if success and not keep_headline:
             self._save_headline(summary)
         if self.quality_problems and success:
             summary += " Quality check on the rendered frames: " + "; ".join(self.quality_problems[:3]) + "."

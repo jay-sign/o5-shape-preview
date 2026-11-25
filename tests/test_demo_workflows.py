@@ -127,7 +127,7 @@ def test_a_finished_demo_leaves_a_headline_that_the_report_and_deck_use(tmp_path
     art = exp_dir / "artifacts"
     assert (art / "results_report.html").is_file() and (art / "results_deck.pptx").is_file()
     html = (art / "results_report.html").read_text(encoding="utf-8")
-    assert hl["finding"][:30] in html and hl["numbers"][0]["label"] in html
+    assert hl["finding"][:30].replace("_", " ") in html and hl["numbers"][0]["label"].replace("_", " ") in html   # identifiers read as words
 
 
 def test_a_failed_demo_leaves_no_headline(tmp_path):

@@ -106,3 +106,28 @@ def test_flood_and_seismic_refuse_nonphysical_values(tmp_path):
     assert not FloodMitigationWorkflow().run(ctx, rain_mm_h=1e9)["success"]
     assert not SeismicStructuralWorkflow().run(ctx, freq_hz=1e9)["success"]
     assert not SeismicStructuralWorkflow().run(ctx, amplitude_m=1e9)["success"]
+
+
+def test_report_and_deck_do_not_replace_the_studys_headline(tmp_path):
+    from project import Project
+    from workflows.base import WorkflowContext
+    from workflows.registry import default_registry
+    from workflows._lab import Session
+    ctx = WorkflowContext(project=Project(tmp_path / "p"))
+    s = Session(ctx, "flood_mitigation")
+    s.save_table("t.md", ["a", "b"], [[1, 2]], "T")
+    s.headline([("1", "x")], finding="Levees fail when the river peaks above 600 m3/s.")
+    s.finish("done")
+    ctx.experiment = ctx.project.experiment(s.exp.id)
+    default_registry().get("results_report").as_tool(ctx)()
+    default_registry().get("results_report").as_tool(ctx)()
+    import json
+    assert json.loads((s.exp.dir / "headline.json").read_text())["finding"].startswith("Levees fail")
+
+
+def test_headline_title_is_shortened_for_slides():
+    from workflows.results_report import _headline_title
+    long = "A" * 20 + " is the best. " + "word " * 60
+    assert _headline_title(long) == "A" * 20 + " is the best"
+    assert len(_headline_title("word " * 100)) <= 111
+    assert _headline_title("Short one") == "Short one"

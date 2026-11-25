@@ -14,7 +14,8 @@ def _mpl(theme_name: str):
     matplotlib.use("Agg", force=False)
     import matplotlib.pyplot as plt
     from matplotlib import font_manager as fm
-    tk = theme.tokens(theme_name)
+    tk = dict(theme.tokens(theme_name))
+    if theme_name == "light": tk["bg"] = "#FFFFFF"      # PNG charts sit on white report cards and slides, not on the replay's warm paper
     have = {f.name for f in fm.fontManager.ttflist}
     family = next((f for f in theme.SANS if f in have), "sans-serif")
     plt.rcParams.update({
@@ -264,16 +265,16 @@ def plot_portrait(exp, path: Optional[str] = None, *, theme_name: str = "light",
     fig, axes = plt.subplots(len(sps), 1, figsize=(1.45 * wunits + .6, 1.45 * hunits * len(sps) + 1.1), squeeze=False)
     for (sp, tl), ax in zip(lines, axes[:, 0]):
         ax.set_xlim(X0, cols + .7); ax.set_ylim(-1.6, 1.5); ax.set_aspect("equal"); ax.axis("off")
-        ax.text(X0 + .05, 0, sp.name, fontsize=11, weight="bold", color=sp.color, va="center")
+        ax.text(X0 + .05, 0, sp.name, fontsize=13, weight="bold", color=sp.color, va="center")
         for k, (lab, ph) in enumerate(tl):
             x = k + .5
             _organism(ax, x + .25, 0, ph, body, sp.color, tk, r=.26, phase=k)
-            ax.text(x + .1, 1.05, lab, fontsize=8.5, color=tk["mute"], ha="center")
-            ax.text(x + .1, -.85, ("\n".join(f"{k} {v}" for k, v in _morph_txt(body, ph)) if getattr(body, "is_morph", False) else "\n".join(f"{t.name} {ph[i]:.2f}" for i, t in enumerate(body.traits))), fontsize=7.8, color=tk["ink"], ha="center", va="top", linespacing=1.5)
+            ax.text(x + .1, 1.05, lab, fontsize=11, color=tk["mute"], ha="center")
+            ax.text(x + .1, -.85, ("\n".join(f"{k} {v}" for k, v in _morph_txt(body, ph)) if getattr(body, "is_morph", False) else "\n".join(f"{t.name} {ph[i]:.2f}" for i, t in enumerate(body.traits))), fontsize=10, color=tk["ink"], ha="center", va="top", linespacing=1.5)
     top = 1 - .75 / fig.get_figheight()
     fig.subplots_adjust(top=top, bottom=.01, left=.01, right=.99, hspace=0)
-    fig.text(.02, 1 - .28 / fig.get_figheight(), "Bodies over time", ha="left", va="center", fontsize=13, weight="semibold", color=tk["ink"])
-    fig.text(.02, 1 - .55 / fig.get_figheight(), ("the individual closest to the population centre" if getattr(body, "is_morph", False) else "median individual, reconstructed from its genes"), fontsize=8.5, color=tk["mute"], va="center")
+    fig.text(.02, 1 - .28 / fig.get_figheight(), "Bodies over time", ha="left", va="center", fontsize=17, weight="semibold", color=tk["ink"])
+    fig.text(.02, 1 - .55 / fig.get_figheight(), ("the individual closest to the population centre" if getattr(body, "is_morph", False) else "median individual, reconstructed from its genes"), fontsize=11, color=tk["mute"], va="center")
     return _finish(fig, path)
 
 
