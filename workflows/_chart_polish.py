@@ -50,11 +50,15 @@ def _whole_numbers(ax) -> None:
 
 
 def _zero_baseline(ax) -> None:
-    lines = [ln for ln in ax.get_lines() if len(ln.get_ydata()) > 1]
+    """Start a line chart at zero when every plotted value is non-negative; never hides points that are below it (scatter included)."""
+    lines = [ln for ln in ax.get_lines() if len(ln.get_ydata()) > 2]          # two-point lines are reference rules, not data
     if not lines or ax.get_yscale() != "linear":
         return
     try:
         ys = [float(y) for ln in lines for y in ln.get_ydata() if y == y]
+        for coll in ax.collections:
+            off = getattr(coll, "get_offsets", lambda: [])()
+            ys += [float(row[1]) for row in off if len(row) > 1 and row[1] == row[1]]
     except (TypeError, ValueError):
         return
     lo, hi = ax.get_ylim()

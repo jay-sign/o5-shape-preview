@@ -154,3 +154,64 @@ def test_every_generated_replay_page_has_valid_javascript(tmp_path):
             js.write_text(m.group(1), encoding="utf-8")
             res = subprocess.run(["node", "--check", str(js)], capture_output=True, text=True)
             assert res.returncode == 0, res.stderr[:300]
+
+
+def test_fit_to_data_recovers_the_infection_rate(tmp_path):
+    import json
+    import numpy as np
+    from project import Project
+    from workflows.base import WorkflowContext
+    from workflows.fit_to_data import FitToDataWorkflow, _sir
+    ctx = WorkflowContext(project=Project(tmp_path / "p"))
+    t = np.arange(0, 70.0)
+    truth = _sir(t, 0.45, 0.2, 5, 200000, None, "new_cases")
+    rng = np.random.default_rng(1)
+    obs = np.maximum(0, truth + rng.normal(0, truth.max() * 0.04, len(t))).round()
+    r = FitToDataWorkflow().run(ctx, data=json.dumps([float(v) for v in obs]), model="sir", population=200000, forecast=10)
+    assert r["success"], r
+    assert abs(r["r0"] - 2.25) < 0.25, r["r0"]                      # true R0 is 0.45 / 0.2
+    names = {a.split("/")[-1] for a in r["artifacts"]}
+    assert {"fit_curve.png", "fit_residuals.png", "fit_parameters.md"} <= names
+
+
+def test_fit_to_data_ranks_curves_and_refuses_bad_input(tmp_path):
+    import json
+    import numpy as np
+    from project import Project
+    from workflows.base import WorkflowContext
+    from workflows.fit_to_data import FitToDataWorkflow
+    ctx = WorkflowContext(project=Project(tmp_path / "p"))
+    x = np.arange(40.0)
+    y = 1000 / (1 + np.exp(-0.3 * (x - 18))) + np.random.default_rng(2).normal(0, 12, 40)
+    r = FitToDataWorkflow().run(ctx, data=json.dumps([[float(a), float(b)] for a, b in zip(x, y)]))
+    assert r["success"] and r["model"] == "logistic", r
+    ctx.experiment = None
+    assert not FitToDataWorkflow().run(ctx, data="1,2,3")["success"]
+    ctx.experiment = None
+    assert not FitToDataWorkflow().run(ctx, csv_path="/etc/passwd")["success"]       # reads only what the project allows
+
+
+def test_residual_dots_below_zero_are_not_clipped():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from workflows._chart_polish import _zero_baseline
+    fig, ax = plt.subplots()
+    ax.axhline(0)
+    ax.scatter([1, 2, 3, 4], [-3, 2, -1, 4])
+    _zero_baseline(ax)
+    assert ax.get_ylim()[0] < 0
+    plt.close(fig)
+
+
+def test_film_cards_wrap_a_video(tmp_path):
+    import shutil
+    import subprocess
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg not installed")
+    from shape_tools.titles import add_cards
+    clip = tmp_path / "cinematic.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=320x180:d=1:r=24", "-pix_fmt", "yuv420p", str(clip)], check=True)
+    assert add_cards(clip, "Will it work?", finding="It works", numbers=[{"value": "42", "label": "answers"}], keep_raw_in=tmp_path / "raw")
+    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(clip)], capture_output=True, text=True).stdout)
+    assert dur > 4.5 and (tmp_path / "raw" / "cinematic_raw.mp4").is_file()

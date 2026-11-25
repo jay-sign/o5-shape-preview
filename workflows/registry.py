@@ -33,6 +33,7 @@ from .alien_life import AlienLifeWorkflow
 from .origin_complexity import OriginComplexityWorkflow
 from .city_outbreak import CityOutbreakWorkflow
 from .impact_damage import ImpactDamageWorkflow
+from .fit_to_data import FitToDataWorkflow
 
 
 class WorkflowRegistry:
@@ -93,6 +94,7 @@ def default_registry() -> WorkflowRegistry:
         OriginComplexityWorkflow(),
         CityOutbreakWorkflow(),
         ImpactDamageWorkflow(),
+        FitToDataWorkflow(),
     ))
 
 

@@ -3,7 +3,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-SHARED = {"base", "registry", "_lab", "_world_service", "_kit_agent", "__init__"}
+SHARED = {"base", "registry", "_lab", "_world_service", "_kit_agent", "_args", "_present", "_chart_polish", "__init__"}
 FAMILY = {("experiment", "experiment_simulation"), ("experiment_resume", "experiment_simulation")}   # thin wrappers of one pipeline
 
 
