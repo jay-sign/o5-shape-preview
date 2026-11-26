@@ -202,3 +202,60 @@ def test_residual_dots_below_zero_are_not_clipped():
     _zero_baseline(ax)
     assert ax.get_ylim()[0] < 0
     plt.close(fig)
+
+
+def test_sensitivity_ranks_drivers_and_gives_risk(tmp_path):
+    import json
+    from project import Project
+    from workflows.base import WorkflowContext
+    from workflows.sensitivity import SensitivityWorkflow
+    ctx = WorkflowContext(project=Project(tmp_path / "p"))
+    r = SensitivityWorkflow().run(ctx, expression="a * 5 + b + 0.01 * c", inputs=json.dumps({"a": [0, 1], "b": [0, 1], "c": [0, 1]}),
+                                  output_name="load", threshold=4.0, samples=512)
+    assert r["success"], r
+    ranking = r["ranking"]
+    assert [x["input"] for x in ranking] == ["a", "b", "c"]
+    assert 0.9 < ranking[0]["first_order"] < 1.0                     # a carries 25 of the ~26 units of variance
+    assert abs(ranking[0]["total_effect"] - 25 / 26.0) < 0.05
+    assert 0.2 < r["probability"] < 0.4                              # 5a + b > 4 needs a above about 0.8
+    names = {a.split("/")[-1] for a in r["artifacts"]}
+    assert {"sensitivity_ranking.png", "tornado.png", "output_distribution.png", "driver_scatter.png", "sensitivity_indices.md"} <= names
+    # interactions are detected: a product has no first-order-only explanation
+    r2 = SensitivityWorkflow().run(ctx, expression="x * y", inputs=json.dumps({"x": [-1, 1], "y": [-1, 1]}))
+    assert r2["success"] and r2["interaction"] > 0.5, r2
+
+
+def test_sensitivity_refuses_unsafe_or_broken_input(tmp_path):
+    import json
+    from project import Project
+    from workflows.base import WorkflowContext
+    from workflows.sensitivity import SensitivityWorkflow
+    wf = SensitivityWorkflow()
+    ctx = WorkflowContext(project=Project(tmp_path / "p"))
+    ins = json.dumps({"a": [1, 2]})
+    for bad in ("__import__('os').system('x')", "a.real", "open('f')", "b + 1", "a ** [1]"):
+        ctx.experiment = None
+        assert not wf.run(ctx, expression=bad, inputs=ins)["success"], bad
+    ctx.experiment = None
+    assert not wf.run(ctx, expression="a * 0 + 3", inputs=ins)["success"]                      # constant result: nothing to rank
+    ctx.experiment = None
+    assert isinstance(wf.run(ctx, expression="1 / (a - 1.5)", inputs=ins), dict)           # passes through a pole; must answer, not crash
+    ctx.experiment = None
+    assert not wf.run(ctx, expression="a", inputs=json.dumps({"a": [2, 1]}))["success"]
+    ctx.experiment = None
+    assert not wf.run(ctx, csv_path="/etc/passwd", output_column="y")["success"]
+
+
+def test_sensitivity_from_a_table(tmp_path):
+    import json
+    import numpy as np
+    from project import Project
+    from workflows.base import WorkflowContext
+    from workflows.sensitivity import SensitivityWorkflow
+    ctx = WorkflowContext(project=Project(tmp_path / "p"))
+    rng = np.random.default_rng(3)
+    u, v, w = rng.uniform(0, 1, (3, 300))
+    y = 4 * u + 0.5 * v + rng.normal(0, 0.05, 300)
+    r = SensitivityWorkflow().run(ctx, data=json.dumps({"u": u.tolist(), "v": v.tolist(), "w": w.tolist(), "y": y.tolist()}), output_column="y", samples=512)
+    assert r["success"], r
+    assert r["ranking"][0]["input"] == "u" and r["ranking"][-1]["input"] == "w", r["ranking"]

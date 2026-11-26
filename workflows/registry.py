@@ -34,6 +34,7 @@ from .origin_complexity import OriginComplexityWorkflow
 from .city_outbreak import CityOutbreakWorkflow
 from .impact_damage import ImpactDamageWorkflow
 from .fit_to_data import FitToDataWorkflow
+from .sensitivity import SensitivityWorkflow
 
 
 class WorkflowRegistry:
@@ -95,6 +96,7 @@ def default_registry() -> WorkflowRegistry:
         CityOutbreakWorkflow(),
         ImpactDamageWorkflow(),
         FitToDataWorkflow(),
+        SensitivityWorkflow(),
     ))
 
 
