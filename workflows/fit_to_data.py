@@ -303,11 +303,11 @@ class FitToDataWorkflow(BaseWorkflow):
         def draw_fit(ax):
             tt = tgrid + t0
             if band is not None:
-                ax.fill_between(tt, band[0], band[1], color="#4B3FE0", alpha=0.14, lw=0, label="95% band")
+                ax.fill_between(tt, band[0], band[1], color="#3A67A8", alpha=0.14, lw=0, label="95% band")
             if forecast:
                 ax.axvspan(float(x.max()), float(tt.max()), color="#E8EBF2", alpha=0.7, lw=0, zorder=0)
                 ax.text(float(x.max()) + (float(tt.max()) - float(x.max())) * 0.03, ax.get_ylim()[1] * 0.97, "forecast", va="top", fontsize=10, color="#5E6881")
-            ax.plot(tt, pred_grid, color="#4B3FE0", lw=2.4, label=f"{pretty} fit")
+            ax.plot(tt, pred_grid, color="#3A67A8", lw=2.4, label=f"{pretty} fit")
             ax.scatter(x, y, s=22, color="#10131A", alpha=0.85, zorder=3, label="data")
         title = f"{pretty} fit explains the data (R² {best['r2']:.2f})" if best["r2"] >= 0.8 else f"{pretty} fit is only a rough match (R² {best['r2']:.2f})"
         s.figure("fit_curve.png", draw_fit, size=(9.5, 5.2), title=title, subtitle=f"{len(x)} points, best of {len(fits)} model(s) by AICc" if len(fits) > 1 else f"{len(x)} points",
@@ -316,9 +316,9 @@ class FitToDataWorkflow(BaseWorkflow):
         def draw_resid(fig, axs):
             a, b = axs[0, 0], axs[0, 1]
             a.axhline(0, color="#5E6881", lw=1)
-            a.scatter(x, resid, s=20, color="#4B3FE0", alpha=0.85)
+            a.scatter(x, resid, s=20, color="#3A67A8", alpha=0.85)
             a.set_title("Residuals over time"); a.set_xlabel(xl); a.set_ylabel("data minus fit")
-            b.hist(resid, bins=min(14, max(5, len(resid) // 4)), color="#4B3FE0", alpha=0.85, edgecolor="white")
+            b.hist(resid, bins=min(14, max(5, len(resid) // 4)), color="#3A67A8", alpha=0.85, edgecolor="white")
             b.set_title("Residual spread"); b.set_xlabel("data minus fit"); b.set_ylabel("count")
         s.figure_grid("fit_residuals.png", draw_resid, 1, 2, size=(10, 4.2), title="How far off the fit is")
 

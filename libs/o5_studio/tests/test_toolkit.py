@@ -89,7 +89,7 @@ blocks = [{"type": "metrics", "items": [{"value": "71%", "label": "success"}, {"
           {"type": "image", "path": "c/bar.png", "alt": "bars", "caption": "Success"}, {"type": "table", "header": ["a", "b"], "rows": [["x", 1], ["y", 2]], "highlight_row": 1}, {"type": "callout", "text": "Traced.", "tone": "good"}]
 for th in ("fog", "ink", "acme"):
     r = out(F["build_report_html"](f"r_{th}.html", "Title states the finding", J(blocks), theme=th)); check(r["ok"] and not r["problems"], f"report {th} {r}")
-html = (Path(root) / "r_fog.html").read_text(); check("@font-face" in html and "--accent:#4B3FE0" in html and "prefers-color-scheme:dark" in html, "report embeds fonts and the dark pair")
+html = (Path(root) / "r_fog.html").read_text(); check("@font-face" in html and "--accent:#3A67A8" in html and "prefers-color-scheme:dark" in html, "report embeds fonts and the dark pair")
 check("<script" not in html, "report has no script")
 check(out(F["build_report_html"]("r.html", "t", J([{"type": "image", "path": "c/bar.png", "alt": ""}])))["problems"], "missing alt text flagged")
 check(out(F["build_report_html"]("r.html", "t", "[]"))["ok"] is False, "empty report refused")

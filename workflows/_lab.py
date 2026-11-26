@@ -18,17 +18,17 @@ from kernel.run import RunLedger, RunRecord, RunStatus
 from tools.tool_scope import tool_scope
 
 # one consistent, readable chart style
-PALETTE = ["#3b6cf6", "#f08a3c", "#25a88a", "#8b5cf6", "#e3b23c", "#e5486f", "#5b6b7d"]
+PALETTE = ["#3A67A8", "#D9703F", "#2A9D8F", "#E0A82E", "#C8507C", "#7C8DA6", "#5b6b7d"]
 
 # chart themes shared by every engine workflow: "light" (reports) and "deep" (matches the cinematic dark films)
 THEMES = {
     "light": dict(fig="#ffffff", ax="#ffffff", ink="#101828", muted="#667085", grid="#e9edf2", spine="#d0d5dd",
                   palette=PALETTE),
-    # "paper" (the default) is the fog design-system look: white surface, cool ink, ultramarine lead, so charts sit cleanly in reports and decks
+    # "paper" (the default) is the fog design-system look: white surface, cool ink, soft steel-blue lead, so charts sit cleanly in reports and decks
     "paper": dict(fig="#ffffff", ax="#ffffff", ink="#10131A", muted="#5E6881", grid="#E8EBF2", spine="#DCE1EB",
-                  palette=["#4B3FE0", "#12A37F", "#E0872B", "#D6457A", "#2E86C9", "#8E7CF0", "#5E6881"]),
+                  palette=["#3A67A8", "#D9703F", "#2A9D8F", "#E0A82E", "#C8507C", "#7C8DA6", "#5E6881"]),
     "deep": dict(fig="#050b14", ax="#050b14", ink="#e8f1f8", muted="#8ca5b9", grid="#14263a", spine="#24405a",
-                 palette=["#4fe3d0", "#ffb347", "#ff5d8f", "#8f9bff", "#7ae0aa", "#ffd166", "#60cdf0"]),
+                 palette=["#4fe3d0", "#ffb347", "#ff5d8f", "#7fa8e0", "#7ae0aa", "#ffd166", "#60cdf0"]),
 }
 
 

@@ -13,10 +13,10 @@ from pathlib import Path
 from . import colorlab as cl, fonts
 
 THEMES = {
-    "fog": dict(mode="light", character="Cool mist, deep ink, one ultramarine accent. The default: precise, calm, modern.", pair="ink",
-                canvas="#F2F4F8", surface="#FFFFFF", surface2="#E8EBF2", ink="#10131A", ink2="#3A4152", muted="#5E6881", line="#DCE1EB", accent="#4B3FE0", good="#12805C", warn="#9A6200", bad="#C2332F"),
-    "ink": dict(mode="dark", character="Deep blue-black with lifted violet. For evening readers, demos and dark UIs.", pair="fog",
-                canvas="#0D1017", surface="#161A23", surface2="#1E2330", ink="#F1F3F8", ink2="#C3C9D6", muted="#8E97AB", line="#272D3B", accent="#8F85FF", good="#3CC79A", warn="#E0A23A", bad="#F2766F"),
+    "fog": dict(mode="light", character="Cool mist, deep ink, one soft steel-blue accent. The default: precise, calm, modern.", pair="ink",
+                canvas="#F2F4F8", surface="#FFFFFF", surface2="#E8EBF2", ink="#10131A", ink2="#3A4152", muted="#5E6881", line="#DCE1EB", accent="#3A67A8", good="#12805C", warn="#9A6200", bad="#C2332F"),
+    "ink": dict(mode="dark", character="Deep blue-black with a lifted soft blue. For evening readers, demos and dark UIs.", pair="fog",
+                canvas="#0D1017", surface="#161A23", surface2="#1E2330", ink="#F1F3F8", ink2="#C3C9D6", muted="#8E97AB", line="#272D3B", accent="#5B8FD6", good="#3CC79A", warn="#E0A23A", bad="#F2766F"),
     "moss": dict(mode="light", character="Sage paper, forest ink, emerald accent. Grounded and natural: sustainability, biology, materials.", pair="ink",
                  canvas="#EDF2EE", surface="#FFFFFF", surface2="#E1E9E3", ink="#0F1B15", ink2="#34463B", muted="#58705F", line="#D2DDD5", accent="#0B7F59", good="#12805C", warn="#9A6200", bad="#C2332F"),
     "petal": dict(mode="light", character="Soft rose-lilac, plum ink, raspberry accent. Warm and human: people, education, consumer.", pair="ink",

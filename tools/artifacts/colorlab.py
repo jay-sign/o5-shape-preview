@@ -77,9 +77,9 @@ def validate_categorical(palette, mode="light", surface=None, pairs="adjacent") 
     return dict(passed=bool(ok), mode=mode, surface=surface, checks=checks)
 
 
-# The validated reference hues, in the reference order (blue, orange, aqua, yellow, magenta, green, violet, red), stepped for each surface.
-REF = {"light": ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"],
-       "dark": ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"]}
+# The validated reference hues, in the reference order (blue, orange, aqua, yellow, magenta, green, earth, red), stepped for each surface.
+REF = {"light": ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#9d6044", "#e34948"],
+       "dark": ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#778b20", "#e66767"]}
 
 
 def fit_to_band(color, mode="light"):

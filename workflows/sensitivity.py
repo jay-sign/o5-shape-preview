@@ -20,7 +20,7 @@ MAX_INPUTS = 12
 MAX_EVALUATIONS = 400_000
 MAX_ROWS = 20_000
 DISTRIBUTIONS = ("uniform", "loguniform", "normal", "triangular")
-INK, MUTED, PRIMARY, SOFT, WARM = "#10131A", "#5E6881", "#4B3FE0", "#B9B4F5", "#E0613F"
+INK, MUTED, PRIMARY, SOFT, WARM = "#10131A", "#5E6881", "#3A67A8", "#A9BEDD", "#E0613F"
 
 _FUNCS: dict[str, Callable] = {
     "sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos, "tan": np.tan,
