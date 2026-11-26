@@ -10,17 +10,19 @@ import numpy as np
 from .render import render_png
 
 CSS = """
-:root{--bg:#0a0e13;--panel:#111821;--line:#1e2a36;--text:#cdd5dd;--mute:#7d8794;--g:#62c77a;--bad:#ff6b6b;--good:#4fd18b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Inter","Segoe UI",system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:40px 24px 80px}h1{font-weight:600;font-size:28px;margin:0 0 4px}
-h2{font-weight:600;font-size:19px;margin:44px 0 12px;color:#e6ecf2}.sub{color:var(--mute);margin-bottom:28px}
-table{border-collapse:collapse;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-th,td{padding:9px 14px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
-th:first-child,td:first-child{text-align:left}th{color:var(--mute);font-weight:500}tr:last-child td{border:0}
+:root{color-scheme:light dark;--serif:"Source Serif 4","Iowan Old Style",Georgia,serif;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+--bg:#f4f1e8;--panel:#fbf9f3;--line:#ddd7c7;--text:#1c1b18;--mute:#6e6a5e;--bad:#b4452a;--good:#3f7a5c}
+@media (prefers-color-scheme:dark){:root{--bg:#111316;--panel:#181b1f;--line:#2a2e34;--text:#ebe8df;--mute:#a9a597;--bad:#e47a52;--good:#6fb391}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans)}
+main{max-width:1100px;margin:0 auto;padding:48px 24px 80px}h1{font:600 clamp(28px,4vw,40px)/1.12 var(--serif);letter-spacing:-.01em;margin:0 0 8px}
+h2{font:600 22px/1.2 var(--serif);margin:48px 0 14px;padding-top:18px;border-top:1px solid var(--line)}.sub{color:var(--mute);margin-bottom:30px;font:13px/1.6 var(--mono)}
+table{border-collapse:collapse;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{padding:10px 16px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}th{color:var(--mute);font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase}tr:last-child td{border:0}
 .good{color:var(--good)}.bad{color:var(--bad)}.mute{color:var(--mute)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:16px}
-figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-figure img{width:100%;display:block}figcaption{padding:10px 14px;color:var(--mute);font-size:13px}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure img{width:100%;display:block}figcaption{padding:11px 16px;color:var(--mute);font:12px var(--mono)}
 ul{padding-left:20px}li{margin:4px 0}
 """
 

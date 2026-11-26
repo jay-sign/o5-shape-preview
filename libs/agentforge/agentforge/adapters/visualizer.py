@@ -116,109 +116,52 @@ def _build_replay_html(frames: list[str], telemetry: list[dict[str, Any]], total
 <html lang="en">
 <head>
   <meta charset="utf-8"/>
-  <title>agentforge Simulation Replay</title>
+  <title>Simulation replay</title>
   <style>
-    body {{
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
-      margin: 0;
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }}
-    .container {{
-      max-width: 800px;
-      width: 100%;
-      background: #1e293b;
-      border-radius: 12px;
-      padding: 20px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-    }}
-    .viewport {{
-      width: 100%;
-      background: #000;
-      border-radius: 8px;
-      overflow: hidden;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 360px;
-    }}
-    .viewport img {{
-      max-width: 100%;
-      height: auto;
-      display: block;
-    }}
-    .controls {{
-      margin-top: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }}
-    .slider-row {{
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }}
-    .slider-row input[type=range] {{
-      flex: 1;
-      cursor: pointer;
-    }}
-    .button-row {{
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }}
-    button {{
-      background: #3b82f6;
-      color: white;
-      border: none;
-      padding: 8px 16px;
-      border-radius: 6px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.2s;
-    }}
-    button:hover {{ background: #2563eb; }}
-    .stats-card {{
-      margin-top: 16px;
-      padding: 14px;
-      background: #0f172a;
-      border-radius: 8px;
-      font-family: monospace;
-      font-size: 13px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }}
-    .badge {{
-      background: #334155;
-      padding: 6px 10px;
-      border-radius: 4px;
-    }}
+    :root {{ color-scheme: light dark; --serif: "Source Serif 4","Iowan Old Style",Georgia,serif; --sans: "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono: "IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+      --bg:#f4f1e8; --panel:#fbf9f3; --line:#ddd7c7; --ink:#1c1b18; --on-ink:#fbf9f3; --muted:#5c584d; --faint:#8e897a; --stage:#e9e4d6; }}
+    @media (prefers-color-scheme: dark) {{ :root {{ --bg:#111316; --panel:#181b1f; --line:#2a2e34; --ink:#ebe8df; --on-ink:#14161a; --muted:#a9a597; --faint:#787569; --stage:#0e1013; }} }}
+    * {{ box-sizing: border-box; }}
+    body {{ font: 15px/1.5 var(--sans); background: var(--bg); color: var(--ink); margin: 0; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; }}
+    .container {{ max-width: 860px; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }}
+    .label {{ font: 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }}
+    h1 {{ margin: 2px 0 18px; font: 600 28px/1.15 var(--serif); letter-spacing: -.01em; }}
+    .viewport {{ width: 100%; background: var(--stage); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: flex; justify-content: center; align-items: center; min-height: 360px; }}
+    .viewport img {{ max-width: 100%; height: auto; display: block; }}
+    .controls {{ margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }}
+    .slider-row {{ display: flex; align-items: center; gap: 14px; }}
+    .slider-row input[type=range] {{ flex: 1; cursor: pointer; accent-color: var(--ink); }}
+    #frame-counter {{ font: 12px var(--mono); color: var(--muted); min-width: 84px; text-align: right; }}
+    .button-row {{ display: flex; justify-content: space-between; align-items: center; }}
+    button {{ background: var(--ink); color: var(--on-ink); border: 0; padding: 9px 18px; border-radius: 6px; font: 600 13px var(--sans); cursor: pointer; }}
+    button:hover {{ opacity: .88; }}
+    button.ghost {{ background: transparent; color: var(--ink); border: 1px solid var(--line); margin-left: 8px; }}
+    label {{ font: 12px var(--mono); color: var(--muted); margin-right: 6px; }}
+    select {{ background: transparent; color: var(--ink); border: 1px solid var(--line); padding: 6px 8px; border-radius: 6px; font: 12px var(--mono); }}
+    .stats-card {{ margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); font: 12.5px var(--mono); color: var(--muted); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }}
+    .stats-card b {{ color: var(--ink); font-weight: 600; }}
   </style>
 </head>
 <body>
   <div class="container">
-    <h2 style="margin-top: 0; font-size: 20px;">MuJoCo Simulation Replay</h2>
+    <div class="label">Simulation replay</div>
+    <h1>What the agent did</h1>
     <div class="viewport">
-      <img id="viewer-img" src="" alt="Simulation Frame"/>
+      <img id="viewer-img" src="" alt="Simulation frame"/>
     </div>
     <div class="controls">
       <div class="slider-row">
         <input type="range" id="frame-slider" min="0" max="{max(0, len(frames) - 1)}" value="0" />
-        <span id="frame-counter" style="font-family: monospace; min-width: 80px;">0 / {len(frames)}</span>
+        <span id="frame-counter">0 / {len(frames)}</span>
       </div>
       <div class="button-row">
         <div>
           <button id="play-btn">Play</button>
-          <button id="reset-btn" style="background: #64748b; margin-left: 8px;">Reset</button>
+          <button id="reset-btn" class="ghost">Reset</button>
         </div>
         <div>
-          <label style="font-size: 13px; margin-right: 6px;">Speed:</label>
-          <select id="speed-select" style="background: #334155; color: white; border: none; padding: 4px 8px; border-radius: 4px;">
+          <label for="speed-select">Speed</label>
+          <select id="speed-select">
             <option value="0.5">0.5x</option>
             <option value="1.0" selected>1.0x</option>
             <option value="2.0">2.0x</option>
@@ -227,9 +170,9 @@ def _build_replay_html(frames: list[str], telemetry: list[dict[str, Any]], total
       </div>
     </div>
     <div class="stats-card">
-      <div class="badge">Total Return: <b>{total_reward:.2f}</b></div>
-      <div class="badge">Recorded Frames: <b>{len(frames)}</b></div>
-      <div class="badge" id="step-badge">Step: <b>0</b></div>
+      <div>Total return <b>{total_reward:.2f}</b></div>
+      <div>Recorded frames <b>{len(frames)}</b></div>
+      <div id="step-badge">Step <b>0</b></div>
     </div>
   </div>
 
@@ -256,7 +199,7 @@ def _build_replay_html(frames: list[str], telemetry: list[dict[str, Any]], total
       slider.value = curIdx;
       counter.innerText = (curIdx + 1) + ' / ' + frames.length;
       if (telemetry[curIdx]) {{
-        stepBadge.innerHTML = 'Step: <b>' + telemetry[curIdx].step + '</b> | R: <b>' + telemetry[curIdx].cum_reward + '</b>';
+        stepBadge.innerHTML = 'Step <b>' + telemetry[curIdx].step + '</b> · return <b>' + telemetry[curIdx].cum_reward + '</b>';
       }}
     }}
 

@@ -99,16 +99,29 @@ class SimulationResult:
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agent simulation replay</title>
 <style>
-:root{color-scheme:light dark;font:16px/1.45 system-ui,sans-serif;--bg:#101820;--panel:#17242f;--ink:#eef4f8;--muted:#a8bac7;--line:#324858;--exit:#207a55}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{max-width:1050px;margin:0 auto;padding:28px 22px 48px}
-h1{margin:0 0 5px;font-size:clamp(22px,4vw,34px)}p{margin:0;color:var(--muted)}.top{display:flex;justify-content:space-between;gap:20px;align-items:end;margin-bottom:20px}
-.pill{background:#203747;border:1px solid var(--line);padding:8px 12px;border-radius:999px;white-space:nowrap}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
-.grid-wrap{overflow:auto}.grid{display:grid;gap:5px;width:max-content;margin:0 auto}.cell{width:clamp(20px,calc((min(100vw,1050px) - 110px) / var(--n,10) - 5px),66px);height:clamp(20px,calc((min(100vw,1050px) - 110px) / var(--n,10) - 5px),66px);border-radius:10px;background:#263a49;border:1px solid #395366;display:grid;place-items:center;position:relative}
-.wall{background:#536575}.exit{background:var(--exit);border-color:#46c88b}.agent{width:76%;height:76%;border-radius:50%;display:grid;place-items:center;background:#56b4e9;color:#062034;font-size:12px;font-weight:800;border:2px solid #d7f1ff}.agent:nth-child(2){background:#f3bd50;color:#392600}.evacuated{opacity:.45}.controls{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;margin-top:16px}.controls button{font:inherit;border:1px solid var(--line);background:#213645;color:var(--ink);border-radius:10px;padding:8px 13px;cursor:pointer}.controls input{width:100%}.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin-top:14px}.dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-2px;margin-right:5px}.log{max-height:180px;overflow:auto;color:var(--muted);font:13px/1.5 ui-monospace,monospace}.meta{display:flex;gap:9px;flex-wrap:wrap}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-</style><main><div class="top"><div><h1 id="title"></h1><p>Seeded episode replay</p></div><div class="pill" id="status"></div></div>
+:root{color-scheme:light dark;--serif:"Source Serif 4","Iowan Old Style",Georgia,serif;--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+--bg:#f4f1e8;--panel:#fbf9f3;--line:#ddd7c7;--line2:#bfb8a4;--ink:#1c1b18;--on-ink:#fbf9f3;--muted:#5c584d;--faint:#8e897a;--acc:#b4452a;--acc-soft:rgba(180,69,42,.1);--blue:#6f8aa8;--cell:#efebdf;--wall:#b9b19c}
+@media (prefers-color-scheme:dark){:root{--bg:#111316;--panel:#181b1f;--line:#2a2e34;--line2:#444a53;--ink:#ebe8df;--on-ink:#14161a;--muted:#a9a597;--faint:#787569;--acc:#e47a52;--acc-soft:rgba(228,122,82,.14);--blue:#7fa5ca;--cell:#1d2026;--wall:#4a4f58}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}main{max-width:1040px;margin:0 auto;padding:40px 24px 56px}
+h1{margin:0 0 6px;font:600 clamp(26px,4vw,38px)/1.12 var(--serif);letter-spacing:-.01em}h2{margin:0 0 10px;font:600 20px/1.2 var(--serif)}p{margin:0;color:var(--muted)}
+.label{font:11px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.top{display:flex;justify-content:space-between;gap:20px;align-items:end;margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.pill{font:12px/1 var(--mono);color:var(--muted);background:var(--panel);border:1px solid var(--line);padding:8px 11px;border-radius:6px;white-space:nowrap}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;margin:14px 0}
+.grid-wrap{overflow:auto}.grid{display:grid;gap:4px;width:max-content;margin:0 auto}
+.cell{width:clamp(20px,calc((min(100vw,1040px) - 110px) / var(--n,10) - 4px),64px);height:clamp(20px,calc((min(100vw,1040px) - 110px) / var(--n,10) - 4px),64px);border-radius:4px;background:var(--cell);border:1px solid var(--line);display:grid;place-items:center;position:relative}
+.wall{background:repeating-linear-gradient(135deg,var(--wall) 0 2px,transparent 2px 6px),var(--cell);border-color:var(--line2)}
+.exit{background:var(--acc-soft);border-color:var(--acc)}.exit::after{content:"EXIT";font:9px var(--mono);letter-spacing:.08em;color:var(--acc)}
+.agent{width:74%;height:74%;border-radius:50%;display:grid;place-items:center;background:var(--blue);color:var(--on-ink);font:600 12px var(--mono);border:1.5px solid var(--ink)}.agent:nth-child(2){background:var(--acc)}.evacuated{opacity:.4}
+.controls{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;margin-top:18px}
+.controls button{font:600 13px var(--sans);border:0;background:var(--ink);color:var(--on-ink);border-radius:6px;padding:9px 18px;cursor:pointer}.controls button:hover{opacity:.88}
+.controls input{width:100%;accent-color:var(--ink)}#tick{font:12px var(--mono);color:var(--muted);min-width:64px;text-align:right}
+.legend{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font:12px var(--mono);margin-top:16px}.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:6px;border:1.5px solid var(--ink)}
+.log{max-height:180px;overflow:auto;color:var(--muted);font:12.5px/1.6 var(--mono);white-space:pre-wrap}.meta{display:flex;gap:9px;flex-wrap:wrap}
+</style><main><div class="top"><div><div class="label">Seeded episode replay</div><h1 id="title"></h1></div><div class="pill" id="status"></div></div>
 <section class="card"><div class="meta" id="metrics"></div></section><section class="card"><div class="grid-wrap"><div id="grid" class="grid" role="img" aria-label="Grid-world replay"></div></div>
 <div class="controls"><button id="play" type="button">Play</button><input id="scrubber" type="range" min="0" value="0" aria-label="Simulation tick"><span id="tick"></span></div>
-<div class="legend"><span><i class="dot" style="background:#56b4e9"></i>agent</span><span><i class="dot" style="background:#46c88b"></i>exit</span><span><i class="dot" style="background:#536575;border-radius:3px"></i>wall</span></div></section>
+<div class="legend"><span><i class="dot" style="background:var(--blue)"></i>agent</span><span><i class="dot" style="background:var(--acc-soft);border-color:var(--acc)"></i>exit</span><span><i class="dot" style="background:var(--wall);border-radius:3px"></i>wall</span></div></section>
 <section class="card"><h2>Events</h2><div class="log" id="events" aria-live="polite"></div></section>
 <script>
 const run=__DATA__;const $=id=>document.getElementById(id);$('title').textContent=run.name;$('status').textContent=run.status+' · seed '+run.seed;

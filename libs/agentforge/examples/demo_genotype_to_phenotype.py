@@ -10,23 +10,43 @@ import mujoco
 from agentforge.evolve import MorphologyGenome
 
 
+_STAGE = ('<asset><texture type="skybox" builtin="gradient" rgb1="0.93 0.91 0.86" rgb2="0.80 0.77 0.70" width="128" height="128"/></asset>'
+          '<visual><headlight ambient="0.55 0.55 0.55" diffuse="0.55 0.55 0.55" specular="0.05 0.05 0.05"/><global azimuth="125" elevation="-18"/></visual>')
+
+
 def render_phenotype_snapshot(genome: MorphologyGenome, width: int = 400, height: int = 300) -> str:
-    """Compile genome to MJCF and render a clean offscreen 3D snapshot."""
-    xml = genome.to_mjcf("creature")
+    """Compile genome to MJCF and render a clean offscreen 3D snapshot: warm studio sky, light floor, the body framed close."""
+    xml = genome.to_mjcf("creature").replace("</mujoco>", _STAGE + "</mujoco>")
     model = mujoco.MjModel.from_xml_string(xml)
     data = mujoco.MjData(model)
 
+    # Colour the body in the lab's palette: steel-blue trunk, terracotta limbs, pale warm floor
+    for gid in range(model.ngeom):
+        body = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, int(model.geom_bodyid[gid]))
+        if model.geom_type[gid] == mujoco.mjtGeom.mjGEOM_PLANE:
+            model.geom_rgba[gid] = (0.95, 0.92, 0.85, 1.0)
+        elif body == "torso":
+            model.geom_rgba[gid] = (0.44, 0.54, 0.66, 1.0)
+        else:
+            model.geom_rgba[gid] = (0.80, 0.40, 0.28, 1.0)
+
     # Settle under gravity for 30 steps
-    for _ in range(30):
+    for _ in range(150):
         mujoco.mj_step(model, data)
 
+    cam = mujoco.MjvCamera()
+    cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+    torso = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "torso")
+    cam.lookat[:] = data.xpos[torso] - np.array([0.0, 0.0, 0.18])
+    cam.distance, cam.azimuth, cam.elevation = 1.9, 125, -18
+
     renderer = mujoco.Renderer(model, height=height, width=width)
-    renderer.update_scene(data)
+    renderer.update_scene(data, camera=cam)
     pixels = renderer.render()
 
     img = Image.fromarray(pixels.astype(np.uint8))
     buf = io.BytesIO()
-    img.save(buf, format="JPEG", quality=85)
+    img.save(buf, format="JPEG", quality=88)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
@@ -82,107 +102,35 @@ def main():
   <meta charset="utf-8"/>
   <title>Genotype-to-Phenotype Mapping Demo</title>
   <style>
-    body {{
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #0f172a;
-      color: #f1f5f9;
-      margin: 0;
-      padding: 30px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }}
-    .wrapper {{
-      max-width: 1100px;
-      width: 100%;
-    }}
-    h1 {{
-      margin-top: 0;
-      font-size: 26px;
-      color: #38bdf8;
-    }}
-    .concept-box {{
-      background: #1e293b;
-      border-left: 4px solid #38bdf8;
-      padding: 16px 20px;
-      border-radius: 6px;
-      line-height: 1.6;
-      margin-bottom: 25px;
-      font-size: 15px;
-    }}
-    .grid {{
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-    }}
-    .card {{
-      background: #1e293b;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid #334155;
-      display: flex;
-      flex-direction: column;
-    }}
-    .card-header {{
-      padding: 12px 16px;
-      background: #0f172a;
-      font-weight: 600;
-      font-size: 15px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }}
-    .badge {{
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 10px;
-      font-weight: bold;
-    }}
-    .badge-parent {{ background: #3b82f6; color: white; }}
-    .badge-mut-a {{ background: #10b981; color: white; }}
-    .badge-mut-b {{ background: #f59e0b; color: white; }}
-    .viewport {{
-      background: #000;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 220px;
-    }}
-    .viewport img {{
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-    }}
-    .card-body {{
-      padding: 16px;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }}
-    .dna-code {{
-      background: #090d16;
-      padding: 12px;
-      border-radius: 6px;
-      font-family: "SF Mono", Consolas, monospace;
-      font-size: 12px;
-      color: #a5f3fc;
-      line-height: 1.5;
-    }}
-    .highlight {{
-      color: #facc15;
-      font-weight: bold;
-    }}
-    .traits {{
-      font-size: 13px;
-      color: #94a3b8;
-      line-height: 1.5;
-    }}
+    :root {{ color-scheme: light dark; --serif: "Source Serif 4","Iowan Old Style",Georgia,serif; --sans: "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono: "IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+      --bg:#f4f1e8; --panel:#fbf9f3; --line:#ddd7c7; --ink:#1c1b18; --on-ink:#fbf9f3; --muted:#5c584d; --faint:#8e897a; --acc:#b4452a; --acc-soft:rgba(180,69,42,.1); --blue:#4a6a8a; --stage:#e9e4d6; --code:#f1ede1; }}
+    @media (prefers-color-scheme: dark) {{ :root {{ --bg:#111316; --panel:#181b1f; --line:#2a2e34; --ink:#ebe8df; --on-ink:#14161a; --muted:#a9a597; --faint:#787569; --acc:#e47a52; --acc-soft:rgba(228,122,82,.14); --blue:#7fa5ca; --stage:#0e1013; --code:#14171b; }} }}
+    * {{ box-sizing: border-box; }}
+    body {{ font: 15px/1.55 var(--sans); background: var(--bg); color: var(--ink); margin: 0; padding: 48px 28px; display: flex; flex-direction: column; align-items: center; }}
+    .wrapper {{ max-width: 1100px; width: 100%; }}
+    h1 {{ margin: 0 0 18px; font: 600 clamp(26px,4vw,38px)/1.12 var(--serif); letter-spacing: -.01em; }}
+    .concept-box {{ background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--acc); padding: 16px 20px; border-radius: 8px; line-height: 1.6; margin-bottom: 26px; font-size: 15px; color: var(--muted); }}
+    .concept-box b {{ color: var(--ink); }}
+    .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }}
+    .card {{ background: var(--panel); border-radius: 10px; overflow: hidden; border: 1px solid var(--line); display: flex; flex-direction: column; }}
+    .card-header {{ padding: 13px 18px; border-bottom: 1px solid var(--line); font: 600 17px var(--serif); display: flex; justify-content: space-between; align-items: center; gap: 10px; }}
+    .badge {{ font: 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }}
+    .badge-parent {{ border-color: var(--blue); color: var(--blue); }}
+    .badge-mut-a {{ border-color: var(--acc); color: var(--acc); }}
+    .badge-mut-b {{ background: var(--ink); border-color: var(--ink); color: var(--on-ink); }}
+    .viewport {{ background: var(--stage); display: flex; justify-content: center; align-items: center; height: 220px; }}
+    .viewport img {{ max-width: 100%; max-height: 100%; object-fit: contain; }}
+    .card-body {{ padding: 16px 18px 18px; flex: 1; display: flex; flex-direction: column; gap: 14px; }}
+    .dna-code {{ background: var(--code); border: 1px solid var(--line); padding: 12px 14px; border-radius: 6px; font: 12px/1.7 var(--mono); color: var(--muted); }}
+    .dna-code b {{ color: var(--ink); font-weight: 600; }}
+    .highlight {{ color: var(--acc); font-weight: 600; }}
+    .traits {{ font-size: 13.5px; color: var(--muted); line-height: 1.55; }}
+    .traits b {{ color: var(--ink); }}
   </style>
 </head>
 <body>
   <div class="wrapper">
-    <h1>🧬 Genotype-to-Phenotype Mapping in 3D Simulation</h1>
+    <h1>Genotype to phenotype: how a vector of numbers becomes a body</h1>
     <div class="concept-box">
       <b>How it works:</b> The algorithm never touches 3D meshes or raw vertices. Instead, evolution mutates a <b>vector of numbers (the Genotype)</b>. A deterministic compiler translates this vector into a physical 3D creature with masses, joints, and actuators (the <b>Phenotype</b>), which is then simulated in MuJoCo physics.
     </div>

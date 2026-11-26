@@ -5,8 +5,8 @@
     "completion_rate": 1.0,
     "mean_ticks": 9.0,
     "mean_returns": {
-      "resident_a": 0.91,
-      "resident_b": 0.9199999999999999,
+      "resident_a": 0.9199999999999999,
+      "resident_b": 0.91,
       "resident_c": 0.94
     }
   },
@@ -18,8 +18,8 @@
       "status": "completed",
       "ticks": 9,
       "returns": {
-        "resident_a": 0.91,
-        "resident_b": 0.9199999999999999,
+        "resident_a": 0.9199999999999999,
+        "resident_b": 0.91,
         "resident_c": 0.94
       },
       "decisions": [
@@ -195,8 +195,8 @@
         },
         {
           "tick": 8,
-          "agent_id": "resident_a",
-          "action": "right",
+          "agent_id": "resident_b",
+          "action": "up",
           "details": {
             "policy": "shortest_step"
           }
@@ -1898,16 +1898,16 @@
             "resident_b": "up"
           },
           "rewards": {
-            "resident_a": -0.01,
-            "resident_b": 0.99,
+            "resident_a": 0.99,
+            "resident_b": -0.01,
             "resident_c": 0.0
           },
           "next_observations": {
-            "resident_a": {
-              "agent_id": "resident_a",
+            "resident_b": {
+              "agent_id": "resident_b",
               "position": [
-                2,
-                5
+                3,
+                6
               ],
               "exit": [
                 2,
@@ -1920,7 +1920,7 @@
               "walls": [],
               "other_agents": [
                 {
-                  "id": "resident_b",
+                  "id": "resident_a",
                   "position": [
                     2,
                     6
@@ -1942,16 +1942,16 @@
             "resident_a": {
               "position": [
                 2,
-                5
-              ],
-              "evacuated": false
-            },
-            "resident_b": {
-              "position": [
-                2,
                 6
               ],
               "evacuated": true
+            },
+            "resident_b": {
+              "position": [
+                3,
+                6
+              ],
+              "evacuated": false
             },
             "resident_c": {
               "position": [
@@ -1964,8 +1964,8 @@
           "events": [
             {
               "type": "movement_conflict",
-              "winner": "resident_b",
-              "agent_id": "resident_a",
+              "winner": "resident_a",
+              "agent_id": "resident_b",
               "cell": [
                 2,
                 6
@@ -1973,7 +1973,7 @@
             },
             {
               "type": "evacuated",
-              "agent_id": "resident_b",
+              "agent_id": "resident_a",
               "tick": 7
             }
           ]
@@ -1981,11 +1981,11 @@
         {
           "tick": 8,
           "observations": {
-            "resident_a": {
-              "agent_id": "resident_a",
+            "resident_b": {
+              "agent_id": "resident_b",
               "position": [
-                2,
-                5
+                3,
+                6
               ],
               "exit": [
                 2,
@@ -1998,7 +1998,7 @@
               "walls": [],
               "other_agents": [
                 {
-                  "id": "resident_b",
+                  "id": "resident_a",
                   "position": [
                     2,
                     6
@@ -2017,11 +2017,11 @@
             }
           },
           "actions": {
-            "resident_a": "right"
+            "resident_b": "up"
           },
           "rewards": {
-            "resident_a": 0.99,
-            "resident_b": 0.0,
+            "resident_a": 0.0,
+            "resident_b": 0.99,
             "resident_c": 0.0
           },
           "next_observations": {},
@@ -2051,7 +2051,7 @@
           "events": [
             {
               "type": "evacuated",
-              "agent_id": "resident_a",
+              "agent_id": "resident_b",
               "tick": 8
             }
           ]
@@ -2065,8 +2065,8 @@
         },
         {
           "type": "movement_conflict",
-          "winner": "resident_b",
-          "agent_id": "resident_a",
+          "winner": "resident_a",
+          "agent_id": "resident_b",
           "cell": [
             2,
             6
@@ -2074,12 +2074,12 @@
         },
         {
           "type": "evacuated",
-          "agent_id": "resident_b",
+          "agent_id": "resident_a",
           "tick": 7
         },
         {
           "type": "evacuated",
-          "agent_id": "resident_a",
+          "agent_id": "resident_b",
           "tick": 8
         }
       ],
@@ -2100,8 +2100,8 @@
       "status": "completed",
       "ticks": 9,
       "returns": {
-        "resident_a": 0.91,
-        "resident_b": 0.9199999999999999,
+        "resident_a": 0.9199999999999999,
+        "resident_b": 0.91,
         "resident_c": 0.94
       },
       "decisions": [
@@ -2277,8 +2277,8 @@
         },
         {
           "tick": 8,
-          "agent_id": "resident_a",
-          "action": "right",
+          "agent_id": "resident_b",
+          "action": "up",
           "details": {
             "policy": "shortest_step"
           }
@@ -3980,16 +3980,16 @@
             "resident_b": "up"
           },
           "rewards": {
-            "resident_a": -0.01,
-            "resident_b": 0.99,
+            "resident_a": 0.99,
+            "resident_b": -0.01,
             "resident_c": 0.0
           },
           "next_observations": {
-            "resident_a": {
-              "agent_id": "resident_a",
+            "resident_b": {
+              "agent_id": "resident_b",
               "position": [
-                2,
-                5
+                3,
+                6
               ],
               "exit": [
                 2,
@@ -4002,7 +4002,7 @@
               "walls": [],
               "other_agents": [
                 {
-                  "id": "resident_b",
+                  "id": "resident_a",
                   "position": [
                     2,
                     6
@@ -4024,16 +4024,16 @@
             "resident_a": {
               "position": [
                 2,
-                5
-              ],
-              "evacuated": false
-            },
-            "resident_b": {
-              "position": [
-                2,
                 6
               ],
               "evacuated": true
+            },
+            "resident_b": {
+              "position": [
+                3,
+                6
+              ],
+              "evacuated": false
             },
             "resident_c": {
               "position": [
@@ -4046,8 +4046,8 @@
           "events": [
             {
               "type": "movement_conflict",
-              "winner": "resident_b",
-              "agent_id": "resident_a",
+              "winner": "resident_a",
+              "agent_id": "resident_b",
               "cell": [
                 2,
                 6
@@ -4055,7 +4055,7 @@
             },
             {
               "type": "evacuated",
-              "agent_id": "resident_b",
+              "agent_id": "resident_a",
               "tick": 7
             }
           ]
@@ -4063,11 +4063,11 @@
         {
           "tick": 8,
           "observations": {
-            "resident_a": {
-              "agent_id": "resident_a",
+            "resident_b": {
+              "agent_id": "resident_b",
               "position": [
-                2,
-                5
+                3,
+                6
               ],
               "exit": [
                 2,
@@ -4080,7 +4080,7 @@
               "walls": [],
               "other_agents": [
                 {
-                  "id": "resident_b",
+                  "id": "resident_a",
                   "position": [
                     2,
                     6
@@ -4099,11 +4099,11 @@
             }
           },
           "actions": {
-            "resident_a": "right"
+            "resident_b": "up"
           },
           "rewards": {
-            "resident_a": 0.99,
-            "resident_b": 0.0,
+            "resident_a": 0.0,
+            "resident_b": 0.99,
             "resident_c": 0.0
           },
           "next_observations": {},
@@ -4133,7 +4133,7 @@
           "events": [
             {
               "type": "evacuated",
-              "agent_id": "resident_a",
+              "agent_id": "resident_b",
               "tick": 8
             }
           ]
@@ -4147,8 +4147,8 @@
         },
         {
           "type": "movement_conflict",
-          "winner": "resident_b",
-          "agent_id": "resident_a",
+          "winner": "resident_a",
+          "agent_id": "resident_b",
           "cell": [
             2,
             6
@@ -4156,12 +4156,12 @@
         },
         {
           "type": "evacuated",
-          "agent_id": "resident_b",
+          "agent_id": "resident_a",
           "tick": 7
         },
         {
           "type": "evacuated",
-          "agent_id": "resident_a",
+          "agent_id": "resident_b",
           "tick": 8
         }
       ],
@@ -4182,8 +4182,8 @@
       "status": "completed",
       "ticks": 9,
       "returns": {
-        "resident_a": 0.91,
-        "resident_b": 0.9199999999999999,
+        "resident_a": 0.9199999999999999,
+        "resident_b": 0.91,
         "resident_c": 0.94
       },
       "decisions": [
@@ -4359,8 +4359,8 @@
         },
         {
           "tick": 8,
-          "agent_id": "resident_a",
-          "action": "right",
+          "agent_id": "resident_b",
+          "action": "up",
           "details": {
             "policy": "shortest_step"
           }
@@ -6062,16 +6062,16 @@
             "resident_b": "up"
           },
           "rewards": {
-            "resident_a": -0.01,
-            "resident_b": 0.99,
+            "resident_a": 0.99,
+            "resident_b": -0.01,
             "resident_c": 0.0
           },
           "next_observations": {
-            "resident_a": {
-              "agent_id": "resident_a",
+            "resident_b": {
+              "agent_id": "resident_b",
               "position": [
-                2,
-                5
+                3,
+                6
               ],
               "exit": [
                 2,
@@ -6084,7 +6084,7 @@
               "walls": [],
               "other_agents": [
                 {
-                  "id": "resident_b",
+                  "id": "resident_a",
                   "position": [
                     2,
                     6
@@ -6106,16 +6106,16 @@
             "resident_a": {
               "position": [
                 2,
-                5
-              ],
-              "evacuated": false
-            },
-            "resident_b": {
-              "position": [
-                2,
                 6
               ],
               "evacuated": true
+            },
+            "resident_b": {
+              "position": [
+                3,
+                6
+              ],
+              "evacuated": false
             },
             "resident_c": {
               "position": [
@@ -6128,8 +6128,8 @@
           "events": [
             {
               "type": "movement_conflict",
-              "winner": "resident_b",
-              "agent_id": "resident_a",
+              "winner": "resident_a",
+              "agent_id": "resident_b",
               "cell": [
                 2,
                 6
@@ -6137,7 +6137,7 @@
             },
             {
               "type": "evacuated",
-              "agent_id": "resident_b",
+              "agent_id": "resident_a",
               "tick": 7
             }
           ]
@@ -6145,11 +6145,11 @@
         {
           "tick": 8,
           "observations": {
-            "resident_a": {
-              "agent_id": "resident_a",
+            "resident_b": {
+              "agent_id": "resident_b",
               "position": [
-                2,
-                5
+                3,
+                6
               ],
               "exit": [
                 2,
@@ -6162,7 +6162,7 @@
               "walls": [],
               "other_agents": [
                 {
-                  "id": "resident_b",
+                  "id": "resident_a",
                   "position": [
                     2,
                     6
@@ -6181,11 +6181,11 @@
             }
           },
           "actions": {
-            "resident_a": "right"
+            "resident_b": "up"
           },
           "rewards": {
-            "resident_a": 0.99,
-            "resident_b": 0.0,
+            "resident_a": 0.0,
+            "resident_b": 0.99,
             "resident_c": 0.0
           },
           "next_observations": {},
@@ -6215,7 +6215,7 @@
           "events": [
             {
               "type": "evacuated",
-              "agent_id": "resident_a",
+              "agent_id": "resident_b",
               "tick": 8
             }
           ]
@@ -6229,8 +6229,8 @@
         },
         {
           "type": "movement_conflict",
-          "winner": "resident_b",
-          "agent_id": "resident_a",
+          "winner": "resident_a",
+          "agent_id": "resident_b",
           "cell": [
             2,
             6
@@ -6238,12 +6238,12 @@
         },
         {
           "type": "evacuated",
-          "agent_id": "resident_b",
+          "agent_id": "resident_a",
           "tick": 7
         },
         {
           "type": "evacuated",
-          "agent_id": "resident_a",
+          "agent_id": "resident_b",
           "tick": 8
         }
       ],
