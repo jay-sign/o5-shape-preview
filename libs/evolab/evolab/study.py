@@ -59,13 +59,22 @@ class Study:
     def run(self, workers: int = 2, verbose: bool = True):
         jobs = [(c, s) for s in self.seeds for c in self.conditions if (c, s) not in self.runs]
         _JOB.update(build=self.build, conditions=self.conditions, steps=self.steps)
-        ctx = mp.get_context("fork")
         t0 = time.time()
-        with ctx.Pool(max(1, min(workers, len(jobs) or 1))) as pool:
-            for k, (c, s, r) in enumerate(pool.imap_unordered(_worker, jobs), 1):
-                self.runs[(c, s)] = r
-                if verbose:
-                    print(f"  [{k}/{len(jobs)}] {c} seed {s}  ({r['seconds']:.0f}s, {time.time() - t0:.0f}s elapsed)", flush=True)
+        max_w = max(1, min(workers, len(jobs) or 1))
+        if "fork" in mp.get_all_start_methods():
+            ctx = mp.get_context("fork")
+            with ctx.Pool(max_w) as pool:
+                for k, (c, s, r) in enumerate(pool.imap_unordered(_worker, jobs), 1):
+                    self.runs[(c, s)] = r
+                    if verbose:
+                        print(f"  [{k}/{len(jobs)}] {c} seed {s}  ({r['seconds']:.0f}s, {time.time() - t0:.0f}s elapsed)", flush=True)
+        else:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=max_w) as ex:
+                for k, (c, s, r) in enumerate(ex.map(_worker, jobs), 1):
+                    self.runs[(c, s)] = r
+                    if verbose:
+                        print(f"  [{k}/{len(jobs)}] {c} seed {s}  ({r['seconds']:.0f}s, {time.time() - t0:.0f}s elapsed)", flush=True)
         if not self.species:
             exp = self.build(seed=self.seeds[0], **next(iter(self.conditions.values())))
             self.species = {sp.id: sp.name for sp in exp.world.species_list}

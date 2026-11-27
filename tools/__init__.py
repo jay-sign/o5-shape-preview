@@ -9,6 +9,7 @@ Central registry for all agent tools:
 """
 
 from .tool_scope import tool_scope, ToolScope
+from .api_inspect import api_tools, inspect_api
 from .file_tools import file_tools
 from .code_editor import edit_tools
 from .code_search import search_tools

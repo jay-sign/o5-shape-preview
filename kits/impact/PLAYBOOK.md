@@ -9,3 +9,5 @@
 Physics is plain rigid-body MuJoCo. The block starts with a velocity and contacts do the rest.
 
 **Camera and length.** `references/film.json` (`cam_distance`, `orbit_deg`, `max_frames_fast`, `max_frames_cinematic`); a copy in the project's `references/` overrides the bundled one.
+
+**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.impact.model` (`design(kind, mass, speed, depth, strength, cells, progressive)`, `build(d)`, `run(d, record, capture_fps, max_seconds)`), `shape.parts` (`payload_container`), and `shape_tools.film`. Inspect with `inspect_api("kits.impact.model")`.

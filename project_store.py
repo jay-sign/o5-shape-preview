@@ -1269,12 +1269,12 @@ class ProjectStore:
                     except Exception as exc:
                         self._on_error(f"Failed to summarize chat {d}: {exc}")
 
-        # 3. Base World Setup (if project has a world/scene, or root prompt/log)
+        # 3. Base World Setup (only when a world/scene exists, or no experiments exist yet)
         if "world_setup" not in seen_ids:
             try:
                 is_active = bool(active_chat_id and active_chat_id == "world_setup")
                 w_summary = self.world_summary(project_slug, is_active=is_active)
-                if w_summary:
+                if w_summary and (w_summary.get("has_scene") or len(summaries) == 0):
                     summaries.append(w_summary)
             except Exception as exc:
                 self._on_error(f"Failed to summarize world setup for {project_slug}: {exc}")

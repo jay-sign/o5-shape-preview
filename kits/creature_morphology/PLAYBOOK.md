@@ -8,3 +8,5 @@
 6. **Honest scope.** Bodies are agentforge's capsule creatures driven by one open-loop oscillator (plus an evolved frequency). They learn to stand and shuffle forward, not to run.
 
 **Camera and length.** `references/film.json` (`cam_distance`, `orbit_deg`, `max_frames_fast`, `max_frames_cinematic`); a copy in the project's `references/` overrides the bundled one.
+
+**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.creature_morphology.terrain` (`bounds`, `split`, `terrain_heights`, `build_xml`, `rollout`, `fitness`), `kits.creature_morphology.search` (`evolve`), plus `agentforge` (`MorphologyGenome`, `CMAES`, `GeneticAlgorithm`, `MAPElites`). Inspect with `inspect_api("kits.creature_morphology.terrain")`.

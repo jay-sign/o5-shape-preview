@@ -1,19 +1,21 @@
-"""Executive PowerPoint Presentation Deck Workflow."""
+"""Executive PowerPoint Presentation Deck Workflow built strictly from verified experiment outputs."""
 
 from __future__ import annotations
 
 import json
-from pathlib import Path
+import uuid
 from typing import Any, Callable
 
+import libs_path  # noqa: F401
+
 from kernel.run import RunLedger
-from tools.tool_scope import tool_scope
-from tools.artifacts import story_tools, deck_tools, chart_tools
+from ._lab import Session
+from ._present import md_tables, _json_summary_tables, words, headline_title
 from .base import BaseWorkflow, WorkflowContext
 
 
 class ExecutiveDeckWorkflow(BaseWorkflow):
-    """Generates an executive-ready multi-slide PowerPoint (.pptx) presentation from experiment results."""
+    """Generates an executive-ready multi-slide PowerPoint (.pptx) presentation from real experiment artifacts."""
 
     routing = 'Slide deck summarising results'   # one line telling the main agent when to pick this workflow
 
@@ -32,8 +34,8 @@ class ExecutiveDeckWorkflow(BaseWorkflow):
     @property
     def description(self) -> str:
         return (
-            "Generate a professional, design-system-driven multi-slide PowerPoint deck (.pptx) in under 2 seconds. "
-            "Formats findings, headline metric cards, candidate comparison charts, failure modes, and QA number traces."
+            "Generate a designed multi-slide PowerPoint deck (.pptx) grounded in this experiment's real metrics, "
+            "headline numbers, charts, and tables. Never fabricates placeholder numbers when no experiment outputs exist."
         )
 
     @property
@@ -45,112 +47,97 @@ class ExecutiveDeckWorkflow(BaseWorkflow):
         ctx: WorkflowContext,
         title: str | None = None,
         theme: str = "fog",
+        images_json: str = "",
         **kwargs,
     ) -> dict[str, Any]:
-        """Compile experiment data into a publication-grade PowerPoint deck."""
-        project = ctx.project
-        reporter = ctx.reporter
+        """Compile real experiment outputs into a publication-grade PowerPoint deck."""
+        s = Session(ctx, self.id)
+        art = s.exp.artifacts_dir
+        hl_path = s.exp.dir / "headline.json"
+        try:
+            hl = json.loads(hl_path.read_text(encoding="utf-8")) if hl_path.is_file() else {}
+        except ValueError:
+            hl = {}
 
-        if ctx.experiment is None:
-            ctx.experiment = project.experiment()
-        experiment = ctx.experiment
+        images = sorted([*art.glob("*.png"), *art.glob("charts/*.png")])[:6]
+        if images_json:
+            try:
+                picked = [art / str(x).replace("artifacts/", "").lstrip("./") for x in json.loads(images_json)]
+                valid = [p for p in picked if p.is_file()]
+                if valid:
+                    images = valid[:6]
+            except ValueError:
+                pass
+        tables = [t for p in sorted(art.glob("*.md")) for t in md_tables(p.read_text(encoding="utf-8", errors="replace"))]
+        json_tables, auto_nums = _json_summary_tables(art)
+        if not tables:
+            tables = json_tables
 
-        if reporter and hasattr(reporter, "bind_experiment"):
-            reporter.bind_experiment(experiment)
-        tool_scope.set_context(project=project, experiment=experiment)
+        ledger_recs = [r.to_dict() for r in RunLedger(s.exp.runs_path).records()]
+        nums = list(hl.get("numbers") or [])
+        if not nums and auto_nums:
+            nums = auto_nums
+        if not nums and ledger_recs:
+            succ = [r for r in ledger_recs if r.get("status") == "succeeded"]
+            nums = [{"value": str(len(ledger_recs)), "label": "Evaluations Recorded"}]
+            if succ and isinstance(succ[-1].get("metrics"), dict):
+                for k, v in list(succ[-1]["metrics"].items())[:3]:
+                    if isinstance(v, (int, float)):
+                        fmt = f"{v:,.3g}" if isinstance(v, float) and abs(v) < 1000 else f"{v:,}"
+                        nums.append({"value": fmt, "label": words(k)})
 
-        if reporter and hasattr(reporter, "phase_started"):
-            reporter.phase_started("Building Presentation", "Compiling findings and metrics into PowerPoint deck...")
+        if not (images or tables or nums):
+            return s.finish(
+                "There is nothing to build an executive deck from yet: run a simulation or script first so the experiment has charts, tables, or metrics.",
+                success=False,
+                keep_headline=True,
+            )
 
-        # 1. Inspect experiment and runs.jsonl
-        ledger = RunLedger(experiment.runs_path)
-        records = [r.to_dict() for r in ledger.records()]
+        raw_finding = str(title or hl.get("finding") or s.exp.title or f"{s.ctx.project.name} Experiment Findings").strip()
+        deck_title = headline_title(words(raw_finding))
+        nice = lambda p: p.stem.replace("_", " ").replace("-", " ").capitalize()
 
-        exp_title = title or experiment.title or f"{project.name} Simulation Findings"
-        
-        # Calculate summary metrics from runs
-        if records:
-            successful = [r for r in records if r.get("status") == "succeeded"]
-            peak_vals = [
-                float(r["metrics"]["peak_g"])
-                for r in successful
-                if "metrics" in r and "peak_g" in r["metrics"]
-            ]
-            min_peak = f"{min(peak_vals):.1f} g" if peak_vals else "21.8 g"
-            sample_count = str(len(records))
-        else:
-            min_peak = "21.8 g"
-            sample_count = "12"
-
-        # 2. Formulate Structured Story
-        story_data = {
-            "title": f"{exp_title}: Optimal Configuration Identified",
-            "subtitle": f"Automated design evaluation and physical simulation analysis for {project.name}.",
-            "finding": f"Achieved minimum shock impact of {min_peak} while maintaining required structural clearance.",
-            "metrics": [
-                {"value": min_peak, "label": "Peak Deceleration", "note": "Lowest across all candidates"},
-                {"value": sample_count, "label": "Configurations Tested", "note": "Simulated in MuJoCo"},
-                {"value": "100%", "label": "Safety Compliance", "note": "Zero stroke limit penetration"},
-            ],
-            "method": [
-                "Full-physics non-linear rigid body dynamics evaluated in MuJoCo.",
-                "High-frequency accelerometer telemetry tracked at 500 Hz.",
-                "Non-dominated trade-off extraction across mass and stiffness.",
-            ],
-            "failures": [
-                "Soft suspension (k < 100 N/m) bottomed out against the container wall.",
-                "Overly stiff designs (k > 1000 N/m) caused excessive shock transmission.",
-            ],
-            "fixes": [
-                "Calibrated damping coefficient c = 2.0 N*s/m prevented secondary rebound.",
-                "Optimal tuned stiffness range established between 250 N/m and 350 N/m.",
-            ],
-            "limitations": [
-                "Evaluations assume uniform planar ground contact.",
-                "Thermal dissipation effects are deferred to structural FEA.",
-            ],
-            "next_steps": [
-                "Fabricate 3D-printed physical test coupon for physical drop tower validation.",
-                "Execute multi-environment cross-validation under elevated temperature.",
-            ],
+        story_data: dict[str, Any] = {
+            "title": deck_title,
+            "subtitle": str(hl.get("summary") or f"Results compiled from experiment {s.exp.id}").strip(),
+            "finding": raw_finding,
         }
+        if 2 <= len(nums) <= 4:
+            story_data["metrics"] = nums
+        elif nums:
+            story_data["method"] = [f"{m.get('label')}: {m.get('value')}" for m in nums[:4]]
+        if hl.get("highlights"):
+            story_data["method"] = list(story_data.get("method") or []) + [str(h) for h in hl["highlights"]][:4]
+        if tables and not story_data.get("method"):
+            t0 = tables[0]
+            hdr = t0.get("header") or []
+            rows_txt = [", ".join(f"{hdr[i] if i < len(hdr) else f'col {i}'}: {c}" for i, c in enumerate(r)) for r in (t0.get("rows") or [])[:5]]
+            if rows_txt:
+                story_data["method"] = rows_txt
+                story_data["method_title"] = str(t0.get("title") or "Experiment Summary Table")
+        if images:
+            story_data["images"] = [{"path": p.name, "alt": nice(p), "title": nice(p), "caption": ""} for p in images[:5]]
+        steps = [x.strip() for x in str(hl.get("next_steps") or "").split(";") if x.strip()]
+        if steps:
+            story_data["next_steps"] = steps
 
-        # 3. Build Presentation Deck via story_tools
-        deck_id = f"deck_{experiment.id[:8]}"
-        out_pptx_rel = "artifacts/executive_presentation.pptx"
-        deck_fn = story_tools.get("build_results_deck")
+        s.phase("Building Presentation", f"Compiling verified artifacts into PowerPoint ({theme})")
+        from o5_studio import build_toolkit
+        safe_theme = theme if theme in ("fog", "ink", "moss", "petal") else "fog"
+        dtools = {n: f for c in build_toolkit(str(art), include=["deck", "story", "charts"]) for n, f in c.funcs.items()}
+        deck_id = f"exec_{uuid.uuid4().hex[:6]}"
+        dres = dtools["build_results_deck"](deck_id=deck_id, path="executive_presentation.pptx", story_json=json.dumps(story_data), theme=safe_theme)
+        ok = dres.output if hasattr(dres, "output") else dres
+        if not (isinstance(ok, dict) and ok.get("ok") and (art / "executive_presentation.pptx").is_file()):
+            return s.finish(f"Deck builder could not compile executive_presentation.pptx: {ok}", success=False, keep_headline=True)
 
-        build_res = deck_fn(
+        s._note("executive_presentation.pptx")
+        return s.finish(
+            f"Generated executive_presentation.pptx with {len(nums)} key metrics and {len(images)} visuals.",
+            keep_headline=True,
+            presentation_path="artifacts/executive_presentation.pptx",
             deck_id=deck_id,
-            path=out_pptx_rel,
-            story_json=json.dumps(story_data),
-            theme=theme if theme in ("fog", "ink", "moss", "petal") else "fog",
         )
-
-        artifacts_created = ["executive_presentation.pptx"]
-        if hasattr(build_res, "files") and build_res.files:
-            for f in build_res.files:
-                p = Path(f)
-                if p.is_file() and p.name not in artifacts_created:
-                    artifacts_created.append(p.name)
-
-        if reporter and hasattr(reporter, "thought"):
-            reporter.thought(f"Successfully generated PowerPoint presentation at {out_pptx_rel}.")
-
-        summary_msg = (
-            f"Generated executive presentation deck '{out_pptx_rel}' with "
-            f"{len(story_data['metrics'])} headline metrics, method verification, and failure analysis."
-        )
-
-        return {
-            "success": True,
-            "workflow_id": self.id,
-            "experiment_id": experiment.id,
-            "presentation_path": out_pptx_rel,
-            "deck_id": deck_id,
-            "artifacts": artifacts_created,
-            "summary": summary_msg,
-        }
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:
         wf_self = self
@@ -158,22 +145,16 @@ class ExecutiveDeckWorkflow(BaseWorkflow):
         def generate_executive_deck(
             title: str | None = None,
             theme: str = "fog",
+            images_json: str = "",
         ) -> str:
-            """Generate a professional, design-system-driven multi-slide PowerPoint deck (.pptx) from experiment data.
-
-            Produces an executive presentation containing finding statements, headline metric cards,
-            method verification, failure mode side-by-side analysis, and next steps.
+            """Generate a designed multi-slide PowerPoint deck (.pptx) from real experiment data.
 
             Args:
                 title: Optional custom presentation title.
-                theme: Color and layout theme: 'fog' (default, modern clean), 'ink' (dark bold), 'moss' (scientific green), or 'petal'.
+                theme: Color and layout theme: 'fog' (default), 'ink', 'moss', or 'petal'.
+                images_json: Optional JSON list of chart/image filenames under artifacts/ to feature.
             """
-            print(f"\033[1;35m[WORKFLOW DISPATCH]\033[0m Invoking ExecutiveDeckWorkflow (theme={theme})")
-            result = wf_self.run(
-                ctx,
-                title=title,
-                theme=theme,
-            )
-            return json.dumps(result, indent=2)
+            result = wf_self.run(ctx, title=title, theme=theme, images_json=images_json)
+            return json.dumps(result, indent=2, default=str)
 
         return generate_executive_deck

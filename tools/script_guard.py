@@ -47,10 +47,36 @@ def _check(target, action: str) -> None:
 _HARMLESS_PROBES = {"ldconfig", "uname", "getconf", "ldd", "lsb_release"}
 
 
+def _first_cmd(args: tuple) -> str:
+    argv = args[1] if len(args) > 1 else None
+    if len(args) > 0 and args[0] is not None:
+        return str(args[0])
+    if isinstance(argv, (list, tuple)) and argv:
+        return str(argv[0] or "")
+    if isinstance(argv, str) and argv.strip():
+        import shlex
+        try:
+            parts = shlex.split(argv, posix=False)
+            if parts:
+                return parts[0].strip('"').strip("'")
+        except ValueError:
+            return argv.strip().split()[0].strip('"').strip("'")
+    return ""
+
+
 def _is_library_probe(args: tuple) -> bool:
     argv = args[1] if len(args) > 1 and isinstance(args[1], (list, tuple)) else []
-    if os.path.basename(str(args[0] or "")) in _HARMLESS_PROBES:
+    cmd0 = _first_cmd(args)
+    if os.path.basename(cmd0) in _HARMLESS_PROBES:
         return True
+    # Allow bundled imageio_ffmpeg executable resolved explicitly by script_runner
+    allowed_ffmpeg = os.environ.get("O5_FFMPEG_EXE")
+    if allowed_ffmpeg and cmd0:
+        try:
+            if os.path.realpath(cmd0) == os.path.realpath(allowed_ffmpeg):
+                return True
+        except (TypeError, ValueError, OSError):
+            pass
     # glfw checks the version of the shared library it found by running the interpreter on a fixed snippet
     return len(argv) == 3 and argv[1] == "-c" and "glfwGetVersion" in str(argv[2]) and "ctypes.CDLL(filename)" in str(argv[2])
 
@@ -84,7 +110,7 @@ def _hook(event: str, args: tuple) -> None:
     elif os.environ.get("O5_ALLOW_SPAWN") == "1" and event in ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty"):
         # worker commands may start helper programs (ffmpeg, blender) and worker processes of their own interpreter;
         # a shell string or a file/network utility would step around the write confinement above
-        if event == "os.system" or os.path.basename(str(args[0] or "")).lower() in _NO_SPAWN:
+        if event == "os.system" or os.path.basename(_first_cmd(args)).lower() in _NO_SPAWN:
             raise PermissionError("[o5-guard] shells and file or network utilities cannot be started from a script. Call the library or program directly.")
         return
     elif event == "subprocess.Popen" and _is_library_probe(args):

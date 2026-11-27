@@ -137,10 +137,12 @@ def test_agents_can_read_a_kit_playbook_and_the_catalog_but_not_write_there(env)
     from tools.tool_scope import tool_scope
     pol, proj, exp, app = env
     assert "robot" in read_text(pol, "kits/robot/PLAYBOOK.md").lower()
+    assert "AgentEvolutionWorkflow" in read_text(pol, "workflows/agent_evolution.py")
     assert "kernel.lab" in read_text(pol, "tools/CATALOG.md")
     assert tool_scope.resolve("kits/robot/PLAYBOOK.md", must_exist=True).name == "PLAYBOOK.md"
     from tools.fs_policy import APP_DIR
     assert write_text(pol, str(APP_DIR / "kits" / "robot" / "PLAYBOOK.md"), "x").startswith("Error")      # the app's files are read-only
+    assert write_text(pol, str(APP_DIR / "workflows" / "agent_evolution.py"), "x").startswith("Error")
 
 
 def test_edit_file_refuses_an_ambiguous_target(env):

@@ -299,10 +299,14 @@ class Session:
     def _save_headline(self, summary: str) -> None:
         h = getattr(self, "_headline", None) or {"finding": "", "numbers": [], "next_steps": ""}
         first = re.split(r"(?<=[a-z0-9\)])\.\s+(?=[A-Z])", summary.strip(), maxsplit=1)[0].rstrip(".")
-        try:
-            (self.exp.dir / "headline.json").write_text(json.dumps({**h, "title": self._title(), "finding": h["finding"] or first, "workflow": self.workflow_id}, indent=2), encoding="utf-8")
-        except OSError:
-            pass
+        write_headline(
+            self.exp.dir,
+            title=self._title(),
+            finding=h["finding"] or first,
+            numbers=h.get("numbers"),
+            next_steps=h.get("next_steps", ""),
+            workflow=self.workflow_id,
+        )
 
     def finish(self, summary: str, success: bool = True, keep_headline: bool = False, **extra) -> dict:
         """`keep_headline=True` for workflows that present a study (report, deck): they must not replace its headline with their own status line."""
@@ -325,17 +329,35 @@ class Session:
         return self.finish(message, success=False, hand_over={"tool": "run_experiment", "why": message, "note": note})
 
 
+def write_headline(exp_dir: Path, *, title: str = "", finding: str = "", numbers: list | None = None,
+                   next_steps: str = "", workflow: str = "") -> None:
+    """Persist ``headline.json`` cleanly for workflows that manage Session or standalone runs."""
+    norm = [n if isinstance(n, dict) else {"value": str(n[0]), "label": str(n[1])} for n in (numbers or [])][:4]
+    payload = {"finding": str(finding or "").strip(), "numbers": norm, "next_steps": str(next_steps or ""),
+               "title": str(title or ""), "workflow": str(workflow or "")}
+    try:
+        (Path(exp_dir) / "headline.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def video_issues(frames: list, fps: int) -> list[str]:
-    """Cheap quality gate: too short, too dark, or frozen for most of its length."""
+    """Cheap quality gate: too short, too dark, frozen tail, or slideshow-like static holds."""
     out: list[str] = []
     n = len(frames)
     if n / max(fps, 1) < 3.0:
         out.append(f"only {n / max(fps, 1):.1f} s long")
-    idx = np.linspace(0, n - 1, min(n, 12)).astype(int)
-    lum = [float(np.asarray(frames[i])[::8, ::8].mean()) / 255.0 for i in idx]
+    idx = np.linspace(0, n - 1, min(n, 16)).astype(int)
+    samples = [np.asarray(frames[i])[::8, ::8] for i in idx]
+    lum = [float(s.mean()) / 255.0 for s in samples]
     dark = sum(1 for v in lum if v < 0.08) / len(lum)
     if dark > 0.3:
         out.append(f"{dark * 100:.0f}% of sampled frames are almost black (the scene may be missing lights)")
+    if len(samples) >= 3:
+        pair_diffs = [float(np.abs(samples[i + 1].astype(np.int16) - samples[i].astype(np.int16)).mean()) for i in range(len(samples) - 1)]
+        static_frac = sum(1 for d in pair_diffs if d < 0.15) / len(pair_diffs)
+        if static_frac > 0.6:
+            out.append(f"{static_frac * 100:.0f}% of sampled frame transitions show no motion (possible slideshow hold)")
     last = np.asarray(frames[-1])[::8, ::8].astype(np.int16)
     still = 0
     for f in reversed(frames[:-1]):

@@ -69,6 +69,7 @@ class EcosystemPondWorkflow(BaseWorkflow):
         s.figure("pond_population.png", draw, title="Population over time (dotted: the world changes)", xlabel="step", ylabel="individuals")
         out = s.exp.artifacts_dir
         for name, fn in (("pond_open.png", lambda p: exp.plot_open(p)), ("pond_replay.html", lambda p: exp.replay(p, steps=300)),
+                         ("pond_lab_report.html", lambda p: exp.lab_report(p, title="Evolving Pond Ecosystem", epochs=list(epochs[1:]))),
                          *((("pond_traits.png", lambda p: exp.plot_traits(p)), ("pond_bodies.png", lambda p: exp.portrait(p))) if bodies == "traits" else ()),
                          *((("pond_gallery.png", lambda p: exp.gallery(p)), ("pond_organs.png", lambda p: exp.plot_organs(p)), ("pond_tradeoffs.png", lambda p: exp.plot_tradeoffs(p))) if bodies == "morphology" else ())):
             try:
@@ -89,6 +90,14 @@ class EcosystemPondWorkflow(BaseWorkflow):
         qc = kit.KIT.run_check(metrics)
         if not qc["ok"]:
             txt += " Check: " + "; ".join(qc["issues"]) + "."
+        s.save_table("ecosystem_summary.md", ["Metric", "Value"],
+                     [["Final cells", last["cells"]], ["Final hunters", last["hunters"]], ["Mean cells (last 10)", f"{mean_cells(rows):.1f}"], ["Mean cell age", f"{last['age']:.1f}"]]
+                     + ([["Control mean cells (last 10)", f"{mean_cells(runs['control'][3]):.1f}"]] if control else []),
+                     title=f"Pond ecosystem ({steps} steps, {bodies} bodies)")
+        nums = [(str(last["cells"]), "final cell count"), (f"{mean_cells(rows):.0f}", "evolving mean cells")]
+        if control:
+            nums.append((f"{mean_cells(runs['control'][3]):.0f}", "no-mutation control"))
+        s.headline(nums)
         return s.finish(txt, metrics=metrics, check=qc)
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:

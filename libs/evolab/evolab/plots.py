@@ -9,7 +9,7 @@ from . import theme
 from .brain import DIR_NAMES
 
 
-def _mpl(theme_name: str):
+def _mpl(theme_name):
     import matplotlib
     matplotlib.use("Agg", force=False)
     import matplotlib.pyplot as plt
@@ -42,6 +42,29 @@ def _sub(ax, text, tk):
     ax.text(0, 1.04, text, transform=ax.transAxes, fontsize=8.5, color=tk["mute"], va="bottom")
 
 
+def _apply_axes_header(ax, tk, title: Optional[str], subtitle: Optional[str],
+                       default_title: str = "", default_subtitle: Optional[str] = None):
+    head = default_title if title is None else title
+    sub = default_subtitle if subtitle is None else subtitle
+    if head:
+        ax.set_title(head, loc="left")
+    if sub:
+        _sub(ax, sub, tk)
+
+
+def _apply_figure_header(fig, tk, title: Optional[str], subtitle: Optional[str]) -> Optional[float]:
+    if not title and not subtitle:
+        return None
+    h = fig.get_figheight()
+    if title:
+        fig.text(.02, 1 - .25 / h, title, fontsize=13, weight="semibold", color=tk["ink"], va="center", ha="left")
+    if subtitle:
+        y = 1 - (.55 if title else .28) / h
+        fig.text(.02, y, subtitle, fontsize=8.5, color=tk["mute"], va="center", ha="left")
+    pad = (.82 if (title and subtitle) else .52) / h
+    return max(0.72, 1 - pad)
+
+
 # ---------------------------------------------------------------------------------------- progress
 def _progress(ax, exp, tk):
     sp = [s for s in exp.world.species_list if s.requirements]
@@ -64,14 +87,15 @@ def _progress(ax, exp, tk):
     ax.set_xlabel("generation", labelpad=8)
 
 
-def plot_progress(exp, path: Optional[str] = None, *, theme_name: str = "light", size=(6.6, 3.3)):
+def plot_progress(exp, path: Optional[str] = None, *, theme_name: str = "light", size=(6.6, 3.3),
+                  title: Optional[str] = None, subtitle: Optional[str] = None):
     """Share of each species meeting its requirements. Open circle = first generation. Ticks along the
     bottom mark generations where too few qualified and the closest agents were let through."""
     plt, tk = _mpl(theme_name)
     fig, ax = plt.subplots(figsize=size)
     _progress(ax, exp, tk)
-    ax.set_title("Learning curve")
-    _sub(ax, "share of agents meeting their requirements", tk)
+    _apply_axes_header(ax, tk, title, subtitle, default_title="Learning curve",
+                       default_subtitle="share of agents meeting their requirements")
     fig.subplots_adjust(right=.78)
     return _finish(fig, path)
 
@@ -144,18 +168,20 @@ def _brain_panels(exp, gen, sp, tk, axa, axb):
     axb.text(0, -.12, f"{' → '.join(map(str, L))}   {spec.glen} weights", fontsize=8, color=tk["mute"], transform=axb.transAxes)
 
 
-def plot_brain(exp, path=None, gen: int = -1, species=None, *, theme_name: str = "light", size=(9.2, 3.8)):
+def plot_brain(exp, path=None, gen: int = -1, species=None, *, theme_name: str = "light", size=(9.2, 3.8),
+               title: Optional[str] = None, subtitle: Optional[str] = None):
     """What a champion attends to (left) and the strongest wiring that carries it to a decision (right)."""
     plt, tk = _mpl(theme_name)
     sp = species or exp.world.species_list[0]
     fig, (a, b) = plt.subplots(1, 2, figsize=size, gridspec_kw=dict(width_ratios=[1.35, 1], wspace=.08))
     _brain_panels(exp, gen, sp, tk, a, b)
-    a.set_title(f"{sp.name}: what the champion pays attention to", loc="left")
+    _apply_axes_header(a, tk, title, subtitle, default_title=f"{sp.name}: what the champion pays attention to")
     return _finish(fig, path)
 
 
 # ---------------------------------------------------------------------------------------- open-ended
-def plot_open(exp, path=None, *, theme_name: str = "light", size=(6.6, 4.6)):
+def plot_open(exp, path=None, *, theme_name: str = "light", size=(6.6, 4.6),
+              title: Optional[str] = None, subtitle: Optional[str] = None):
     """Population and average lifespan over time for an open-ended run."""
     plt, tk = _mpl(theme_name)
     sim = exp.last_open
@@ -168,7 +194,8 @@ def plot_open(exp, path=None, *, theme_name: str = "light", size=(6.6, 4.6)):
         life = [np.nan if e["life"][s.id] is None else e["life"][s.id] for e in sim.log]
         a.plot(t, n, color=s.color, lw=2.2); b.plot(t, life, color=s.color, lw=2.2)
         a.annotate(s.name, (t[-1], n[-1]), xytext=(9, 0), textcoords="offset points", va="center", color=s.color, fontsize=9.5, weight="semibold")
-    a.set_title("Population"); b.set_title("Average lifespan, in steps"); b.set_xlabel("step", labelpad=8)
+    _apply_axes_header(a, tk, title, subtitle, default_title="Population")
+    b.set_title("Average lifespan, in steps"); b.set_xlabel("step", labelpad=8)
     fig.subplots_adjust(right=.82)
     return _finish(fig, path)
 
@@ -254,7 +281,8 @@ def _timeline(exp, sp, points: int = 6):
     return out
 
 
-def plot_portrait(exp, path: Optional[str] = None, *, theme_name: str = "light", points: int = 6):
+def plot_portrait(exp, path: Optional[str] = None, *, theme_name: str = "light", points: int = 6,
+                  title: Optional[str] = None, subtitle: Optional[str] = None):
     """The median individual at several moments in the run, drawn from its genes. Watch the bodies change."""
     plt, tk = _mpl(theme_name)
     body = exp.spec.body
@@ -276,12 +304,16 @@ def plot_portrait(exp, path: Optional[str] = None, *, theme_name: str = "light",
             ax.text(x + .1, -.85, ("\n".join(f"{k} {v}" for k, v in _morph_txt(body, ph)) if getattr(body, "is_morph", False) else "\n".join(f"{t.name} {ph[i]:.2f}" for i, t in enumerate(body.traits))), fontsize=10, color=tk["ink"], ha="center", va="top", linespacing=1.5)
     top = 1 - .75 / fig.get_figheight()
     fig.subplots_adjust(top=top, bottom=.01, left=.01, right=.99, hspace=0)
-    fig.text(.02, 1 - .28 / fig.get_figheight(), "Bodies over time", ha="left", va="center", fontsize=17, weight="semibold", color=tk["ink"])
-    fig.text(.02, 1 - .55 / fig.get_figheight(), ("the individual closest to the population centre" if getattr(body, "is_morph", False) else "median individual, reconstructed from its genes"), fontsize=11, color=tk["mute"], va="center")
+    default_sub = "the individual closest to the population centre" if getattr(body, "is_morph", False) else "median individual, reconstructed from its genes"
+    fig.text(.02, 1 - .28 / fig.get_figheight(), title or "Bodies over time", ha="left", va="center", fontsize=17, weight="semibold", color=tk["ink"])
+    sub = default_sub if subtitle is None else subtitle
+    if sub:
+        fig.text(.02, 1 - .55 / fig.get_figheight(), sub, fontsize=11, color=tk["mute"], va="center")
     return _finish(fig, path)
 
 
-def plot_traits(exp, path: Optional[str] = None, *, theme_name: str = "light", size=None):
+def plot_traits(exp, path: Optional[str] = None, *, theme_name: str = "light", size=None,
+                title: Optional[str] = None, subtitle: Optional[str] = None):
     """Mean ± one standard deviation of every body trait, over the run. A moving band is a population adapting."""
     plt, tk = _mpl(theme_name)
     body = exp.spec.body
@@ -319,11 +351,13 @@ def plot_traits(exp, path: Optional[str] = None, *, theme_name: str = "light", s
         ax.set_ylim(tr.low, tr.high); ax.set_title(f"{tr.name}" + (f" ({tr.unit})" if tr.unit else ""), fontsize=10.5)
         ax.axhline(tr.init, color=tk["mute"], lw=.8, ls=(0, (2, 3)), alpha=.7)
     axes[-1, 0].set_xlabel("step" if exp.mode == "open" else "generation", labelpad=8)
-    fig.subplots_adjust(right=.85, hspace=.55)
+    top = _apply_figure_header(fig, tk, title, subtitle)
+    fig.subplots_adjust(right=.85, hspace=.55, **({"top": top} if top else {}))
     return _finish(fig, path)
 
 
-def plot_genotype(exp, genome=None, species=None, path: Optional[str] = None, *, theme_name: str = "light"):
+def plot_genotype(exp, genome=None, species=None, path: Optional[str] = None, *, theme_name: str = "light",
+                  title: Optional[str] = None, subtitle: Optional[str] = None):
     """One agent, decoded: its body genes on top, the physical body they build below, and the trade-offs they cost."""
     plt, tk = _mpl(theme_name)
     spec, body = exp.spec, exp.spec.body
@@ -350,7 +384,9 @@ def plot_genotype(exp, genome=None, species=None, path: Optional[str] = None, *,
     b.set_xlim(-2, 1.4); b.set_ylim(-1.3, 1.3); b.set_aspect("equal"); b.axis("off")
     _organism(b, .1, .2, ph[0], body, sp.color, tk, r=.4)
     b.text(-.3, -.7, f"metabolism ×{d['metab'][0]:.2f}\nenergy capacity {d['ecap'][0]:.0f}", fontsize=8.5, color=tk["mute"], ha="center", va="top", linespacing=1.6)
-    fig.suptitle(f"{sp.name}: genotype → phenotype", x=.02, y=1.0, ha="left", fontsize=12.5, weight="semibold")
+    fig.suptitle(title or f"{sp.name}: genotype → phenotype", x=.02, y=1.0, ha="left", fontsize=12.5, weight="semibold")
+    if subtitle:
+        fig.text(.02, .91, subtitle, ha="left", va="top", fontsize=8.5, color=tk["mute"])
     return _finish(fig, path)
 
 
@@ -383,7 +419,8 @@ def _pick(ph, k, rng_seed=0):
     return idx
 
 
-def plot_gallery(exp, path: Optional[str] = None, *, theme_name: str = "light", n: int = 8, when=None):
+def plot_gallery(exp, path: Optional[str] = None, *, theme_name: str = "light", n: int = 8, when=None,
+                 title: Optional[str] = None, subtitle: Optional[str] = None):
     """Real individuals, side by side: the founders and the last generation. Each is an actual genome, drawn."""
     plt, tk = _mpl(theme_name)
     sim, body = exp.last_open, exp.spec.body
@@ -402,12 +439,15 @@ def plot_gallery(exp, path: Optional[str] = None, *, theme_name: str = "light", 
         for k, row in enumerate(ph):
             _draw_body(ax, row, body, k + .35, 0, .26, sp.color, tk, heading=0.0, phase=k)
     fig.subplots_adjust(top=1 - .8 / fig.get_figheight(), bottom=.01, left=.01, right=.99, hspace=.12)
-    fig.text(.02, 1 - .3 / fig.get_figheight(), "Who lived here", fontsize=13, weight="semibold", color=tk["ink"], va="center")
-    fig.text(.02, 1 - .58 / fig.get_figheight(), "actual individuals, decoded from their genes, all facing right", fontsize=8.5, color=tk["mute"], va="center")
+    fig.text(.02, 1 - .3 / fig.get_figheight(), title or "Who lived here", fontsize=13, weight="semibold", color=tk["ink"], va="center")
+    sub = "actual individuals, decoded from their genes, all facing right" if subtitle is None else subtitle
+    if sub:
+        fig.text(.02, 1 - .58 / fig.get_figheight(), sub, fontsize=8.5, color=tk["mute"], va="center")
     return _finish(fig, path)
 
 
-def plot_organs(exp, path: Optional[str] = None, *, theme_name: str = "light", size=None, epochs=None):
+def plot_organs(exp, path: Optional[str] = None, *, theme_name: str = "light", size=None, epochs=None,
+                title: Optional[str] = None, subtitle: Optional[str] = None):
     """What the bodies can do, over time: organ counts on the left, the abilities they add up to on the right."""
     plt, tk = _mpl(theme_name)
     sim = exp.last_open
@@ -416,8 +456,8 @@ def plot_organs(exp, path: Optional[str] = None, *, theme_name: str = "light", s
     right = [("speed", "speed"), ("defense", "defence"), ("sight", "sight (cells)"), ("metab", "upkeep cost")]
     fig, axes = plt.subplots(4, 2, figsize=size or (10, 7.6), sharex=True)
     for r, (L, R) in enumerate(zip(left, right)):
-        for c, (key, title) in enumerate((L, R)):
-            ax = axes[r, c]; ax.set_title(title, fontsize=10)
+        for c, (key, ttl) in enumerate((L, R)):
+            ax = axes[r, c]; ax.set_title(ttl, fontsize=10)
             for sp in sps:
                 es = [e for e in sim.log if e["morph"].get(sp.id)]
                 if not es: continue
@@ -430,11 +470,13 @@ def plot_organs(exp, path: Optional[str] = None, *, theme_name: str = "light", s
                     ax.axvline(et, color=tk["mute"], lw=.8, ls=(0, (2, 3)), alpha=.8)
                     if r == 0: ax.text(et, ax.get_ylim()[1], " " + el, fontsize=7.5, color=tk["mute"], va="bottom")
             if r == 3: ax.set_xlabel("step", labelpad=6)
-    fig.subplots_adjust(hspace=.7, wspace=.22, right=.93)
+    top = _apply_figure_header(fig, tk, title, subtitle)
+    fig.subplots_adjust(hspace=.7, wspace=.22, right=.93, **({"top": top} if top else {}))
     return _finish(fig, path)
 
 
-def plot_tradeoffs(exp, path: Optional[str] = None, *, theme_name: str = "light", x="speed", y="defense"):
+def plot_tradeoffs(exp, path: Optional[str] = None, *, theme_name: str = "light", x="speed", y="defense",
+                   title: Optional[str] = None, subtitle: Optional[str] = None):
     """Morphospace: each dot is one individual at one moment; pale = early, saturated = late."""
     plt, tk = _mpl(theme_name)
     sim, body = exp.last_open, exp.spec.body
@@ -449,7 +491,8 @@ def plot_tradeoffs(exp, path: Optional[str] = None, *, theme_name: str = "light"
             d = body.derived(ph)
             ax.scatter(d[x], d[y], s=16, color=sp.color, alpha=.12 + .7 * (k / max(1, T - 1)) ** 1.5, lw=0)
         ax.set_xlabel(x); ax.set_ylabel(y)
-    fig.subplots_adjust(wspace=.3)
+    top = _apply_figure_header(fig, tk, title, subtitle)
+    fig.subplots_adjust(wspace=.3, **({"top": top} if top else {}))
     return _finish(fig, path)
 
 
@@ -492,7 +535,8 @@ def clade_shares(sim, sid, ref_t=None, top=8):
     return [e["t"] for e in rows], order, share
 
 
-def plot_lineages(exp, path: Optional[str] = None, *, theme_name: str = "light", ref_t=None, top: int = 10, epochs=None):
+def plot_lineages(exp, path: Optional[str] = None, *, theme_name: str = "light", ref_t=None, top: int = 10, epochs=None,
+                  title: Optional[str] = None, subtitle: Optional[str] = None):
     """Who descends from whom. Each colour is one founder's family; a band that swallows the plot is a selective sweep."""
     plt, tk = _mpl(theme_name)
     sim, body = exp.last_open, exp.spec.body
@@ -525,6 +569,8 @@ def plot_lineages(exp, path: Optional[str] = None, *, theme_name: str = "light",
                     _draw_body(ins, ph, body, .5, y0, .09, sp.color, tk)
                 ins.text(.97, y0, f"{S[i, -1] * 100:.0f}%", ha="right", va="center", fontsize=8.5, color=tk["mute"])
     fig.subplots_adjust(hspace=.7, right=.84, top=1 - 1.15 / fig.get_figheight())
-    fig.text(.02, 1 - .25 / fig.get_figheight(), "Lineages", fontsize=13, weight="semibold", va="center", color=tk["ink"])
-    fig.text(.02, 1 - .55 / fig.get_figheight(), "share of each species descended from each founder; grey is every other family", fontsize=8.5, va="center", color=tk["mute"])
+    fig.text(.02, 1 - .25 / fig.get_figheight(), title or "Lineages", fontsize=13, weight="semibold", va="center", color=tk["ink"])
+    sub = "share of each species descended from each founder; grey is every other family" if subtitle is None else subtitle
+    if sub:
+        fig.text(.02, 1 - .55 / fig.get_figheight(), sub, fontsize=8.5, va="center", color=tk["mute"])
     return _finish(fig, path)

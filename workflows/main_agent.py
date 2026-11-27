@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from model_config import DEFAULT_MODEL
 
+import fnmatch
 import json
 import mimetypes
 import os
@@ -17,7 +18,7 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from ai import Agent, StreamingResponse, AgentCancelled, ToolCollection, ToolResponse
-from tools import tool_scope, chart_tools, media_tools
+from tools import tool_scope, api_tools, chart_tools, media_tools, visuals_tools, table_tools
 from tools.fs_policy import FsPolicy, write_text as fs_write_text, edit_text as fs_edit_text, read_text as fs_read_text
 from tools.calc import calculate
 from tools.script_runner import run_script as fs_run_script
@@ -220,7 +221,7 @@ class MainAgent:
         project_slug = getattr(self.project, "slug", self.project.dir.name)
         payload = {
             "project_slug": project_slug,
-            "experiment_id": getattr(self._experiment, "id", None),
+            "experiment_id": getattr(self.experiment, "id", None),
             "messages": messages,
             "updated": time.time(),
         }
@@ -282,9 +283,15 @@ class MainAgent:
         tools = ToolCollection()
         main_self = self
 
-        def _policy() -> FsPolicy | None:
+        def _ensure_experiment() -> FsPolicy:
             exp = main_self.experiment
-            return FsPolicy.for_experiment(exp, main_self.project) if exp else None
+            if exp is None:
+                exp = main_self.project.experiment(prompt=getattr(main_self, "_current_prompt", ""))
+                main_self.ctx.experiment = exp
+                if main_self.reporter and hasattr(main_self.reporter, "bind_experiment"):
+                    main_self.reporter.bind_experiment(exp)
+                tool_scope.set_context(project=main_self.project, experiment=exp)
+            return FsPolicy.for_experiment(exp, main_self.project)
 
         def _read_policy() -> FsPolicy:
             exp = main_self.experiment
@@ -299,21 +306,21 @@ class MainAgent:
         # Basic Tool 1: write_file
         @tools
         def write_file(path: str, content: str) -> str:
-            """Create or overwrite a file inside the active experiment.
+            """Create or overwrite a file inside the active experiment (creates one if none is open yet).
             Writes are confined to the experiment folder; use 'temp/...' for disposable scratch files.
             Project-level files (world, assets, project.json) cannot be written from an experiment.
             Args:
                 path: Path relative to the experiment folder.
                 content: Complete text or code content to write.
             """
-            return fs_write_text(_policy(), path, content)
+            return fs_write_text(_ensure_experiment(), path, content)
 
         # Basic Tool 2: read_file
         @tools
         def read_file(path: str, offset: int = 0, limit: int = 2000) -> str:
-            """Read a text file with line numbers. Reading is allowed anywhere in the project.
+            """Read a text file with line numbers. Works on project/experiment files AND app reference code (workflows/, kits/, libs/, kernel/, docs/, tools/CATALOG.md).
             Args:
-                path: Path to the file (experiment first, then project, or absolute).
+                path: Path to the file (experiment first, then project, app reference path, or absolute).
                 offset: Starting line number (0-indexed).
                 limit: Maximum lines to return.
             """
@@ -353,39 +360,18 @@ class MainAgent:
                 target: The exact string sequence to replace.
                 replacement: The new string sequence.
             """
-            return fs_edit_text(_policy(), path, target, replacement)
+            return fs_edit_text(_ensure_experiment(), path, target, replacement)
 
         # Basic Tool 5: search_files
         @tools
-        def search_files(query: str, extension: str | None = None) -> str:
-            """Search for files or text patterns in the active project directory (read-only).
+        def search_files(query: str, extension: str | None = None, scope: str = "project") -> str:
+            """Search filenames, globs ('*.py', '*maze*'), or text patterns in the active project or open reference code.
             Args:
-                query: Text substring to find in filenames or file contents.
+                query: Substring or glob pattern (use '*' or '' with scope to list files).
                 extension: Optional file extension filter (e.g. '.py', '.md').
+                scope: 'project' (default), 'reference' (workflows/, kits/, libs/, kernel/, docs/, CATALOG.md), or a subfolder like 'kits/robot', 'libs/evolab', 'kernel'.
             """
-            root = main_self.project.dir
-            matches = []
-            q_lower = query.lower()
-            for p in root.rglob("*"):
-                rel = p.relative_to(root).as_posix()
-                if p.is_file() and not any(part.startswith(".") for part in rel.split("/")):
-                    if extension and not p.name.endswith(extension):
-                        continue
-                    if q_lower in rel.lower():
-                        matches.append(f"[Filename Match] {rel}")
-                    elif p.stat().st_size < 1_000_000:
-                        try:
-                            text = p.read_text(encoding="utf-8", errors="ignore")
-                            for line_idx, line in enumerate(text.splitlines(), start=1):
-                                if q_lower in line.lower():
-                                    matches.append(f"{rel}:{line_idx}: {line.strip()[:120]}")
-                                    if len(matches) >= 30:
-                                        break
-                        except Exception:
-                            pass
-                if len(matches) >= 30:
-                    break
-            return "\n".join(matches) if matches else f"No matches found for '{query}'."
+            return _search_scope_files(main_self.project.dir, query, extension=extension, scope=scope)
 
         # Basic Tool 6: calc (pure arithmetic, no I/O)
         @tools
@@ -399,16 +385,17 @@ class MainAgent:
 
         # Basic Tool 7: run_script (a .py file inside the experiment; every run is recorded)
         @tools
-        def run_script(path: str, args: list[str] | None = None, timeout_s: int = 120) -> str:
-            """Run a Python script that exists inside the active experiment (or in temp/).
-            Write the script first with write_file. Runs are recorded in script_runs.jsonl.
-            Long simulations and Blender rendering belong in the dedicated workflows, not here.
+        def run_script(path: str, args: list[str] | None = None, timeout_s: int = 300) -> str:
+            """Run a Python script inside the active experiment (or temp/). Runs are recorded in script_runs.jsonl.
+            Runtime environment is pre-configured: cwd is the experiment folder (write outputs to 'artifacts/...'),
+            evolab / agentforge / cityflow / o5_studio / kernel / workflows / kits import directly with zero sys.path setup,
+            and UTF-8 I/O, headless Matplotlib (Agg), and ffmpeg are pre-wired.
             Args:
                 path: Script path relative to the experiment folder (e.g. 'scripts/analyse.py' or 'temp/probe.py').
                 args: Optional command-line arguments.
-                timeout_s: Timeout in seconds (default 120, max 1800).
+                timeout_s: Timeout in seconds (default 300, max 1800; use 450-900 for heavier training/evolution sweeps).
             """
-            return fs_run_script(_policy(), path, args, timeout_s)
+            return fs_run_script(_ensure_experiment(), path, args, timeout_s)
 
         # Basic Tool 7b: ask_user (the only way to ask the person a question; shows tappable options in the UI)
         @tools
@@ -599,8 +586,8 @@ class MainAgent:
                 if main_self.reporter and hasattr(main_self.reporter, "warning"):
                     main_self.reporter.warning(f"The '{wf.title}' workflow is unavailable this session ({type(exc).__name__}).")
 
-        # Include basic tools, workflow tools, and publication artifact tools onto the Agent
-        self.agent.tools.include(tools, chart_tools, media_tools)
+        # Include basic tools, introspection, workflow tools, and publication artifact tools onto the Agent
+        self.agent.tools.include(tools, api_tools, chart_tools, media_tools, visuals_tools, table_tools)
 
     # ─────────────────────────────────────────────────────────────────────────
     # Execution & Streaming Turn
@@ -608,9 +595,12 @@ class MainAgent:
 
     def chat(self, user_prompt: str, files: list[str] | None = None) -> str:
         """Execute a conversational turn with the Main Agent."""
+        self._current_prompt = user_prompt
         reporter = self.reporter
         self.record_turn("user", user_prompt, attachments=files)
-        if reporter and hasattr(reporter, "_add"):
+        if reporter and hasattr(reporter, "user_turn"):
+            reporter.user_turn(user_prompt, files=files)
+        elif reporter and hasattr(reporter, "_add"):
             reporter._add({
                 "type": "user_turn",
                 "text": user_prompt,
@@ -760,7 +750,9 @@ class MainAgent:
                     if msg_text:
                         guidance_lines.append(f"[USER STEERING DIRECTIVE]: {msg_text}")
                         self.record_turn("user", msg_text, attachments=g_files)
-                        if reporter and hasattr(reporter, "_add"):
+                        if reporter and hasattr(reporter, "user_guidance"):
+                            reporter.user_guidance(msg_text, files=g_files)
+                        elif reporter and hasattr(reporter, "_add"):
                             reporter._add({
                                 "type": "user_guidance",
                                 "text": msg_text,
@@ -805,3 +797,82 @@ class MainAgent:
             })
 
         return full_reply
+
+
+def _search_scope_files(project_dir: Path, query: str, *, extension: str | None = None, scope: str = "project") -> str:
+    """Search filenames or text lines in either the active project or the app's read-only reference directories."""
+    from tools.fs_policy import APP_DIR, APP_READ_DIRS, in_app_readable
+
+    q_raw = str(query or "").strip()
+    list_all = q_raw in ("", "*")
+    is_glob = not list_all and any(ch in q_raw for ch in "*?[")
+    q_lower = q_raw.lower()
+    scope_clean = str(scope or "project").strip().replace("\\", "/").strip("/")
+    is_proj = scope_clean in ("", "project", ".")
+
+    if is_proj:
+        roots = [Path(project_dir).resolve()]
+        rel_base = roots[0]
+        skip_names = {"project.json", "activity.json", "runs.jsonl", "script_runs.jsonl", "conversation.json", "chat.json", "experiment.json"}
+        skip_parts = {"__pycache__", "snapshots"}
+    else:
+        rel_base = APP_DIR.resolve()
+        if scope_clean in ("reference", "refs"):
+            roots = [d for d in (APP_DIR / name for name in ("workflows", "kits", "libs", "kernel", "docs")) if d.is_dir()]
+            cat = APP_DIR / "tools" / "CATALOG.md"
+            if cat.is_file():
+                roots.append(cat)
+        else:
+            head = scope_clean.split("/", 1)[0]
+            cand = (APP_DIR / scope_clean).resolve()
+            if head not in APP_READ_DIRS or not cand.exists():
+                return f"Error: invalid reference scope '{scope}'. Choose 'project', 'reference', or a folder under {', '.join(APP_READ_DIRS)}."
+            if cand.is_dir() or in_app_readable(cand):
+                roots = [cand]
+            else:
+                return f"Error: scope '{scope}' is not readable."
+        skip_names = set()
+        skip_parts = {"__pycache__", ".git", "node_modules", ".venv", ".pytest_cache", "outputs", "showcase", "dist", "build"}
+
+    matches: list[str] = []
+    limit = 40
+    capped = False
+    for root in roots:
+        files = [root] if root.is_file() else sorted(root.rglob("*"))
+        for p in files:
+            if not p.is_file():
+                continue
+            rel = p.relative_to(rel_base).as_posix()
+            parts = rel.split("/")
+            if p.name in skip_names or any((part.startswith(".") and part != ".snapshots") or part in skip_parts for part in parts):
+                continue
+            if not is_proj and p.suffix.lower() in (".pyc", ".pyo"):
+                continue
+            if extension and not p.name.endswith(extension):
+                continue
+            if list_all:
+                matches.append(rel)
+            elif is_glob:
+                if fnmatch.fnmatch(p.name.lower(), q_lower) or fnmatch.fnmatch(rel.lower(), q_lower):
+                    matches.append(f"[Filename Match] {rel}")
+            elif q_lower in rel.lower():
+                matches.append(f"[Filename Match] {rel}")
+            elif p.stat().st_size < 1_000_000:
+                try:
+                    text = p.read_text(encoding="utf-8", errors="ignore")
+                    for line_idx, line in enumerate(text.splitlines(), start=1):
+                        if q_lower in line.lower():
+                            matches.append(f"{rel}:{line_idx}: {line.strip()[:120]}")
+                            if len(matches) >= limit:
+                                capped = True
+                                break
+                except Exception:
+                    pass
+            if len(matches) >= limit:
+                capped = True
+                break
+        if capped:
+            break
+    if capped:
+        matches.append(f"... (capped at {limit} matches; narrow query, extension, or scope)")
+    return "\n".join(matches) if matches else f"No matches found for '{query}' in scope '{scope}'."

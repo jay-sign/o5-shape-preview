@@ -9,3 +9,5 @@
 6. **Final.** `quality='cinematic'` for the finished film.
 
 **Camera and length.** `references/film.json` (`cam_distance`, `orbit_deg`, `max_frames_fast`, `max_frames_cinematic`); a copy in the project's `references/` overrides the bundled one.
+
+**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.robot.course` (`load_skill`, `build_arena`, `custom_arena`), `kits.robot.humanoid` (`humanoid_xml`, `custom_body`), `kits.robot.controller` (`Walker`), `kits.robot.check` (`check_course`), `kits.robot.story` (`make_checkpoints`, `load_checkpoints`). Inspect with `inspect_api("kits.robot.course")`.

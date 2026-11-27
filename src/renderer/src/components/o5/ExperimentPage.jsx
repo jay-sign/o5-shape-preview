@@ -409,9 +409,10 @@ export function getArtifactSubtitle(art, info = {}) {
 
   if (info?.type === 'video') {
     if (name.includes('rollout')) return `Simulation rollout, ${size}`
-    if (name.includes('terrain') || name.includes('nav')) return `Terrain navigation, ${size}`
+    if (name.includes('terrain')) return `Terrain navigation, ${size}`
+    if (name.includes('nav') || name.includes('maze')) return `Agent navigation, ${size}`
     if (name.includes('showcase')) return `Showcase recording, ${size}`
-    return `Simulation rollout, ${size}`
+    return `Simulation video, ${size}`
   }
   if (info?.type === 'image') {
     if (name.includes('stability') || name.includes('comparison')) return `Stability comparison, ${size}`
@@ -623,6 +624,27 @@ export function extractMediaFromEntry(entry) {
   return list
 }
 
+function isScratchOrInternalArtifactPath(rawPath = '') {
+  const norm = String(rawPath || '').trim().replace(/\\/g, '/').replace(/^\.\//, '')
+  if (!norm) return true
+  const lower = norm.toLowerCase()
+  if (/^(?:temp|scratch|\.snapshots)(?:\/|$)/.test(lower)) return true
+  if (/\/(?:temp|scratch|\.snapshots)\//.test(lower)) return true
+  return false
+}
+
+const LOG_ARTIFACT_DIR_TOOLS = new Set([
+  'record_artifact',
+  'publish_video',
+  'save_file',
+  'make_video_from_images',
+  'make_line_chart',
+  'make_bar_chart',
+  'make_diagram',
+  'build_report_html',
+  'run_visual_physics',
+])
+
 function getArtifacts(project, liveLog, liveBlendPath, liveGlbPath, propFiles = []) {
   // Reference files uploaded by the user with the prompt must NEVER be treated as
   // generated deliverables/artifacts. Collect their base names so they stay exclusively
@@ -687,6 +709,7 @@ function getArtifacts(project, liveLog, liveBlendPath, liveGlbPath, propFiles = 
   const fromLog = (liveLog || [])
     .filter((entry) => ['write_file', 'edit_file', 'record_artifact', 'publish_video', 'save_file', 'make_video_from_images', 'make_line_chart', 'make_bar_chart', 'make_diagram', 'build_report_html', 'run_visual_physics'].includes(entry?.name || entry?.tool) && !['running', 'failed', 'skipped'].includes(entry?.status))
     .map((entry) => {
+      const toolName = entry?.name || entry?.tool || ''
       let result = entry.result_detail || entry.result
       if (typeof result === 'string') {
         try { result = JSON.parse(result) } catch { result = null }
@@ -695,9 +718,15 @@ function getArtifacts(project, liveLog, liveBlendPath, liveGlbPath, propFiles = 
       const p = entry.path || entry.args?.file_path || entry.args?.path || entry.args?.save_path || entry.args?.output_path || entry.args?.artifact_path || entry.args?.filename || entry.args?.name || (mediaList.length > 0 ? mediaList[0] : null) || findArtifactPath(result)
       if (p) {
         let pStr = String(p)
+        if (isScratchOrInternalArtifactPath(pStr)) return null
         if (basePath && !pStr.startsWith('/') && !pStr.includes(':')) {
-          const cleanSub = pStr.replace(/^artifacts[\/\\]/, '')
-          pStr = `${basePath}/artifacts/${cleanSub}`
+          const cleanRel = pStr.replace(/^\.\//, '').replace(/^[\/\\]+/, '')
+          if (/^artifacts[\/\\]/i.test(cleanRel) || LOG_ARTIFACT_DIR_TOOLS.has(toolName)) {
+            const cleanSub = cleanRel.replace(/^artifacts[\/\\]/i, '')
+            pStr = `${basePath}/artifacts/${cleanSub}`
+          } else {
+            pStr = `${basePath}/${cleanRel}`
+          }
         }
         return { name: String(p).split(/[\\/]/).pop(), path: pStr, size: entry.size || '' }
       }
@@ -945,8 +974,9 @@ export default function ExperimentPage({
   const logEntries = useMemo(() => {
     const hasSaved = Array.isArray(savedLog) && savedLog.length > 0
     const hasLive = Array.isArray(liveLog) && liveLog.length > 0
+    const markLive = (items) => (items || []).map((e) => (e._live ? e : { ...e, _live: true }))
     if (!isRunning) {
-      if (!hasSaved) return liveLog || []
+      if (!hasSaved) return markLive(liveLog)
       if (!hasLive) return savedLog
       // Merge: preserve rich images/artifacts from liveLog if savedLog is missing them
       const liveMap = new Map()
@@ -967,7 +997,7 @@ export default function ExperimentPage({
         return entry
       })
     }
-    if (!hasSaved) return liveLog || []
+    if (!hasSaved) return markLive(liveLog)
     const seenKeys = new Set()
     ;(savedLog || []).forEach((e) => {
       if (e.id != null) seenKeys.add(String(e.id))
@@ -976,14 +1006,14 @@ export default function ExperimentPage({
       if (e.time && e.type) seenKeys.add(`${e.type}_${e.time}`)
     })
     const savedSaid = new Set((savedLog || []).filter((e) => e.type === 'assistant_text').map((e) => String(e.text || '').trim()))
-    const freshLive = (liveLog || []).filter((e) => {
+    const freshLive = markLive((liveLog || []).filter((e) => {
       if (e.type === 'assistant_text' && savedSaid.has(String(e.text || '').trim())) return false
       if (e.id != null && seenKeys.has(String(e.id))) return false
       if (e.call_id != null && seenKeys.has(String(e.call_id))) return false
       if (e.callId != null && seenKeys.has(String(e.callId))) return false
       if (e.time && e.type && seenKeys.has(`${e.type}_${e.time}`)) return false
       return true
-    })
+    }))
     return [...savedLog, ...freshLive]
   }, [isRunning, liveLog, savedLog])
 
@@ -1585,16 +1615,15 @@ export default function ExperimentPage({
     })
 
     if (!runningLiveEntry) {
-      // Grounded fallback: Check if an in-flight setup or simulation phase is actively executing
+      // Quiet status label when a phase is active between tool calls (never fabricate a 3D cube tool)
       const activePhase = liveItems.slice().reverse().find((e) => e.type === 'phase')
       if (activePhase && activePhase.phase !== 'World Ready' && activePhase.progress !== 100) {
-        const rawTool = 'cube:plus'
-        const label = activePhase.text || activePhase.phase || 'Compiling 3D scene'
+        const label = activePhase.text || activePhase.phase || 'Working'
         const detail = activePhase.detail || ''
         const progress = typeof activePhase.progress === 'number' ? activePhase.progress : null
         return {
           isPhase: true,
-          tool: rawTool,
+          tool: '',
           label,
           detail,
           isError: false,
@@ -1734,42 +1763,61 @@ export default function ExperimentPage({
       : null
     const entriesToProcess = lastStepEntry ? (logEntries || []).filter((e) => e !== lastStepEntry) : (logEntries || [])
 
-    // 2. Partition entriesToProcess into turns. The backend stamps every entry with `turn` (how many user
-    // messages came before it); live entries inherit the stamp of the entry before them. Logs saved before the
-    // stamp existed fall back to matching the user_turn markers by text.
-    const stamped = entriesToProcess.length > 0 && entriesToProcess.some((e) => e.turn != null)
+    // 2. Partition entriesToProcess strictly monotonically into chronological turns.
+    // Live entries from the running turn always route to the active turn unless explicitly stamped further ahead.
     if (turns.length <= 1) {
       if (turns.length === 1) turns[0].entries = entriesToProcess.filter((e) => e.type !== 'user_turn')
-    } else if (stamped) {
-      const firstMarker = entriesToProcess.find((e) => e.type === 'user_turn')
-      const offset = firstMarker && normTxt(firstMarker.text || firstMarker.prompt) === normTxt(turns[0].userMessage?.text) ? 1 : 0
-      let cur = 0
-      entriesToProcess.forEach((entry) => {
-        if (entry.turn != null) cur = Number(entry.turn)
-        else if (entry.type === 'user_turn') cur += 1
-        if (entry.type === 'user_turn') return // shown as the turn's own message
-        const idx = Math.min(turns.length - 1, Math.max(0, cur - offset))
-        turns[idx].entries.push(entry)
-      })
     } else {
       let turnIdx = 0
-      for (let i = 0; i < entriesToProcess.length; i++) {
-        const entry = entriesToProcess[i]
-        if (turnIdx < turns.length - 1) {
-          const nextTurn = turns[turnIdx + 1]
-          const nextUserText = normTxt(nextTurn.userMessage?.text)
-          if (entry.type === 'user_turn') {
-            const entryText = normTxt(entry.text || entry.prompt)
-            if (entryText && (entryText === nextUserText || nextUserText.includes(entryText) || entryText.includes(nextUserText))) {
-              turnIdx++
-              continue
+      const lastTurnIdx = turns.length - 1
+      const firstMarker = entriesToProcess.find((e) => e.type === 'user_turn')
+      const hasTurn0Marker = Boolean(
+        firstMarker && normTxt(firstMarker.text || firstMarker.prompt) === normTxt(turns[0]?.userMessage?.text)
+      )
+      const turnNumbers = entriesToProcess.map((e) => e.turn).filter((t) => t != null)
+      const maxTurnNum = turnNumbers.length > 0 ? Math.max(...turnNumbers) : 0
+      const hasReliableStamps = turnNumbers.length > 0 && (hasTurn0Marker || maxTurnNum >= turns.length)
+      const offset = hasTurn0Marker ? 1 : 0
+
+      entriesToProcess.forEach((entry) => {
+        if (entry.type === 'user_turn') {
+          const entryText = normTxt(entry.text || entry.prompt)
+          if (entryText) {
+            for (let t = turnIdx; t < turns.length; t++) {
+              const ut = normTxt(turns[t]?.userMessage?.text)
+              if (ut && (ut === entryText || ut.includes(entryText) || entryText.includes(ut))) {
+                turnIdx = t
+                break
+              }
             }
           }
-          if (nextTurn.userMessage.created && entry.time && entry.time >= nextTurn.userMessage.created - 1) turnIdx++
+          return
         }
-        if (entry.type === 'user_turn') continue
+
+        if (entry._live && isRunning && turns[lastTurnIdx]?.isLive) {
+          if (hasReliableStamps && entry.turn != null) {
+            turnIdx = Math.min(lastTurnIdx, Math.max(turnIdx, Number(entry.turn) - offset))
+          } else {
+            turnIdx = lastTurnIdx
+          }
+          turns[turnIdx].entries.push(entry)
+          return
+        }
+
+        if (hasReliableStamps && entry.turn != null) {
+          turnIdx = Math.min(lastTurnIdx, Math.max(turnIdx, Number(entry.turn) - offset))
+        } else {
+          while (
+            turnIdx < lastTurnIdx &&
+            turns[turnIdx + 1]?.userMessage?.created &&
+            entry.time &&
+            entry.time >= turns[turnIdx + 1].userMessage.created - 0.5
+          ) {
+            turnIdx += 1
+          }
+        }
         turns[turnIdx].entries.push(entry)
-      }
+      })
     }
 
     const emittedMedia = new Set()
@@ -1798,7 +1846,7 @@ export default function ExperimentPage({
       const isNote = entry.type === 'warning' || entry.type === 'error' || entry.type === 'thought'
       const isError = entry.status === 'failed' || entry.error || entry.type === 'error' || false
       const isJob = entry.isJob || entry.progress != null || ['fit_surrogate', 'make_video_from_images'].includes(rawTool)
-      const progress = entry.progress != null ? entry.progress : isJob ? (entry.status === 'running' ? 65 : entry.status === 'done' ? 100 : null) : null
+      const progress = entry.progress != null ? entry.progress : isJob ? (entry.status === 'done' ? 100 : null) : null
       const images = extractMediaFromEntry(entry)
       // Warnings, errors and thoughts carry their message as text. It used to be cut to 24 characters (so a
       // warning read just "Note"); keep it and show it under the row.
@@ -2937,40 +2985,44 @@ export default function ExperimentPage({
                 return null
               })}
 
-              {/* In-Flight Skeleton Figure Placeholder matching v3 phFig */}
-              {isRunning && !isLocallyStopped && activeStep && (() => {
+              {/* In-Flight Skeleton Figure Placeholder (only shown while an actual media/world tool is running) */}
+              {isRunning && !isLocallyStopped && activeStep && !activeStep.isPhase && (() => {
                 const tool = activeStep.tool || ''
                 let skelInfo = null
-                if (/generate_world|cube:plus|build_mjcf|blend_to_mujoco/.test(tool)) {
+                if (/^(?:generate_world|build_mjcf|blend_to_mujoco)$/.test(tool)) {
                   const hasWorldDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && (WORLD_FORM_FILES.includes(b.artifact?.name) || b.artifact?.type === 'world'))
                   if (!hasWorldDeliverable) {
                     skelInfo = {
                       title: worldName !== 'No world yet' ? worldName : 'World simulation stage',
                       type: 'model',
+                      status: 'Building 3D scene…',
                     }
                   }
-                } else if (/make_video_from_images|record|video/.test(tool)) {
+                } else if (/^(?:make_video_from_images|record_video)$/.test(tool)) {
                   const hasVidDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && (b.artifact?.type === 'video' || b.artifact?.name?.endsWith('.mp4')))
                   if (!hasVidDeliverable) {
                     skelInfo = {
-                      title: 'Simulation render',
+                      title: 'Simulation video',
                       type: 'video',
+                      status: 'Encoding video…',
                     }
                   }
-                } else if (/make_line_chart|make_scatter_chart|make_comparison_chart|plot/.test(tool)) {
+                } else if (/^(?:make_line_chart|make_scatter_chart|make_comparison_chart)$/.test(tool)) {
                   const hasPlotDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && (b.artifact?.name?.includes('curves') || b.artifact?.name?.includes('force') || b.artifact?.name?.endsWith('.png')))
                   if (!hasPlotDeliverable) {
                     skelInfo = {
                       title: 'Telemetry curve',
                       type: 'chart',
+                      status: 'Plotting chart…',
                     }
                   }
-                } else if (/cube:down|export_model/.test(tool)) {
+                } else if (tool === 'export_model') {
                   const hasGlbDeliverable = streamBlocks.some((b) => b.type === 'deliverable_figure' && b.artifact?.name?.endsWith('.glb'))
                   if (!hasGlbDeliverable) {
                     skelInfo = {
                       title: '3D scene model',
                       type: 'model',
+                      status: 'Exporting model…',
                     }
                   }
                 }
@@ -2998,7 +3050,7 @@ export default function ExperimentPage({
                     </div>
                     <figcaption>
                       <b>{skelInfo.title}</b>
-                      <span className="busy">Rendering…</span>
+                      <span className="busy">{skelInfo.status}</span>
                     </figcaption>
                   </figure>
                 )
@@ -3345,6 +3397,7 @@ export default function ExperimentPage({
           <div id="pbody" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
             {selectedArtifact ? (
               <ArtifactDetailViewer
+                key={selectedArtifact.path || selectedArtifact.name || 'artifact'}
                 artifact={selectedArtifact}
                 artifacts={artifacts}
                 project={project}

@@ -44,6 +44,21 @@ class Workspace:
             raise ValueError("path must stay inside the workspace") from e
         return p
 
+    def existing(self, rel: str) -> Path:
+        """Resolve an existing file in the workspace, checking ``artifacts/<rel>`` for bare deliverable names."""
+        p = self.safe(rel)
+        if p.exists():
+            return p
+        clean = str(rel).strip().replace("\\", "/").lstrip("./")
+        if clean and not clean.startswith(("artifacts/", "temp/", "scratch/")):
+            try:
+                alt = self.safe(f"artifacts/{clean}")
+                if alt.exists():
+                    return alt
+            except ValueError:
+                pass
+        return p
+
     def out(self, rel: str, suffix: str) -> Path:
         p = self.safe(rel)
         if p.suffix.lower() != suffix:

@@ -7,15 +7,18 @@
     us.compare(base, alt).save_report("report.html")
 """
 from .artifacts import Workspace
+from .assignment import AssignmentResult, assign
 from .compare import Comparison, compare
+from .micro import MicroResult, simulate
 from .model import Building, City, Edge, Node, UrbanSimError
 from .osm import diagnose, search_places
 from .templates import KINDS as TEMPLATES
 from .video import render_comparison_video, render_video
 from .render import CityRenderer, animate, render_png
 
-__all__ = ["City", "Workspace", "compare", "Comparison", "render_png", "animate", "CityRenderer",
-           "UrbanSimError", "Edge", "Node", "Building", "launch", "diagnose", "search_places", "TEMPLATES", "render_video", "render_comparison_video"]
+__all__ = ["City", "Workspace", "compare", "Comparison", "assign", "AssignmentResult", "simulate", "MicroResult",
+           "render_png", "animate", "CityRenderer", "UrbanSimError", "Edge", "Node", "Building",
+           "launch", "diagnose", "search_places", "TEMPLATES", "render_video", "render_comparison_video"]
 __version__ = "0.1.0"
 
 

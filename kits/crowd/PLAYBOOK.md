@@ -8,3 +8,5 @@
 6. **Scope.** A grid model of movement, not a crowd-dynamics model of pushing or panic.
 
 **Starting points.** The policies in `policies.py` (and the cityflow templates for the place) are this kit's references; a user's layout or place goes in the project's `references/` folder.
+
+**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.crowd.policies` (`greedy`, `shortest_path`, `layout(kind, width, height)`), `agentforge` (`Agent`, `GridEvacuation`, `RulePolicy`, `Simulation`), and `cityflow` (`City`). Inspect with `inspect_api("kits.crowd.policies")`.

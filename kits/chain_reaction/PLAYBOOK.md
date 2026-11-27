@@ -9,3 +9,5 @@
 Physics is plain rigid-body MuJoCo: a ball rolls down a short ramp and nothing is pushed by script afterwards.
 
 **Camera and length.** `references/film.json` (`cam_distance`, `orbit_deg`, `max_frames_fast`, `max_frames_cinematic`); a copy in the project's `references/` overrides the bundled one.
+
+**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.chain_reaction.build` (`waypoints`, `build_chain`, `simulate`), `shape.parts` (`domino_chain`, `hinged_bell`, `ramp`), `kits.chain_reaction` check hook, and `shape_tools.film.film_trajectory`. Inspect with `inspect_api("kits.chain_reaction.build")`.

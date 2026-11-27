@@ -26,6 +26,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import time
 from uuid import uuid4
 
 
@@ -407,7 +408,26 @@ class Project:
         if experiment_id is None:
             existing_ids = [child.name for child in self.experiments_dir.iterdir() if child.is_dir()] if self.experiments_dir.is_dir() else []
             experiment_id = _new_experiment_id(prompt, existing_ids)
-        return Experiment(self, experiment_id)
+        exp = Experiment(self, experiment_id)
+        exp_meta_path = exp.dir / "experiment.json"
+        if not exp_meta_path.is_file():
+            meta: dict[str, Any] = {
+                "id": exp.id,
+                "created": time.time(),
+                "status": "generating",
+            }
+            if prompt:
+                meta["prompt"] = prompt
+            write_text_atomic(exp_meta_path, json.dumps(meta, indent=2) + "\n")
+        elif prompt:
+            try:
+                existing = json.loads(exp_meta_path.read_text(encoding="utf-8"))
+                if isinstance(existing, dict) and not existing.get("prompt"):
+                    existing["prompt"] = prompt
+                    write_text_atomic(exp_meta_path, json.dumps(existing, indent=2) + "\n")
+            except (OSError, json.JSONDecodeError):
+                pass
+        return exp
 
     def resolve(self, path: str | Path = ".") -> Path:
         """Resolve a visible-project path and reject attempts to escape it."""

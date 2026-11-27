@@ -5,6 +5,8 @@ colour is spent on meaning, never decoration; type is small, tabular and muted.
 """
 from __future__ import annotations
 
+from typing import Optional
+
 # Hues are tuned to one perceived lightness so no species shouts over another.
 SPECIES = ["#3D5BD9", "#E2552D", "#1E9E78", "#D79B14", "#8A5CC2", "#1798AA"]
 MATERIALS = ["#7A8680", "#1E9E78", "#E2552D", "#3D5BD9", "#D79B14", "#8A5CC2", "#A38A62", "#1798AA"]
@@ -21,10 +23,22 @@ for _t in (LIGHT, DARK):
 SANS = ["Inter", "Helvetica Neue", "Arial", "DejaVu Sans"]
 
 
-def tokens(theme: str = "light") -> dict:
+def tokens(theme: str | dict = "light", overrides: Optional[dict] = None) -> dict:
+    """Resolve 'light', 'dark', or a dict override onto a base theme token mapping."""
+    if isinstance(theme, dict):
+        base_name = theme.get("base", "light")
+        extra = {k: v for k, v in theme.items() if k != "base"}
+        if overrides:
+            extra.update(overrides)
+        return tokens(str(base_name), overrides=extra)
     if theme not in ("light", "dark"):
         raise ValueError("theme must be 'light' or 'dark'")
-    return LIGHT if theme == "light" else DARK
+    base = LIGHT if theme == "light" else DARK
+    if not overrides:
+        return base
+    merged = {**base, **overrides}
+    merged["panel"], merged["grid"], merged["line"] = merged["paper"], merged["hair"], merged["hair"]
+    return merged
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:

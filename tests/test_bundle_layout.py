@@ -26,7 +26,8 @@ def _run(bundle, tmp_path, code):
 
 def test_bundle_has_the_folders_and_data_the_app_needs(bundle):
     for rel in ("kits/robot/PLAYBOOK.md", "kits/robot/skills/walk.json", "libs/agentforge/agentforge", "libs/cityflow/cityflow",
-                "libs/evolab/evolab", "libs/o5_studio/o5_studio", "prompts/main_agent.md", "workflows/registry.pyc", "kits/base.pyc"):
+                "libs/evolab/evolab", "libs/o5_studio/o5_studio", "prompts/main_agent.md", "tools/CATALOG.md",
+                "docs/API_CHEATSHEET.md", "tools/api_inspect.pyc", "workflows/registry.pyc", "kits/base.pyc"):
         assert (bundle / rel).exists(), rel
     assert not (bundle / "workflows" / "registry.py").exists()                     # source is stripped, as in a release
     assert not list((bundle / "libs").rglob("tests"))                              # dev folders stay out
@@ -58,10 +59,12 @@ def test_tools_keep_their_descriptions_in_compiled_form(bundle, tmp_path):
     out = _run(bundle, tmp_path, """
         from workflows.registry import default_registry
         from workflows.base import WorkflowContext
+        from tools.api_inspect import inspect_api
         from project import Project
         import tempfile, pathlib
         ctx = WorkflowContext(project=Project(pathlib.Path(tempfile.mkdtemp()) / "p"), experiment=None, reporter=None, cancel_token=lambda: False)
         empty = [w.id for w in default_registry().all() if not (w.as_tool(ctx).__doc__ or "").strip()]
-        print(json.dumps({"empty": empty}))
+        api_out = inspect_api("evolab.plots.plot_progress")
+        print(json.dumps({"empty": empty, "has_title": "title:" in api_out and "subtitle:" in api_out}))
     """)
-    assert out["empty"] == []
+    assert out["empty"] == [] and out["has_title"]

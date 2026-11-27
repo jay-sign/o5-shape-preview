@@ -253,6 +253,17 @@ class World:
         except Exception:
             pass
         try:
+            from tools.script_runner import kill_active_scripts
+            kill_active_scripts()
+        except Exception:
+            pass
+        active_ma = getattr(self, "_active_main_agent", None)
+        if active_ma is not None and hasattr(getattr(active_ma, "agent", None), "cancel"):
+            try:
+                active_ma.agent.cancel()
+            except Exception:
+                pass
+        try:
             from ai import cancel_all_agents
             cancel_all_agents()   # also reaches the designer/worker/reviewer agents that workflows create themselves
         except Exception:
@@ -327,6 +338,16 @@ class World:
         from workflows.main_agent import MainAgent
         if experiment_id:
             self._active_experiment = self.project.experiment(experiment_id)
+        started_at_project_root = (self._active_experiment is None)
+        root_conv_path = self.project.dir / "conversation.json"
+        prev_root_msgs = 0
+        if started_at_project_root and root_conv_path.is_file():
+            try:
+                prev_data = json.loads(root_conv_path.read_text(encoding="utf-8"))
+                if isinstance(prev_data, dict) and isinstance(prev_data.get("messages"), list):
+                    prev_root_msgs = len(prev_data["messages"])
+            except Exception:
+                prev_root_msgs = 0
         agent = MainAgent(
             project=self.project,
             experiment=self._active_experiment,
@@ -335,7 +356,30 @@ class World:
             guidance_drainer=self._drain_pending_guidance,
             ask_user=self.ask_user,
         )
-        return agent.chat(prompt, files=files)
+        self._active_main_agent = agent
+        try:
+            return agent.chat(prompt, files=files)
+        finally:
+            if getattr(agent, "experiment", None) is not None:
+                self._active_experiment = agent.experiment
+                if started_at_project_root and root_conv_path.is_file():
+                    exp_conv_path = agent.experiment.dir / "conversation.json"
+                    if not exp_conv_path.is_file():
+                        try:
+                            root_conv = json.loads(root_conv_path.read_text(encoding="utf-8"))
+                            if isinstance(root_conv, dict) and isinstance(root_conv.get("messages"), list):
+                                new_msgs = root_conv["messages"][prev_root_msgs:] or root_conv["messages"]
+                                payload = {
+                                    "messages": new_msgs,
+                                    "memory": root_conv.get("memory", ""),
+                                    "history_truncated": bool(root_conv.get("history_truncated")),
+                                }
+                                tmp_conv = exp_conv_path.with_name("conversation.json.tmp")
+                                tmp_conv.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                                tmp_conv.replace(exp_conv_path)
+                        except Exception:
+                            pass
+            self._active_main_agent = None
 
     def generate(self, world_prompt: str):
         """

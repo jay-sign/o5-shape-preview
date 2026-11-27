@@ -485,28 +485,13 @@ export function VideoArtifactViewer({ artifact, src, onOpenDecelCurve }) {
 
 /* 2. 3D Model Viewer (VW.m) */
 
-const DEFAULT_WORLD_XML = `<mujoco model="two_story_tower">
-  <option gravity="0 0 -9.81" timestep="0.002"/>
-  <asset>
-    <material name="concrete" rgba="0.62 0.6 0.57 1"/>
-    <material name="ground" rgba="0.2 0.2 0.19 1"/>
-  </asset>
-  <worldbody>
-    <geom name="ground" type="plane" size="20 20 0.1" material="ground"/>
-    <body name="tower" pos="0 0 3.1">
-      <geom name="walls" type="box" size="3 2.2 3.1" material="concrete"/>
-      <geom name="roof_ledge" type="box" size="3.1 2.3 0.1" pos="0 0 3.1" material="concrete"/>
-    </body>
-  </worldbody>
-</mujoco>`
-
 export function WorldArtifactViewer({ artifact, xmlCode = '', activeTab = 0, onExplore }) {
   const canvasRef = useRef(null)
   const [autoRotate, setAutoRotate] = useState(true)
   const orientationRef = useRef({ a: 0.6, tl: 0.45, S: 150 })
   const dragRef = useRef({ dragging: false, dx: 0, dy: 0 })
 
-  const rawXml = (xmlCode && !xmlCode.includes('\u0000') && xmlCode.includes('<')) ? xmlCode : DEFAULT_WORLD_XML
+  const rawXml = (xmlCode && !xmlCode.includes('\u0000') && xmlCode.includes('<')) ? xmlCode : ''
 
   useEffect(() => {
     if (activeTab === 1) return
@@ -557,6 +542,13 @@ export function WorldArtifactViewer({ artifact, xmlCode = '', activeTab = 0, onE
   }
 
   if (activeTab === 1) {
+    if (!rawXml) {
+      return (
+        <div className="empty" style={{ padding: '24px' }}>
+          No XML source available for this file.
+        </div>
+      )
+    }
     const lines = rawXml.split('\n')
     return (
       <div className="code">
@@ -570,8 +562,8 @@ export function WorldArtifactViewer({ artifact, xmlCode = '', activeTab = 0, onE
     )
   }
 
-  const bodyCount = (rawXml.match(/<body\b/g) || []).length || 14
-  const matCount = (rawXml.match(/<material\b/g) || []).length || 2
+  const bodyCount = rawXml ? (rawXml.match(/<body\b/g) || []).length : 0
+  const matCount = rawXml ? (rawXml.match(/<material\b/g) || []).length : 0
 
   return (
     <div className="vstage">
@@ -911,23 +903,15 @@ export function ImageArtifactViewer({ artifact, src }) {
 }
 
 /* 5. Code Viewer (VW.code) matching o5 Shape.html */
-const DEFAULT_PY = `import bpy
-import numpy as np
-
-# Physical simulation setup and verification
-scene = bpy.context.scene
-rigids = [obj for obj in scene.objects if obj.rigid_body]
-print(f"Active dynamic rigid bodies: {len(rigids)}")
-
-# Verify frame range and point cache
-frame_start = scene.frame_start
-frame_end = scene.frame_end
-fps = scene.render.fps
-print(f"Simulation frames: {frame_start} to {frame_end} ({fps} fps)")
-`
-
 export function CodeArtifactViewer({ code = '', lang = 'py' }) {
-  const text = code || DEFAULT_PY
+  const text = typeof code === 'string' ? code : ''
+  if (!text) {
+    return (
+      <div className="empty" style={{ padding: '24px' }}>
+        This file is empty.
+      </div>
+    )
+  }
   const lines = text.split('\n')
   return (
     <div className="code">
@@ -942,32 +926,20 @@ export function CodeArtifactViewer({ code = '', lang = 'py' }) {
 }
 
 /* 6. Sandboxed HTML Interactive Viewer (VW.html) */
-const DEFAULT_HTML = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
-*{box-sizing:border-box}body{margin:0;padding:28px;background:#121212;color:#ece8e1;font:14px/1.5 system-ui,sans-serif}
-h1{font:400 26px Georgia,serif;margin:0 0 6px}p{color:#98948b;margin:0 0 26px}label{display:flex;justify-content:space-between;margin:18px 0 8px;color:#b9b4aa}output{font-family:ui-monospace,monospace;color:#ece8e1}
-input{width:100%;accent-color:#ece8e1}.row{display:flex;gap:40px;margin:30px 0 20px}.n{font:300 44px ui-monospace,monospace;letter-spacing:-.03em}.l{color:#98948b;font-size:12.5px}
-.bar{position:relative;height:6px;background:#242321;border-radius:6px;margin:6px 0 12px}.f{position:absolute;inset:0 auto 0 0;background:#ece8e1;border-radius:6px;transition:width .2s}.t{position:absolute;top:-5px;bottom:-5px;width:1px;background:#c4896a}
-#v{font-size:15px}.ok{color:#9db89f}.no{color:#c4896a}</style>
-<h1>Simulation Explorer</h1><p>Tune simulation parameters. The estimated trajectory updates dynamically.</p>
-<label>Angular velocity <output id="ho"></output></label><input id="h" type="range" min="0.5" max="5.0" step="0.1" value="1.5">
-<label>Friction coefficient <output id="so"></output></label><input id="s" type="range" min="0.1" max="1.0" step="0.05" value="0.55">
-<div class="row"><div><div class="n" id="g"></div><div class="l">Centrifugal load</div></div><div><div class="n" id="c"></div><div class="l">Settle time</div></div></div>
-<div class="bar"><div class="f" id="f"></div><div class="t" style="left:62.5%"></div></div><div id="v"></div>
-<script>
-const H=document.getElementById("h"),S=document.getElementById("s");
-function u(){const w=+H.value,mu=+S.value,g=w*w*1.6/9.81,t=Math.max(1.2,12.0/(mu*w+0.1));
-document.getElementById("ho").textContent=w.toFixed(1)+" rad/s";document.getElementById("so").textContent=mu.toFixed(2);
-document.getElementById("g").textContent=g.toFixed(2)+" g";document.getElementById("c").textContent=t.toFixed(1)+" s";
-document.getElementById("f").style.width=Math.min(100,g/3*100)+"%";
-const e=document.getElementById("v");e.textContent=g<2.5?"Containment stable.":"High displacement force.";e.className=g<2.5?"ok":"no"}
-H.oninput=S.oninput=u;u();<\/script>`
-
 export function HtmlArtifactViewer({ code = '', activeTab = 0 }) {
   const iframeRef = useRef(null)
-  const srcDoc = code || DEFAULT_HTML
+  const srcDoc = typeof code === 'string' ? code : ''
 
   const reload = () => {
     if (iframeRef.current) iframeRef.current.srcdoc = srcDoc
+  }
+
+  if (!srcDoc) {
+    return (
+      <div className="empty" style={{ padding: '24px' }}>
+        This HTML file is empty.
+      </div>
+    )
   }
 
   if (activeTab === 1) {
@@ -1001,21 +973,6 @@ export function HtmlArtifactViewer({ code = '', activeTab = 0 }) {
 }
 
 /* 7. Markdown Report Viewer (VW.md) */
-const DEFAULT_MD = `# High-Fidelity Physics Simulation Report
-
-Rigid-body trajectory evaluation and multibody contact dynamics analysis.
-
-## Key Metrics
-- **Scene Complexity:** Dynamic rigid bodies simulated with PBR contact friction
-- **Containment:** 100% boundary containment; zero geometry penetration
-- **Cache Status:** Baked point cache verified
-
-## Observations
-- Contact impulses and angular momentum conserved throughout the duration.
-- Keyframe telemetry recorded and available in the artifacts panel.
-
-Run \`python simulation.py\` to reproduce the run.`
-
 export function MarkdownArtifactViewer({
   content = '',
   activeTab = 0,
@@ -1024,7 +981,7 @@ export function MarkdownArtifactViewer({
   artifacts = [],
   onOpenMedia,
 }) {
-  const text = content || DEFAULT_MD
+  const text = typeof content === 'string' ? content : ''
 
   const resolveImage = (src) => {
     if (!src || typeof src !== 'string') return ''
@@ -1084,6 +1041,14 @@ export function MarkdownArtifactViewer({
     },
   }), [resolveMediaSrc, projectPath, artifacts, onOpenMedia])
 
+  if (!text) {
+    return (
+      <div className="empty" style={{ padding: '24px' }}>
+        This document is empty.
+      </div>
+    )
+  }
+
   if (activeTab === 1) {
     const lines = text.split('\n')
     return (
@@ -1108,20 +1073,6 @@ export function MarkdownArtifactViewer({
 }
 
 /* 8. JSON Tree Explorer (VW.json) */
-const DEFAULT_JSON = {
-  winner: 'hex_pod',
-  peak_g: 14.8,
-  cost_usd: 1.42,
-  mass_g: 38,
-  candidates: [
-    { id: 'flat_foam', g: 31.2, cost: 0.35, ok: false },
-    { id: 'sleeve', g: 22.4, cost: 0.6, ok: true },
-    { id: 'lattice', g: 19.1, cost: 2.8, ok: true },
-    { id: 'hex_pod', g: 14.8, cost: 1.42, ok: true },
-  ],
-  review: { score: 9.4, passed: true },
-}
-
 export function JsonArtifactViewer({ content = '', json = null, activeTab = 0 }) {
   const { data, rawString } = useMemo(() => {
     if (json) {
@@ -1135,7 +1086,7 @@ export function JsonArtifactViewer({ content = '', json = null, activeTab = 0 })
         return { data: null, rawString: content }
       }
     }
-    return { data: DEFAULT_JSON, rawString: JSON.stringify(DEFAULT_JSON, null, 2) }
+    return { data: null, rawString: '' }
   }, [content, json])
 
   const renderTreeNode = (val, key = null, path = 'root') => {
@@ -1166,6 +1117,14 @@ export function JsonArtifactViewer({ content = '', json = null, activeTab = 0 })
     )
   }
 
+  if (!rawString && !data) {
+    return (
+      <div className="empty" style={{ padding: '24px' }}>
+        This JSON file is empty.
+      </div>
+    )
+  }
+
   if (activeTab === 1 || !data) {
     const lines = (rawString || '').split('\n')
     return (
@@ -1185,17 +1144,6 @@ export function JsonArtifactViewer({ content = '', json = null, activeTab = 0 })
 
 /* 9. CSV Sortable Data Table (VW.csv) */
 export function CsvArtifactViewer({ content = '', activeTab = 0 }) {
-  const defaultHeaders = ['t_ms', 'accel_g', 'force_n', 'vel_ms']
-  const defaultRows = useMemo(() => {
-    return Array.from({ length: 31 }, (_, i) => {
-      const m = i * 4
-      const x = m - 8
-      const g = x > 0 && x < 82 ? 14.8 * Math.sin((Math.PI * x) / 82) : 0
-      const v = x <= 0 ? 11.03 : x >= 82 ? 0 : (11.03 * (1 + Math.cos((Math.PI * x) / 82))) / 2
-      return [m, +g.toFixed(2), +(g * 0.096 * 9.81).toFixed(2), +v.toFixed(2)]
-    })
-  }, [])
-
   const { headers, rows, rawCsv } = useMemo(() => {
     if (content && typeof content === 'string') {
       const lines = content.trim().split(/\r?\n/).filter(Boolean)
@@ -1211,9 +1159,8 @@ export function CsvArtifactViewer({ content = '', activeTab = 0 }) {
         return { headers: h, rows: r, rawCsv: content }
       }
     }
-    const raw = [defaultHeaders.join(','), ...defaultRows.map((r) => r.join(','))].join('\n')
-    return { headers: defaultHeaders, rows: defaultRows, rawCsv: raw }
-  }, [content, defaultRows])
+    return { headers: [], rows: [], rawCsv: '' }
+  }, [content])
 
   const [sortCol, setSortCol] = useState(-1)
   const [sortDir, setSortDir] = useState(1)
@@ -1241,6 +1188,14 @@ export function CsvArtifactViewer({ content = '', activeTab = 0 }) {
     const nums = rows.map((r) => Number(r[peakColIdx])).filter((n) => !isNaN(n))
     return nums.length ? Math.max(...nums) : null
   }, [rows, peakColIdx])
+
+  if (!rawCsv) {
+    return (
+      <div className="empty" style={{ padding: '24px' }}>
+        No tabular data available.
+      </div>
+    )
+  }
 
   if (activeTab === 1) {
     const lines = rawCsv.split('\n')
@@ -1669,6 +1624,53 @@ export function FormArtifactViewer({ onSendToAgent }) {
 }
 
 /* Main Unified Artifact Detail Container (.pv) matching o5 Shape.html */
+function buildReadableArtifactPaths(artifact, project, projectPath) {
+  const name = artifact?.name || ''
+  const rawPath = String(artifact?.path || name || '')
+  const expBase = String(project?.experiment_path || projectPath || project?.project_path || project?.path || '').replace(/[/\\]+$/, '')
+  const projBase = String(project?.project_path || projectPath || project?.path || '').replace(/[/\\]+$/, '')
+  const isAbsolute = rawPath.includes(':') || rawPath.startsWith('/') || rawPath.startsWith('\\')
+
+  const candidates = []
+  const add = (p) => {
+    if (!p || typeof p !== 'string') return
+    const norm = p.replace(/\\/g, '/')
+    if (!candidates.includes(norm)) candidates.push(norm)
+  }
+
+  if (rawPath) {
+    if (isAbsolute) {
+      add(rawPath)
+    } else if (expBase) {
+      const cleanRel = rawPath.replace(/^\.\//, '').replace(/^[/\\]+/, '')
+      add(`${expBase}/${cleanRel}`)
+    } else {
+      add(rawPath)
+    }
+  }
+
+  if (artifact?.relative_path && projBase) {
+    add(`${projBase}/${String(artifact.relative_path).replace(/^[/\\]+/, '')}`)
+  }
+
+  if (expBase && name) {
+    add(`${expBase}/${name}`)
+    add(`${expBase}/artifacts/${name}`)
+  }
+
+  if (projBase && projBase !== expBase) {
+    if (rawPath && !isAbsolute) {
+      add(`${projBase}/${rawPath.replace(/^\.\//, '').replace(/^[/\\]+/, '')}`)
+    }
+    if (name) {
+      add(`${projBase}/${name}`)
+      add(`${projBase}/artifacts/${name}`)
+    }
+  }
+
+  return candidates
+}
+
 export default function ArtifactDetailViewer({
   artifact,
   artifacts = [],
@@ -1684,8 +1686,9 @@ export default function ArtifactDetailViewer({
 }) {
   const [activeTab, setActiveTab] = useState(0)
   const [copied, setCopied] = useState(false)
-  const [fileText, setFileText] = useState('')
+  const [fileText, setFileText] = useState(null)
   const [loadingFile, setLoadingFile] = useState(false)
+  const [loadError, setLoadError] = useState(false)
 
   // Comparison State (v18)
   const [comparingWith, setComparingWith] = useState(null)
@@ -1699,66 +1702,67 @@ export default function ArtifactDetailViewer({
 
   const name = artifact?.name || ''
   const ext = name.split('.').pop()?.toLowerCase() || ''
-  const src = resolveMediaSrc ? resolveMediaSrc(artifact?.path, projectPath) : artifact?.path
+  const effectiveBasePath = project?.experiment_path || projectPath || project?.project_path || project?.path
+  const src = resolveMediaSrc ? resolveMediaSrc(artifact?.path, effectiveBasePath) : artifact?.path
 
-  const rawPath = artifact?.path || artifact?.name || ''
-  const isAbsolute = rawPath.includes(':') || rawPath.startsWith('/') || rawPath.startsWith('\\')
-  const fullPath = useMemo(() => {
-    if (!rawPath) return ''
-    if (isAbsolute) return rawPath
-    if (!projectPath) return rawPath
-    return `${projectPath.replace(/[/\\]+$/, '')}/${rawPath.replace(/^[/\\]+/, '')}`
-  }, [rawPath, isAbsolute, projectPath])
+  const candidatePaths = useMemo(
+    () => buildReadableArtifactPaths(artifact, project, projectPath),
+    [artifact?.path, artifact?.name, artifact?.relative_path, project?.experiment_path, project?.project_path, project?.path, projectPath]
+  )
+  const fullPath = candidatePaths[0] || ''
 
   // Real disk file reader via Electron IPC
   useEffect(() => {
     let active = true
-    setFileText('')
+    setFileText(null)
+    setLoadError(false)
     setActiveTab(0)
+    setComparingWith(null)
+    setIsCompareMenuOpen(false)
 
-    if (!fullPath || !window.api?.readFile) {
-      if (artifact?.content) setFileText(artifact.content)
+    const hasInline = typeof artifact?.content === 'string'
+
+    if (candidatePaths.length === 0 || !window.api?.readFile) {
+      setLoadingFile(false)
+      if (hasInline) {
+        setFileText(artifact.content)
+      } else if (fullPath) {
+        setLoadError(true)
+      }
       return
     }
 
     setLoadingFile(true)
     const tryRead = async () => {
       try {
-        let buf = await window.api.readFile(fullPath)
-        if (!buf && projectPath && !fullPath.includes('/artifacts/') && !fullPath.includes('\\artifacts\\')) {
-          const altPath = `${projectPath.replace(/[/\\]+$/, '')}/artifacts/${name}`
-          try { buf = await window.api.readFile(altPath) } catch {}
-        }
-        if (!active) return
-        setLoadingFile(false)
-        if (buf) {
+        for (const cand of candidatePaths) {
+          if (!active) return
           try {
-            const text = new TextDecoder('utf-8').decode(buf)
-            setFileText(text)
-          } catch (err) {
-            console.error('Failed to decode file text:', err)
-            if (artifact?.content) setFileText(artifact.content)
-          }
-        } else if (artifact?.content) {
-          setFileText(artifact.content)
-        }
-      } catch (err) {
-        if (!active) return
-        if (projectPath && !fullPath.includes('/artifacts/') && !fullPath.includes('\\artifacts\\')) {
-          const altPath = `${projectPath.replace(/[/\\]+$/, '')}/artifacts/${name}`
-          try {
-            const altBuf = await window.api.readFile(altPath)
+            const buf = await window.api.readFile(cand)
             if (!active) return
-            setLoadingFile(false)
-            if (altBuf) {
-              setFileText(new TextDecoder('utf-8').decode(altBuf))
+            if (buf) {
+              setLoadingFile(false)
+              setFileText(new TextDecoder('utf-8').decode(buf))
               return
             }
           } catch {}
         }
+        if (!active) return
+        setLoadingFile(false)
+        if (hasInline) {
+          setFileText(artifact.content)
+        } else {
+          setLoadError(true)
+        }
+      } catch (err) {
+        if (!active) return
         setLoadingFile(false)
         console.error('Error reading file from disk:', err)
-        if (artifact?.content) setFileText(artifact.content)
+        if (hasInline) {
+          setFileText(artifact.content)
+        } else {
+          setLoadError(true)
+        }
       }
     }
     tryRead()
@@ -1766,9 +1770,9 @@ export default function ArtifactDetailViewer({
     return () => {
       active = false
     }
-  }, [fullPath, artifact?.content])
+  }, [candidatePaths, fullPath, artifact?.content])
 
-  const content = fileText || artifact?.content || ''
+  const content = fileText !== null ? fileText : (typeof artifact?.content === 'string' ? artifact.content : '')
 
   // Determine kind matching o5 Shape.html
   const kind = useMemo(() => {
@@ -2152,7 +2156,15 @@ export default function ArtifactDetailViewer({
 
       {/* Dynamic Viewer Body based on type matching o5 Shape.html */}
       <div className="vbody">
-        {kind === 'world' ? (
+        {loadingFile && fileText === null && !artifact?.content && !(kind === 'json' && artifact?.json) && !['v', 'm', 'image', 'p1', 'p2'].includes(kind) ? (
+          <div className="empty" style={{ padding: '24px' }}>
+            Loading {artifact.name}…
+          </div>
+        ) : loadError && fileText === null && !artifact?.content && !(kind === 'json' && artifact?.json) && ['code', 'html', 'md', 'json', 'csv', 'world', 'file'].includes(kind) ? (
+          <div className="empty" style={{ padding: '24px' }}>
+            Could not read <code>{artifact.name}</code> from disk. It may be a temporary scratch file or may have been moved.
+          </div>
+        ) : kind === 'world' ? (
           <WorldArtifactViewer
             artifact={artifact}
             xmlCode={content}
@@ -2184,7 +2196,7 @@ export default function ArtifactDetailViewer({
           <MarkdownArtifactViewer
             content={content}
             activeTab={activeTab}
-            projectPath={projectPath}
+            projectPath={effectiveBasePath}
             resolveMediaSrc={resolveMediaSrc}
             artifacts={artifacts}
             onOpenMedia={onOpenMedia}

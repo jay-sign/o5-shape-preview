@@ -8,9 +8,14 @@ from ._core import ToolCollection, ToolResponse, Workspace, err, parse_json
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 
 
+def _safe_existing(ws, rel: str):
+    """Resolve an existing file in the workspace, checking artifacts/<rel> for bare workflow deliverable names."""
+    return ws.existing(rel)
+
+
 def _open(ws, rel):
     from PIL import Image
-    p = ws.safe(rel)
+    p = _safe_existing(ws, rel)
     if not p.is_file() or p.suffix.lower() not in IMG_EXT: raise FileNotFoundError(rel)
     return Image.open(p).convert("RGB")
 
@@ -112,16 +117,16 @@ def build(root) -> ToolCollection:
 
     @tc
     def make_video_from_images(path: str, image_paths_json: str, seconds_per_image: float = 2.0, fps: int = 24) -> dict:
-        """Turn an ordered list of images into an mp4 slideshow (no audio). All images are scaled to the first image's size.
+        """Turn an ordered list of still slides into an mp4 SLIDESHOW (holds each image 0.2-30s, no audio).
+        NEVER use this for animation or simulation frame sequences — use make_video_from_frames instead.
 
         Args:
             path: Output .mp4 path inside the workspace.
             image_paths_json: JSON list of image paths inside the workspace (1 to 200).
-            seconds_per_image: How long each image stays on screen, 0.2 to 30.
+            seconds_per_image: How long each slide stays on screen, 0.2 to 30.
             fps: Frames per second, 10 to 60.
         """
         import imageio_ffmpeg
-        from PIL import Image
         try: out = ws.out(path, ".mp4")
         except ValueError as e: return err("bad_path", str(e))
         paths, e = parse_json(image_paths_json, "image_paths_json")
@@ -140,29 +145,90 @@ def build(root) -> ToolCollection:
         return dict(ok=True, path=ws.rel(out), duration_s=info["duration_s"], size=[W, H])
 
     @tc
-    def sample_video_frames(path: str, count: int = 8, sheet_path: str = "") -> ToolResponse:
-        """Look inside a video: returns its facts (duration, size, fps, audio) and a contact sheet of evenly spaced frames, plus motion and black-frame
-        checks. Use it to review any film before delivering it, because a model cannot watch video directly.
+    def make_video_from_frames(path: str, image_paths_json: str, fps: int = 24) -> dict:
+        """Encode an ordered sequence of rendered frames into a smooth H.264 .mp4 video (1 image = 1 video frame, no slideshow hold).
+        Use this instead of make_video_from_images whenever assembling simulation, rollout, or animation frames.
 
         Args:
-            path: Video file inside the workspace (mp4, mov, webm).
+            path: Output .mp4 path inside the workspace.
+            image_paths_json: JSON list of frame image paths inside the workspace (2 to 2000).
+            fps: Playback frame rate, 10 to 60 (default 24).
+        """
+        import imageio_ffmpeg
+        try: out = ws.out(path, ".mp4")
+        except ValueError as e: return err("bad_path", str(e))
+        paths, e = parse_json(image_paths_json, "image_paths_json")
+        if e: return e
+        if not isinstance(paths, list) or not 2 <= len(paths) <= 2000: return err("bad_count", "give between 2 and 2000 frame paths")
+        if not 10 <= fps <= 60: return err("bad_option", "fps 10-60")
+        try: first = _open(ws, paths[0])
+        except (FileNotFoundError, ValueError) as e: return err("image_not_found", f"cannot open frame: {e}")
+        W, H = (first.width // 2) * 2, (first.height // 2) * 2
+        if W <= 0 or H <= 0 or W * H > 3840 * 2160: return err("too_large", "invalid or >4K frame dimensions")
+        w = imageio_ffmpeg.write_frames(str(out), (W, H), fps=fps, quality=8, macro_block_size=1, output_params=["-movflags", "+faststart"])
+        w.send(None)
+        try:
+            for idx, p in enumerate(paths):
+                im = first if idx == 0 else _open(ws, p)
+                if im.size != (W, H):
+                    im = im.resize((W, H))
+                w.send(np.ascontiguousarray(np.array(im)))
+        except (FileNotFoundError, ValueError) as e:
+            w.close()
+            return err("image_not_found", f"cannot open frame: {e}")
+        w.close()
+        info = video_info(out)
+        return dict(ok=True, path=ws.rel(out), duration_s=info["duration_s"], frames=len(paths), fps=fps, size=[W, H])
+
+    @tc
+    def sample_video_frames(path: str, count: int = 8, sheet_path: str = "") -> ToolResponse:
+        """Look inside a video or animated GIF: returns its facts (duration, size, fps, cadence/motion check) and a contact sheet of evenly spaced frames.
+        Use it to verify smooth motion and start-to-end completion before delivering any video.
+
+        Args:
+            path: Video or GIF file inside the workspace (mp4, mov, webm, mkv, gif).
             count: Number of frames to sample, 2 to 24.
             sheet_path: Optional output PNG path for the sheet. Defaults to <video>_frames.png.
         """
         from PIL import Image, ImageDraw
-        try: src = ws.safe(path)
+        try: src = _safe_existing(ws, path)
         except ValueError as e: return err("bad_path", str(e))
-        if not src.is_file() or src.suffix.lower() not in (".mp4", ".mov", ".webm", ".mkv"): return err("not_a_video", "path must be an existing mp4, mov, webm or mkv file")
+        ext = src.suffix.lower()
+        if not src.is_file() or ext not in (".mp4", ".mov", ".webm", ".mkv", ".gif"): return err("not_a_video", "path must be an existing mp4, mov, webm, mkv or gif file")
         if not 2 <= count <= 24: return err("bad_option", "count must be 2 to 24")
-        try: info = video_info(src)
-        except Exception as e: return err("unreadable_video", str(e)[:200])
-        if not info["has_video"] or not info["duration_s"]: return err("unreadable_video", "no decodable video stream")
-        out = ws.out(sheet_path or (ws.rel(src.with_suffix("")) + "_frames.png"), ".png"); dur = info["duration_s"]
-        times = list(np.linspace(0, max(dur - 1.0 / (info["fps"] or 25), 0), count)); frames, _ = read_frames(src, times)
+        if ext == ".gif":
+            try:
+                im = Image.open(src); n_frames = max(1, getattr(im, "n_frames", 1))
+                dur_ms = im.info.get("duration") or 50
+                dur = round(n_frames * dur_ms / 1000.0, 2)
+                info = dict(duration_s=dur, width=im.width, height=im.height, fps=round(1000.0 / max(1, dur_ms), 1), has_audio=False, has_video=True)
+                pick = sorted({int(i) for i in np.linspace(0, n_frames - 1, min(count, n_frames))})
+                frames = []
+                for idx in pick:
+                    im.seek(idx); frames.append((round(idx * dur_ms / 1000.0, 2), np.array(im.convert("RGB"))))
+            except Exception as e:
+                return err("unreadable_video", str(e)[:200])
+        else:
+            try: info = video_info(src)
+            except Exception as e: return err("unreadable_video", str(e)[:200])
+            if not info["has_video"] or not info["duration_s"]: return err("unreadable_video", "no decodable video stream")
+            dur = info["duration_s"]
+            times = list(np.linspace(0, max(dur - 1.0 / (info["fps"] or 25), 0), count)); frames, _ = read_frames(src, times)
+        default_sheet = ws.rel(src.with_suffix("")) + "_frames.png"
+        if not sheet_path and getattr(ws, "_explicit_root", None) is None:
+            try:
+                from tools.tool_scope import tool_scope
+                if tool_scope.temp_dir is not None:
+                    default_sheet = f"temp/{src.stem}_frames.png"
+            except Exception:
+                pass
+        out = ws.out(sheet_path or default_sheet, ".png")
         lum = np.array([f.mean() for _, f in frames]); diffs = np.array([np.abs(frames[i + 1][1].astype(np.int16) - frames[i][1].astype(np.int16)).mean() for i in range(len(frames) - 1)])
         issues = []
         if (lum < 12).mean() > 0.3: issues.append("more than 30 percent of sampled frames are near-black")
         if len(diffs) and diffs.mean() < 0.3: issues.append("sampled frames barely change: the video may be frozen or static")
+        if len(diffs) and dur >= 6.0 and (diffs < 0.05).mean() >= 0.4:
+            issues.append("many identical consecutive sampled frames (looks like a slow slideshow hold — encode full frame sequence with make_video_from_frames)")
         if not info["has_audio"]: issues.append("no audio track")
         if dur < 2: issues.append("shorter than 2 seconds")
         tw = 420; th = int(frames[0][1].shape[0] * tw / frames[0][1].shape[1]); cols = 4; rows = (len(frames) + cols - 1) // cols

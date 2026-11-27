@@ -62,9 +62,13 @@ class CityWhatIfWorkflow(BaseWorkflow):
                 city = us.City.template(key)
             else:
                 city = us.City.load(place, radius=radius)
-        except Exception as exc:                                           # offline or unknown place: carry on with the demo city
-            city = us.City.synthetic()
-            note = f" (could not load '{place}': {type(exc).__name__}; used the demo city instead)"
+        except Exception as exc:
+            avail = ", ".join(sorted(TEMPLATES))
+            return s.finish(
+                f"Could not load real-world map data for '{place}' ({type(exc).__name__}: {exc}). "
+                f"Check internet connectivity / spelling, or pass place='demo' or a built-in template ({avail}).",
+                success=False,
+            )
 
         base = city.fork("baseline")
         s.phase("Traffic assignment", "finding the bottlenecks")
@@ -114,10 +118,33 @@ class CityWhatIfWorkflow(BaseWorkflow):
                 shutil.copy(cdir / "report.html", out / "traffic_comparison.html"); s._note("traffic_comparison.html")
             for f in (cdir / "figures").glob("*.png"):
                 shutil.copy(f, out / f"traffic_{f.name}"); s._note(f"traffic_{f.name}")
+            try:
+                from cityflow.video import find_ffmpeg
+                if find_ffmpeg():
+                    us.render_comparison_video(base, alt, str(out / "traffic_comparison.mp4"), size="720p", fps=20, quality="good")
+                    video = s._note("traffic_comparison.mp4")
+            except Exception as exc:
+                s.progress(f"traffic_comparison.mp4 skipped: {type(exc).__name__}")
             bm, am = base.results["assignment"].metrics, alt.results["assignment"].metrics
             metrics.update({f"alt_{k}": v for k, v in am.items() if isinstance(v, (int, float))})
             summary += (f" After {edit}: average speed {bm['avg_speed_kmh']:.1f} -> {am['avg_speed_kmh']:.1f} km/h, trip time "
                         f"{bm['avg_trip_time_min']:.1f} -> {am['avg_trip_time_min']:.1f} min, total delay {bm['total_delay_veh_h']:.0f} -> {am['total_delay_veh_h']:.0f} veh-h.")
+        bm = base.results["assignment"].metrics
+        hl_nums = [
+            (f"{bm.get('avg_speed_kmh', 0.0):.1f} km/h", "Baseline speed"),
+            (f"{bm.get('total_delay_veh_h', 0.0):.0f} veh-h", "Baseline delay"),
+        ]
+        tbl_rows = [["Baseline", f"{bm.get('avg_speed_kmh', 0.0):.1f}", f"{bm.get('avg_trip_time_min', 0.0):.1f}", f"{bm.get('total_delay_veh_h', 0.0):.0f}"]]
+        if alt:
+            am = alt.results["assignment"].metrics
+            hl_nums = [
+                (f"{bm.get('avg_speed_kmh', 0.0):.1f} -> {am.get('avg_speed_kmh', 0.0):.1f} km/h", "Avg speed"),
+                (f"{bm.get('avg_trip_time_min', 0.0):.1f} -> {am.get('avg_trip_time_min', 0.0):.1f} min", "Trip time"),
+                (f"{bm.get('total_delay_veh_h', 0.0):.0f} -> {am.get('total_delay_veh_h', 0.0):.0f} veh-h", "Total delay"),
+            ]
+            tbl_rows.append([edit or change, f"{am.get('avg_speed_kmh', 0.0):.1f}", f"{am.get('avg_trip_time_min', 0.0):.1f}", f"{am.get('total_delay_veh_h', 0.0):.0f}"])
+        s.save_table("city_whatif_summary.md", ["Scenario", "Avg speed (km/h)", "Trip time (min)", "Total delay (veh-h)"], tbl_rows, title=f"{city.name}: {change}")
+        s.headline(hl_nums, finding=summary)
         s.save_json("city_whatif.json", {"place": place, "city": city.name, "change": change, "edit": edit, "bottlenecks": worst, "metrics": metrics})
         s.record("city", {"place": place, "change": change}, "assignment", {"duration": duration}, metrics, seed=seed, stage="evaluation")
         return s.finish(summary, video=video, bottlenecks=worst, edit=edit)

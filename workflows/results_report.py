@@ -42,26 +42,36 @@ class ResultsReportWorkflow(BaseWorkflow):
         return "report"
 
     def run(self, ctx: WorkflowContext, finding: str = "", key_numbers_json: str = "", next_steps: str = "", subtitle: str = "",
-            theme: str = "fog", max_images: int = 8, deck: bool = False, **kw) -> dict[str, Any]:
+            theme: str = "fog", max_images: int = 8, deck: bool = False, images_json: str = "", videos_json: str = "", **kw) -> dict[str, Any]:
         s = Session(ctx, self.id)
         art = s.exp.artifacts_dir
-        if not (list(art.glob("*.png")) or list(art.glob("charts/*.png")) or list(art.glob("*.mp4")) or list(art.glob("*.md"))):
-            return s.finish("There is nothing to report on yet: run a workflow first so the experiment has charts, tables or videos.", success=False, keep_headline=True)
+        if not (list(art.glob("*.png")) or list(art.glob("charts/*.png")) or list(art.glob("*.mp4")) or list(art.glob("*.md")) or list(art.glob("*.json"))):
+            return s.finish("There is nothing to report on yet: run a workflow or script first so the experiment has charts, tables, metrics or videos.", success=False, keep_headline=True)
         hl_path = s.exp.dir / "headline.json"
         try:
             hl = json.loads(hl_path.read_text(encoding="utf-8")) if hl_path.is_file() else {}
         except ValueError:
             hl = {}
+        hl_finding = str(hl.get("finding") or "").strip()
+        explicit_new_finding = bool(finding.strip()) and bool(hl_finding) and (" ".join(finding.lower().split()) != " ".join(hl_finding.lower().split()))
         try:
-            nums = json.loads(key_numbers_json) if key_numbers_json else list(hl.get("numbers") or [])
+            if key_numbers_json:
+                nums = json.loads(key_numbers_json)
+            elif explicit_new_finding:
+                nums = []
+            else:
+                nums = list(hl.get("numbers") or [])
         except ValueError:
             return s.finish("key_numbers_json must be a JSON list of {value, label}.", success=False, keep_headline=True)
-        next_steps = next_steps or str(hl.get("next_steps") or "")
-        if not finding and hl.get("finding"):
-            finding = str(hl["finding"])
+        if not next_steps and not explicit_new_finding:
+            next_steps = str(hl.get("next_steps") or "")
+        summary_txt = "" if explicit_new_finding else str(hl.get("summary") or "")
+        hl_bullets = [] if explicit_new_finding else list(hl.get("highlights") or [])
+        if not finding and hl_finding:
+            finding = hl_finding
         if not finding:
             finding = (s.exp.dir / "answer.md").read_text(encoding="utf-8").splitlines()[0].lstrip("# ").strip() if (s.exp.dir / "answer.md").is_file() else "Experiment results"
-        out = present(s, finding=finding, nums=nums, next_steps=next_steps, subtitle=subtitle, theme=theme, max_images=max_images, deck=deck)
+        out = present(s, finding=finding, nums=nums, next_steps=next_steps, subtitle=subtitle, theme=theme, max_images=max_images, deck=deck, images_json=images_json, videos_json=videos_json, summary=summary_txt, highlights=hl_bullets)
         if not out["ok"]:
             return s.finish(out["error"], success=False, keep_headline=True)
         c = out["counts"]
@@ -70,17 +80,19 @@ class ResultsReportWorkflow(BaseWorkflow):
     def as_tool(self, ctx: WorkflowContext) -> Callable:
         wf = self
 
-        def build_results_report(finding: str = "", key_numbers_json: str = "", next_steps: str = "", subtitle: str = "", theme: str = "fog", max_images: int = 8, deck: bool = False) -> str:
+        def build_results_report(finding: str = "", key_numbers_json: str = "", next_steps: str = "", subtitle: str = "", theme: str = "fog", max_images: int = 8, deck: bool = False, images_json: str = "", videos_json: str = "") -> str:
             """Build a designed HTML report from the active experiment's outputs.
 
             Args:
-                finding: The report title: one sentence that states the main finding (default: first line of answer.md).
+                finding: The report title: one sentence that states the main finding (default: headline.json or first line of answer.md).
                 key_numbers_json: Optional JSON list of 2-4 {"value": "42%", "label": "..."} headline numbers, taken from tool results.
                 next_steps: Optional next steps separated by semicolons.
                 subtitle: Optional line under the title.
                 theme: fog, ink, moss or petal.
                 max_images: Most charts to include (1-20).
                 deck: Also build a slide deck (results_deck.pptx) from the same material.
+                images_json: Optional JSON list of specific chart/image filenames under artifacts/ to feature.
+                videos_json: Optional JSON list of specific .mp4 filenames under artifacts/ to feature.
             """
-            return json.dumps(wf.run(ctx, finding=finding, key_numbers_json=key_numbers_json, next_steps=next_steps, subtitle=subtitle, theme=theme, max_images=max_images, deck=deck), indent=2, default=str)
+            return json.dumps(wf.run(ctx, finding=finding, key_numbers_json=key_numbers_json, next_steps=next_steps, subtitle=subtitle, theme=theme, max_images=max_images, deck=deck, images_json=images_json, videos_json=videos_json), indent=2, default=str)
         return build_results_report

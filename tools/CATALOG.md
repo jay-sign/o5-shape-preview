@@ -1,6 +1,6 @@
 # o5 Shape Capability & Tool Catalog
 
-This catalog defines what **o5 Shape Preview** can simulate, build, and deliver. Use this as your reference when drafting `experiment.md`.
+This catalog defines what **o5 Shape Preview** can simulate, build, and deliver. For exact Python signatures and docstrings at runtime (in both dev and compiled release builds), call `inspect_api("<module_or_symbol>")` or read `docs/API_CHEATSHEET.md`.
 
 ---
 
@@ -105,7 +105,7 @@ The Worker can produce professional deliverables:
 - **Design System & Palettes (`design_tools` in `tools.artifacts`)**:
   - `list_design_options`, `get_design_tokens`, `make_theme`, `check_palette`.
 - **Media & Frame Processing (`media_tools` in `tools.artifacts`)**:
-  - `make_contact_sheet`, `make_before_after`, `make_video_from_images`, `sample_video_frames`.
+  - `make_contact_sheet`, `make_before_after`, `make_video_from_images`, `make_video_from_frames`, `sample_video_frames`.
 - **Deterministic Claim Checker (`qa_tools` in `tools.artifacts`)**:
   - `check_numbers`, `check_file_numbers`, `check_contrast`, `inspect_image`: Traces all numbers in reports/decks back to raw simulation logs; rejects ungrounded or invented statistics.
 - **Standalone Reproduction Script (`rerun.py`)**:

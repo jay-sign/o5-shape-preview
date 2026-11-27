@@ -272,6 +272,16 @@ class BallisticsTrajectoryWorkflow(BaseWorkflow):
             summary_msg = (f"Launched at {launch_speed} m/s, apex {max_height} m, landed {range_m} m from the ramp end "
                            f"(simulated in {wall_s:.1f} s).")
 
+        from ._lab import write_headline
+        nums = [
+            (f"{ramp_angle_deg:g}°", "Ramp angle"),
+            (f"{launch_speed} m/s" if launched else "No launch", "Takeoff speed"),
+            (f"{range_m} m" if landed else ("In air" if launched else "0 m"), "Range"),
+        ]
+        if launched and max_height is not None:
+            nums.append((f"{max_height} m", "Apex altitude"))
+        write_headline(experiment.dir, title=self.title, finding=summary_msg, numbers=nums, workflow=self.id)
+
         return {
             "success": True,
             "workflow_id": self.id,

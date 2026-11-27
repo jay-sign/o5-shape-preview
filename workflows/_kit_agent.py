@@ -105,7 +105,11 @@ def kit_agent_tool(wf: BaseWorkflow, ctx: WorkflowContext) -> Callable:
         loop = ExperimentSimulationWorkflow()
         last = loop._execute_agent_loop(agent, _first_message(wf, kit, ctx.project, brief, engine_doc), ctx=ctx)
         final = (getattr(last, "text", "") or "").strip()
-        res = state["last_ok"] or state["last"] or {"success": False, "summary": "The workflow agent finished without running the simulation."}
+        last_res = state["last"] if isinstance(state["last"], dict) else None
+        if last_res and last_res.get("hand_over"):
+            res = last_res
+        else:
+            res = state["last_ok"] or last_res or {"success": False, "summary": "The workflow agent finished without running the simulation."}
         res = dict(res)
         if final:
             res["agent_summary"] = final

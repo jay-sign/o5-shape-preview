@@ -122,6 +122,12 @@ class TrafficLayoutWorkflow(BaseWorkflow):
                        r["bottlenecks"][0]["edge"] if r["bottlenecks"] else "-"] for r in ranked], "Layouts ranked by total travel time")
         s.save_json("traffic_results.json", {"model": "static user equilibrium (Frank-Wolfe, BPR)", "layouts": [{k: v for k, v in r.items() if k not in ("flow", "vc", "net")} for r in results],
                                              "best": best["name"], "unconverged": unconverged})
+        pct_diff = 100 * (best["delay_vehicle_hours"] - ref) / max(ref, 1e-9)
+        s.headline([
+            (str(best["name"]), "Best layout"),
+            (f"{best['delay_vehicle_hours']:.0f} veh-h", f"Total delay ({pct_diff:+.0f}% vs ref)"),
+            (f"{best['avg_trip_time_min']:.1f} min", "Mean trip time"),
+        ])
         warn = f" Note: assignment had not fully converged for {', '.join(unconverged)}." if unconverged else ""
         return s.finish(f"Best layout: '{best['name']}' - delay {best['delay_vehicle_hours']:.0f} veh-h vs {ref:.0f} for the current layout "
                         f"({100*(best['delay_vehicle_hours']-ref)/max(ref,1e-9):+.0f}%).{warn}", best=best["name"])

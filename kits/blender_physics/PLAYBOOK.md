@@ -7,3 +7,5 @@
 5. **Final.** `quality='preview'` (1280x720) or `'final'` (1920x1080). The built-in check reads the stills for exposure, contrast and subjects in frame.
 
 Tools: `shape_tools/stage.py` (lighting, sky, floor, camera direction, probe-and-fix, checks), `shape_tools.scene.light`, `shape_tools.materials`.
+
+**Open reference entrypoints (`run_experiment`):** `workflows.blender_visual_physics` (`BlenderVisualPhysicsWorkflow`), `shape_tools.stage`, `shape.parts`, `kernel.mujoco.simulate`. Do not invoke raw `bpy` in `run_script`; use `run_visual_physics`, `render_cinematic_replay`, or `run_experiment`.

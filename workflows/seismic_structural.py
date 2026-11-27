@@ -220,6 +220,20 @@ class SeismicStructuralWorkflow(BaseWorkflow):
             f"Maximum drift ratio was {max_drift_ratio:.4f} (Status: {'SURVIVED' if survived else 'EXCEEDED COLLAPSE LIMIT'})."
         )
 
+        from ._lab import write_headline
+        write_headline(
+            experiment.dir,
+            title=self.title,
+            finding=summary_msg,
+            numbers=[
+                (f"{max_drift_ratio:.4f}", "Max drift ratio"),
+                ("SURVIVED" if survived else "COLLAPSED", "Structural status"),
+                (str(floors), "Stories"),
+                (f"{amplitude_m:g} m @ {freq_hz:g} Hz", "Ground motion"),
+            ],
+            workflow=self.id,
+        )
+
         return {
             "success": True,
             "workflow_id": self.id,

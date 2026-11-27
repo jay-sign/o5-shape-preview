@@ -114,6 +114,11 @@ class PolicyTrainingWorkflow(BaseWorkflow):
         s.save_json("policy_results.json", {"method": "OpenAI-style evolution strategies, tanh MLP (24 hidden)", "iterations_run": trained_iters, "morphology": morph.describe(),
                                             "untrained": {"mean_m": d_b.mean(), "falls": f_b}, "trained": {"mean_m": d_a.mean(), "falls": f_a}, "history": hist})
         improved = bool(d_a.mean() > d_b.mean() + 0.5 and d_a.mean() > 1.0)
+        s.headline([
+            (f"{d_a.mean():.2f} ± {d_a.std():.2f} m", "Trained distance"),
+            (f"{d_b.mean():.2f} ± {d_b.std():.2f} m", "Untrained baseline"),
+            (f"{f_a}/6", "Trained falls"),
+        ])
         return s.finish(
             f"Trained {trained_iters} iterations: {d_a.mean():.1f} ± {d_a.std():.1f} m on unseen terrain vs {d_b.mean():.1f} ± {d_b.std():.1f} m untrained "
             f"(falls {f_a}/6 vs {f_b}/6). {'Clear improvement.' if improved else ('The robot has barely learned to move (under 1 m); train much longer, lower the roughness, or evolve a better body first.' if d_a.mean() < 1.0 else 'No clear improvement over untrained yet.')}"

@@ -1398,6 +1398,21 @@ The following verification assets were exported to the experiment directory:
 """
         (experiment.artifacts_dir / "report.md").write_text(report_md, encoding="utf-8")
 
+        from ._lab import write_headline
+        hl_nums = [
+            (str(active_props), "Dynamic bodies"),
+            (f"{duration} s", "Duration"),
+        ]
+        if telemetry.get("peak_speed_mps") is not None:
+            hl_nums.append((f"{telemetry['peak_speed_mps']} m/s", "Peak speed"))
+        write_headline(
+            experiment.dir,
+            title=self.title,
+            finding=f"{action.replace('_', ' ').title()} simulated {active_props} dynamic bodies across {frames} frames ({duration}s @ {fps} fps).",
+            numbers=hl_nums,
+            workflow=self.id,
+        )
+
     # ─────────────────────────────────────────────────────────────────────────
     # Tool Schema for Main Agent
     # ─────────────────────────────────────────────────────────────────────────

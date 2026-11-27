@@ -285,13 +285,54 @@ class Experiment:
         for _ in range(steps): sim.step()
         return render_sim(sim, path, **kw)
 
-    def gif(self, path: str, gen: Optional[int] = -1, *, steps: int = 200, every: int = 2, **kw):
+    def gif(self, path: str, gen: Optional[int] = -1, *, steps: Optional[int] = None, every: Optional[int] = None, **kw):
         from .render import record_gif
         return record_gif(self.simulate(gen), path, steps=steps, every=every, **kw)
 
-    def replay(self, path: str, gen: Optional[int] = -1, *, steps: int = 300, **kw):
+    def mp4(self, path: str, gen: Optional[int] = -1, *, steps: Optional[int] = None, every: Optional[int] = None, fps: int = 24, **kw):
+        from .render import record_mp4
+        return record_mp4(self.simulate(gen), path, steps=steps, every=every, fps=fps, **kw)
+
+    def generations_frames(self, *, early_steps: int = 96, title: str = "", **kw) -> list:
+        """Render a smooth multi-generation sequence: early/mid snapshots followed by the full final champion run."""
+        from .render import render_sim_frames
+        if not self.history or len(self.history) < 2:
+            return render_sim_frames(self.simulate(-1), steps=None if not self.open_cfg else 300,
+                                     title=title or None, subtitle="Final generation rollout", **kw)
+        n = len(self.history)
+        picks = [None]
+        if n >= 4:
+            picks.append(n // 2)
+        picks.append(n - 1)
+        seen, frames = set(), []
+        for g in picks:
+            key = -1 if g is None else g
+            if key in seen:
+                continue
+            seen.add(key)
+            is_final = (g == n - 1)
+            gen_label = "Untrained (Gen 0)" if g is None else (f"Final Champion (Gen {n})" if is_final else f"Generation {g + 1}/{n}")
+            if g is not None:
+                recs = self.history[g]
+                pcts = [f"{sp.name} {recs.species[sp.id].success:.0f}%" for sp in self.world.species_list if sp.id in recs.species]
+                sub = f"{gen_label} - {', '.join(pcts)}" if pcts else gen_label
+            else:
+                sub = gen_label
+            sim = self.simulate(g)
+            seg = render_sim_frames(
+                sim,
+                steps=None if is_final else early_steps,
+                every=None if is_final else 2,
+                title=title or "Evolution over generations",
+                subtitle=sub,
+                **kw,
+            )
+            frames.extend(seg)
+        return frames
+
+    def replay(self, path: str, gen: Optional[int] = -1, *, steps: Optional[int] = None, every: Optional[int] = None, **kw):
         from .playground import export_replay
-        return export_replay(self.simulate(gen), path, steps=steps, **kw)
+        return export_replay(self.simulate(gen), path, steps=steps, every=every, **kw)
 
     def plot_progress(self, path: Optional[str] = None, **kw):
         from .plots import plot_progress

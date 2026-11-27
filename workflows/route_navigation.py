@@ -120,6 +120,12 @@ class RouteNavigationWorkflow(BaseWorkflow):
                                                 "iterations_run": trained_iters, "untrained": sb, "trained": sa, "film_outcomes": outcomes, "history": hist})
         improved = bool(sa["checkpoint_frac"] > sb["checkpoint_frac"] + 0.15)
         verdict = ("Clear improvement." if improved else "No clear improvement over untrained yet: train longer or lower the difficulty.")
+        s.headline([
+            (f"{sa['completed']}/{HELD_OUT}", "Trained courses solved"),
+            (f"{sa['checkpoint_frac'] * 100:.0f}%", "Checkpoints reached"),
+            (f"{sb['checkpoint_frac'] * 100:.0f}%", "Untrained baseline"),
+            (f"{sa['collisions_mean']:.1f}", "Mean obstacle hits"),
+        ])
         return s.finish(
             f"Trained {trained_iters} iterations on '{course}'{' (' + str(laps) + ' laps)' if laps > 1 else ''}: the trained rover finished {sa['completed']}/{HELD_OUT} unseen layouts "
             f"({sa['checkpoint_frac'] * 100:.0f}% of checkpoints, {sa['collisions_mean']:.1f} obstacle hits per run) vs {sb['completed']}/{HELD_OUT} untrained "

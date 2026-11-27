@@ -63,7 +63,12 @@ class CityOutbreakWorkflow(BaseWorkflow):
         try:
             city = us.City.synthetic() if key in ("demo", "synthetic", "") else us.City.template(key) if key in TEMPLATES else us.City.load(place, radius=radius)
         except Exception as exc:
-            city = us.City.synthetic(); note = f" (could not load '{place}': {type(exc).__name__}; used the demo city)"
+            avail = ", ".join(sorted(TEMPLATES))
+            return s.finish(
+                f"Could not load real-world street network for '{place}' ({type(exc).__name__}: {exc}). "
+                f"Check internet connectivity / spelling, or pass place='demo' or a built-in template ({avail}).",
+                success=False,
+            )
         try:
             pop = build_population(city, agents, 0)
         except ValueError as exc:

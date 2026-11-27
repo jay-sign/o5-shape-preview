@@ -10,11 +10,49 @@ import libs_path  # noqa: F401
 from ._lab import Session
 from .base import BaseWorkflow, WorkflowContext
 
-SCENARIOS = ("predator_prey", "key_door", "left_side", "lava_crossing")
+SCENARIOS = (
+    "predator_prey",
+    "key_door",
+    "left_side",
+    "lava_crossing",
+    "maze_runner",
+    "flocking",
+    "survival_economy",
+    "forage_and_avoid_poison",
+    "project_world",
+)
 
 
-def build_scenario(name: str, pt, st, agents: int):
+def _build_project_world(project, pt, st, agents: int, seed: int = 0):
+    """Build an evolab Experiment from the active project's 2D world (world.svg or world.png)."""
+    if project is None:
+        return None, "No active project."
+    try:
+        w = pt.World.from_project(project, seed=seed)
+    except FileNotFoundError as exc:
+        return None, str(exc)
+    goal = w.material("Goal")
+    a = w.species("Runner", count=agents)
+    a.require(st.ends_on(goal)).prefer(-st.first_reach(goal))
+    steps = max(400, (w.W + w.H) * 14)
+    return pt.Experiment(w, pt.Brain(hidden=(8,), position=False, compass=[goal]), steps=steps, seed=seed), "Agents evolve neural controllers to navigate the project's 2-D world from start to goal."
+
+
+def build_scenario(name: str, pt, st, agents: int, seed: int = 0, project=None):
     """Return (experiment, description) for a named evolab scenario."""
+    if name == "project_world":
+        return _build_project_world(project, pt, st, agents, seed=seed)
+    if name in ("maze_runner", "flocking", "survival_economy", "forage_and_avoid_poison"):
+        exp = getattr(pt.templates, name)(seed=seed)
+        if exp.world.species_list:
+            exp.world.species_list[0].count = agents
+        blurbs = {
+            "maze_runner": "Agents evolve neural controllers to navigate corridors and solve a 2-D maze fastest.",
+            "flocking": "Agents evolve cohesive flocking behavior while staying spread cleanly across the arena.",
+            "survival_economy": "Open-ended foraging economy where agents eat food to survive and reproduce.",
+            "forage_and_avoid_poison": "Agents evolve to forage food while avoiding toxic poison.",
+        }
+        return exp, blurbs[name]
     world = pt.World(40, 26)
     wall = world.add("Wall", solid=True)
     world.border(wall)
@@ -52,7 +90,12 @@ def build_scenario(name: str, pt, st, agents: int):
 
 
 class AgentEvolutionWorkflow(BaseWorkflow):
-    routing = "Evolve neural-network agents in a 2-D world under a selection rule (predators vs prey, key and door maze, lava crossing, stay on one side), with progress charts, an animated replay and a benchmark"
+    routing = (
+        "Evolve neural-network agent populations in a 2-D world under selection rules "
+        "(maze_runner corridor maze, predators vs prey, key and door, lava crossing, flocking, "
+        "survival_economy, forage_and_avoid_poison, left_side), producing progress charts, a full-horizon "
+        "multi-generation MP4 video and an interactive 2-D HTML canvas replay"
+    )
 
     @property
     def id(self) -> str:
@@ -70,8 +113,10 @@ class AgentEvolutionWorkflow(BaseWorkflow):
     def description(self) -> str:
         return (
             "Uses the evolab library: builds a 2-D world with species and a selection rule, evolves neural-network agents over "
-            "generations, and returns a progress chart, an animated GIF and a standalone HTML replay of the final generation, plus a "
-            "benchmark. Scenarios: predator_prey, key_door, lava_crossing, left_side."
+            "generations (or open-ended survival steps), and returns a progress chart, a smooth H.264 MP4 video showing "
+            "progression across generations through full goal completion, and a standalone interactive HTML canvas replay, plus a "
+            "benchmark. Scenarios: predator_prey, key_door, lava_crossing, left_side, maze_runner, flocking, survival_economy, "
+            "forage_and_avoid_poison."
         )
 
     @property
@@ -86,25 +131,83 @@ class AgentEvolutionWorkflow(BaseWorkflow):
             return s.finish("Use generations 2-300 and agents 20-400.", success=False)
         import evolab as pt
         from evolab import stats as st
+        from evolab.render import render_sim_frames
 
         s.phase("Building the world", scenario)
-        exp, blurb = build_scenario(scenario, pt, st, agents)
+        exp, blurb = build_scenario(scenario, pt, st, agents, seed=seed, project=ctx.project)
+        if exp is None:
+            return s.finish(blurb, success=False)
         exp.seed = seed
-        s.phase("Evolving", f"{generations} generations of {agents} agents")
-        exp.train(generations, verbose=False, callback=lambda *a, **k: s.check_cancel())
         out = s.exp.artifacts_dir
-        s.phase("Reporting", "progress chart, replay, benchmark")
-        exp.plot_progress(str(out / "evolution_progress.png")); s._note("evolution_progress.png")
         video = None
-        for name, fn in (("evolution_final.gif", lambda p: exp.gif(p, steps=200)), ("evolution_replay.html", lambda p: exp.replay(p, steps=300))):
+        label_title = scenario.replace("_", " ").title()
+        if exp.mode == "open":
+            steps = max(2000, generations * 150)
+            s.phase("Simulating open-ended evolution", f"{steps} steps, {agents} founders")
+            sim = exp.run_open(steps=steps, verbose=False)
+            s.check_cancel()
+            s.phase("Reporting", "population chart, lab report, video, replay")
             try:
-                fn(str(out / name)); s._note(name)
-                video = video or (name if name.endswith(".gif") else None)
+                exp.plot_open(str(out / "evolution_progress.png")); s._note("evolution_progress.png")
             except Exception as exc:
-                s.progress(f"{name} skipped: {type(exc).__name__}")
-        bench = exp.benchmark(agents=min(40, agents))
+                s.progress(f"evolution_progress.png skipped: {type(exc).__name__}")
+            for name, fn in (
+                ("evolution_replay.html", lambda p: exp.replay(p, steps=300)),
+                ("evolution_lab_report.html", lambda p: exp.lab_report(p, title=f"{label_title} Lab Report")),
+            ):
+                try:
+                    fn(str(out / name)); s._note(name)
+                except Exception as exc:
+                    s.progress(f"{name} skipped: {type(exc).__name__}")
+            try:
+                frames = render_sim_frames(exp.simulate(-1), steps=300, title=label_title, subtitle=f"Open-ended run ({steps} steps)")
+                video = s.video("evolution_final.mp4", frames, fps=24) or video
+            except Exception as exc:
+                s.progress(f"evolution_final.mp4 skipped: {type(exc).__name__}")
+            last_counts = sim.log[-1]["n"] if sim.log else {}
+            bench = {"steps": int(sim.t), "births": int(sim.births), "final_population": {sp.name: int(last_counts.get(sp.id, 0)) for sp in exp.world.species_list}}
+        else:
+            s.phase("Evolving", f"{generations} generations of {agents} agents")
+            exp.train(generations, verbose=False, callback=lambda *a, **k: s.check_cancel())
+            s.phase("Reporting", "progress chart, video, replay, benchmark")
+            exp.plot_progress(str(out / "evolution_progress.png")); s._note("evolution_progress.png")
+            try:
+                frames = exp.generations_frames(title=label_title)
+                video = s.video("evolution_final.mp4", frames, fps=24) or video
+            except Exception as exc:
+                s.progress(f"evolution_final.mp4 skipped: {type(exc).__name__}")
+            try:
+                exp.replay(str(out / "evolution_replay.html")); s._note("evolution_replay.html")
+            except Exception as exc:
+                s.progress(f"evolution_replay.html skipped: {type(exc).__name__}")
+            bench = exp.benchmark(agents=min(40, agents))
+            if exp.history:
+                last_recs = exp.history[-1]
+                bench["final_population"] = {
+                    sp.name: round(float(last_recs.species[sp.id].success), 1)
+                    for sp in exp.world.species_list if sp.id in last_recs.species
+                }
         s.save_json("agent_evolution.json", {"scenario": scenario, "generations": generations, "agents": agents, "benchmark": bench})
         s.record("evolution", {"scenario": scenario, "agents": agents}, scenario, {"generations": generations}, {k: v for k, v in _flat(bench).items()}, seed=seed, stage="evaluation")
+        if scenario == "survival_economy":
+            pop = bench.get("final_population") or {}
+            pop_str = ", ".join(f"{k}: {v}" for k, v in pop.items()) or str(bench.get("births", 0))
+            s.save_table("evolution_summary.md", ["Scenario", "Steps", "Births", "Final Population"], [[scenario, bench.get("steps", steps), bench.get("births", 0), pop_str]], title="Open-ended evolution")
+            s.headline([(str(bench.get("steps", steps)), "steps simulated"), (str(bench.get("births", 0)), "total births")])
+        else:
+            champ = bench.get("champions") or {}
+            untr = bench.get("untrained") or {}
+            rows = [[sp, f"{float(untr.get(sp, 0)):.0f}%", f"{float(champ.get(sp, 0)):.0f}%"] for sp in (champ or untr)]
+            if rows:
+                s.save_table("evolution_summary.md", ["Species", "Untrained", "Champion"], rows, title=f"{label_title} ({generations} generations)")
+            first_sp = next(iter(champ), "agents")
+            first_ch = champ.get(first_sp)
+            first_un = untr.get(first_sp)
+            nums = [(f"{float(first_ch):.0f}%", f"{first_sp} champion solve rate")] if first_ch is not None else []
+            if first_un is not None:
+                nums.append((f"{float(first_un):.0f}%", "untrained baseline"))
+            nums.append((str(generations), "generations"))
+            s.headline(nums)
         return s.finish(f"{blurb} {generations} generations done. Benchmark: {json.dumps(_flat(bench), default=str)[:300]}", video=video, benchmark=bench)
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:
@@ -114,8 +217,8 @@ class AgentEvolutionWorkflow(BaseWorkflow):
             """Evolve neural-network agents in a 2-D world and show how they learned.
 
             Args:
-                scenario: predator_prey, key_door, lava_crossing or left_side.
-                generations: Generations to evolve (2-300).
+                scenario: predator_prey, key_door, lava_crossing, left_side, maze_runner, flocking, survival_economy, forage_and_avoid_poison or project_world.
+                generations: Generations to evolve (2-300; maps to open-ended simulation steps for survival_economy).
                 agents: Population per species (20-400).
                 seed: Random seed.
             """

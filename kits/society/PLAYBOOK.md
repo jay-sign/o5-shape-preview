@@ -7,3 +7,5 @@
 5. **Final.** More steps and seeds before claiming a difference; the workflow reports each seed so the spread is visible.
 
 **Starting points.** The rule sets in `world.py` are this kit's references; a user's own rules go in the project's `references/` folder.
+
+**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.society.world` (`build(rule, seed, agents, scarcity)`, `gini(x)`, `run(exp, parts, steps, every, check)`) and `evolab` (`World`, `Experiment`, `plots`). Inspect with `inspect_api("kits.society.world")`.

@@ -93,7 +93,7 @@ def build(root) -> ToolCollection:
                 if not isinstance(items, list) or not items: return err("bad_block", f"block {i}: list needs items")
                 words += sum(len(str(x).split()) for x in items); body.append("<ul>" + "".join(f"<li>{md(str(x))}</li>" for x in items) + "</ul>")
             elif t == "interactive":
-                try: p = ws.safe(str(b.get("path", "")))
+                try: p = ws.existing(str(b.get("path", "")))
                 except ValueError as ex: return err("bad_path", f"block {i}: {ex}")
                 if not p.is_file() or p.suffix.lower() != ".html": return err("file_not_found", f"block {i}: interactive needs an existing .html file made by make_interactive_chart or make_interactive_diagram")
                 src = p.read_text(encoding="utf-8"); embedded += len(src)
@@ -102,7 +102,7 @@ def build(root) -> ToolCollection:
                 body.append(f'<figure class="live"><iframe title="{cap or "interactive figure"}" sandbox="allow-scripts" loading="lazy" style="width:100%;height:{max(240, min(hgt, 1200))}px;border:0;border-radius:var(--r-lg);background:var(--surface)" srcdoc="{html.escape(src, quote=True)}"></iframe>' + (f"<figcaption>{cap}</figcaption>" if cap else "") + "</figure>")
                 if not cap: problems.append(f"block {i}: interactive {p.name} has no caption")
             elif t in ("image", "video"):
-                try: p = ws.safe(str(b.get("path", "")))
+                try: p = ws.existing(str(b.get("path", "")))
                 except ValueError as ex: return err("bad_path", f"block {i}: {ex}")
                 if not p.is_file(): return err("file_not_found", f"block {i}: {b.get('path')} does not exist")
                 data = p.read_bytes(); embedded += len(data)

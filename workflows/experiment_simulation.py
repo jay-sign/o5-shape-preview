@@ -18,6 +18,7 @@ from tools.worker_toolset import reviewer_extra_tools, agent_artifact_tools, age
 from . import _contract
 from review import Review, parse_review, worker_feedback as build_worker_feedback
 from tools import (
+    api_tools,
     file_tools,
     edit_tools,
     search_tools,
@@ -398,6 +399,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             artifacts_rel=artifacts_rel,
         )
         worker.tools.include(
+            api_tools,
             agent_file_tools,
             agent_edit_tools,
             search_tools,

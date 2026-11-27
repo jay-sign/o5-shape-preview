@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from contextvars import ContextVar
+import os
 from pathlib import Path
 import threading
 from typing import Any
@@ -20,10 +21,12 @@ class ToolScope:
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._default_root: Path = Path.cwd().resolve()
+        env_exp = os.environ.get("O5_EXPERIMENT_DIR")
+        env_temp = os.environ.get("O5_TEMP_DIR")
+        self._default_root: Path = Path(env_exp).resolve() if env_exp else Path.cwd().resolve()
         self._default_jobs_dir: Path | None = None
         self._default_backups_dir: Path | None = None
-        self._default_temp_dir: Path | None = None
+        self._default_temp_dir: Path | None = Path(env_temp).resolve() if env_temp else None
         self._default_plan_path: Path | None = None
         self._default_project: Any = None
         self._default_experiment: Any = None
@@ -223,7 +226,17 @@ class ToolScope:
         if write:
             self._check_write_target(resolved, path)
 
-        # Seamless inspection fallback: if looking for an existing file not in root, check temp_dir
+        # Seamless inspection fallback: bare deliverable names may live under artifacts/, temp/, or APP_DIR.
+        if must_exist and not resolved.exists() and not write and not candidate.is_absolute():
+            clean = candidate.as_posix().lstrip("./")
+            if clean and not clean.startswith(("artifacts/", "temp/", "scratch/")):
+                art_candidate = (root / "artifacts" / clean).resolve()
+                if art_candidate.exists():
+                    try:
+                        art_candidate.relative_to(root)
+                        return art_candidate
+                    except ValueError:
+                        pass
         if must_exist and not resolved.exists() and self.temp_dir:
             temp_candidate = (self.temp_dir / candidate).resolve()
             if temp_candidate.exists():

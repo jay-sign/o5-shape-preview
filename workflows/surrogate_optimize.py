@@ -223,6 +223,22 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
             f"Top parameter driver: {max(sensitivities, key=sensitivities.get) if sensitivities else 'primary parameter'}."
         )
 
+        from ._lab import write_headline
+        best_val = best_cand.get(f"predicted_{target_metric}", "optimal")
+        top_drv = max(sensitivities, key=sensitivities.get) if sensitivities else "primary"
+        write_headline(
+            experiment.dir,
+            title=self.title,
+            finding=summary_msg,
+            numbers=[
+                (str(best_val), f"Best {target_metric}"),
+                (str(num_screened), "Candidates screened"),
+                (str(len(df)), "Training runs"),
+                (str(top_drv), "Top driver"),
+            ],
+            workflow=self.id,
+        )
+
         return {
             "success": True,
             "workflow_id": self.id,

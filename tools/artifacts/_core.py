@@ -74,12 +74,46 @@ class Workspace:
     def safe(self, rel: str) -> Path:
         if not isinstance(rel, str) or not rel.strip():
             raise ValueError("path must be a non-empty string")
+        norm = rel.strip().replace("\\", "/")
+        if self._explicit_root is None:
+            try:
+                from tools.tool_scope import tool_scope
+                temp_dir = tool_scope.temp_dir
+            except Exception:
+                temp_dir = None
+            if temp_dir is not None and (
+                norm in ("temp", "scratch")
+                or norm.startswith(("temp/", "scratch/"))
+            ):
+                tail = norm.split("/", 1)[1] if "/" in norm else "."
+                troot = temp_dir.resolve()
+                tp = (troot / tail).resolve()
+                try:
+                    tp.relative_to(troot)
+                except ValueError as e:
+                    raise ValueError("path must stay inside the workspace") from e
+                return tp
         root = self.root
         p = (root / rel).resolve()
         try:
             p.relative_to(root)
         except ValueError as e:
             raise ValueError("path must stay inside the workspace") from e
+        return p
+
+    def existing(self, rel: str) -> Path:
+        """Resolve an existing file in the workspace, checking ``artifacts/<rel>`` for bare deliverable names."""
+        p = self.safe(rel)
+        if p.exists():
+            return p
+        clean = str(rel).strip().replace("\\", "/").lstrip("./")
+        if clean and not clean.startswith(("artifacts/", "temp/", "scratch/")):
+            try:
+                alt = self.safe(f"artifacts/{clean}")
+                if alt.exists():
+                    return alt
+            except ValueError:
+                pass
         return p
 
     def out(self, rel: str, suffix: str) -> Path:
@@ -93,7 +127,20 @@ class Workspace:
         return p
 
     def rel(self, p) -> str:
-        return str(Path(p).resolve().relative_to(self.root))
+        resolved = Path(p).resolve()
+        if self._explicit_root is None:
+            try:
+                from tools.tool_scope import tool_scope
+                if tool_scope.temp_dir is not None:
+                    troot = tool_scope.temp_dir.resolve()
+                    try:
+                        sub = resolved.relative_to(troot)
+                        return f"temp/{sub.as_posix()}" if sub.as_posix() != "." else "temp"
+                    except ValueError:
+                        pass
+            except Exception:
+                pass
+        return str(resolved.relative_to(self.root))
 
 
 def err(code: str, message: str = "", **kw) -> dict:

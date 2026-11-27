@@ -17,6 +17,8 @@ GROUPS = {
     "catalog": catalog,
     "design": designtools,
     "charts": charts,
+    "diagrams": diagrams,
+    "interactive": interactive,
     "visuals": visuals,
     "tables": tables,
     "deck": deck,

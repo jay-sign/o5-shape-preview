@@ -100,9 +100,22 @@ class LayoutDesignWorkflow(BaseWorkflow):
             cdir = ws.save_comparison(us.compare(built[names[0]], built[names[1]]))
             if (cdir / "report.html").exists():
                 shutil.copy(cdir / "report.html", out / "layout_comparison.html"); s._note("layout_comparison.html")
+            try:
+                from cityflow.video import find_ffmpeg
+                if find_ffmpeg():
+                    us.render_comparison_video(built[names[0]], built[names[1]], str(out / "layout_comparison.mp4"), size="720p", fps=20, quality="good")
+                    video = s._note("layout_comparison.mp4")
+            except Exception as exc:
+                s.progress(f"layout_comparison.mp4 skipped: {type(exc).__name__}")
         rows = [[n, *(round(v, 2) for v in k.values())] for n, k in kpis.items()]
         s.save_table("layout_kpis.md", ["variant", *kpis[names[0]].keys()], rows, title=f"{kind} traffic")
         s.record("layout", {"kind": kind, "spacing": spacing, "density": density}, kind, {"duration": duration}, {f"{n}_{k}": v for n, kk in kpis.items() for k, v in kk.items()}, seed=seed, stage="evaluation")
+        best_n, best_k = min(kpis.items(), key=lambda kv: kv[1]["total_delay_veh_h"])
+        s.headline([
+            (f"{best_k['total_delay_veh_h']:.0f} veh-h", f"Best delay ({best_n})"),
+            (f"{best_k['avg_speed_kmh']:.1f} km/h", f"Avg speed ({best_n})"),
+            (f"{best_k['avg_trip_time_min']:.1f} min", f"Trip time ({best_n})"),
+        ])
         text = "; ".join(f"{n}: {k['avg_speed_kmh']:.1f} km/h average speed, {k['avg_trip_time_min']:.1f} min per trip, {k['total_delay_veh_h']:.0f} veh-h delay" for n, k in kpis.items())
         return s.finish(f"{kind} ({kpis[names[0]]['road_km']:.0f} road-km, {kpis[names[0]]['buildings']:.0f} buildings). {text}.{note}", video=video, kpis=kpis)
 

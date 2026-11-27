@@ -267,6 +267,15 @@ def assemble_sources(bundle: Path) -> None:
             skip_extensions=[".md", ".txt"],
             **options,
         )
+    # Keep CATALOG.md & compact API cheatsheet readable in packaged builds (tools/*.md is otherwise skipped)
+    catalog_md = ROOT / "tools" / "CATALOG.md"
+    if catalog_md.is_file():
+        (bundle / "tools").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(catalog_md, bundle / "tools" / "CATALOG.md")
+    cheatsheet_md = ROOT / "docs" / "API_CHEATSHEET.md"
+    if cheatsheet_md.is_file():
+        (bundle / "docs").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(cheatsheet_md, bundle / "docs" / "API_CHEATSHEET.md")
 
     # kits/ holds the domain workflows' code and PLAYBOOK.md files (the playbooks are .md, so no extension is skipped)
     print("  Copying kits/...")

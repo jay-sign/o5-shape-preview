@@ -129,14 +129,20 @@ class RobotCourseWorkflow(BaseWorkflow):
         s.save_table("robot_story.md", ["stage", "outcome", "distance (m)"], rows, title=f"{course} arena")
         video = None
         if clips and shutil.which("ffmpeg"):
+            from pathlib import Path
             import matplotlib
-            font = str(__import__("pathlib").Path(matplotlib.get_data_path()) / "fonts" / "ttf" / "DejaVuSans.ttf")
+            cand_fonts = [
+                Path(__file__).resolve().parents[1] / "libs" / "o5_studio" / "o5_studio" / "assets" / "fonts" / "Figtree-600.ttf",
+                Path(matplotlib.get_data_path()) / "fonts" / "ttf" / "DejaVuSans.ttf",
+            ]
+            font = next((str(p) for p in cand_fonts if p.is_file()), str(cand_fonts[-1]))
+            font_esc = font.replace("\\", "/").replace(":", "\\:")
             art = s.exp.artifacts_dir
             parts = []
             for i, (label, outcome, name) in enumerate(clips):
                 titled = art / f"story_titled_{i}.mp4"
-                text = f"{label}: {outcome}".replace(":", "\\:").replace("'", "")
-                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(art / name), "-vf", f"drawtext=fontfile={font}:text={text}:x=24:y=24:fontsize=26:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=10",
+                text = f"{label}: {outcome}".replace("\\", "/").replace(":", "\\:").replace("'", "")
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(art / name), "-vf", f"drawtext=fontfile='{font_esc}':text='{text}':x=24:y=24:fontsize=26:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=10",
                                 "-c:v", "libx264", "-pix_fmt", "yuv420p", str(titled)], check=True)
                 parts.append(titled)
             listing = art / "story_list.txt"

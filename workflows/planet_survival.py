@@ -95,6 +95,9 @@ class PlanetSurvivalWorkflow(BaseWorkflow):
                      "Human exposure screening")
         s.save_json("planet_results.json", {"model": "threshold screening", "worlds": [{"world": r["world"].__dict__, "bare": r["bare"], "suited": r["suit"]} for r in rows]})
         top = rows[0]; worst = rows[-1]
+        s.headline([(f"{top['bare']['survivability']:.2f}", f"most survivable ({top['world'].name})"),
+                    (f"{worst['bare']['survivability']:.2f}", f"least survivable ({worst['world'].name})"),
+                    (str(len(rows)), "worlds screened")])
         return s.finish(f"Most survivable bare: {top['world'].name} ({top['bare']['survivability']:.2f}); least: {worst['world'].name} "
                         f"(dominant hazard {worst['bare']['dominant']}, ~{_fmt_t(worst['bare']['time_to_incapacitation_s'])}). "
                         "First-order screening model, not medical guidance.", ranking=[r["world"].name for r in rows])

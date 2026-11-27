@@ -83,6 +83,7 @@ class CrowdEvacuationWorkflow(BaseWorkflow):
         qc = kit.KIT.run_check(metrics)
         best = min(rows, key=lambda r: (-r[1], r[2]))
         text = "; ".join(f"{r[0]}: {r[1]:.0%} cleared in {r[2]:.0f} ticks" for r in rows)
+        s.headline([(f"{best[1]:.0%}", f"{best[0]} clearance rate"), (f"{best[2]:.0f}", f"{best[0]} mean ticks"), (str(people), f"people ({layout})")])
         return s.finish(f"{people} people, {layout} layout, {seeds} seeds. {text}. Best: {best[0]}." + ("" if qc["ok"] else " Check: " + "; ".join(qc["issues"]) + "."), metrics=metrics, check=qc)
 
     def as_tool(self, ctx: WorkflowContext) -> Callable:

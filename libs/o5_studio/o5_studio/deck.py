@@ -131,7 +131,7 @@ def _picture(sl, ws, assets, d, rel, alt, x, y, w, h, radius="xl", fit="contain"
     images that already carry a transparent rounded card (charts made with card=True) are placed as they are. Returns the on-slide scale (shown / native)."""
     from PIL import Image, ImageDraw
     from pptx.util import Inches
-    src = ws.safe(rel); im = Image.open(src); native_dpi = (im.info.get("dpi") or (0, 0))[0]; im = im.convert("RGBA"); iw, ih = im.size; dpi = 220
+    src = ws.existing(rel); im = Image.open(src); native_dpi = (im.info.get("dpi") or (0, 0))[0]; im = im.convert("RGBA"); iw, ih = im.size; dpi = 220
     has_alpha = im.getchannel("A").getextrema()[0] < 250; W, H = int(w * dpi), int(h * dpi)
     if fit == "cover": sc = max(W / iw, H / ih)
     else: sc = min(W / iw, H / ih)
@@ -207,7 +207,7 @@ def render_slide(prs, ws, assets, d, s, idx, total, deck_title):
             items = s["bullets"]; img = s.get("image"); wide = False
             if img:
                 from PIL import Image
-                iw, ih = Image.open(ws.safe(img)).size; wide = iw / ih >= 1.6
+                iw, ih = Image.open(ws.existing(img)).size; wide = iw / ih >= 1.6
             few = len(items) <= 4
             if img and wide:
                 w_ = SW - 2 * MX - 0.5; bh = min(3.0, text_height(d, items, w_, 22, "body", gap=0.8, indent_in=0.5) + 0.1); pt = fit(items, w_, bh, 22, 18, gap=0.8, indent_in=0.5); y = TOP_ - 0.1
@@ -341,7 +341,7 @@ def lint_spec(ws, d, spec) -> list[dict]:
         if s.get("image") or L == "canvas":
             for rel, alt in ([(s["image"], s.get("alt", ""))] if s.get("image") else []) + [(e["path"], e.get("alt", "")) for e in s.get("elements", []) if e["type"] == "image"]:
                 try:
-                    if not ws.safe(rel).is_file(): add("error", i, f"image not found: {rel}")
+                    if not ws.existing(rel).is_file(): add("error", i, f"image not found: {rel}")
                 except ValueError: add("error", i, "image path leaves the workspace")
                 if not str(alt).strip(): add("warn", i, "image has no alt text")
         if L == "table" and (len(s["rows"]) > 8 or len(s["header"]) > 6): add("warn", i, "table larger than 8 rows or 6 columns will be hard to read; show the top rows or use a table image")
@@ -434,7 +434,7 @@ def build(root) -> ToolCollection:
 
     def img_ok(image_path, alt_text):
         try:
-            if not ws.safe(image_path).is_file(): return err("file_not_found", image_path)
+            if not ws.existing(image_path).is_file(): return err("file_not_found", image_path)
         except ValueError as ex: return err("bad_path", str(ex))
         if not str(alt_text).strip(): return err("missing_alt", "alt_text is required when an image is used")
 
@@ -701,7 +701,7 @@ def build(root) -> ToolCollection:
             try:
                 for k in ("color", "fill"):
                     if k in el: d.c(el[k])
-                if el["type"] == "image" and not ws.safe(el["path"]).is_file(): return err("file_not_found", el["path"])
+                if el["type"] == "image" and not ws.existing(el["path"]).is_file(): return err("file_not_found", el["path"])
             except (KeyError, ValueError) as ex: return err("bad_element", f"element {i}: {ex}")
         return add(deck_id, dict(layout="canvas", title=title or "Custom slide", elements=els, background=background, footer=footer, notes=notes), position)
 

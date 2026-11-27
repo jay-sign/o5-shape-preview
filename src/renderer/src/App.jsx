@@ -456,6 +456,7 @@ export default function App() {
               text: msg.data?.prompt || '',
               files: msg.data?.files || [],
               time: msg.data?.time || Date.now() / 1000,
+              ...(msg.data?.turn != null ? { turn: msg.data.turn } : {}),
             },
           ])
           break
@@ -469,6 +470,7 @@ export default function App() {
               text: msg.data?.message || '',
               files: msg.data?.files || [],
               time: msg.data?.time || Date.now() / 1000,
+              ...(msg.data?.turn != null ? { turn: msg.data.turn } : {}),
             },
           ])
           break
@@ -491,6 +493,7 @@ export default function App() {
                 files,
                 time,
                 duration,
+                ...(msg.data?.turn != null ? { turn: msg.data.turn } : {}),
               },
             ]
           })
@@ -504,6 +507,7 @@ export default function App() {
               type: 'thought',
               text: msg.data.topic,
               time: msg.data?.time || Date.now() / 1000,
+              ...(msg.data?.turn != null ? { turn: msg.data.turn } : {}),
             },
           ])
           break
@@ -523,6 +527,7 @@ export default function App() {
               progress: 0,
               detail: msg.data?.note || '',
               time: Date.now() / 1000,
+              ...(msg.data?.turn != null ? { turn: msg.data.turn } : {}),
             },
           ])
           break
@@ -629,7 +634,17 @@ export default function App() {
             if (last && last.type === 'assistant_text' && last.streaming) {
               return [...prev.slice(0, -1), { ...last, text: last.text + chunk }]
             }
-            return [...prev, { id: nextLogId(), type: 'assistant_text', text: chunk, streaming: true, time: Date.now() / 1000 }]
+            return [
+              ...prev,
+              {
+                id: nextLogId(),
+                type: 'assistant_text',
+                text: chunk,
+                streaming: true,
+                time: Date.now() / 1000,
+                ...(msg.data?.turn != null ? { turn: msg.data.turn } : {}),
+              },
+            ]
           })
           break
         }
@@ -657,6 +672,7 @@ export default function App() {
               status: 'running',
               images: msg.data.images || [],
               time: msg.data?.time || Date.now() / 1000,
+              ...(msg.data?.turn != null ? { turn: msg.data.turn } : {}),
             },
           ])
           break
@@ -760,12 +776,41 @@ export default function App() {
                 (prev.experiment_id === finishedChatId || prev.id === finishedChatId || prev.chat_id === finishedChatId)
               )
               const base = isSameChat ? prev : {}
-              const currentLog = (Array.isArray(prev?.log) && prev.log.length > 0)
-                ? prev.log
-                : (updatedLiveLog.length > 0 ? updatedLiveLog : (Array.isArray(msg.data?.log) ? msg.data.log : []))
+              const baseLog = Array.isArray(base?.log) ? base.log : []
               const currentText = liveTextRef.current || base.text || msg.data?.text || ''
               const currentPrompt = livePromptRef.current || base.prompt || ''
               const currentFiles = (liveFilesRef.current && liveFilesRef.current.length > 0) ? liveFilesRef.current : (base.files || [])
+              const mergedLog = (() => {
+                if (baseLog.length === 0) {
+                  return updatedLiveLog.length > 0 ? updatedLiveLog : (Array.isArray(msg.data?.log) ? msg.data.log : [])
+                }
+                const seen = new Set()
+                baseLog.forEach((e) => {
+                  if (e.callId || e.call_id) seen.add(String(e.callId || e.call_id))
+                  if (e.id != null) seen.add(String(e.id))
+                })
+                const extra = updatedLiveLog.filter((e) => {
+                  const cid = e.callId || e.call_id
+                  if (cid && seen.has(String(cid))) return false
+                  if (e.id != null && seen.has(String(e.id))) return false
+                  return true
+                })
+                return [...baseLog, ...extra]
+              })()
+              const mergedConversation = (() => {
+                const prevMsgs = Array.isArray(base.conversation_messages) ? base.conversation_messages : []
+                if (prevMsgs.length === 0) {
+                  return currentText ? [{ role: 'user', content: currentPrompt }, { role: 'assistant', content: currentText }] : []
+                }
+                if (!currentPrompt) return prevMsgs
+                const lastUser = [...prevMsgs].reverse().find((m) => m.role === 'user')
+                if (lastUser && String(lastUser.content || '').trim() === String(currentPrompt).trim()) {
+                  return prevMsgs
+                }
+                const nextMsgs = [...prevMsgs, { role: 'user', content: currentPrompt }]
+                if (currentText) nextMsgs.push({ role: 'assistant', content: currentText })
+                return nextMsgs
+              })()
 
               return {
                 ...base,
@@ -777,9 +822,7 @@ export default function App() {
                 prompt: currentPrompt,
                 text: currentText,
                 files: currentFiles,
-                conversation_messages: (Array.isArray(base.conversation_messages) && base.conversation_messages.length > 0)
-                  ? base.conversation_messages
-                  : (currentText ? [{ role: 'user', content: currentPrompt }, { role: 'assistant', content: currentText }] : []),
+                conversation_messages: mergedConversation,
                 intro_text: base.intro_text || msg.data?.intro_text || null,
                 answer: base.answer || msg.data?.answer || currentText,
                 review: base.review || msg.data?.review || null,
@@ -792,7 +835,7 @@ export default function App() {
                 glb_path: msg.data?.glb_path || base.glb_path || null,
                 has_blend: Boolean(msg.data?.blend_path || base.blend_path),
                 has_glb: Boolean(msg.data?.glb_path || base.glb_path),
-                log: currentLog,
+                log: mergedLog,
               }
             })
             window.api.send('get_chat', { project: finishedSlug, experiment_id: finishedChatId, chat_id: finishedChatId })
@@ -839,6 +882,24 @@ export default function App() {
                 (prev.experiment_id === finishedChatId || prev.id === finishedChatId || prev.chat_id === finishedChatId)
               )
               const base = isSameChat ? prev : {}
+              const baseLog = Array.isArray(base?.log) ? base.log : []
+              const currentPrompt = livePromptRef.current || base.prompt || ''
+              const seen = new Set()
+              baseLog.forEach((e) => {
+                if (e.callId || e.call_id) seen.add(String(e.callId || e.call_id))
+                if (e.id != null) seen.add(String(e.id))
+              })
+              const extraLog = updatedLiveLog.filter((e) => {
+                const cid = e.callId || e.call_id
+                if (cid && seen.has(String(cid))) return false
+                if (e.id != null && seen.has(String(e.id))) return false
+                return true
+              })
+              const prevMsgs = Array.isArray(base.conversation_messages) ? base.conversation_messages : []
+              const lastUser = [...prevMsgs].reverse().find((m) => m.role === 'user')
+              const nextMsgs = (currentPrompt && (!lastUser || String(lastUser.content || '').trim() !== String(currentPrompt).trim()))
+                ? [...prevMsgs, { role: 'user', content: currentPrompt }]
+                : prevMsgs
               return {
                 ...base,
                 id: finishedChatId,
@@ -846,11 +907,12 @@ export default function App() {
                 chat_id: finishedChatId,
                 slug: finishedSlug,
                 project_slug: finishedSlug,
-                prompt: livePromptRef.current || base.prompt || '',
+                prompt: currentPrompt,
                 text: liveTextRef.current || base.text || '',
                 files: (liveFilesRef.current && liveFilesRef.current.length > 0) ? liveFilesRef.current : (base.files || []),
+                conversation_messages: nextMsgs,
                 status: 'cancelled',
-                log: updatedLiveLog,
+                log: baseLog.length > 0 ? [...baseLog, ...extraLog] : updatedLiveLog,
               }
             })
             window.api.send('get_chat', { project: finishedSlug, experiment_id: finishedChatId, chat_id: finishedChatId })
@@ -966,7 +1028,8 @@ export default function App() {
     const effectiveSlug = explicitProjectSlug || targetProjectSlug || openChatRef.current?.slug || openChatRef.current?.project_slug || undefined
     const existingProj = effectiveSlug ? projects.find((p) => p.slug === effectiveSlug) : null
 
-    const experimentId = explicitExperimentId || (openChatRef.current?.experiment_id || openChatRef.current?.chat_id || (openChatRef.current ? activeChatIdRef.current : undefined)) || undefined
+    const rawExperimentId = explicitExperimentId || (openChatRef.current?.experiment_id || openChatRef.current?.chat_id || (openChatRef.current ? activeChatIdRef.current : undefined)) || undefined
+    const experimentId = (rawExperimentId === 'world_setup' || String(rawExperimentId || '').startsWith('err_')) ? undefined : rawExperimentId
 
     // 1. Optimistic transition: Immediately switch view to ExperimentPage in running mode
     if (!experimentId) {
@@ -1085,7 +1148,7 @@ export default function App() {
     const latestId = latestExp?.experiment_id || latestExp?.chat_id || latestExp?.id
     if (latestId) {
       handleOpenChat(latestExp, slug)
-    } else if (projObj?.has_world || projObj?.has_scene || projObj?.has_blend || projObj?.prompt) {
+    } else if (projObj?.has_world || projObj?.has_scene || projObj?.has_blend) {
       handleOpenChat({
         experiment_id: 'world_setup',
         chat_id: 'world_setup',

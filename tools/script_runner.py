@@ -9,6 +9,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +19,26 @@ from .fs_policy import FsPolicy, PolicyError
 LEDGER_NAME = "script_runs.jsonl"
 GUARD = Path(__file__).with_name("script_guard.py")
 _ENV_DROP = ("KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "COOKIE")
+_ACTIVE_LOCK = threading.Lock()
+_ACTIVE_SCRIPTS: set[subprocess.Popen] = set()
+_CANCELLED_SCRIPTS: set[int] = set()
+
+
+def kill_active_scripts() -> int:
+    """Terminate any running script subprocesses spawned by ``run_script``."""
+    with _ACTIVE_LOCK:
+        procs = list(_ACTIVE_SCRIPTS)
+        for p in procs:
+            _CANCELLED_SCRIPTS.add(p.pid)
+    killed = 0
+    for proc in procs:
+        try:
+            if proc.poll() is None:
+                proc.kill()
+                killed += 1
+        except OSError:
+            pass
+    return killed
 
 
 def _clean_env(policy: FsPolicy) -> dict[str, str]:
@@ -25,14 +46,23 @@ def _clean_env(policy: FsPolicy) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not any(w in k.upper() for w in _ENV_DROP)}
     policy.temp_dir.mkdir(parents=True, exist_ok=True)
     env.update({
-        "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", "MPLBACKEND": "Agg",
+        "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", "MPLBACKEND": "Agg",
         "PYTHONDONTWRITEBYTECODE": "1",
         "TMPDIR": str(policy.temp_dir), "TEMP": str(policy.temp_dir), "TMP": str(policy.temp_dir),
         "MPLCONFIGDIR": str(policy.temp_dir / "mpl"), "XDG_CACHE_HOME": str(policy.temp_dir / "cache"),
+        "O5_EXPERIMENT_DIR": str(policy.experiment_dir),
         "O5_TEMP_DIR": str(policy.temp_dir),
         "O5_WRITE_ROOTS": os.pathsep.join(str(r) for r in policy.write_roots),
         "O5_DENY_ROOTS": str(policy.experiment_dir / "world"),
     })
+    try:
+        import imageio_ffmpeg
+        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if ffmpeg_exe:
+            env["IMAGEIO_FFMPEG_EXE"] = ffmpeg_exe
+            env["O5_FFMPEG_EXE"] = ffmpeg_exe
+    except Exception:
+        pass
     # scripts import kernel, kits, shape_tools and the libraries wherever the app was started from
     import libs_path
     root = str(Path(__file__).resolve().parent.parent)
@@ -66,7 +96,10 @@ def guard_command(policy: FsPolicy, command: list[str]) -> tuple[list[str], dict
     script = policy.resolve_write(rest[0])        # PolicyError (a PermissionError) if outside the experiment
     if script.suffix != ".py" or not script.is_file():
         raise ValueError(f"'{rest[0]}' is not an existing .py file inside the experiment.")
-    env = {k: v for k, v in _clean_env(policy).items() if k in ("O5_WRITE_ROOTS", "O5_DENY_ROOTS", "O5_TEMP_DIR", "TMPDIR", "TEMP", "TMP", "MPLBACKEND", "MPLCONFIGDIR")}
+    keep = ("O5_WRITE_ROOTS", "O5_DENY_ROOTS", "O5_TEMP_DIR", "TMPDIR", "TEMP", "TMP",
+            "MPLBACKEND", "MPLCONFIGDIR", "PYTHONIOENCODING", "PYTHONUTF8",
+            "IMAGEIO_FFMPEG_EXE", "O5_FFMPEG_EXE", "PYTHONPATH")
+    env = {k: v for k, v in _clean_env(policy).items() if k in keep}
     env["O5_ALLOW_SPAWN"] = "1"
     return [sys.executable, str(GUARD), str(script), *rest[1:]], env
 
@@ -90,18 +123,37 @@ def run_script(policy: FsPolicy | None, path: str, args: list[str] | None = None
     cwd.mkdir(parents=True, exist_ok=True)
     started = time.time()
     status, code, out, err = "succeeded", 0, "", ""
+    proc: subprocess.Popen | None = None
     try:
-        res = subprocess.run(
+        proc = subprocess.Popen(
             [sys.executable, str(GUARD), str(script), *[str(a) for a in (args or [])]],
-            cwd=str(cwd), capture_output=True, text=True, timeout=timeout_s,
+            cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             stdin=subprocess.DEVNULL, env=_clean_env(policy),
         )
-        code, out, err = res.returncode, res.stdout, res.stderr
-        status = "succeeded" if code == 0 else "failed"
-    except subprocess.TimeoutExpired as exc:
+        with _ACTIVE_LOCK:
+            _ACTIVE_SCRIPTS.add(proc)
+        out, err = proc.communicate(timeout=timeout_s)
+        code = proc.returncode
+        with _ACTIVE_LOCK:
+            was_cancelled = proc.pid in _CANCELLED_SCRIPTS
+            _CANCELLED_SCRIPTS.discard(proc.pid)
+        if was_cancelled:
+            status = "cancelled"
+            if not err.strip():
+                err = "Cancelled by user."
+        else:
+            status = "succeeded" if code == 0 else "failed"
+    except subprocess.TimeoutExpired:
+        if proc is not None:
+            proc.kill()
+            out, err = proc.communicate()
         status, code = "timed_out", -1
-        out = (exc.stdout or b"").decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
         err = f"Timed out after {timeout_s}s."
+    finally:
+        if proc is not None:
+            with _ACTIVE_LOCK:
+                _ACTIVE_SCRIPTS.discard(proc)
+                _CANCELLED_SCRIPTS.discard(proc.pid)
     record = {
         "script": str(script.relative_to(policy.experiment_dir)) if not in_temp else f"temp/{script.relative_to(policy.temp_dir)}",
         "sha256": hashlib.sha256(script.read_bytes()).hexdigest(),

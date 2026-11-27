@@ -25,7 +25,32 @@ def _rgba(hexcol: str, a: float = 1.0):
 
 @lru_cache(maxsize=32)
 def _font(px: int, weight: str = "Medium", mono: bool = False) -> ImageFont.FreeTypeFont:
-    names = (["DejaVuSansMono", "LiberationMono-Regular"] if mono else [f"Inter-{weight}", "Inter-Regular", "LiberationSans-Regular", "DejaVuSans"])
+    from pathlib import Path
+    w_num = {"Regular": 400, "Medium": 500, "SemiBold": 600, "Bold": 700}.get(weight, 500)
+    fam = "GeistMono" if mono else "Figtree"
+    # 1. Bundled o5_studio typography works identically on Windows, macOS, Linux, and compiled bundles
+    here = Path(__file__).resolve()
+    candidates = [
+        here.parents[2] / "o5_studio" / "o5_studio" / "assets" / "fonts" / f"{fam}-{w_num}.ttf",
+        here.parents[2] / "o5_studio" / "o5_studio" / "assets" / "fonts" / f"{fam}-500.ttf",
+        here.parents[3] / "tools" / "artifacts" / "assets" / "fonts" / f"{fam}-{w_num}.ttf",
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            try:
+                return ImageFont.truetype(str(cand), px)
+            except OSError:
+                pass
+    try:
+        import matplotlib
+        ttf = Path(matplotlib.get_data_path()) / "fonts" / "ttf" / ("DejaVuSansMono.ttf" if mono else "DejaVuSans.ttf")
+        if ttf.is_file():
+            return ImageFont.truetype(str(ttf), px)
+    except Exception:
+        pass
+    # 2. System font fallback across Linux, macOS, and Windows
+    names = (["DejaVuSansMono", "LiberationMono-Regular", "consola", "cour"]
+             if mono else [f"Inter-{weight}", "Inter-Regular", "LiberationSans-Regular", "DejaVuSans", "segoeui", "arial"])
     roots = ["/usr/share/fonts", "/usr/local/share/fonts", os.path.expanduser("~/.fonts"), "/Library/Fonts", "/System/Library/Fonts",
              "C:/Windows/Fonts"]
     for n in names:
@@ -41,6 +66,9 @@ def _font(px: int, weight: str = "Medium", mono: bool = False) -> ImageFont.Free
         return ImageFont.load_default(px)
     except TypeError:
         return ImageFont.load_default()
+
+
+get_font = _font
 
 
 def _components(mask: np.ndarray):
@@ -64,26 +92,22 @@ def _components(mask: np.ndarray):
     return out
 
 
-def render_sim(sim: Sim, path: Optional[str] = None, *, scale: int = 24, theme_name: str = "light",
-               highlight: bool = False, title: Optional[str] = None, subtitle: Optional[str] = None,
-               legend: bool = True, labels: bool = True, trails: Optional[np.ndarray] = None) -> Image.Image:
-    """Draw the current state of ``sim``.
+def _build_world_backdrop(sim: Sim, s: int, ss: int, W: int, H: int, M: int, head: int, foot: int,
+                          theme_name: str, labels: bool, tk: Optional[dict] = None) -> Image.Image:
+    """Render paper, floor zones, labels, and solid objects once per unique world-grid state."""
+    tk = tk or theme.tokens(theme_name)
+    tk_key = (tk.get("bg"), tk.get("paper"), tk.get("wall"), tk.get("ink"), tk.get("mute"))
+    cache = sim.__dict__.setdefault("_backdrop_cache", {})
+    key = (s, ss, theme_name, labels, head, foot, tk_key, sim.floor.tobytes(), sim.obj.tobytes())
+    cached = cache.get(key)
+    if cached is not None:
+        return cached.copy()
 
-    ``highlight`` rings agents that currently satisfy their species' requirements.
-    ``labels``    names floor zones in small caps.   ``trails`` is a (K, n, 2) array of recent positions.
-    """
-    tk = theme.tokens(theme_name)
     w = sim.world
-    s = scale * SS
-    W, H = sim.W, sim.H
-    M = int(1.0 * s)
-    head = int(2.0 * s) if (title or subtitle) else int(0.2 * s)
-    foot = int(2.0 * s) if legend else int(0.2 * s)
     img = Image.new("RGBA", (W * s + 2 * M, H * s + head + foot), _rgba(tk["bg"]))
     ox, oy = M, head
     d = ImageDraw.Draw(img)
     mats = {m.id: m for m in w.materials}
-    wall_ink = _rgba(tk["wall"])
     d.rounded_rectangle([ox, oy, ox + W * s, oy + H * s], radius=int(s * 0.45), fill=_rgba(tk["paper"]))
 
     # --- floor zones: soft tint, hairline edge, quiet label
@@ -100,7 +124,7 @@ def render_sim(sim: Sim, path: Optional[str] = None, *, scale: int = 24, theme_n
                                    (0, -1, (x0, y0, x0, y0 + s)), (0, 1, (x0 + s, y0, x0 + s, y0 + s))):
                 ny, nx = y + dy, x + dx
                 if not (0 <= ny < H and 0 <= nx < W) or fl[ny, nx] != mid:
-                    od.line(line, fill=_rgba(col, 0.55), width=SS)
+                    od.line(line, fill=_rgba(col, 0.55), width=ss)
     img = Image.alpha_composite(img, ov)
     d = ImageDraw.Draw(img)
     if labels:
@@ -150,6 +174,34 @@ def render_sim(sim: Sim, path: Optional[str] = None, *, scale: int = 24, theme_n
                 q = s * .26
                 d.ellipse([cx - q, cy - q, cx + q, cy + q], outline=_rgba(col), width=int(s * .09))
                 d.ellipse([cx - s * .07, cy - s * .07, cx + s * .07, cy + s * .07], fill=_rgba(col))
+    if len(cache) > 8:
+        cache.clear()
+    cache[key] = img
+    return img.copy()
+
+
+def render_sim(sim: Sim, path: Optional[str] = None, *, scale: int = 24, theme_name: str = "light",
+               theme_overrides: Optional[dict] = None, highlight: bool = False, title: Optional[str] = None,
+               subtitle: Optional[str] = None, legend: bool = True, labels: bool = True,
+               trails: Optional[np.ndarray] = None, supersample: int = SS) -> Image.Image:
+    """Draw the current state of ``sim``.
+
+    ``highlight``       rings agents that currently satisfy their species' requirements.
+    ``labels``          names floor zones in small caps.
+    ``trails``          is a (K, n, 2) array of recent positions.
+    ``theme_overrides`` optional dict overriding palette keys like ``bg``, ``paper``, ``wall``, ``ink``.
+    """
+    ss = max(1, int(supersample))
+    tk = theme.tokens(theme_name, overrides=theme_overrides)
+    w = sim.world
+    s = scale * ss
+    W, H = sim.W, sim.H
+    M = int(1.0 * s)
+    head = int(2.0 * s) if (title or subtitle) else int(0.2 * s)
+    foot = int(2.0 * s) if legend else int(0.2 * s)
+    img = _build_world_backdrop(sim, s, ss, W, H, M, head, foot, str(theme_name), labels, tk=tk)
+    ox, oy = M, head
+    d = ImageDraw.Draw(img)
 
     n = sim.n
     alive = sim.alive[:n]
@@ -249,7 +301,7 @@ def render_sim(sim: Sim, path: Optional[str] = None, *, scale: int = 24, theme_n
         t = f"step {sim.t}" + (f" / {sim.max_steps}" if not sim.open_cfg else "")
         d.text((ox + W * s - d.textlength(t, font=fm), y + s * .02), t, font=fm, fill=_rgba(tk["mute"]))
 
-    img = img.resize((img.width // SS, img.height // SS), Image.LANCZOS).convert("RGB")
+    img = img.resize((img.width // ss, img.height // ss), Image.LANCZOS).convert("RGB")
     if path:
         img.save(path)
     return img
@@ -283,19 +335,99 @@ def _draw_organism(d, sim, i, x, y, rad, color, tk, s):
             else: d.ellipse([xx - rr, yy - rr, xx + rr, yy + rr], fill=_rgba(color))
 
 
-def record_gif(sim: Sim, path: str, *, steps: int = 200, every: int = 2, fps: int = 20, scale: int = 16,
-               trail: int = 8, **kw) -> str:
-    """Step ``sim`` and save an animated GIF, with short fading trails (``trail=0`` turns them off)."""
+def _resolve_steps_and_every(sim: Sim, steps: Optional[int], every: Optional[int], target_frames: int = 160) -> tuple[int, int]:
+    """Resolve full scenario horizon and adaptive frame stride so long episodes stay smooth and fast."""
+    if steps is None:
+        steps = sim.max_steps if (not sim.open_cfg and 0 < sim.max_steps < 10_000) else 300
+    steps = max(1, int(steps))
+    if every is None:
+        every = max(1, (steps + max(1, target_frames) - 1) // max(1, target_frames))
+    return steps, max(1, int(every))
+
+
+def _episodic_settled(sim: Sim) -> bool:
+    """True when at least 85% of alive agents in requirement-bearing species currently satisfy their requirements."""
+    if sim.open_cfg:
+        return False
+    req_species = [sp for sp in sim.world.species_list if sp.requirements]
+    if not req_species:
+        return False
+    total_alive, total_ok = 0, 0
+    for sp in req_species:
+        j = sim.judge(sp)
+        idx = j["idx"]
+        if len(idx) == 0:
+            continue
+        alive = sim.alive[idx]
+        n_alive = int(alive.sum())
+        if n_alive == 0:
+            continue
+        total_alive += n_alive
+        total_ok += int((j["ok"] & alive).sum())
+    return total_alive > 0 and (total_ok / total_alive) >= 0.85
+
+
+def _step_and_capture(sim: Sim, *, steps: Optional[int] = None, every: Optional[int] = None,
+                      trail: int = 8, scale: int = 16, settle_hold: int = 18, **kw) -> list[Image.Image]:
+    """Run `sim` across its full horizon (stopping briefly after episodic goal settle) and render PIL RGB frames."""
+    total_steps, stride = _resolve_steps_and_every(sim, steps, every)
     frames, hist = [], []
-    for t in range(steps):
+    settled_streak = 0
+    for t in range(total_steps):
         sim.step()
         hist.append(np.stack([sim.x[:sim.n], sim.y[:sim.n]], 1).copy())
-        hist = hist[-(trail * every + 1):]
-        if t % every == 0:
+        hist = hist[-(trail * stride + 1):]
+        is_last = (t == total_steps - 1)
+        if _episodic_settled(sim):
+            settled_streak += 1
+        else:
+            settled_streak = 0
+        done_settled = settled_streak >= settle_hold
+        if t % stride == 0 or is_last or done_settled:
             tr = None
             if trail and len(hist) > 1:
                 m = min(len(h) for h in hist)
-                tr = np.stack([h[:m] for h in hist[::every]])
-            frames.append(render_sim(sim, scale=scale, trails=tr, **kw).convert("P", palette=Image.ADAPTIVE, colors=160, dither=Image.NONE))
-    frames[0].save(path, save_all=True, append_images=frames[1:], duration=int(1000 / fps), loop=0, optimize=True)
+                tr = np.stack([h[:m] for h in hist[::stride]])
+            im = render_sim(sim, scale=scale, trails=tr, supersample=2, **kw)
+            # H.264 yuv420p requires even width and height
+            ew, eh = (im.width // 2) * 2, (im.height // 2) * 2
+            if (ew, eh) != im.size and ew > 0 and eh > 0:
+                im = im.crop((0, 0, ew, eh))
+            frames.append(im)
+        if done_settled:
+            break
+    if not frames:
+        im = render_sim(sim, scale=scale, supersample=2, **kw)
+        ew, eh = (im.width // 2) * 2, (im.height // 2) * 2
+        if (ew, eh) != im.size and ew > 0 and eh > 0:
+            im = im.crop((0, 0, ew, eh))
+        frames.append(im)
+    return frames
+
+
+def render_sim_frames(sim: Sim, *, steps: Optional[int] = None, every: Optional[int] = None,
+                      scale: int = 16, trail: int = 8, **kw) -> list[np.ndarray]:
+    """Step ``sim`` and return even-sized RGB numpy frames ready for MP4 video encoding."""
+    return [np.asarray(im) for im in _step_and_capture(sim, steps=steps, every=every, trail=trail, scale=scale, **kw)]
+
+
+def record_mp4(sim: Sim, path: str, *, steps: Optional[int] = None, every: Optional[int] = None,
+               fps: int = 24, scale: int = 16, trail: int = 8, **kw) -> str:
+    """Step ``sim`` across its full horizon and write a smooth H.264 MP4 video."""
+    import imageio
+    frames = render_sim_frames(sim, steps=steps, every=every, scale=scale, trail=trail, **kw)
+    try:
+        imageio.mimsave(path, frames, fps=fps, macro_block_size=1, quality=8, pixelformat="yuv420p",
+                        ffmpeg_params=["-movflags", "+faststart"])
+    except TypeError:
+        imageio.mimsave(path, frames, fps=fps, macro_block_size=1, quality=8)
+    return path
+
+
+def record_gif(sim: Sim, path: str, *, steps: Optional[int] = None, every: Optional[int] = None, fps: int = 24,
+               scale: int = 16, trail: int = 8, **kw) -> str:
+    """Step ``sim`` and save an animated GIF, with short fading trails (``trail=0`` turns them off)."""
+    pil_frames = _step_and_capture(sim, steps=steps, every=every, trail=trail, scale=scale, **kw)
+    pal_frames = [im.convert("P", palette=Image.ADAPTIVE, colors=160, dither=Image.NONE) for im in pil_frames]
+    pal_frames[0].save(path, save_all=True, append_images=pal_frames[1:], duration=int(1000 / max(1, fps)), loop=0, optimize=True)
     return path

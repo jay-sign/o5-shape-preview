@@ -7,3 +7,5 @@
 5. **Scope.** Bodies evolve three traits (size, speed, sight) plus the brain; the planet model is the table above, not a climate simulation.
 
 **Your own planets.** Save `references/planets.json` in the project (same shape as the bundled one: `gravity`, `light`, `temperature`, `ocean`, `hazard` per planet); the names then work as `planet=`. Yours add to or replace the bundled ones.
+
+**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.alien.world` (`planet_effects(p)`, `build(planet, start, seed, cells)`, `run(exp, steps, every, check)`) + `evolab` (`Body`, `Trait`, `Experiment`, `plots`). Inspect exact signatures via `inspect_api("kits.alien.world")`.

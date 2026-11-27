@@ -174,6 +174,18 @@ def _is_world_request(prompt: str | None) -> bool:
     return bool(_WORLD_REQUEST.match(prompt or ""))
 
 
+_CONTINUATION_RE = re.compile(
+    r"^\s*(?:please\s+)?(?:continue|resume|keep\s+going|carry\s+on|go\s+on|finish(?:\s+it|\s+this|\s+up)?|"
+    r"pick\s+up\s+where\s+(?:you|we)\s+left\s+off|try\s+again)(?:\s+please)?[\s.!?]*$",
+    re.I,
+)
+
+
+def _is_continuation_request(prompt: str | None) -> bool:
+    """True when a short message is asking to continue an existing experiment rather than start a brand-new one."""
+    return bool(_CONTINUATION_RE.match((prompt or "").strip()))
+
+
 SNAPSHOT_KEEP = 300
 
 
@@ -422,13 +434,18 @@ class JsonReporter(Reporter):
         self.project_dir = env.project_dir
         self.project_slug = getattr(env, 'project_slug', None)
         self._base_duration = float(getattr(env, '_base_duration', 0.0) or 0.0)
-        if getattr(env, 'resume', False) and self.project_dir:
+        if bool(getattr(env, 'is_resumed', False)) and self.project_dir:
             try:
                 p_data = self.store.read(self.project_dir) or {}
                 past_log = p_data.get('log') or []
                 if past_log and isinstance(past_log, list):
                     with self._lock:
                         self._entries = [dict(e) for e in past_log]
+                        self._index = {
+                            e.get('call_id'): e for e in self._entries
+                            if isinstance(e, dict) and e.get('call_id')
+                        }
+                        self._turn = sum(1 for e in self._entries if isinstance(e, dict) and e.get('type') == 'user_turn')
             except Exception as exc:
                 log(f"Warning: could not restore past log entries on resume: {exc}")
 
@@ -457,7 +474,7 @@ class JsonReporter(Reporter):
             if previous is not None:
                 self._experiment_entries = previous
                 self._turn = sum(1 for e in previous if e.get('type') == 'user_turn')
-            elif getattr(self.env, "resume", False):
+            elif bool(getattr(self.env, "is_resumed", False)):
                 # A legacy project log is aggregate data, so don't mislabel it
                 # as activity for this experiment when no scoped log exists.
                 self._experiment_entries = []
@@ -465,6 +482,7 @@ class JsonReporter(Reporter):
                 # A fresh run can have useful world-generation events before
                 # World creates and binds its Experiment object.
                 self._experiment_entries = list(self._entries)
+                self._turn = sum(1 for e in self._experiment_entries if e.get('type') == 'user_turn')
             self._experiment_index = {
                 entry.get("call_id"): entry for entry in self._experiment_entries
                 if entry.get("call_id")
@@ -706,6 +724,8 @@ class JsonReporter(Reporter):
         payload = dict(data)
         if self.run_id:
             payload.setdefault('run_id', self.run_id)
+        if self._turn > 0:
+            payload.setdefault('turn', self._turn)
         emit({'id': self.request_id, 'event': event, 'data': payload})
 
     def _add(self, entry: dict, call_id: str | None = None):
@@ -721,7 +741,10 @@ class JsonReporter(Reporter):
                 if self._experiment_entries is not None:
                     self._experiment_index[call_id] = entry
             self._pending += 1
-        self.flush()
+            force_flush = entry.get('type') in (
+                'user_turn', 'user_guidance', 'continuation', 'assistant_text', 'ask', 'review', 'warning'
+            )
+        self.flush(force=force_flush)
 
     def _update(self, call_id: str, **fields):
         with self._lock:
@@ -734,7 +757,8 @@ class JsonReporter(Reporter):
             for entry in entries:
                 entry.update(fields)
             self._pending += 1
-        self.flush()
+            force_flush = 'status' in fields
+        self.flush(force=force_flush)
 
     def _persist_experiment_activity(self, snapshot=None):
         if not self._experiment_log_path:
@@ -959,6 +983,24 @@ class Server:
         """Unified conversational entry point: routes message turns to the Main Chat Agent."""
         return self._build(req_id, params)
 
+    def _pick_continuation_experiment(self, exp_dirs: list[Path]) -> str | None:
+        """Pick the best existing experiment to continue (preferring interrupted/cancelled/failed runs)."""
+        if not exp_dirs:
+            return None
+        candidates = []
+        priority_statuses = {"interrupted", "cancelled", "error", "failed", "needs_attention", "generating"}
+        for d in exp_dirs:
+            meta = self.store.read(d, filename="experiment.json") or {}
+            status = str(meta.get("status") or "").lower()
+            is_incomplete = 1 if status in priority_statuses else 0
+            try:
+                ts = float(meta.get("completed") or meta.get("created") or d.stat().st_mtime)
+            except OSError:
+                ts = 0.0
+            candidates.append((is_incomplete, ts, d.name))
+        candidates.sort(reverse=True)
+        return candidates[0][2]
+
     # Builds
     # ─────────────────────────────────────────────────────────────────────
 
@@ -1036,12 +1078,18 @@ class Server:
                     is_exp = False
 
                 experiment_id = requested_experiment_id
+                if experiment_id == 'world_setup':
+                    experiment_id = None
                 if not experiment_id and is_exp:
-                    from project import _new_experiment_id
                     exp_dir_base = project_dir / "experiments"
-                    existing_ids = [child.name for child in exp_dir_base.iterdir() if child.is_dir()] if exp_dir_base.is_dir() else []
-                    experiment_id = _new_experiment_id(prompt, existing_ids)
-                    self.store.create_experiment(project_slug, prompt=prompt, experiment_id=experiment_id)
+                    existing_dirs = [child for child in exp_dir_base.iterdir() if child.is_dir() and not child.name.startswith('.')] if exp_dir_base.is_dir() else []
+                    existing_ids = [child.name for child in existing_dirs]
+                    if existing_dirs and _is_continuation_request(prompt):
+                        experiment_id = self._pick_continuation_experiment(existing_dirs)
+                    if not experiment_id:
+                        from project import _new_experiment_id
+                        experiment_id = _new_experiment_id(prompt, existing_ids)
+                        self.store.create_experiment(project_slug, prompt=prompt, experiment_id=experiment_id)
                 elif experiment_id:
                     exp_dir = project_dir / "experiments" / experiment_id
                     if exp_dir.is_dir():
@@ -1231,24 +1279,41 @@ class Server:
                                'experiment_chat': from_experiment_chat}})
 
                 world = World(p_dir, reporter=reporter)
+                world.is_resumed = True
                 world._start_time = time.time()
                 runner = world
                 self.current_env = world
                 self.current_run_id = run_id
+                reporter.bind(world)
 
                 if instruction:
                     reporter.continuation_started(instruction, files=files)
 
-                target_exp = experiment_id if (experiment_id and (experiment_id.startswith("exp_") or experiment_id != "001")) else None
-                experiment = world.resume(
-                    target_exp,
-                    instruction=instruction if instruction else None,
-                    files=files,
+                target_exp = experiment_id if (experiment_id and experiment_id not in ("001", "world_setup")) else None
+                target_exp_dir = (p_dir / "experiments" / target_exp) if target_exp else None
+                has_contract = bool(
+                    target_exp_dir and (
+                        (target_exp_dir / "experiment.md").is_file()
+                        or (target_exp_dir / "design.md").is_file()
+                    )
                 )
+                if target_exp and not has_contract:
+                    world.chat(
+                        instruction or "Continue cleanly from where we left off.",
+                        files=files,
+                        experiment_id=target_exp,
+                    )
+                    experiment = getattr(world, "_active_experiment", None) or world.project.experiment(target_exp)
+                else:
+                    experiment = world.resume(
+                        target_exp,
+                        instruction=instruction if instruction else None,
+                        files=files,
+                    )
 
                 final_status = (
                     'complete'
-                    if getattr(experiment, 'review_approved', False)
+                    if not experiment or getattr(experiment, 'review_approved', True)
                     else 'needs_attention'
                 )
                 self._finalize(req_id, world, final_status, experiment=experiment)
@@ -1475,6 +1540,11 @@ class Server:
         try:
             from tools.shell_tools import kill_all_jobs
             kill_all_jobs()
+        except Exception:
+            pass
+        try:
+            from tools.script_runner import kill_active_scripts
+            kill_active_scripts()
         except Exception:
             pass
 

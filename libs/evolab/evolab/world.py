@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+import math
+from pathlib import Path
 from typing import Iterable, Optional, Sequence
 
 import numpy as np
@@ -217,6 +219,126 @@ class World:
         w._touch()
         return w
 
+    @classmethod
+    def from_image(
+        cls,
+        path: str | Path,
+        *,
+        max_dim: int = 60,
+        wall_name: str = "Wall",
+        wall_color: Optional[str] = None,
+        goal_name: str = "Goal",
+        goal_color: str = "#D79B14",
+        water_name: str = "Water",
+        water_color: str = "#4C86C6",
+        energy: bool = False,
+        drain: float = 0.25,
+        seed: Optional[int] = None,
+    ) -> "World":
+        """Build a 2-D grid World from a project's ``world.svg`` or raster image (``world.png``).
+
+        Creates named solid wall, goal (floor), and optional water materials plus a carved start_area and
+        goal patch. Look up materials afterward via ``world.material(goal_name)``.
+        """
+        src = Path(path)
+        if not src.is_file():
+            raise FileNotFoundError(f"2D world file not found: {src}")
+        start_pt, goal_pt = None, None
+        ext = src.suffix.lower()
+
+        if ext == ".svg":
+            import xml.etree.ElementTree as ET
+            root = ET.fromstring(src.read_text(encoding="utf-8", errors="replace"))
+            vb = (root.attrib.get("viewBox") or "").split()
+            raw_w = int(round(float(vb[2]))) if len(vb) == 4 else 40
+            raw_h = int(round(float(vb[3]))) if len(vb) == 4 else 26
+            scale = max(1, math.ceil(max(raw_w, raw_h) / max(10, int(max_dim))))
+            W, H = max(10, raw_w // scale), max(10, raw_h // scale)
+            w = cls(W, H, energy=energy, drain=drain, seed=seed)
+            wall = w.add(wall_name, solid=True, color=wall_color)
+            goal = w.add(goal_name, floor=True, color=goal_color)
+            water = None
+            for elem in root.iter():
+                tag = elem.tag.split("}")[-1]
+                role = (elem.attrib.get("data-role") or elem.attrib.get("id") or "").lower()
+                if tag == "rect":
+                    x = float(elem.attrib.get("x", 0)) / scale
+                    y = float(elem.attrib.get("y", 0)) / scale
+                    rw = float(elem.attrib.get("width", 0)) / scale
+                    rh = float(elem.attrib.get("height", 0)) / scale
+                    if rw <= 0 or rh <= 0:
+                        continue
+                    x0, y0 = max(0, int(x)), max(0, int(y))
+                    x1, y1 = min(W - 1, max(x0, int(math.ceil(x + rw)) - 1)), min(H - 1, max(y0, int(math.ceil(y + rh)) - 1))
+                    if role in ("wall", "building", "rock"):
+                        w.fill(wall, (x0, y0, x1, y1))
+                    elif role == "water":
+                        if water is None:
+                            water = w.add(water_name, deadly=True, color=water_color)
+                        w.fill(water, (x0, y0, x1, y1))
+                    elif role == "goal":
+                        goal_pt = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+                    elif role == "start":
+                        start_pt = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+                elif tag == "circle":
+                    cx = float(elem.attrib.get("cx", 0)) / scale
+                    cy = float(elem.attrib.get("cy", 0)) / scale
+                    if role == "start":
+                        start_pt = (cx, cy)
+                    elif role == "goal":
+                        goal_pt = (cx, cy)
+        else:
+            from PIL import Image
+            im = Image.open(src).convert("RGB")
+            scale = max(1, math.ceil(max(im.width, im.height) / max(10, int(max_dim))))
+            W, H = max(10, im.width // scale), max(10, im.height // scale)
+            arr = np.asarray(im.resize((W, H), Image.NEAREST))
+            lum = arr.mean(axis=2)
+            w = cls(W, H, energy=energy, drain=drain, seed=seed)
+            wall = w.add(wall_name, solid=True, color=wall_color)
+            goal = w.add(goal_name, floor=True, color=goal_color)
+            for yy in range(H):
+                for xx in range(W):
+                    if lum[yy, xx] < 95:
+                        w.put(wall, xx, yy)
+            start_pt, goal_pt = (1.5, 1.5), (W - 2.5, H - 2.5)
+
+        w.border(wall)
+        free = np.argwhere(w.obj == 0)
+        if goal_pt is None:
+            gy, gx = free[-1] if len(free) else (H - 2, W - 2)
+            goal_pt = (float(gx), float(gy))
+        if start_pt is None:
+            sy, sx = free[0] if len(free) else (1, 1)
+            start_pt = (float(sx), float(sy))
+        gx0, gy0 = max(1, min(W - 3, int(goal_pt[0]) - 1)), max(1, min(H - 3, int(goal_pt[1]) - 1))
+        sx0, sy0 = max(1, min(W - 3, int(start_pt[0]) - 1)), max(1, min(H - 3, int(start_pt[1]) - 1))
+        w.obj[gy0:gy0 + 2, gx0:gx0 + 2] = 0
+        w.obj[sy0:sy0 + 2, sx0:sx0 + 2] = 0
+        w.fill(goal, (gx0, gy0, gx0 + 1, gy0 + 1))
+        w.start_area((sx0, sy0, sx0 + 1, sy0 + 1))
+        return w
+
+    @classmethod
+    def from_project(cls, project_or_dir, **kw) -> "World":
+        """Load the active project's 2-D world (``world.svg`` preferred, or ``world.png``)."""
+        pdir = Path(getattr(project_or_dir, "dir", project_or_dir))
+        for name in ("world.svg", "world.png"):
+            cand = pdir / name
+            if cand.is_file():
+                return cls.from_image(cand, **kw)
+        raise FileNotFoundError(
+            "No 2D project world (world.svg or world.png) found. Create one with generate_world_2d or import_world first."
+        )
+
+    def material(self, name: str) -> Optional[Material]:
+        """Look up a Material by name (case-insensitive)."""
+        low = str(name or "").strip().lower()
+        for m in self.materials:
+            if m.name.lower() == low:
+                return m
+        return None
+
     # -- paths (used for compasses and fitness gradients) ---------------------------------------
     def field(self, target: Material, closed: bool = False) -> dict:
         """Walking distance to ``target`` around walls. ``closed`` treats every door as a wall."""
@@ -278,6 +400,79 @@ class World:
                 seen.add(m.unlocked_by.id)
                 out.append(m.unlocked_by)
         return out
+
+    def dead_ends(self, wall: Optional[Material] = None, *, max_width: int = 4) -> list[tuple[int, int]]:
+        """Return `(x, y)` coordinates of corridor dead-end tips (works for `corridor=1` and `corridor>=2`).
+
+        Excludes `start` cells and painted floor tiles (`Goal`, zones) so traps, mud, or clues
+        placed on dead ends never block or overwrite the start or goal.
+        """
+        W, H = self.W, self.H
+        if wall is not None:
+            blk = (self.obj == wall.id)
+        else:
+            solid = np.zeros(256, bool)
+            for m in self.materials:
+                solid[m.id] = m.solid
+            blk = solid[self.obj]
+
+        def is_solid(x: int, y: int) -> bool:
+            if not (0 <= x < W and 0 <= y < H):
+                return True
+            return bool(blk[y, x])
+
+        def eligible(x: int, y: int) -> bool:
+            return (1 <= x < W - 1 and 1 <= y < H - 1
+                    and not blk[y, x] and self.start[y, x] == 0 and self.floor[y, x] == 0)
+
+        found: list[tuple[int, int]] = []
+        seen: set[tuple[int, int]] = set()
+
+        # Pass 1: 1-cell-wide dead ends (3 or more solid cardinal neighbors)
+        for y in range(1, H - 1):
+            for x in range(1, W - 1):
+                if eligible(x, y):
+                    walls = sum(1 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if is_solid(x + dx, y + dy))
+                    if walls >= 3:
+                        found.append((x, y))
+                        seen.add((x, y))
+
+        # Pass 2: wider corridor cul-de-sac caps (2 <= width <= max_width, bounded on both sides to depth >= 1)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            px, py = -dy, dx
+            for y in range(1, H - 1):
+                for x in range(1, W - 1):
+                    if blk[y, x] or not is_solid(x + dx, y + dy) or not is_solid(x - px, y - py):
+                        continue
+                    seg: list[tuple[int, int]] = []
+                    for k in range(max_width + 1):
+                        xk, yk = x + k * px, y + k * py
+                        if is_solid(xk, yk):
+                            break
+                        if not is_solid(xk + dx, yk + dy):
+                            seg = []
+                            break
+                        seg.append((xk, yk))
+                    else:
+                        seg = []  # wider than max_width -> open room wall, not a corridor cap
+                    w = len(seg)
+                    if w < 2:
+                        continue
+                    # Step back 1 cell away from the cap: channel must stay open across w and bounded on both flanks
+                    if not (is_solid(x - px - dx, y - py - dy) and is_solid(x + w * px - dx, y + w * py - dy)):
+                        continue
+                    if any(is_solid(xk - dx, yk - dy) for xk, yk in seg):
+                        continue
+                    # Pick one interior/center eligible cell per dead-end tip without duplicating already captured corners
+                    if any(c in seen for c in seg):
+                        continue
+                    order = sorted(range(w), key=lambda i: abs(i - (w - 1) / 2.0))
+                    picked = next((seg[i] for i in order if eligible(*seg[i])), None)
+                    for c in seg:
+                        seen.add(c)
+                    if picked is not None:
+                        found.append(picked)
+        return found
 
     def __repr__(self):
         return f"World({self.W}x{self.H}, {len(self.materials)} materials, {len(self.species_list)} species)"

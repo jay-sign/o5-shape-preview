@@ -68,8 +68,9 @@ Images and video handling.
 
 - `make_contact_sheet`: grid of many images to review at a glance
 - `make_before_after`: two images side by side with labels
-- `make_video_from_images`: mp4 slideshow from images
-- `sample_video_frames`: frames from a video so a model can see it
+- `make_video_from_images`: mp4 slideshow from still images (0.2-30s/slide)
+- `make_video_from_frames`: smooth H.264 mp4 from rendered animation frames (1 image = 1 frame)
+- `sample_video_frames`: frames from a video or GIF so a model can see it
 
 ## qa
 Verification. Run these before delivering.

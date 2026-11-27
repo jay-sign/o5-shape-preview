@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from pathlib import Path
 
 import libs_path  # noqa: F401
 
@@ -54,14 +55,78 @@ def md_tables(text: str) -> list[dict]:
     return out
 
 
-def present(s, *, finding: str, nums: list, next_steps: str = "", subtitle: str = "", theme: str = "fog", max_images: int = 8, deck: bool = False) -> dict:
+def _json_summary_tables(art: Path) -> tuple[list[dict], list[dict]]:
+    """Fallback when custom scripts wrote JSON telemetry without Markdown pipe tables."""
+    tables: list[dict] = []
+    auto_nums: list[dict] = []
+    for p in sorted(art.glob("*.json")):
+        if len(tables) >= 3 or p.stat().st_size > 256_000:
+            continue
+        try:
+            data = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        rows: list[list] = []
+        for k, v in data.items():
+            if isinstance(v, (int, float, str, bool)) and not isinstance(v, list):
+                rows.append([words(k), v])
+            elif isinstance(v, dict) and k.lower() in ("summary", "metrics", "final", "best", "result"):
+                for sk, sv in v.items():
+                    if isinstance(sv, (int, float, str, bool)):
+                        rows.append([f"{words(k)}: {words(sk)}", sv])
+        if rows:
+            tables.append({"title": f"{words(p.stem).title()} Summary", "header": ["Metric", "Value"], "rows": rows[:16]})
+            for label, val in rows:
+                if isinstance(val, (int, float)) and not isinstance(val, bool) and len(auto_nums) < 4:
+                    fmt_val = f"{val:,.3g}" if isinstance(val, float) and abs(val) < 1000 else f"{val:,}"
+                    auto_nums.append({"value": fmt_val, "label": str(label)})
+    return tables, auto_nums
+
+
+def _pick_artifacts(art: Path, names_json: str, default_paths: list[Path]) -> list[Path]:
+    if not str(names_json or "").strip():
+        return default_paths
+    try:
+        wanted = json.loads(names_json)
+    except ValueError:
+        return default_paths
+    if not isinstance(wanted, list):
+        return default_paths
+    picked: list[Path] = []
+    art_root = art.resolve()
+    for item in wanted:
+        clean = str(item or "").strip().replace("\\", "/").lstrip("./")
+        if clean.startswith("artifacts/"):
+            clean = clean[len("artifacts/"):]
+        if not clean:
+            continue
+        cand = (art_root / clean).resolve()
+        try:
+            cand.relative_to(art_root)
+        except ValueError:
+            continue
+        if cand.is_file() and cand not in picked:
+            picked.append(cand)
+    return picked
+
+
+def present(s, *, finding: str, nums: list, next_steps: str = "", subtitle: str = "", theme: str = "fog", max_images: int = 8, deck: bool = False, images_json: str = "", videos_json: str = "", summary: str = "", highlights: list[str] | None = None) -> dict:
     """Build results_report.html (and results_deck.pptx when asked) in the session's artifacts folder.
 
     Returns ``{"ok", "error", "extra", "counts", "builder"}``; ``extra`` is the text to add to a summary ("and results_deck.pptx")."""
     art = s.exp.artifacts_dir
-    images = sorted([*art.glob("*.png"), *art.glob("charts/*.png")])[:max(1, max_images)]     # charts made by the artifact tools live in charts/
-    videos = [p for p in sorted(art.glob("*.mp4")) if p.stat().st_size <= MAX_VIDEO_BYTES and not p.stem.endswith(("_draft", "_raw"))][:2]
+    default_images = sorted([*art.glob("*.png"), *art.glob("charts/*.png")])[:max(1, max_images)]     # charts made by the artifact tools live in charts/
+    images = _pick_artifacts(art, images_json, default_images)[:max(1, max_images)]
+    default_videos = [p for p in sorted(art.glob("*.mp4")) if p.stat().st_size <= MAX_VIDEO_BYTES and not p.stem.endswith(("_draft", "_raw"))][:2]
+    videos = [p for p in _pick_artifacts(art, videos_json, default_videos) if p.stat().st_size <= MAX_VIDEO_BYTES][:2]
     tables = [t for p in sorted(art.glob("*.md")) for t in md_tables(p.read_text(encoding="utf-8", errors="replace"))]
+    if not tables:
+        json_tables, auto_nums = _json_summary_tables(art)
+        tables.extend(json_tables)
+        if not nums and len(auto_nums) >= 2:
+            nums = auto_nums
     counts = {"images": len(images), "videos": len(videos), "tables": len(tables)}
     if not (images or videos or tables):
         return {"ok": False, "error": "There is nothing to report on yet: run a workflow first so the experiment has charts, tables or videos.", "counts": counts}
@@ -78,7 +143,20 @@ def present(s, *, finding: str, nums: list, next_steps: str = "", subtitle: str 
         blocks.append({"type": "metrics", "items": nums})
     blocks.append({"type": "heading", "text": "What the experiment found", "level": 2})
     records = s.ledger.records()
-    blocks.append({"type": "text", "text": f"{len(records)} run(s) were recorded in this experiment." if records else "Results below come from this experiment's outputs."})
+    script_runs_path = s.exp.dir / "script_runs.jsonl"
+    if records:
+        lead_text = f"{len(records)} run(s) were recorded in this experiment."
+    elif script_runs_path.is_file():
+        n_runs = sum(1 for ln in script_runs_path.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip())
+        lead_text = f"{n_runs} experiment script run(s) produced the outputs and metrics below." if n_runs else "Results below come from this experiment's outputs."
+    else:
+        lead_text = "Results below come from this experiment's outputs."
+    if str(summary or "").strip():
+        lead_text = f"{str(summary).strip()} ({lead_text})"
+    blocks.append({"type": "text", "text": lead_text})
+    clean_hi = [str(x).strip() for x in (highlights or []) if str(x).strip()]
+    if clean_hi:
+        blocks.append({"type": "list", "items": clean_hi})
     for t in tables[:4]:
         if t["title"]:
             blocks.append({"type": "heading", "text": t["title"], "level": 3})

@@ -7,3 +7,5 @@
 5. **Draft** 6000 steps (about 10 s). **Final** 20000 steps with 3 seeds before claiming a pattern.
 
 **Starting points.** evolab's body, hunter and cell presets are this kit's references; a user's own set-up goes in the project's `references/` folder.
+
+**Open reference entrypoints (`run_script` / `run_experiment`):** `evolab` (`Morphology`, `OpenConfig`, `Experiment`, `plots.plot_organs`, `plots.plot_lineages`, `plots.plot_tradeoffs`) and `workflows.origin_complexity`. Inspect with `inspect_api("evolab.Morphology")`.

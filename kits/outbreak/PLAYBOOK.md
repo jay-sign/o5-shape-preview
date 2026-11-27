@@ -8,3 +8,5 @@
 6. **Draft** 90 days with 3 seeds takes about 20 s.
 
 **Starting points.** The cityflow templates (demo, grid, radial, campus, ...) and a named real place are this kit's references; a user's own city goes in the project's `references/` folder.
+
+**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.outbreak.model` (`Population`, `build_population`, `calibrate_beta`, `simulate`) and `cityflow` (`City`). Inspect with `inspect_api("kits.outbreak.model")`.

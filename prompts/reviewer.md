@@ -48,7 +48,7 @@ These are independent of how things look. Any failure here means the work cannot
 
 Look at the actual outputs: sample video frames at key events, view charts and renders. Judge them against the contract's Presentation section and Review Rubric.
 
-- Video: shot list followed, key events visible (slow motion where planned), subject visible and not clipped, labels legible, no flicker or missing frames.
+- Video: shot list followed, key events visible (slow motion where planned), subject visible and not clipped, labels legible (no missing-font `□` tofu boxes or overlapping HUD text), custom props verified present in pixels, no flicker or missing frames.
 - Charts: units and axis labels, thresholds marked, direct labels rather than legends where planned, readable text, honest axes, consistent palette.
 - Tables: columns, units, and a data dictionary as specified.
 - 3D models: correct scale, opens and renders, matches the winning candidate spec.

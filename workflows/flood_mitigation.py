@@ -121,6 +121,9 @@ class FloodMitigationWorkflow(BaseWorkflow):
                                            "model": "2D local-inertial shallow water"})
         worse = [r["name"] for r in rows if r["damage_index"] > rows[0]["damage_index"] * 1.05]
         note = f" Warning: {', '.join(worse)} made flooding worse than doing nothing (water is trapped behind walls)." if worse else ""
+        s.headline([(f"{100*best['flooded_fraction']:.0f}%", f"flooded with {best['name']}"),
+                    (f"{best['max_depth_m']:.2f} m", "peak depth (best)"),
+                    (f"{100*rows[0]['flooded_fraction']:.0f}%", "flooded (do nothing)")])
         return s.finish(f"Best layout: '{best['name']}' (village flooded {100*best['flooded_fraction']:.0f}%, max depth {best['max_depth_m']:.2f} m; "
                         f"doing nothing: {100*rows[0]['flooded_fraction']:.0f}%).{note}", best=best["name"], layouts=rows)
 

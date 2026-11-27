@@ -8,3 +8,5 @@
 6. **Scope.** Nobody sets a goal: survival is the only selection, and the model is a pond, not a real ecology.
 
 **Starting points.** The pond species and their parameters in `pond.py` are this kit's references; a user's own species table goes in the project's `references/` folder.
+
+**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.ecosystem.pond` (`build`, `make_body`, `run`), plus `evolab` (`World`, `OpenConfig`, `Morphology`, `Brain`, `plots`). Inspect with `inspect_api("kits.ecosystem.pond")`.

@@ -2861,14 +2861,14 @@ class Agent:
                 headers["User-Agent"] = "Antigravity"
 
         # Attempt 1
-        response = requests.request(method, url, headers=headers, json=json_data)
+        response = requests.request(method, url, headers=headers, json=json_data, timeout=120)
 
         # Retry on 401 (Token Expired)
         if response.status_code == 401:
             try:
                 creds.refresh(Request())
                 headers['Authorization'] = f'Bearer {creds.token}'
-                response = requests.request(method, url, headers=headers, json=json_data)
+                response = requests.request(method, url, headers=headers, json=json_data, timeout=120)
             except Exception as e:
                 print(f"Force refresh failed during request: {e}")
 
@@ -4241,7 +4241,7 @@ class Agent:
         heading_pattern = re.compile(r'\*\*(.*?)\*\*')
 
         # total which is too short for complex tasks. 10800s = 3 hours.
-        _timeout = aiohttp.ClientTimeout(total=10800, sock_read=10800)
+        _timeout = aiohttp.ClientTimeout(total=10800, sock_connect=30, sock_read=300)
         try:
             async with aiohttp.ClientSession(timeout=_timeout) as session:
                 try:
@@ -4322,8 +4322,19 @@ class Agent:
                     # Check for cancellation
                     self._check_cancelled()
 
-                    # Run just the next step
-                    chunk = loop.run_until_complete(async_gen.__anext__())
+                    # Await next chunk in a Task so cancel() interrupts blocked network waits promptly
+                    task = loop.create_task(async_gen.__anext__())
+                    while not task.done():
+                        if self._cancel_event.is_set():
+                            task.cancel()
+                            try:
+                                loop.run_until_complete(task)
+                            except BaseException:
+                                pass
+                            self._check_cancelled()
+                        loop.run_until_complete(asyncio.wait({task}, timeout=0.25))
+                    self._check_cancelled()
+                    chunk = task.result()
                     yield chunk
                 except StopAsyncIteration:
                     break

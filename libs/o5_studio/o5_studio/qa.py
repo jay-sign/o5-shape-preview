@@ -89,7 +89,7 @@ def build(root) -> ToolCollection:
             path: Image file inside the workspace (png, jpg, webp).
         """
         from PIL import Image
-        try: p = ws.safe(path)
+        try: p = ws.existing(path)
         except ValueError as e: return err("bad_path", str(e))
         if not p.is_file() or p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp", ".bmp"): return err("not_an_image", "path must be an existing png, jpg, webp or bmp file")
         if p.stat().st_size > 40_000_000: return err("too_large", "image is larger than 40 MB")
@@ -130,7 +130,7 @@ def build(root) -> ToolCollection:
             tolerance_percent: Extra relative tolerance, 0 to 5.
             ignore_small_integers: Skip plain integers 0 to 10 and years.
         """
-        try: p = ws.safe(path)
+        try: p = ws.existing(path)
         except ValueError as e: return err("bad_path", str(e))
         if not p.is_file(): return err("file_not_found", path)
         s, e = parse_json(sources_json, "sources_json")

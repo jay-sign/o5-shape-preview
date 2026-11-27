@@ -194,13 +194,20 @@ def _page(world, title: str, mode: str, script: str, data_js: str, morph: bool =
 
 
 # ---------------------------------------------------------------------------------------- replay
-def export_replay(sim: Sim, path: str, *, steps: int = 300, every: int = 1, title: str = "evolab replay") -> str:
-    """Record ``steps`` of ``sim`` into one standalone .html file (no server, no dependencies)."""
+def export_replay(sim: Sim, path: str, *, steps: Optional[int] = None, every: Optional[int] = None,
+                  title: str = "evolab replay") -> str:
+    """Record ``steps`` (defaulting to the full episode horizon) of ``sim`` into one standalone .html file."""
+    if steps is None:
+        steps = sim.max_steps if (not sim.open_cfg and 0 < sim.max_steps < 10_000) else 300
+    steps = max(1, int(steps))
+    if every is None:
+        every = 1 if steps <= 350 else max(1, (steps + 349) // 350)
+    every = max(1, int(every))
     frames, prev, shapes = [], sim.obj.copy(), {}
     obj0 = sim.obj.tolist()
     for t in range(steps):
         sim.step()
-        if t % every:
+        if t % every and t != steps - 1:
             continue
         n = sim.n
         a = [[round(float(sim.x[i]), 2), round(float(sim.y[i]), 2), int(sim.sp[i]), int(sim.alive[i]), round(float(sim.vx[i]), 2), round(float(sim.vy[i]), 2)] + _body(sim, i) for i in range(n)]

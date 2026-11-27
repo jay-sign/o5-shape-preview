@@ -8,7 +8,8 @@ Every tool follows the ai.Agent tool guide: verb_noun names, typed arguments, an
 (ok / error / message), ToolResponse when a file must be seen, and all paths confined to the workspace root."""
 from ._core import HAVE_AI, ToolCollection, ToolResponse, Workspace
 from .design import THEMES, resolve, catalogue
-from . import charts, tables, media, qa, report, deck, story, designtools, catalog, visuals
+from .results import publish_results
+from . import charts, tables, media, qa, report, deck, story, designtools, catalog, visuals, results
 
 GROUPS = {"catalog": catalog, "design": designtools, "charts": charts, "visuals": visuals, "tables": tables, "media": media, "qa": qa, "report": report, "deck": deck, "story": story}
 
@@ -25,4 +26,4 @@ def tool_names(root="/tmp/o5_studio_probe") -> dict:
     return {n: sorted(GROUPS[n].build(Workspace(root)).funcs) for n in GROUPS}
 
 
-__all__ = ["build_toolkit", "tool_names", "Workspace", "ToolCollection", "ToolResponse", "THEMES", "resolve", "catalogue", "HAVE_AI"]
+__all__ = ["build_toolkit", "tool_names", "publish_results", "Workspace", "ToolCollection", "ToolResponse", "THEMES", "resolve", "catalogue", "HAVE_AI"]

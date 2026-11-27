@@ -27,7 +27,7 @@ TEMP_PREFIXES = ("temp", "scratch")
 # What an agent may read beyond its project: the app's own libraries, kits and docs (read-only, so a Worker can open a
 # kit's PLAYBOOK.md), never the app's secrets. Credentials live under ``<app>/.credentials``.
 APP_DIR = Path(__file__).resolve().parent.parent
-APP_READ_DIRS = ("kits", "libs", "kernel", "shape", "shape_tools", "docs")
+APP_READ_DIRS = ("kits", "workflows", "libs", "kernel", "shape", "shape_tools", "docs")
 APP_READ_FILES = ("tools/CATALOG.md", "README.md", "design.md")
 _SECRET_PARTS = {".credentials", ".ssh", ".aws", ".gnupg"}
 from kernel.world_manifest import FORM_FILES as _FORMS
