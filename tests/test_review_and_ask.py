@@ -33,6 +33,36 @@ def test_answer_is_not_replayed_as_guidance(tmp_path):
     assert len(w._pending_guidance) == 1
 
 
+def test_inject_guidance_queues_without_early_emit_and_cancels_cleanly():
+    import queue
+    from world import World
+
+    events = []
+    class Rep:
+        def user_guidance(self, msg, files=None):
+            events.append((msg, files or []))
+
+    w = World.__new__(World)
+    w.reporter = Rep()
+    w._pending_question = None
+    w._answer_event = threading.Event()
+    w._user_answer = None
+    w._guidance_lock = threading.Lock()
+    w._pending_guidance = []
+    w._guidance_queue = queue.Queue()
+
+    # Queueing must NOT emit user_guidance immediately (keeps the frontend Queued indicator alive until consumed)
+    w.inject_guidance("make maze darker", files=[])
+    assert events == []
+    assert len(w._pending_guidance) == 1
+
+    w.inject_guidance("add holly")
+    w.cancel_guidance("make maze darker")
+    drained = w._drain_pending_guidance()
+    assert [d["message"] for d in drained] == ["add holly"]
+    assert w._pending_guidance == [] and events == []
+
+
 def test_ask_timeout_is_reported(monkeypatch, tmp_path):
     import world
     monkeypatch.setattr(world, "ASK_TIMEOUT_S", 0)

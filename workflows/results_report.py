@@ -54,6 +54,13 @@ class ResultsReportWorkflow(BaseWorkflow):
             hl = {}
         hl_finding = str(hl.get("finding") or "").strip()
         explicit_new_finding = bool(finding.strip()) and bool(hl_finding) and (" ".join(finding.lower().split()) != " ".join(hl_finding.lower().split()))
+        # If the agent reworded headline.json's finding while ALSO supplying key_numbers_json (or sharing >=3 content words
+        # with headline.json), treat it as refining the same study's title rather than discarding publish_results' summary.
+        def _words_set(txt: str) -> set[str]:
+            return {w for w in "".join(c if c.isalnum() else " " for c in txt.lower()).split() if len(w) > 2}
+        same_study_reword = explicit_new_finding and (
+            bool(key_numbers_json) or len(_words_set(finding) & _words_set(hl_finding)) >= 3
+        )
         try:
             if key_numbers_json:
                 nums = json.loads(key_numbers_json)
@@ -63,10 +70,11 @@ class ResultsReportWorkflow(BaseWorkflow):
                 nums = list(hl.get("numbers") or [])
         except ValueError:
             return s.finish("key_numbers_json must be a JSON list of {value, label}.", success=False, keep_headline=True)
-        if not next_steps and not explicit_new_finding:
+        if not next_steps and (not explicit_new_finding or same_study_reword):
             next_steps = str(hl.get("next_steps") or "")
-        summary_txt = "" if explicit_new_finding else str(hl.get("summary") or "")
-        hl_bullets = [] if explicit_new_finding else list(hl.get("highlights") or [])
+        keep_narrative = (not explicit_new_finding) or same_study_reword
+        summary_txt = str(hl.get("summary") or "") if keep_narrative else ""
+        hl_bullets = list(hl.get("highlights") or []) if keep_narrative else []
         if not finding and hl_finding:
             finding = hl_finding
         if not finding:

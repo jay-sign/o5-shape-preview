@@ -184,6 +184,26 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
         if ctx:
             self._render_stream(response, ctx)
 
+        def _append_guidance(pending, target_parts, prefix: str):
+            rep = getattr(ctx, "reporter", None) if ctx else None
+            guidance_lines = []
+            for g in pending:
+                msg_text = str(g.get("message") or "").strip()
+                g_files = g.get("files") or []
+                if msg_text:
+                    guidance_lines.append(f"{prefix}: {msg_text}")
+                if msg_text or g_files:
+                    if rep and hasattr(rep, "user_guidance"):
+                        rep.user_guidance(msg_text or "Attachment", files=g_files)
+            if guidance_lines:
+                target_parts.append({"text": "\n\n".join(guidance_lines)})
+            for g in pending:
+                for fpath in (g.get("files") or []):
+                    try:
+                        target_parts.append(agent_instance._process_file(fpath))
+                    except Exception as exc:
+                        print(f"Warning: could not attach steer file {fpath}: {exc}")
+
         rounds = 0
         while True:
             if response.has_tool_calls:
@@ -198,18 +218,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
                     response_parts.extend(tr.to_parts(agent_instance))
 
                 if pending:
-                    guidance_lines = [
-                        f"[USER STEERING DIRECTIVE DURING RUN]: {g['message']}"
-                        for g in pending if g.get("message", "").strip()
-                    ]
-                    if guidance_lines:
-                        response_parts.append({"text": "\n\n".join(guidance_lines)})
-                    for g in pending:
-                        for fpath in (g.get("files") or []):
-                            try:
-                                response_parts.append(agent_instance._process_file(fpath))
-                            except Exception as exc:
-                                print(f"Warning: could not attach steer file {fpath}: {exc}")
+                    _append_guidance(pending, response_parts, "[USER STEERING DIRECTIVE DURING RUN]")
 
                 trace = response._trace
                 trace.append({"role": "user", "parts": response_parts})
@@ -219,18 +228,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
 
             elif ctx and (pending := ctx.drain_guidance()):
                 user_parts = []
-                guidance_lines = [
-                    f"[USER STEERING DIRECTIVE]: {g['message']}"
-                    for g in pending if g.get("message", "").strip()
-                ]
-                if guidance_lines:
-                    user_parts.append({"text": "\n\n".join(guidance_lines)})
-                for g in pending:
-                    for fpath in (g.get("files") or []):
-                        try:
-                            user_parts.append(agent_instance._process_file(fpath))
-                        except Exception as exc:
-                            print(f"Warning: could not attach steer file {fpath}: {exc}")
+                _append_guidance(pending, user_parts, "[USER STEERING DIRECTIVE]")
 
                 trace = response._trace
                 trace.append({"role": "user", "parts": user_parts})

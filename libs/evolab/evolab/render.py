@@ -127,6 +127,11 @@ def _build_world_backdrop(sim: Sim, s: int, ss: int, W: int, H: int, M: int, hea
                     od.line(line, fill=_rgba(col, 0.55), width=ss)
     img = Image.alpha_composite(img, ov)
     d = ImageDraw.Draw(img)
+    ob = sim.obj.reshape(H, W)
+    solid_mask = np.zeros((H, W), bool)
+    for m in w.materials:
+        if m.solid:
+            solid_mask |= (ob == m.id)
     if labels:
         for mid in np.unique(fl[fl > 0]):
             comp = max(_components(fl == mid), key=len)
@@ -135,13 +140,24 @@ def _build_world_backdrop(sim: Sim, s: int, ss: int, W: int, H: int, M: int, hea
             txt = mats[int(mid)].name.upper()
             f = _font(int(s * 0.34), "SemiBold")
             tw = d.textlength(txt, font=f) + len(txt) * s * 0.03
+            # Measure unobstructed horizontal span around zone center so labels never clip into narrow corridor walls
+            ry = max(0, min(H - 1, int(round(cy))))
+            rx = max(0, min(W - 1, int(round(cx))))
+            lx = rx
+            while lx > 0 and not solid_mask[ry, lx - 1]:
+                lx -= 1
+            ux = rx
+            while ux + 1 < W and not solid_mask[ry, ux + 1]:
+                ux += 1
+            open_half = min(rx - lx + 0.5, ux - rx + 0.5) * s
+            if tw * 0.5 > open_half * 0.92 and len(comp) < 4:
+                continue
             x = ox + (cx + .5) * s - tw / 2
             for ch in txt:
                 d.text((x, oy + (cy + .5) * s - s * 0.2), ch, font=f, fill=_rgba(theme.mix(col, tk["ink"], 0.25), 0.8))
                 x += d.textlength(ch, font=f) + s * 0.03
 
     # --- solids: merged ink shapes, only convex corners are rounded
-    ob = sim.obj.reshape(H, W)
     solid_ids = [m.id for m in w.materials if m.solid]
     r = int(s * 0.28)
     for mid in solid_ids:

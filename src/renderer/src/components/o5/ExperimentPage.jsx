@@ -92,8 +92,10 @@ export function getGroupSummary(allSteps) {
   if (!steps.length) {
     const warnings = allSteps.filter((s) => s.noteKind === 'warning').length
     const errors = allSteps.filter((s) => s.noteKind === 'error').length
+    const guidances = allSteps.filter((s) => s.noteKind === 'user_guidance').length
     if (errors) return errors > 1 ? `${errors} errors` : 'Error'
     if (warnings) return warnings > 1 ? `${warnings} notes` : 'Note'
+    if (guidances) return guidances > 1 ? `${guidances} instructions` : 'User instruction'
     return 'Thinking'
   }
   const counts = {}
@@ -1031,7 +1033,7 @@ export default function ExperimentPage({
     setIsLocallyStopped(false)
   }, [expKey])
 
-  // Auto-dequeue queued messages once they appear in the log (or when generation finishes)
+  // Auto-dequeue queued messages once they appear in the log (consumed by agent, or when generation finishes)
   useEffect(() => {
     if (!queuedMessages.length) return
     const loggedTexts = (logEntries || [])
@@ -1042,7 +1044,7 @@ export default function ExperimentPage({
       prev.filter((q) => {
         const qText = (q.text || '').trim().toLowerCase()
         if (!qText) return false
-        return !loggedTexts.some((lt) => lt === qText || lt.includes(qText) || qText.includes(lt))
+        return !loggedTexts.includes(qText)
       })
     )
   }, [logEntries, queuedMessages.length])
@@ -1261,7 +1263,6 @@ export default function ExperimentPage({
           t !== 'ask_user' &&
           t !== 'ask_question' &&
           entry.type !== 'phase' &&
-          entry.type !== 'user_guidance' &&
           entry.type !== 'continuation'
         )
       })
@@ -1827,30 +1828,36 @@ export default function ExperimentPage({
     let worldEmitted = false
 
     const formatEntryToStep = (entry, idx) => {
-      const rawTool = entry.name || entry.tool || (entry.type === 'thought' ? 'thought' : entry.type === 'tool' ? 'tool' : '')
+      const rawTool = entry.name || entry.tool || (
+        entry.type === 'thought' ? 'thought' :
+        entry.type === 'user_guidance' ? 'user_guidance' :
+        entry.type === 'tool' ? 'tool' : ''
+      )
+      const isGuidance = entry.type === 'user_guidance'
       const formatted = formatActivity ? formatActivity(entry, project) : null
       const label = formatted?.label || entry.text || entry.message || (rawTool ? rawTool.replace(/_/g, ' ') : 'Activity step')
-      let detail = formatted != null ? (formatted.detail || '') : (entry.status === 'failed' ? 'failed' : '')
+      let detail = isGuidance ? '' : (formatted != null ? (formatted.detail || '') : (entry.status === 'failed' ? 'failed' : ''))
       if (typeof detail === 'string' && (detail.length > 24 || detail.includes('\n'))) {
         detail = ''
       }
       const elapsed = entry.elapsed != null ? (typeof entry.elapsed === 'number' ? `${entry.elapsed.toFixed(1)}s` : `${entry.elapsed}s`) : null
-      if (elapsed && !detail) {
-        detail = elapsed
-      } else if (elapsed && detail && !detail.includes('s')) {
-        detail = `${detail} (${elapsed})`
+      if (!isGuidance) {
+        if (elapsed && !detail) {
+          detail = elapsed
+        } else if (elapsed && detail && !detail.includes('s')) {
+          detail = `${detail} (${elapsed})`
+        }
       }
       if (typeof detail === 'string' && detail.length > 140) {
         detail = detail.slice(0, 140)
       }
-      const isNote = entry.type === 'warning' || entry.type === 'error' || entry.type === 'thought'
+      const isNote = entry.type === 'warning' || entry.type === 'error' || entry.type === 'thought' || isGuidance
       const isError = entry.status === 'failed' || entry.error || entry.type === 'error' || false
       const isJob = entry.isJob || entry.progress != null || ['fit_surrogate', 'make_video_from_images'].includes(rawTool)
       const progress = entry.progress != null ? entry.progress : isJob ? (entry.status === 'done' ? 100 : null) : null
       const images = extractMediaFromEntry(entry)
-      // Warnings, errors and thoughts carry their message as text. It used to be cut to 24 characters (so a
-      // warning read just "Note"); keep it and show it under the row.
-      const rawNote = isNote || entry.type === 'design_step' ? (entry.text || formatted?.detail || '') : ''
+      // Warnings, errors, thoughts and mid-run user instructions keep their full message under the row.
+      const rawNote = isNote || entry.type === 'design_step' ? (entry.text || entry.message || formatted?.detail || '') : ''
       const note = typeof rawNote === 'string' ? rawNote.replace(/\s+/g, ' ').trim().slice(0, 600) : ''
 
       return {
@@ -1912,8 +1919,8 @@ export default function ExperimentPage({
         const entry = turn.entries[i]
         const t = entry.name || entry.tool || entry.type
 
-        // Mid-turn user guidance or continuation
-        if (entry.type === 'user_guidance' || entry.type === 'continuation') {
+        // Resumed-run user follow-up ('continuation') starts a chat bubble; mid-run 'user_guidance' stays inside tool turns
+        if (entry.type === 'continuation') {
           flushTurnGroup()
           blocks.push({
             type: 'user_bubble',

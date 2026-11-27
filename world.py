@@ -132,13 +132,7 @@ class World:
                       "(see source/blend-to-mujoco/conversion_failed.json).")
 
     def inject_guidance(self, message: str, files: list[str] | None = None):
-        """Handle guidance or answers sent by the user from the UI."""
-        if self.reporter and hasattr(self.reporter, "user_guidance"):
-            try:
-                self.reporter.user_guidance(message, files=files)
-            except Exception as e:
-                print(f"Notice: reporter user_guidance failed: {e}")
-
+        """Queue steering guidance (emitted when consumed by the active agent) or answer an open ask_user prompt."""
         if self._pending_question and not self._answer_event.is_set():
             # This message is the answer to the open question; it must not also be replayed as steering guidance.
             self._user_answer = message

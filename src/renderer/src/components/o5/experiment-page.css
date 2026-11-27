@@ -866,6 +866,7 @@ svg .lb {
 .sr .sn.warning { color: #b79b6d; }
 .sr .sn.error { color: var(--bad); }
 .sr .sn.thought { font-style: italic; }
+.sr .sn.user_guidance { color: var(--tx); }
 
 /* ── Chat polish: long paths/code wrap instead of running under the panel ───────────────── */
 .m .a, .m .a p, .m .a li { overflow-wrap: anywhere; }

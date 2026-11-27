@@ -31,10 +31,14 @@ exp.train(generations=40)
 # Uniform plotting (all plot_* functions accept title= & subtitle=):
 exp.plot_progress("artifacts/progress.png", title="Maze learning curve", subtitle="41x27 corridor maze")
 
-# Smooth H.264 MP4s & themed rendering:
+# Smooth H.264 MP4s, multi-gen films & interactive HTML replays (note: NEVER use imageio plugin="pyav"):
 exp.mp4("artifacts/final.mp4", gen=-1, fps=24, scale=16, trail=8, title="Trained agents", theme_name="dark",
         theme_overrides={"bg": "#0B1610", "paper": "#122119"})
-el.render.export_replay(exp.simulate(-1), "artifacts/replay.html", title="Interactive replay")
+frames = exp.generations_frames(title="Progress across generations", scale=16, trail=6, theme_name="dark",
+                                theme_overrides={"bg": "#0B1610", "paper": "#122119"})
+import imageio
+imageio.mimsave("artifacts/generations.mp4", frames, fps=24, macro_block_size=1, quality=8)
+exp.replay("artifacts/replay.html", gen=-1, title="Interactive replay")  # note: exp.replay does NOT take theme_name
 ```
 
 ## 3. Publishing Structured Summaries (`o5_studio` -> `build_results_report`)
@@ -50,7 +54,7 @@ publish_results(
     next_steps="Inspect final.mp4; compare against dark baseline",
 )
 ```
-Then call `build_results_report(deck=True, images_json='["progress.png"]', videos_json='["final.mp4"]')`.
+Then call `build_results_report(deck=True, images_json='["progress.png"]', videos_json='["final.mp4"]')` (leave `finding=""` so the headline & summary written by `publish_results` are kept automatically).
 
 ## 4. Domain Map Across All 11 Kits, `libs/`, & Standalone Workflows
 - **11 domain kits (`kits/<name>/PLAYBOOK.md`):** `alien`, `blender_physics`, `chain_reaction`, `creature_morphology`, `crowd`, `ecosystem`, `impact`, `origin`, `outbreak`, `robot`, `society`. Read `<kit>/PLAYBOOK.md` for copyable module helpers.

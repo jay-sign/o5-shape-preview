@@ -187,7 +187,14 @@ class MainAgent:
             pass
         return []
 
-    def record_turn(self, role: str, content: str, attachments: list[str] | None = None, tools: list[str] | None = None) -> None:
+    def record_turn(
+        self,
+        role: str,
+        content: str,
+        attachments: list[str] | None = None,
+        tools: list[str] | None = None,
+        steering: list[str] | None = None,
+    ) -> None:
         """Append a message turn to disk conversation.json."""
         cfile = self._conversation_file()
         cfile.parent.mkdir(parents=True, exist_ok=True)
@@ -204,6 +211,8 @@ class MainAgent:
             msg["attachments"] = attachments
         if tools:
             msg["tools"] = tools
+        if steering:
+            msg["steering"] = list(steering)
 
         messages.append(msg)
         # Keep the file the UI loads small, but never lose the older turns: they move to an archive next to it
@@ -259,6 +268,8 @@ class MainAgent:
         for m in messages:
             role = "user" if m.get("role") == "user" else "model"
             text = str(m.get("content") or "").strip()
+            if role == "model" and m.get("steering"):
+                text = (text + "\n" if text else "") + "[mid-turn user instructions followed: " + "; ".join(m["steering"]) + "]"
             if role == "model" and m.get("tools"):
                 text = (text + "\n" if text else "") + "[tools used: " + ", ".join(m["tools"]) + "]"
             if not text:
@@ -707,71 +718,88 @@ class MainAgent:
     def _chat_turn(self, contextual_prompt, files, _render_stream, _run_tools, tools_used, reporter) -> str:
         response = self.agent.chat(contextual_prompt, files=files, stream=True)
         _render_stream(response)
+        steering_notes: list[str] = []
+
+        def _append_guidance(pending: list[dict[str, Any]], target_parts: list[Any]) -> None:
+            guidance_lines: list[str] = []
+            for g in pending:
+                msg_text = g.get("message", "").strip()
+                g_files = g.get("files") or []
+                if msg_text:
+                    steering_notes.append(msg_text)
+                    guidance_lines.append(f"[USER STEERING DIRECTIVE]: {msg_text}")
+                if msg_text or g_files:
+                    if reporter and hasattr(reporter, "user_guidance"):
+                        reporter.user_guidance(msg_text or "Attachment", files=g_files)
+                    elif reporter and hasattr(reporter, "_add"):
+                        reporter._add({
+                            "type": "user_guidance",
+                            "text": msg_text,
+                            "files": g_files,
+                            "time": time.time(),
+                        })
+            if guidance_lines:
+                target_parts.append({"text": "\n\n".join(guidance_lines)})
+            for g in pending:
+                for fpath in (g.get("files") or []):
+                    try:
+                        target_parts.append(self.agent._process_file(fpath))
+                    except Exception as exc:
+                        print(f"Warning: could not attach steer file {fpath}: {exc}")
 
         # Agent loop for tool execution
         rounds = 0
-        while response.has_tool_calls:
-            rounds += 1
-            if rounds > MAX_TOOL_ROUNDS:
-                # Never end a long turn silently: ask for a plain-language wrap-up and use that as the reply.
-                if reporter and hasattr(reporter, "warning"):
-                    reporter.warning(f"This turn used {MAX_TOOL_ROUNDS} tool rounds, so I'm wrapping up with what is done so far.")
-                wrap = [{"text": (
-                    f"[SYSTEM] Tool budget for this turn is used up ({MAX_TOOL_ROUNDS} rounds). Do NOT call more tools. "
-                    "Write the final reply now: what is finished (with file names), what is not finished or failed, "
-                    "and the single best next step. Be honest about anything that did not work.")}]
-                skipped = []
-                for tc in response.tool_calls:      # every pending call still needs a response part
-                    skipped.extend(ToolResponse(output={"error": "Skipped: tool budget for this turn is used up."})
-                                   ._with_name(tc.name).to_parts(self.agent))
+        while True:
+            if response.has_tool_calls:
+                rounds += 1
+                if rounds > MAX_TOOL_ROUNDS:
+                    # Never end a long turn silently: ask for a plain-language wrap-up and use that as the reply.
+                    if reporter and hasattr(reporter, "warning"):
+                        reporter.warning(f"This turn used {MAX_TOOL_ROUNDS} tool rounds, so I'm wrapping up with what is done so far.")
+                    wrap = [{"text": (
+                        f"[SYSTEM] Tool budget for this turn is used up ({MAX_TOOL_ROUNDS} rounds). Do NOT call more tools. "
+                        "Write the final reply now: what is finished (with file names), what is not finished or failed, "
+                        "and the single best next step. Be honest about anything that did not work.")}]
+                    skipped = []
+                    for tc in response.tool_calls:      # every pending call still needs a response part
+                        skipped.extend(ToolResponse(output={"error": "Skipped: tool budget for this turn is used up."})
+                                       ._with_name(tc.name).to_parts(self.agent))
+                    trace = response._trace
+                    trace.append({"role": "user", "parts": skipped + wrap})
+                    response = self.agent.tools._respond_stream(trace, self.agent)
+                    _render_stream(response)
+                    break
+                tools_used.extend(tc.name for tc in response.tool_calls)
+                results = _run_tools(response.tool_calls)
+                pending = self.ctx.drain_guidance()
+
+                response_parts = []
+                for tr in results:
+                    response_parts.extend(tr.to_parts(self.agent))
+
+                if rounds == SOFT_TOOL_ROUNDS:
+                    response_parts.append({"text": (
+                        f"[SYSTEM] You have used {rounds} tool rounds this turn. Converge: stop exploring, finish the "
+                        "deliverable with what you have, and if something cannot be done with the available tools say so "
+                        "plainly instead of working around it. Do not create scratch files in the project folder.")})
+                if pending:
+                    _append_guidance(pending, response_parts)
+
                 trace = response._trace
-                trace.append({"role": "user", "parts": skipped + wrap})
+                trace.append({"role": "user", "parts": response_parts})
                 response = self.agent.tools._respond_stream(trace, self.agent)
                 _render_stream(response)
+            elif pending := self.ctx.drain_guidance():
+                user_parts: list[Any] = []
+                _append_guidance(pending, user_parts)
+                if not user_parts:
+                    break
+                trace = response._trace
+                trace.append({"role": "user", "parts": user_parts})
+                response = self.agent.tools._respond_stream(trace, self.agent)
+                _render_stream(response)
+            else:
                 break
-            tools_used.extend(tc.name for tc in response.tool_calls)
-            results = _run_tools(response.tool_calls)
-            pending = self.ctx.drain_guidance()
-
-            response_parts = []
-            for tr in results:
-                response_parts.extend(tr.to_parts(self.agent))
-
-            if rounds == SOFT_TOOL_ROUNDS:
-                response_parts.append({"text": (
-                    f"[SYSTEM] You have used {rounds} tool rounds this turn. Converge: stop exploring, finish the "
-                    "deliverable with what you have, and if something cannot be done with the available tools say so "
-                    "plainly instead of working around it. Do not create scratch files in the project folder.")})
-            if pending:
-                guidance_lines = []
-                for g in pending:
-                    msg_text = g.get("message", "").strip()
-                    g_files = g.get("files") or []
-                    if msg_text:
-                        guidance_lines.append(f"[USER STEERING DIRECTIVE]: {msg_text}")
-                        self.record_turn("user", msg_text, attachments=g_files)
-                        if reporter and hasattr(reporter, "user_guidance"):
-                            reporter.user_guidance(msg_text, files=g_files)
-                        elif reporter and hasattr(reporter, "_add"):
-                            reporter._add({
-                                "type": "user_guidance",
-                                "text": msg_text,
-                                "files": g_files,
-                                "time": time.time(),
-                            })
-                if guidance_lines:
-                    response_parts.append({"text": "\n\n".join(guidance_lines)})
-                for g in pending:
-                    for fpath in (g.get("files") or []):
-                        try:
-                            response_parts.append(self.agent._process_file(fpath))
-                        except Exception as exc:
-                            print(f"Warning: could not attach steer file {fpath}: {exc}")
-
-            trace = response._trace
-            trace.append({"role": "user", "parts": response_parts})
-            response = self.agent.tools._respond_stream(trace, self.agent)
-            _render_stream(response)
 
         full_reply = response.text or ""
         if not full_reply.strip() and rounds > MAX_TOOL_ROUNDS:
@@ -784,7 +812,7 @@ class MainAgent:
         for name in tools_used:
             if name not in seen:
                 seen.append(name)
-        self.record_turn("assistant", full_reply, tools=seen or None)
+        self.record_turn("assistant", full_reply, tools=seen or None, steering=steering_notes or None)
 
         # Also emit turn_completed or append assistant text to reporter
         if reporter and hasattr(reporter, "flush_text"):

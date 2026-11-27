@@ -62,3 +62,57 @@ def test_old_turns_are_archived_not_lost_and_memory_is_kept(tmp_path):
     assert data["history_truncated"] is True and data["memory"] == "user likes metric units"
     archived = [json.loads(line)["content"] for line in (tmp_path / "conversation_archive.jsonl").read_text().splitlines()]
     assert archived == [f"m{i}" for i in range(5)]
+
+
+def test_steering_persists_without_splitting_user_chat_turns_and_drains_on_consume(tmp_path):
+    ma = make(tmp_path)
+    ma.record_turn("user", "train maze agents")
+    ma.record_turn("assistant", "Done.", tools=["run_script"], steering=["why is it slow?"])
+    msgs = json.loads((tmp_path / "conversation.json").read_text())["messages"]
+    assert [m["role"] for m in msgs] == ["user", "assistant"]
+    assert msgs[1]["steering"] == ["why is it slow?"]
+
+    ma.record_turn("user", "next question")
+    h = ma._seed_history()
+    assert h[1]["role"] == "model"
+    assert "why is it slow?" in h[1]["parts"][0]["text"]
+
+
+def test_main_agent_emits_guidance_once_upon_drain_without_recording_user_chat_turn(tmp_path):
+    from types import SimpleNamespace as NS
+
+    calls = {"drained": 0}
+    emitted = []
+    written_turns = []
+
+    class FakeAgent:
+        def __init__(self):
+            self.history = []
+            self.tools = self
+
+        def chat(self, prompt, files=None, stream=True):
+            return NS(has_tool_calls=False, text="Initial reply.", _trace=[{"role": "user", "parts": [{"text": prompt}]}])
+
+        def _respond_stream(self, trace, agent):
+            return NS(has_tool_calls=False, text="Answered with steering.", _trace=trace)
+
+    class FakeCtx:
+        def drain_guidance(self):
+            if calls["drained"] == 0:
+                calls["drained"] += 1
+                return [{"message": "why is it taking so long?", "files": []}]
+            return []
+
+    class FakeRep:
+        def user_guidance(self, message, files=None):
+            emitted.append(message)
+
+    ma = make(tmp_path)
+    ma.agent = FakeAgent()
+    ma.ctx = FakeCtx()
+    ma.record_turn = lambda role, content, **kw: written_turns.append((role, content, kw))
+    out = ma._chat_turn("train maze", None, lambda r: None, lambda c: [], [], FakeRep())
+    assert out == "Answered with steering."
+    assert emitted == ["why is it taking so long?"]
+    assert [r for r, _, _ in written_turns] == ["assistant"]
+    assert written_turns[0][2]["steering"] == ["why is it taking so long?"]

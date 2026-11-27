@@ -301,3 +301,65 @@ def test_main_agent_default_timeout_and_kit_handover():
     assert len(playbooks) == 11
     for pb in playbooks:
         assert "Open reference" in pb.read_text(encoding="utf-8"), pb
+
+
+def test_results_report_retains_publish_summary_on_reworded_finding(tmp_path):
+    from o5_studio import publish_results
+    from PIL import Image
+
+    proj = Project(tmp_path / "proj")
+    exp = proj.experiment()
+    exp.artifacts_dir.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (120, 90), (40, 120, 200)).save(exp.artifacts_dir / "fig.png")
+
+    publish_results(
+        finding="Santa agents solved the 41x27 maze reaching 66% solve rate by Gen 35.",
+        numbers=[("96%", "Champion"), ("66%", "Population")],
+        summary="Full narrative summary describing training and maze alcoves.",
+        highlights=["30 dead-end alcoves decorated cleanly"],
+        experiment_dir=exp.dir,
+    )
+    ctx = WorkflowContext(project=proj, experiment=exp)
+    res = ResultsReportWorkflow().run(
+        ctx,
+        finding="Santa agents mastered the 41x27 Christmas labyrinth at 96% champion solve rate.",
+        key_numbers_json=json.dumps([{"value": "96%", "label": "Champion"}]),
+        images_json='["fig.png"]',
+    )
+    assert res["success"], res
+    html_text = (exp.artifacts_dir / "results_report.html").read_text(encoding="utf-8")
+    assert "Full narrative summary describing training and maze alcoves." in html_text
+    assert "30 dead-end alcoves decorated cleanly" in html_text
+
+
+def test_evolab_skips_clipped_micro_zone_labels_inside_narrow_walls():
+    import numpy as np
+    import evolab as el
+
+    w = el.World(15, 11, seed=0)
+    wall = w.add("Wall", solid=True, color="#1B432C")
+    goal = w.maze(wall, corridor=1)
+    decor = w.add("Golden Bells", floor=True, color="#F1C40F")
+    des = w.dead_ends(wall)
+    assert des
+    w.put(decor, *des[0])
+    w.species("Runner", count=2)
+    sim = el.Experiment(w, el.Brain(hidden=(4,)), steps=5).simulate(0)
+
+    # 1x1 corridor=1 cells must not smear clipped text ("DEN BELLS") into neighboring pine walls
+    arr_lbl = np.asarray(el.render_sim(sim, scale=16, labels=True, legend=False))
+    arr_nolbl = np.asarray(el.render_sim(sim, scale=16, labels=False, legend=False))
+    assert np.array_equal(arr_lbl, arr_nolbl)
+
+    # Wide multi-cell floor zones (>= 2x2) still render readable zone labels
+    w2 = el.World(20, 14, seed=0)
+    wall2 = w2.add("Wall", solid=True)
+    w2.border(wall2)
+    zone = w2.add("Goal", floor=True, color="#D79B14")
+    w2.fill(zone, (12, 4, 17, 9))
+    w2.species("Runner", count=2)
+    sim2 = el.Experiment(w2, el.Brain(hidden=(4,)), steps=5).simulate(0)
+    assert not np.array_equal(
+        np.asarray(el.render_sim(sim2, scale=20, labels=True, legend=False)),
+        np.asarray(el.render_sim(sim2, scale=20, labels=False, legend=False)),
+    )
