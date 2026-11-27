@@ -17,7 +17,7 @@ from tools import vision_tools
 from .base import BaseWorkflow, WorkflowContext
 
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
-MAX_DRAFTS = 6          # engine runs one agent may make (drafts plus the final)
+MAX_DRAFTS = 4          # up to 3 drafts plus 1 final run (matches prompts/kit_agent.md)
 
 
 def _make_agent():

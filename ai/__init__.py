@@ -1126,7 +1126,12 @@ class ToolKit:
             "description": description,
             "parameters": parameters
         }
-        self._declarations.append(declaration)
+        for idx, existing in enumerate(self._declarations):
+            if existing.get("name") == name:
+                self._declarations[idx] = declaration
+                break
+        else:
+            self._declarations.append(declaration)
         if handler is not None:
             self._handlers[name] = handler
         return self

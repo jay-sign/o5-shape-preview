@@ -116,7 +116,10 @@ class ExecutiveDeckWorkflow(BaseWorkflow):
                 story_data["method"] = rows_txt
                 story_data["method_title"] = str(t0.get("title") or "Experiment Summary Table")
         if images:
-            story_data["images"] = [{"path": p.name, "alt": nice(p), "title": nice(p), "caption": ""} for p in images[:5]]
+            story_data["images"] = [
+                {"path": p.relative_to(art).as_posix(), "alt": nice(p), "title": nice(p), "caption": ""}
+                for p in images[:5]
+            ]
         steps = [x.strip() for x in str(hl.get("next_steps") or "").split(";") if x.strip()]
         if steps:
             story_data["next_steps"] = steps

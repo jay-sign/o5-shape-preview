@@ -164,10 +164,11 @@ def present(s, *, finding: str, nums: list, next_steps: str = "", subtitle: str 
     if images or videos:
         blocks.append({"type": "heading", "text": "Evidence", "level": 2})
     nice = lambda p: p.stem.replace("_", " ").replace("-", " ").capitalize()
+    rel_art = lambda p: p.relative_to(art).as_posix()
     for p in images:
-        blocks.append({"type": "image", "path": p.name, "alt": nice(p), "caption": nice(p)})
+        blocks.append({"type": "image", "path": rel_art(p), "alt": nice(p), "caption": nice(p)})
     for p in videos:
-        blocks.append({"type": "video", "path": p.name, "caption": nice(p)})
+        blocks.append({"type": "video", "path": rel_art(p), "caption": nice(p)})
     steps = [x.strip() for x in (next_steps or "").split(";") if x.strip()]
     if steps:
         blocks.append({"type": "heading", "text": "Next steps", "level": 2})
@@ -182,7 +183,7 @@ def present(s, *, finding: str, nums: list, next_steps: str = "", subtitle: str 
     extra = ""
     if deck:
         s.phase("Designing the deck", f"theme {theme}")
-        story = {"title": finding, "subtitle": subtitle, "images": [{"path": p.name, "alt": nice(p), "title": nice(p), "caption": ""} for p in images[:5]]}
+        story = {"title": finding, "subtitle": subtitle, "images": [{"path": rel_art(p), "alt": nice(p), "title": nice(p), "caption": ""} for p in images[:5]]}
         if 2 <= len(nums) <= 4:
             story["metrics"] = nums
         if steps:

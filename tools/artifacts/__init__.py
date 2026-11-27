@@ -1,58 +1,83 @@
-"""Production Artifact & Presentation Tools (o5_studio v3).
-=========================================================
-
-Standalone, design-system-driven tools for agents to produce publication-grade
-charts, diagrams, interactive HTML visuals, PowerPoint slide decks, self-contained
-HTML reports, and media, plus deterministic QA tools and on-demand tool introspection.
+"""Production Artifact & Presentation Tools (backed by canonical ``o5_studio`` in ``libs/``).
 
 Every tool writes within the sandboxed workspace (automatically scoped to the
-active experiment via tool_scope when root is None).
+active experiment via ``tool_scope`` when ``root`` is ``None``).
 """
 from __future__ import annotations
-from ._core import HAVE_AI, ToolCollection, ToolResponse, Workspace
-from .design import THEMES, resolve, catalogue
-from . import charts, tables, media, qa, report, deck, story, designtools, catalog, visuals, diagrams, interactive
 
-GROUPS = {
+import sys
+import libs_path  # noqa: F401
+import o5_studio as _o5
+from o5_studio import (
+    HAVE_AI,
+    THEMES,
+    ToolCollection,
+    ToolResponse,
+    Workspace,
+    catalogue,
+    catalog,
+    charts,
+    colorlab,
+    deck,
+    design,
+    designtools,
+    diagrams,
+    fonts,
+    interactive,
+    media,
+    publish_results,
+    qa,
+    report,
+    results,
+    scene,
+    story,
+    tables,
+    visuals,
+    _core,
+)
+
+# Preserve submodule import paths like `from tools.artifacts._core import Workspace`
+# and `from tools.artifacts import media` without duplicating files on disk.
+_SUBMODULES = {
+    "_core": _core,
     "catalog": catalog,
-    "design": designtools,
     "charts": charts,
-    "diagrams": diagrams,
-    "interactive": interactive,
-    "visuals": visuals,
-    "tables": tables,
+    "colorlab": colorlab,
     "deck": deck,
-    "story": story,
-    "report": report,
+    "design": design,
+    "designtools": designtools,
+    "diagrams": diagrams,
+    "fonts": fonts,
+    "interactive": interactive,
     "media": media,
     "qa": qa,
+    "report": report,
+    "results": results,
+    "scene": scene,
+    "story": story,
+    "tables": tables,
+    "visuals": visuals,
 }
+for _sub_name, _sub_mod in _SUBMODULES.items():
+    sys.modules[f"{__name__}.{_sub_name}"] = _sub_mod
+
+GROUPS = _o5.GROUPS
 
 
 def build_toolkit(root=None, include=None) -> list:
     """One ToolCollection per group, sharing a sandboxed Workspace at root (defaults to active tool_scope)."""
-    ws = Workspace(root) if not isinstance(root, Workspace) else root
-    names = list(include) if include else list(GROUPS)
-    bad = [n for n in names if n not in GROUPS]
-    if bad:
-        raise ValueError(f"unknown groups {bad}; choose from {list(GROUPS)}")
-    return [
-        GROUPS[n].build(ws, [x for x in names if x != "catalog"])
-        if n == "catalog"
-        else GROUPS[n].build(ws)
-        for n in names
-    ]
+    ws = root if isinstance(root, Workspace) else Workspace(root)
+    return _o5.build_toolkit(ws, include=include)
 
 
 def tool_names(root=None) -> dict:
-    ws = Workspace(root) if not isinstance(root, Workspace) else root
+    ws = root if isinstance(root, Workspace) else Workspace(root)
     return {n: sorted(GROUPS[n].build(ws).funcs) for n in GROUPS}
 
 
-# Pre-built standard collections dynamically bound to tool_scope
 default_ws = Workspace()
 
-catalog_tools = catalog.build(default_ws)
+catalog_tools = catalog.build(default_ws, [n for n in GROUPS if n != "catalog"])
 design_tools = designtools.build(default_ws)
 chart_tools = charts.build(default_ws)
 diagram_tools = diagrams.build(default_ws)
@@ -65,7 +90,6 @@ report_tools = report.build(default_ws)
 media_tools = media.build(default_ws)
 qa_tools = qa.build(default_ws)
 
-# Unified artifact generation tool collection
 artifact_tools = (
     catalog_tools
     + design_tools
@@ -79,10 +103,9 @@ artifact_tools = (
 )
 
 __all__ = [
-    # Factory & introspectors
     "build_toolkit",
     "tool_names",
-    # Core types
+    "publish_results",
     "Workspace",
     "ToolCollection",
     "ToolResponse",
@@ -90,7 +113,6 @@ __all__ = [
     "resolve",
     "catalogue",
     "HAVE_AI",
-    # Pre-built collections
     "catalog_tools",
     "design_tools",
     "chart_tools",
@@ -105,3 +127,5 @@ __all__ = [
     "qa_tools",
     "artifact_tools",
 ]
+
+resolve = _o5.resolve

@@ -1,4 +1,5 @@
 """Python-first agentic simulation and reinforcement-learning toolkit."""
+import importlib
 from importlib.util import find_spec
 
 from .adapters import AutoMuJoCoEnv, DomainRandomizationConfig, record_rollout_replay, to_gymnasium, to_pettingzoo_parallel
@@ -23,27 +24,49 @@ from .evolve import (
 from .memory import EpisodicMemory, MemoryItem, WorkingMemory
 from .results import SimulationBatch, SimulationResult
 from .rl import (
-    ActorCritic,
     AsyncVectorEnv,
     EvaluationSummary,
-    PPOPolicy,
-    PPOTrainer,
     QLearningPolicy,
     QLearningTrainer,
     RLTask,
-    ReplayBuffer,
-    SACPolicy,
-    SACTrainer,
-    SquashedGaussianActor,
     SyncVectorEnv,
     TrainingOutcome,
-    TwinQCritic,
     VectorEnv,
     evaluate,
     make_vec,
 )
-from .rl.sb3 import SB3Policy, SB3Trainer
 from .simulation import Simulation
+
+_LAZY_RL = {
+    "ActorCritic": ".rl.ppo",
+    "PPOPolicy": ".rl.ppo",
+    "PPOTrainer": ".rl.ppo",
+    "ReplayBuffer": ".rl.sac",
+    "SACPolicy": ".rl.sac",
+    "SACTrainer": ".rl.sac",
+    "SquashedGaussianActor": ".rl.sac",
+    "TwinQCritic": ".rl.sac",
+    "SB3Policy": ".rl.sb3",
+    "SB3Trainer": ".rl.sb3",
+}
+
+
+def __getattr__(name: str):
+    mod_rel = _LAZY_RL.get(name)
+    if mod_rel is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    try:
+        mod = importlib.import_module(mod_rel, __name__)
+    except ImportError as exc:
+        if "torch" in str(exc):
+            raise ImportError(
+                f"{name} requires PyTorch ('torch'), which is not installed in this environment. "
+                "Use QLearningTrainer ('q_learning'), CMAES, GeneticAlgorithm, or MAPElites instead."
+            ) from exc
+        raise
+    val = getattr(mod, name)
+    globals()[name] = val
+    return val
 
 
 def capabilities() -> dict:

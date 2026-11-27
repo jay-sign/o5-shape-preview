@@ -291,7 +291,10 @@ class RLTrainingWorkflow(BaseWorkflow):
         if task in ("maze", "biped"):
             kwargs["progress_callback"] = lambda d: (curve.append((d["episode"], d["mean_return_last_100"])), s.check_cancel())
             kwargs["progress_interval"] = max(10, episodes // 40)
-        trained = rl_task.train(**kwargs)
+        try:
+            trained = rl_task.train(**kwargs)
+        except ImportError as exc:
+            return s.finish(f"Required RL dependency unavailable: {exc}", success=False)
         s.phase("Evaluating", "held-out seeds, against a random policy")
         seeds = [1000 + i for i in range(6 if task == "project_world" else 20)]
         ev = rl_task.evaluate(trained.policy, seeds=seeds).summary

@@ -22,6 +22,7 @@ from tools import (
     file_tools,
     edit_tools,
     search_tools,
+    web_tools,
     worker_command_tools,
     vision_tools,
     experiment_design_tools,
@@ -364,9 +365,11 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             experiment_design_path=experiment_design_path,
         )
         designer.tools.include(
+            api_tools,
             agent_file_tools,
             agent_edit_tools,
             search_tools,
+            web_tools,
             vision_tools,
             experiment_design_tools,
         )

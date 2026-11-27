@@ -46,8 +46,14 @@ def _font(size: int, weight: int = 500, family: str = "Figtree"):
             return ImageFont.truetype(str(p), size)
     except Exception:
         pass
-    fb = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-    return ImageFont.truetype(fb, size) if Path(fb).exists() else ImageFont.load_default()
+    for fb in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "C:/Windows/Fonts/segoeui.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+    ):
+        if Path(fb).exists():
+            return ImageFont.truetype(fb, size)
+    return ImageFont.load_default()
 
 
 def _ease(t):

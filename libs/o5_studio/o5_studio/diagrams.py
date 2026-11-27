@@ -1,6 +1,7 @@
 """Diagram tools. A layered auto-layout (ranks, crossing reduction, curved routing through long-edge waypoints) draws flows, architectures, pipelines and trees from a plain
 node and edge list; the agent never places a coordinate. Also sequence diagrams and timelines. Output is SVG (embeds in reports and pages) and PNG (for decks)."""
 from __future__ import annotations
+from pathlib import Path
 import json, math, re
 from . import colorlab as cl, design as dz, fonts
 from .scene import Scene
@@ -252,6 +253,9 @@ def build(root) -> ToolCollection:
             background: canvas or surface (use surface when the diagram sits on a card in a deck).
             card: Round the corners of the PNG so it sits as a card on a slide.
         """
+        p_str = str(path).lower()
+        if not (p_str.endswith(".png") or p_str.endswith(".svg")):
+            return err("bad_option", f"path must end with .png or .svg (received '{Path(path).suffix or path}'); diagrams do not support 3D formats like .glb")
         spec, e = parse_json(spec_json, "spec_json")
         if e: return e
         bad = validate_graph(spec)

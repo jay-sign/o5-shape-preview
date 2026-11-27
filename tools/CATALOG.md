@@ -18,11 +18,11 @@ This catalog defines what **o5 Shape Preview** can simulate, build, and deliver.
 | **Compartmental SEIR & network outbreak (Proxy)** | `kernel.lab.epidemic` | **Proxy.** `SEIRParams`, `seir`, `intervention_beta`, `fit_curve` (inverse problem with approximate CI), `NetworkOutbreak` (stochastic contact network with masks, contact reduction, vaccination, isolation). Well-mixed, no age or geography. | Outbreak response comparison, R0 fitting. |
 | **Human-on-planet screening (Proxy)** | `kernel.lab.planets` | **Proxy.** `SOLAR_SYSTEM`, `World`, `assess(world, suit=False)`: threshold hazards for oxygen, pressure, CO2, temperature, toxicity, radiation and gravity. Screening only; not a physiological simulation or medical guidance. | Comparing worlds, explaining dominant hazards. |
 
-**Libraries in `libs/` (importable, PyTorch installed):**
+**Libraries in `libs/` (importable):**
 
 | Library | Import | What it gives |
 | :--- | :--- | :--- |
-| **agentforge** | `import agentforge` | PPO, SAC and Stable-Baselines3 training, vectorised and multi-agent environments, LLM and agentic policies, CMA-ES, genetic and MAP-Elites search, morphology evolution, biped terrain task, MuJoCo auto-setup, visualizer adapters. Also reachable as `kernel.sim`. |
+| **agentforge** | `import agentforge` | Q-learning, vectorised and multi-agent environments, CMA-ES, genetic and MAP-Elites search, morphology evolution, biped terrain task, MuJoCo auto-setup, visualizer adapters (+ lazy PyTorch `PPOTrainer`/`SACTrainer`/`SB3Trainer` when `torch` is installed). Also reachable as `kernel.sim`. |
 | **cityflow** | `import cityflow` | Cities from OpenStreetMap, templates or blank, editing, user-equilibrium assignment, IDM microsimulation, SUMO bridge, comparison, reports, video and rendering. Also reachable as `kernel.urban`. |
 | **evolab** | `import evolab` | Worlds of evolving neural-network agents: species, brains, statistics, dioramas, gait studies, reports and animations. |
 | **o5_studio** | `import o5_studio` | Design-system charts, diagrams, decks, reports, media and quality checks. |
@@ -55,23 +55,14 @@ The Worker can import and use pre-calibrated physical Lego blocks using MuJoCo's
 
 ---
 
-## 3. Worker Optimization & Search Tools
+## 3. Worker Optimization & Search Engines
 
-The Worker has access to powerful mathematical and ML search engines:
+The Worker has access to mathematical and evolutionary search engines:
 
-- **Surrogate Intelligence Tools (`surrogate_tools` in `tools.surrogates`)**:
-  - `fit_surrogate`: Fits neural surrogates (`kumo_tabular` with 999 quantiles or residual MLP `adaptive_ensemble`) on simulation data.
-  - `predict_surrogate`: High-speed inference with calibrated uncertainty confidence intervals (80% / 95% CI).
-  - `generate_candidate_space`: Latin Hypercube Sampling (LHS) across continuous, integer, or categorical parameters.
-  - `screen_candidates`: High-throughput filtering of thousands of candidate designs against hard constraints.
-  - `acquire_next_experiments`: Bayesian active learning (UCB, Expected Improvement) to pick the most informative next simulation runs.
-  - `find_pareto_front`: Non-dominated sorting across multi-objective trade-offs (e.g. cost vs safety).
-  - `get_feature_sensitivity`: Global variance-based sensitivity analysis (identifies dominant physical parameters).
-  - `solve_inverse_target`: Solves for the parameter combination that hits an exact target output.
-- **CMA-ES, GA & MAP-Elites (`kernel.lab.evolution`)**:
+- **CMA-ES, GA & MAP-Elites (`kernel.lab.evolution`, `agentforge.evolve`)**:
   - Covariance Matrix Adaptation Evolution Strategy, Genetic Algorithm and a 2-D Quality-Diversity archive for continuous and structural design spaces (all maximise).
 - **Pure Python Code Execution**:
-  - Vectorized rollouts, NumPy/SciPy solvers. PyTorch is not guaranteed to be installed.
+  - Vectorized rollouts, NumPy/SciPy solvers. PyTorch is optional and not guaranteed in compiled bundles.
 
 ---
 
@@ -93,11 +84,8 @@ The Worker can produce professional deliverables:
 - **Publication Charts (`chart_tools` in `tools.artifacts`)**:
   - `make_line_chart`, `make_bar_chart`, `make_comparison_chart`, `make_scatter_chart`, `make_heatmap_chart`.
   - Required SI units on all axes, OKLCH color-blind safe palettes, measured label overlap prevention, card styling, and confidence intervals.
-- **PowerPoint Slide Decks (`deck_tools` in `tools.artifacts`)**:
-  - `create_deck`, `add_metrics_slide`, `add_image_slide`, `add_split_slide`, `add_bullets_slide`, `add_table_slide`, `add_compare_slide`, `add_steps_slide`, `add_statement_slide`, `add_section_slide`, `add_quote_slide`, `add_custom_slide`, `remove_slide`, `get_deck_outline`, `build_deck`.
-  - Measured text wrapping, widow prevention, rounded cards, and lint checks.
 - **Results Storyline Presentation (`story_tools` in `tools.artifacts`)**:
-  - `build_results_deck`: Automated full results deck generation combining findings, metrics, comparison interval charts, search convergence, method, failure postmortems, and next steps with number verification.
+  - `build_results_deck`: Automated full results PowerPoint `.pptx` generation combining findings, metrics, comparison interval charts, search convergence, method, failure postmortems, and next steps with number verification (replaces slide-by-slide deck tools in the Worker toolset).
 - **Structured Tables (`table_tools` in `tools.artifacts`)**:
   - `make_markdown_table`, `make_table_image` with best values highlighted per column and pill row markers.
 - **Self-Contained HTML Reports (`report_tools` in `tools.artifacts`)**:

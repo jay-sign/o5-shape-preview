@@ -126,10 +126,8 @@ class ProjectStore:
 
     def _write_registry(self, registry: dict) -> None:
         path = self._registry_file()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
-        os.replace(temporary, path)
+        with self._lock:
+            write_text_atomic(path, json.dumps(registry, indent=2) + "\n", encoding="utf-8")
 
     @staticmethod
     def _external_slug(path: Path, existing: set[str]) -> str:
@@ -149,29 +147,30 @@ class ProjectStore:
         p_dir = Path(project_dir).resolve()
         if not p_dir.is_dir():
             raise FileNotFoundError(f"Directory does not exist: {p_dir}")
-        reg = self._load_registry()
-        projects = reg.setdefault("projects", [])
-        existing_slugs = {str(item.get("slug") or "") for item in projects}
-        for item in projects:
-            if Path(item.get("path", "")).resolve() == p_dir:
-                item["path"] = str(p_dir)
-                if name:
-                    item["name"] = name
-                item["last_opened"] = time.time()
-                self._write_registry(reg)
-                return item
-        slug = self._external_slug(p_dir, existing_slugs)
-        manifest = self.read(p_dir, filename="project.json") or {}
-        entry = {
-            "path": str(p_dir),
-            "slug": slug,
-            "name": name or slug,
-            "project_id": manifest.get("id") or f"project_{uuid.uuid4().hex}",
-            "last_opened": time.time()
-        }
-        projects.append(entry)
-        self._write_registry(reg)
-        return entry
+        with self._lock:
+            reg = self._load_registry()
+            projects = reg.setdefault("projects", [])
+            existing_slugs = {str(item.get("slug") or "") for item in projects}
+            for item in projects:
+                if Path(item.get("path", "")).resolve() == p_dir:
+                    item["path"] = str(p_dir)
+                    if name:
+                        item["name"] = name
+                    item["last_opened"] = time.time()
+                    self._write_registry(reg)
+                    return item
+            slug = self._external_slug(p_dir, existing_slugs)
+            manifest = self.read(p_dir, filename="project.json") or {}
+            entry = {
+                "path": str(p_dir),
+                "slug": slug,
+                "name": name or slug,
+                "project_id": manifest.get("id") or f"project_{uuid.uuid4().hex}",
+                "last_opened": time.time()
+            }
+            projects.append(entry)
+            self._write_registry(reg)
+            return entry
 
     def dir_for(self, slug: str) -> Path:
         if isinstance(slug, Path):

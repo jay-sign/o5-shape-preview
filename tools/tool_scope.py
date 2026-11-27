@@ -37,6 +37,9 @@ class ToolScope:
         self._bound_backups_dir: ContextVar[Path | None] = ContextVar("bound_tool_backups_dir", default=None)
         self._bound_temp_dir: ContextVar[Path | None] = ContextVar("bound_tool_temp_dir", default=None)
         self._bound_plan_path: ContextVar[Path | None] = ContextVar("bound_tool_plan_path", default=None)
+        self._bound_project: ContextVar[Any] = ContextVar("bound_tool_project", default=None)
+        self._bound_experiment: ContextVar[Any] = ContextVar("bound_tool_experiment", default=None)
+        self._bound_world: ContextVar[Any] = ContextVar("bound_tool_world", default=None)
 
     @property
     def root(self) -> Path:
@@ -49,11 +52,17 @@ class ToolScope:
     @property
     def experiment(self) -> Any:
         """The active experiment object, if one is bound."""
+        bound = self._bound_experiment.get()
+        if bound is not None:
+            return bound
         with self._lock:
             return self._default_experiment
 
     @property
     def project(self) -> Any:
+        bound = self._bound_project.get()
+        if bound is not None:
+            return bound
         with self._lock:
             return self._default_project
 
@@ -97,28 +106,28 @@ class ToolScope:
 
     @property
     def active_project(self) -> Any:
-        with self._lock:
-            return self._default_project
+        return self.project
 
     @property
     def active_experiment(self) -> Any:
-        with self._lock:
-            return self._default_experiment
+        return self.experiment
 
     @property
     def active_world(self) -> Any:
+        bound = self._bound_world.get()
+        if bound is not None:
+            return bound
         with self._lock:
             return self._default_world
 
     def get_context(self) -> dict[str, Any]:
         """Return the current context dictionary."""
-        with self._lock:
-            return {
-                "project": self._default_project,
-                "experiment": self._default_experiment,
-                "world": self._default_world,
-                "root": self.root,
-            }
+        return {
+            "project": self.active_project,
+            "experiment": self.active_experiment,
+            "world": self.active_world,
+            "root": self.root,
+        }
 
     def set_context(
         self,
@@ -180,6 +189,9 @@ class ToolScope:
             self._bound_backups_dir.set(self._default_backups_dir)
             self._bound_temp_dir.set(self._default_temp_dir)
             self._bound_plan_path.set(self._default_plan_path)
+            self._bound_project.set(self._default_project)
+            self._bound_experiment.set(self._default_experiment)
+            self._bound_world.set(self._default_world)
 
     def resolve(self, path: str | Path = ".", *, must_exist: bool = False, temp: bool = False, write: bool = False) -> Path:
         """Resolve a visible-project or disposable temp path without allowing escape.
@@ -291,6 +303,9 @@ class ToolScope:
         backups_dir: str | Path | None = None,
         temp_dir: str | Path | None = None,
         plan_path: str | Path | None = None,
+        project: Any = None,
+        experiment: Any = None,
+        world: Any = None,
     ):
         """Temporarily bind one tool call to a project and experiment paths."""
         resolved_root = Path(root).expanduser().resolve()
@@ -309,9 +324,18 @@ class ToolScope:
         plan_token = self._bound_plan_path.set(
             Path(plan_path).expanduser().resolve() if plan_path is not None else None
         )
+        project_token = self._bound_project.set(project) if project is not None else None
+        exp_token = self._bound_experiment.set(experiment) if experiment is not None else None
+        world_token = self._bound_world.set(world) if world is not None else None
         try:
             yield
         finally:
+            if world_token is not None:
+                self._bound_world.reset(world_token)
+            if exp_token is not None:
+                self._bound_experiment.reset(exp_token)
+            if project_token is not None:
+                self._bound_project.reset(project_token)
             self._bound_plan_path.reset(plan_token)
             self._bound_temp_dir.reset(temp_token)
             self._bound_backups_dir.reset(backups_token)

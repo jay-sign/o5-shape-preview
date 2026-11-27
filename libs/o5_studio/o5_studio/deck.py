@@ -381,7 +381,13 @@ def render_preview(pptx: Path, outdir: Path, dpi=60, timeout=180):
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
     if not soffice or not shutil.which("pdftoppm"): raise RuntimeError("renderer_unavailable: needs LibreOffice (soffice) and pdftoppm")
     outdir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as td:
+    try:
+        from tools.scratch import scratch as _scratch
+        _ctx = _scratch("deck_preview_")
+    except Exception:
+        _ctx = tempfile.TemporaryDirectory()
+    with _ctx as td:
+        td = str(td)
         fonts.install_for_render(Path(td)); env = dict(os.environ, HOME=td, XDG_CONFIG_HOME=td + "/.config", XDG_CACHE_HOME=td + "/.cache")
         r = subprocess.run([soffice, f"-env:UserInstallation=file://{td}/lo", "--headless", "--convert-to", "pdf", "--outdir", td, str(pptx)], capture_output=True, text=True, timeout=timeout, env=env)
         pdf = Path(td) / (pptx.stem + ".pdf")

@@ -7,6 +7,7 @@ Use `inspect_api("<module_or_symbol>")` anytime for exact live signatures and do
 - **Turn-1 ready:** `write_file`, `edit_file`, and `run_script` lazily create an experiment if none is open yet.
 - **Working directory & timeout:** `scripts/*.py` runs with `cwd = experiment_dir` (write deliverables directly to `artifacts/...`, scratch to `os.environ["O5_TEMP_DIR"]` or `"temp/..."`). Default `timeout_s=300` (pass `450..900` for complex RL/evolution sweeps).
 - **Pre-wired runtime & fonts:** `PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`, `MPLBACKEND=Agg`, and bundled `IMAGEIO_FFMPEG_EXE` are already configured. In custom Pillow visuals, load bundled fonts via `o5_studio.fonts.pil("Figtree", 600, px)` (or `evolab.render.get_font(px)`) and **never render raw Unicode emojis** (`□` tofu boxes on Windows/Linux — use crisp ASCII labels + Pillow geometric shapes).
+- **Network sandbox in scripts:** `run_script` and `run_evaluations` block outbound sockets. Never call live Overpass/Nominatim `cityflow.City.load(...)` inside a simulation script unless cached; use `City.synthetic()` or dedicated workflows (`generate_world_from_place`, `run_traffic_layout`, `run_city_whatif`).
 
 ## 2. `evolab` Quick Reference
 ```python

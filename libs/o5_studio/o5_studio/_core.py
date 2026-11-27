@@ -1,4 +1,4 @@
-"""Shared plumbing: the agent-library import (with an offline stand-in), a sandboxed Workspace, . Design tokens live in design.py."""
+"""Shared plumbing: the agent-library import (with an offline stand-in), and a sandboxed Workspace. Design tokens live in design.py."""
 from __future__ import annotations
 import json, math, os, re
 from pathlib import Path
@@ -6,6 +6,23 @@ from pathlib import Path
 try:
     from ai import ToolCollection, ToolResponse
     HAVE_AI = True
+
+    # Enhance ai.ToolCollection with funcs, list, and get for o5_studio compatibility
+    if not hasattr(ToolCollection, "funcs"):
+        @property
+        def _get_funcs(self):
+            return {fn.__name__: fn for fn, _ in self._tools}
+        ToolCollection.funcs = _get_funcs
+
+    if not hasattr(ToolCollection, "list"):
+        def _tc_list(self):
+            return sorted(self.funcs)
+        ToolCollection.list = _tc_list
+
+    if not hasattr(ToolCollection, "get"):
+        def _tc_get(self, name):
+            return self.funcs[name]
+        ToolCollection.get = _tc_get
 except Exception:                                   # offline stand-in with the same surface the guide describes
     HAVE_AI = False
 
@@ -21,6 +38,13 @@ except Exception:                                   # offline stand-in with the 
             self.funcs[fn.__name__] = fn
             return fn
 
+        def __add__(self, other):
+            c = ToolCollection()
+            c.funcs.update(self.funcs)
+            if hasattr(other, "funcs"):
+                c.funcs.update(other.funcs)
+            return c
+
         def list(self):
             return sorted(self.funcs)
 
@@ -29,17 +53,50 @@ except Exception:                                   # offline stand-in with the 
 
 
 class Workspace:
-    """All tools read and write inside one root directory; anything that resolves outside it is refused."""
+    """All tools read and write inside one root directory; anything that resolves outside it is refused.
+    When root is None, it dynamically resolves against active tools.tool_scope."""
 
-    def __init__(self, root):
-        self.root = Path(root).resolve(); self.root.mkdir(parents=True, exist_ok=True)
+    def __init__(self, root=None):
+        self._explicit_root = Path(root).resolve() if root is not None else None
+        if self._explicit_root is not None:
+            self._explicit_root.mkdir(parents=True, exist_ok=True)
+
+    @property
+    def root(self) -> Path:
+        if self._explicit_root is not None:
+            return self._explicit_root
+        try:
+            from tools.tool_scope import tool_scope
+            return tool_scope.root
+        except Exception:
+            return Path.cwd().resolve()
 
     def safe(self, rel: str) -> Path:
         if not isinstance(rel, str) or not rel.strip():
             raise ValueError("path must be a non-empty string")
-        p = (self.root / rel).resolve()
+        norm = rel.strip().replace("\\", "/")
+        if self._explicit_root is None:
+            try:
+                from tools.tool_scope import tool_scope
+                temp_dir = tool_scope.temp_dir
+            except Exception:
+                temp_dir = None
+            if temp_dir is not None and (
+                norm in ("temp", "scratch")
+                or norm.startswith(("temp/", "scratch/"))
+            ):
+                tail = norm.split("/", 1)[1] if "/" in norm else "."
+                troot = temp_dir.resolve()
+                tp = (troot / tail).resolve()
+                try:
+                    tp.relative_to(troot)
+                except ValueError as e:
+                    raise ValueError("path must stay inside the workspace") from e
+                return tp
+        root = self.root
+        p = (root / rel).resolve()
         try:
-            p.relative_to(self.root)
+            p.relative_to(root)
         except ValueError as e:
             raise ValueError("path must stay inside the workspace") from e
         return p
@@ -61,13 +118,32 @@ class Workspace:
 
     def out(self, rel: str, suffix: str) -> Path:
         p = self.safe(rel)
-        if p.suffix.lower() != suffix:
+        if p.suffix.lower() != suffix.lower():
             raise ValueError(f"output path must end with {suffix}")
+        if self._explicit_root is None:
+            try:
+                from tools.tool_scope import tool_scope
+                tool_scope._check_write_target(p, rel)  # not the pinned world, not project files
+            except ImportError:
+                pass
         p.parent.mkdir(parents=True, exist_ok=True)
         return p
 
     def rel(self, p) -> str:
-        return str(Path(p).resolve().relative_to(self.root))
+        resolved = Path(p).resolve()
+        if self._explicit_root is None:
+            try:
+                from tools.tool_scope import tool_scope
+                if tool_scope.temp_dir is not None:
+                    troot = tool_scope.temp_dir.resolve()
+                    try:
+                        sub = resolved.relative_to(troot)
+                        return f"temp/{sub.as_posix()}" if sub.as_posix() != "." else "temp"
+                    except ValueError:
+                        pass
+            except Exception:
+                pass
+        return str(resolved.relative_to(self.root))
 
 
 def err(code: str, message: str = "", **kw) -> dict:
