@@ -3,7 +3,7 @@ import importlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP_DIRS = {"libs", "tests", "projects", "node_modules", "out", "scripts", "gen", "generators", "__pycache__", "docs", "resources", "dist", "build"}
+SKIP_DIRS = {"libs", "tests", "projects", "node_modules", "out", "scripts", "gen", "generators", "__pycache__", "docs", "resources", "dist", "build", "backend-bundle", "sandbox", "scratch"}
 
 
 def _modules():

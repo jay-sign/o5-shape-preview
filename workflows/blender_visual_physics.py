@@ -1250,12 +1250,48 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         probe = stage.probe_and_fix(scene, make_scratch("probe_"), frames, subjects if not keep_camera else None)
         quality_info["probe"] = probe
 
+        if blend_path.is_file():
+            try:
+                if mode == "full_video":
+                    bpy.ops.file.pack_all()
+                bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
+            except Exception as exc:
+                print(f"Notice: Configured blend re-save: {exc}")
+
         milestones = stage.milestone_frames(frames, len(still_names))
         keep = list(zip(milestones, still_names))
         stills: list[str] = []
         video = None
         if mode in ("preview_video", "full_video"):
-            video, stills = self._render_video(ctx, scene, out_dir, frames, fps, video_name, keep)
+            offloaded = False
+            if mode == "full_video" and blend_path.is_file():
+                from tools.compute import decide_compute, run_cloud_job
+                if decide_compute(
+                    ctx,
+                    job_label=f"Render {frames} Blender Cycles frames",
+                    est_local_desc="Full-quality Cycles video can take minutes on CPU.",
+                    requires_gpu=True,
+                ) == "cloud":
+                    cloud_res = run_cloud_job(
+                        ctx,
+                        exp_dir=experiment.dir,
+                        artifacts_dir=out_dir,
+                        job_type="bpy_render_blend",
+                        manifest={"blend_rel": blend_path.name, "frames": frames, "fps": fps, "video_name": video_name, "keep_stills": keep},
+                        input_files={blend_path.name: blend_path},
+                        step_label="Blender Cycles Video",
+                    )
+                    if cloud_res.get("ok"):
+                        r_data = cloud_res.get("result") or {}
+                        video = r_data.get("video") or (video_name if (out_dir / video_name).is_file() else None)
+                        stills = [n for n in (r_data.get("stills") or still_names) if (out_dir / n).is_file()]
+                        offloaded = True
+                    elif cloud_res.get("cancelled"):
+                        raise AgentCancelled("Visual physics rendering cancelled by user.")
+                    elif reporter and hasattr(reporter, "warning"):
+                        reporter.warning(f"Cloud render fell back to local device: {cloud_res.get('error', 'error')}")
+            if not offloaded:
+                video, stills = self._render_video(ctx, scene, out_dir, frames, fps, video_name, keep)
         else:
             for idx, (f, name) in enumerate(keep):
                 if ctx.is_cancelled():

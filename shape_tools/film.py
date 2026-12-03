@@ -39,11 +39,44 @@ def film_trajectory(session, traj: dict, quality: str = "fast", width: int = 0, 
     args = {"manifest_path": str(manifest), "out_dir": str(exp.artifacts_dir), "quality": quality, "width": width, "height": height,
             "max_frames": max_frames, "video_name": video_name, "stills": True, "make_glb": make_glb, "make_blend": False,
             "label": label, "orbit_deg": orbit_deg, "cam_distance": cam_distance}
-    out = run_bpy(f"from shape_tools.replay import render_replay\nemit(render_replay(**{args!r}))\n", cwd=exp.dir,
-                  timeout=900 if quality == "fast" else 3600)
-    if not out["ok"] or not out.get("data"):
-        return {"ok": False, "error": (out.get("error") or out.get("stderr") or "")[-500:]}
-    d = out["data"]
+
+    d = None
+    if quality == "cinematic":
+        from tools.compute.gate import decide_compute, run_cloud_job
+        ctx = getattr(session, "ctx", None)
+        if decide_compute(
+            ctx,
+            job_label=f"Render {quality} replay ({video_name})",
+            est_local_desc="May take several minutes on CPU.",
+            requires_gpu=True,
+        ) == "cloud":
+            replay_dir = Path(exp.dir) / data_dir
+            cloud_args = {k: v for k, v in args.items() if k not in ("manifest_path", "out_dir")}
+            cloud = run_cloud_job(
+                ctx,
+                exp_dir=Path(exp.dir),
+                artifacts_dir=Path(exp.artifacts_dir),
+                job_type="bpy_render_replay",
+                manifest={
+                    "render_args": cloud_args,
+                    "replay_manifest_rel": f"replay_data/{Path(manifest).name}",
+                },
+                input_dirs={"replay_data": replay_dir},
+                step_label=f"Rendering {video_name} on cloud",
+            )
+            if not cloud.get("ok"):
+                return {"ok": False, "error": cloud.get("error") or "Cloud render failed"}
+            d = (cloud.get("result") or {}).get("data") or {
+                "video": video_name if (Path(exp.artifacts_dir) / video_name).is_file() else None,
+                "artifacts": list(cloud.get("files") or []),
+            }
+
+    if d is None:
+        out = run_bpy(f"from shape_tools.replay import render_replay\nemit(render_replay(**{args!r}))\n", cwd=exp.dir,
+                      timeout=900 if quality == "fast" else 3600)
+        if not out["ok"] or not out.get("data"):
+            return {"ok": False, "error": (out.get("error") or out.get("stderr") or "")[-500:]}
+        d = out["data"]
     for name in d.get("artifacts", []):
         session._note(name)
     look = _look(session, d.get("artifacts", []), exp.artifacts_dir)

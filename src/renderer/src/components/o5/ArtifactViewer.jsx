@@ -409,8 +409,10 @@ export function VideoArtifactViewer({ artifact, src, onOpenDecelCurve }) {
 
   useEffect(() => {
     const handleKey = (e) => {
-      if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) return
+      const target = e.target
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName)) return
       if (e.key === ' ') {
+        if (target?.tagName === 'BUTTON' || target?.closest?.('button, a, [role="button"]')) return
         e.preventDefault()
         e.stopPropagation()
         togglePlay()
@@ -452,7 +454,15 @@ export function VideoArtifactViewer({ artifact, src, onOpenDecelCurve }) {
       </div>
 
       <div className="ctrl">
-        <button type="button" className="rb" onClick={togglePlay} aria-label={isPlaying ? 'Pause' : 'Play'}>
+        <button
+          type="button"
+          className="rb"
+          onClick={(e) => {
+            e.currentTarget.blur()
+            togglePlay()
+          }}
+          aria-label={isPlaying ? 'Pause' : 'Play'}
+        >
           <Icon name={isPlaying ? 'pause' : 'play'} />
         </button>
         <span className="tm">{time.toFixed(2)} / {duration.toFixed(2)} s</span>

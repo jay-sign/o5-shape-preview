@@ -188,6 +188,37 @@ def has_doc(name: str) -> bool:
     print(f"  Generated {target.name} ({len(prompts_dict)} prompt keys, {len(docs_dict)} doc keys)")
 
 
+def bundle_remote_runtime(bundle_dir: Path):
+    """Archive lightweight pure-.py worker modules before stripping .py files so Kaggle execution works from packaged apps."""
+    from tools.compute.safe_zip import DEFAULT_EXCLUDES, pack_job_bundle
+
+    dirs = {}
+    for sub in ("tools/compute", "shape_tools", "kernel", "kits"):
+        p = bundle_dir / sub
+        if p.is_dir():
+            dirs[sub] = p
+    for lib in ("agentforge", "evolab", "o5_studio"):
+        p = bundle_dir / "libs" / lib / lib
+        if p.is_dir():
+            dirs[f"libs/{lib}/{lib}"] = p
+    files = {}
+    for f in ("tools/script_guard.py", "tools/tool_scope.py", "tools/fs_policy.py", "atomic_io.py", "libs_path.py"):
+        fp = bundle_dir / f
+        if fp.is_file():
+            files[f] = fp
+
+    out_zip = bundle_dir / "tools" / "compute" / "remote_runtime.zip"
+    tmp_zip = out_zip.with_suffix(".tmp.zip")
+    pack_job_bundle(
+        tmp_zip,
+        dirs=dirs,
+        files=files,
+        excludes=(*DEFAULT_EXCLUDES, "generators", "remote_runtime.zip", "remote_runtime.tmp.zip"),
+    )
+    tmp_zip.replace(out_zip)
+    print(f"  Packaged pure-Python Kaggle runtime archive: {out_zip.name} ({out_zip.stat().st_size / 1024:.0f} KB)")
+
+
 def compile_and_strip_project_source(bundle_dir: Path):
     """Compile all project Python files to legacy .pyc and delete .py source. Docstrings are kept (optimize=1): tool descriptions are read from them."""
     print("  Compiling project modules to bytecode (.pyc; docstrings kept because tool descriptions come from them)...")
@@ -302,6 +333,9 @@ def main():
     # 8. Embed Prompts & Documentation into compiled module
     print("  Embedding system prompts & docs into prompts_data...")
     generate_prompts_data(BUNDLE)
+
+    # 8b. Archive lightweight pure-Python worker modules before stripping sources
+    bundle_remote_runtime(BUNDLE)
 
     # 9. Compile project sources to .pyc & strip all .py source files
     compile_and_strip_project_source(BUNDLE)

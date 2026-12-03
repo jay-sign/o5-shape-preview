@@ -132,6 +132,95 @@ def _run_in_child(experiment, plan, evaluations):
     return ledger.records()[before:], problem
 
 
+_CLOUD_EVAL_THRESHOLD = 16
+
+
+def _run_in_cloud(ctx, experiment, plan, evaluations):
+    """Execute large evaluation sweeps via configured cloud compute and append results to RunLedger."""
+    import shutil
+    from tools.compute.gate import run_cloud_job
+
+    ledger = RunLedger(experiment.runs_path)
+    existing_records = ledger.records()
+    already_s = sum(r.duration_s for r in existing_records)
+    budget_s = plan.budget.max_wall_clock_min * 60 if plan.budget.max_wall_clock_min else None
+    limit_s = max(_GRACE_S, budget_s - already_s + _GRACE_S) if budget_s else _DEFAULT_LIMIT_S
+    remaining_runs = max(0, plan.budget.max_runs - len(existing_records)) if plan.budget.max_runs else None
+
+    policy = FsPolicy.for_experiment(experiment, tool_scope.project)
+    policy.temp_dir.mkdir(parents=True, exist_ok=True)
+    workdir = make_scratch("cloud_evals_")
+    try:
+        evals_path = workdir / "evaluations.json"
+        evals_path.write_text(
+            json.dumps([e.__dict__ for e in evaluations]),
+            encoding="utf-8",
+        )
+        input_files: dict[str, Path] = {
+            "simulation.py": Path(experiment.simulation_path),
+            "evaluations.json": evals_path,
+        }
+        input_dirs: dict[str, Path] = {}
+        world_dir = Path(experiment.dir) / "world"
+        if world_dir.is_dir():
+            input_dirs["world"] = world_dir
+        world_xml = experiment.world_for_run()
+        if world_xml is not None and Path(world_xml).is_file():
+            wx_path = Path(world_xml).resolve()
+            expected = (world_dir / "world.xml").resolve()
+            if not world_dir.is_dir() or wx_path != expected:
+                staged_world = workdir / "world_stage"
+                if world_dir.is_dir():
+                    shutil.copytree(world_dir, staged_world, dirs_exist_ok=True)
+                else:
+                    staged_world.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(wx_path, staged_world / "world.xml")
+                input_dirs["world"] = staged_world
+
+        stage_out = workdir / "out"
+        stage_out.mkdir(parents=True, exist_ok=True)
+        res = run_cloud_job(
+            ctx,
+            exp_dir=Path(experiment.dir),
+            artifacts_dir=stage_out,
+            job_type="experiment_exec",
+            manifest={
+                "budget": {
+                    "max_runs": remaining_runs,
+                    "max_wall_clock_s": limit_s,
+                },
+            },
+            input_files=input_files,
+            input_dirs=input_dirs,
+            step_label=f"Cloud evaluation ({len(evaluations)} runs)",
+            timeout_s=float(limit_s + _GRACE_S),
+        )
+        if not res.get("ok"):
+            return [], res.get("error") or "Cloud evaluation failed."
+
+        new_records = []
+        cloud_runs_path = stage_out / "runs.jsonl"
+        if cloud_runs_path.is_file():
+            for rec in RunLedger(cloud_runs_path).records():
+                ledger.append(rec)
+                new_records.append(rec)
+
+        art_root = Path(experiment.dir) / "artifacts"
+        for item in stage_out.rglob("*"):
+            if not item.is_file() or item == cloud_runs_path:
+                continue
+            rel = item.relative_to(stage_out)
+            dst = art_root / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(item, dst)
+
+        if not new_records:
+            return [], "Cloud evaluation finished without returning run records."
+        return new_records, None
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
 @execution_tools
 def run_evaluations(evaluations_json: str) -> dict[str, Any]:
     """Run recorded evaluations defined by the active experiment's simulation.py.
@@ -149,7 +238,29 @@ def run_evaluations(evaluations_json: str) -> dict[str, Any]:
         experiment = _experiment()
         plan = load_plan(experiment.design_path)
         evaluations = _evaluations(evaluations_json)
-        records, problem = _run_in_child(experiment, plan, evaluations)
+        world = tool_scope.active_world
+        if len(evaluations) >= _CLOUD_EVAL_THRESHOLD:
+            from types import SimpleNamespace
+            from tools.compute.gate import decide_compute
+
+            ctx = SimpleNamespace(
+                compute_config_dir=getattr(world, "compute_config_dir", None) if world is not None else None,
+                compute_policy=getattr(world, "compute_policy", None) if world is not None else None,
+                ask_user=getattr(world, "ask_user", None) if world is not None else None,
+                reporter=getattr(world, "reporter", None) if world is not None else None,
+                is_cancelled=(lambda: bool(getattr(world, "_cancelled", False))) if world is not None else (lambda: False),
+            )
+            if decide_compute(
+                ctx,
+                job_label=f"Run {len(evaluations)} simulation evaluations",
+                est_local_desc="Large evaluation sweeps can run on configured cloud compute.",
+                requires_gpu=False,
+            ) == "cloud":
+                records, problem = _run_in_cloud(ctx, experiment, plan, evaluations)
+            else:
+                records, problem = _run_in_child(experiment, plan, evaluations)
+        else:
+            records, problem = _run_in_child(experiment, plan, evaluations)
         out: dict[str, Any] = {
             "success": problem is None,
             "runs_path": str(experiment.runs_path.relative_to(tool_scope.root)).replace("\\", "/"),

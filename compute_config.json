@@ -1,0 +1,16 @@
+{
+  "policy": "cloud",
+  "active_provider": "kaggle",
+  "remote": {
+    "url": "",
+    "token": "",
+    "label": "",
+    "capabilities": {}
+  },
+  "kaggle": {
+    "username": "neuronode18",
+    "key": "KGAT_89e8be6dc28fcb8bfd2e83fd759b63ba",
+    "accelerator": "NvidiaTeslaT4",
+    "user_info": {}
+  }
+}

@@ -159,15 +159,24 @@ export default function App() {
   useEffect(() => {
     if (!window.api) return
 
+    let computeRequested = false
+    const requestInitialData = (status) => {
+      setBackendReady(true)
+      if (status.projects && Array.isArray(status.projects)) {
+        setProjects((prev) => prev.length === 0 ? status.projects : prev)
+        if (status.projects.length > 0) setProjectsLoaded(true)
+      }
+      window.api.send('list_projects', {})
+      if (!computeRequested) {
+        computeRequested = true
+        window.api.send('get_compute_config', {})
+      }
+    }
+
     // 1. Immediate startup check: query if backend is already ready
     window.api.getBackendStatus?.().then((status) => {
       if (status?.ready) {
-        setBackendReady(true)
-        if (status.projects && Array.isArray(status.projects)) {
-          setProjects(status.projects)
-          if (status.projects.length > 0) setProjectsLoaded(true)
-        }
-        window.api.send('list_projects', {})
+        requestInitialData(status)
       }
     }).catch((err) => console.warn('[App] Error querying backend status:', err))
 
@@ -175,12 +184,7 @@ export default function App() {
     const startupInterval = setInterval(() => {
       window.api.getBackendStatus?.().then((status) => {
         if (status?.ready) {
-          setBackendReady(true)
-          if (status.projects && Array.isArray(status.projects)) {
-            setProjects((prev) => prev.length === 0 ? status.projects : prev)
-            if (status.projects.length > 0) setProjectsLoaded(true)
-          }
-          window.api.send('list_projects', {})
+          requestInitialData(status)
           clearInterval(startupInterval)
         }
       }).catch(() => {})
@@ -212,6 +216,7 @@ export default function App() {
           setProjectsLoaded(true)
           setBackendReady(true)
           clearInterval(startupInterval)
+          window.api?.send?.('get_compute_config', {})
           if (!initialProjectSelectedRef.current) {
             initialProjectSelectedRef.current = true
             // Land on clean home screen ("Where should we start?") on app startup; do not auto-open a past chat
@@ -221,6 +226,14 @@ export default function App() {
             openChatRef.current = null
             setLoadingChatId(null)
           }
+        } else if (msg.result && typeof msg.result.configured === 'boolean' && 'active_provider' in msg.result) {
+          const effectivePolicy = msg.result.configured ? (msg.result.policy || 'device') : 'device'
+          const detail = { ...msg.result, policy: effectivePolicy }
+          try {
+            localStorage.setItem('o5_compute_policy', effectivePolicy)
+          } catch {}
+          window.__o5ComputeConfig = detail
+          window.dispatchEvent(new CustomEvent('o5:compute-updated', { detail }))
         } else if (msg.result?.type === 'open_project') {
           const proj = msg.result.project || msg.result.data || msg.result
           const slug = msg.result.slug || proj?.slug
@@ -316,6 +329,23 @@ export default function App() {
           setActiveChatId(newId)
           setOpenChat(null)
           setLoadingChatId(null)
+        } else if (msg.result?.new_slug && msg.result?.slug) {
+          const { slug: oldSlug, new_slug: newSlug } = msg.result
+          if (targetProjectSlugRef.current === oldSlug) {
+            setTargetProjectSlug(newSlug)
+            targetProjectSlugRef.current = newSlug
+          }
+          setOpenChat((prev) => {
+            if (!prev) return prev
+            if (prev.slug !== oldSlug && prev.project_slug !== oldSlug) return prev
+            const updated = {
+              ...prev,
+              slug: prev.slug === oldSlug ? newSlug : prev.slug,
+              project_slug: prev.project_slug === oldSlug ? newSlug : prev.project_slug,
+            }
+            openChatRef.current = updated
+            return updated
+          })
         }
         return
       }
@@ -428,6 +458,9 @@ export default function App() {
             {
               id: msg.data?.id || nextLogId(),
               type: 'ask',
+              msgType: msg.data?.type || 'ask',
+              isHeavy: Boolean(msg.data?.isHeavy),
+              remember: Boolean(msg.data?.remember),
               question: msg.data?.question || msg.data?.prompt || '',
               prompt: msg.data?.prompt || msg.data?.question || '',
               options: msg.data?.options || [],
@@ -1060,12 +1093,17 @@ export default function App() {
     setViewMode('project')
 
     try {
+      let computePolicy = 'device'
+      try {
+        computePolicy = localStorage.getItem('o5_compute_policy') || 'device'
+      } catch {}
       await window.api.send('build', {
         prompt: trimmed,
         files,
         project: effectiveSlug,
         experiment_id: experimentId,
         from_experiment_chat: Boolean(experimentId),
+        compute_policy: computePolicy,
       })
     } catch (err) {
       console.error('[handleGenerate] Failed to dispatch build:', err)
@@ -1345,20 +1383,13 @@ export default function App() {
     setRenameTarget(p)
   }, [])
 
-  const handleConfirmRename = useCallback(async (newPrompt) => {
+  const handleConfirmRename = useCallback((newPrompt) => {
     if (!renameTarget || !newPrompt.trim()) return
     const slug = renameTarget.slug
     const trimmed = newPrompt.trim()
     setRenameTarget(null)
-
-    const res = await window.api?.send('rename_project', { slug, prompt: trimmed })
-    const newSlug = res?.new_slug || res?.result?.new_slug || trimmed
-    if (targetProjectSlug === slug) {
-      setTargetProjectSlug(newSlug)
-      targetProjectSlugRef.current = newSlug
-    }
-    window.api?.send('list_projects', {})
-  }, [renameTarget, targetProjectSlug])
+    window.api?.send('rename_project', { slug, prompt: trimmed })
+  }, [renameTarget])
 
   const handleOpenDelete = useCallback((project) => {
     if (!project) return
@@ -1444,7 +1475,18 @@ export default function App() {
         // Carry forward previous generation time so live timer continues smoothly
         setGeneratingStartTime(Date.now() - (prevElapsed * 1000))
       }
-      await window.api?.send('resume_build', { slug, experiment_id: chatId, chat_id: chatId, instruction: insText, files: filePaths })
+      let computePolicy = 'device'
+      try {
+        computePolicy = localStorage.getItem('o5_compute_policy') || 'device'
+      } catch {}
+      await window.api?.send('resume_build', {
+        slug,
+        experiment_id: chatId,
+        chat_id: chatId,
+        instruction: insText,
+        files: filePaths,
+        compute_policy: computePolicy,
+      })
     } catch (err) {
       console.error('Failed to resume build:', err)
     }

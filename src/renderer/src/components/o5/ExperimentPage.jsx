@@ -5,6 +5,7 @@ import './experiment-page.css'
 import ToolIcon, { Icon } from './ToolIcon'
 import ArtifactDetailViewer, { smart, formatFilename, formatFileSize, COMPUTE_POLICIES, CloudPolicyIcon } from './ArtifactViewer'
 import ReferenceCard, { PaperSvg, isImageFile, isPdfOrDoc } from './ReferenceCard'
+import ComputeSettingsModal from './ComputeSettingsModal'
 
 export function formatDigitalTimer(totalSeconds) {
   const s = Math.max(0, Math.floor(totalSeconds || 0))
@@ -826,12 +827,34 @@ export default function ExperimentPage({
   const [panelMode, setPanelMode] = useState('normal')
   const [computePolicy, setComputePolicy] = useState(() => {
     try {
-      return localStorage.getItem('o5_compute_policy') || 'ask'
+      const cached = window.__o5ComputeConfig
+      if (cached) return cached.configured ? cached.policy || 'device' : 'device'
+      return localStorage.getItem('o5_compute_policy') || 'device'
     } catch {
-      return 'ask'
+      return 'device'
     }
   })
+  const [computeConfig, setComputeConfig] = useState(() => window.__o5ComputeConfig || null)
+  const [isComputeModalOpen, setIsComputeModalOpen] = useState(false)
+  const [pendingComputePolicy, setPendingComputePolicy] = useState(null)
   const [isComputeMenuOpen, setIsComputeMenuOpen] = useState(false)
+
+  useEffect(() => {
+    const onComputeUpdated = (e) => {
+      const cfg = e?.detail
+      if (!cfg) return
+      window.__o5ComputeConfig = cfg
+      setComputeConfig(cfg)
+      const effective = cfg.configured ? cfg.policy || 'device' : 'device'
+      setComputePolicy(effective)
+      try {
+        localStorage.setItem('o5_compute_policy', effective)
+      } catch {}
+    }
+    window.addEventListener('o5:compute-updated', onComputeUpdated)
+    window.api?.send?.('get_compute_config', {})
+    return () => window.removeEventListener('o5:compute-updated', onComputeUpdated)
+  }, [])
   const [rememberHeavyChoice, setRememberHeavyChoice] = useState(false)
   const [freshArtifact, setFreshArtifact] = useState(null)
   const [copiedPath, setCopiedPath] = useState(false)
@@ -1177,11 +1200,18 @@ export default function ExperimentPage({
 
   // Select and persist Cloud Compute policy
   const handleSelectComputePolicy = useCallback((k) => {
+    if ((k === 'ask' || k === 'cloud') && !computeConfig?.configured) {
+      setPendingComputePolicy(k)
+      setIsComputeMenuOpen(false)
+      setIsComputeModalOpen(true)
+      return
+    }
     setComputePolicy(k)
     try {
       localStorage.setItem('o5_compute_policy', k)
     } catch {}
-  }, [])
+    window.api?.send?.('set_compute_config', { policy: k })
+  }, [computeConfig])
 
   // Dismiss compute menu on outside click
   useEffect(() => {
@@ -1557,6 +1587,9 @@ export default function ExperimentPage({
       return {
         id: askEntry.id || askEntry.call_id || 'q-active',
         text: qText,
+        type: askEntry.msg_type || askEntry.msgType || (askEntry.type !== 'ask' ? askEntry.type : 'ask'),
+        isHeavy: Boolean(askEntry.isHeavy),
+        remember: Boolean(askEntry.remember),
         options,
         status: askEntry.status,
         answer: existingAnswer || null,
@@ -1572,24 +1605,22 @@ export default function ExperimentPage({
     (activeQuestion.status === 'waiting_input' || activeQuestion.status === 'running' || !activeQuestion.status)
   )
 
-  // Handle number keys 1..9 for answering questions
-  useEffect(() => {
-    if (!activeQuestion || answeredQuestions[activeQuestion.id]) return
-    const handleKey = (e) => {
-      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return
-      const num = parseInt(e.key, 10)
-      if (num >= 1 && num <= (activeQuestion.options?.length || 0)) {
-        e.preventDefault()
-        const opt = activeQuestion.options[num - 1]
-        const optText = typeof opt === 'string' ? opt : opt.title || opt.text || opt.t
-        handleAnswerQuestion(activeQuestion.id, activeQuestion.text, optText)
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [activeQuestion, answeredQuestions])
+  const isQuestionHeavy = useCallback((q) => Boolean(
+    q && (
+      q.remember ||
+      q.isHeavy ||
+      q.type === 'compute' ||
+      q.msgType === 'compute' ||
+      q.msg_type === 'compute' ||
+      /send to cloud|cloud compute|offload|gpu cluster|heavy task/i.test(q.text || '')
+    )
+  ), [])
 
-  const handleAnswerQuestion = (qId, qText, answerText, files = []) => {
+  useEffect(() => {
+    setRememberHeavyChoice(false)
+  }, [activeQuestion?.id, expKey])
+
+  const handleAnswerQuestion = useCallback((qId, qText, answerText, files = []) => {
     const text = answerText || (files.length ? 'Use the attached files to answer this question.' : '')
     setAnsweredQuestions((prev) => ({ ...prev, [qId]: { text: qText, answer: text } }))
     if (isRunning) {
@@ -1603,7 +1634,22 @@ export default function ExperimentPage({
         onResumeBuild(slug, text, files)
       }
     }
-  }
+  }, [isRunning, onSendGuidance, project, onGenerate, onResumeBuild])
+
+  const submitQuestionChoice = useCallback((q, optText, files = []) => {
+    if (!q) return
+    if (isQuestionHeavy(q) && rememberHeavyChoice) {
+      const policyToSet = /cloud/i.test(optText)
+        ? 'cloud'
+        : /device|local|machine/i.test(optText)
+        ? 'device'
+        : 'ask'
+      if (policyToSet !== 'ask') {
+        handleSelectComputePolicy(policyToSet)
+      }
+    }
+    handleAnswerQuestion(q.id, q.text, optText, files)
+  }, [isQuestionHeavy, rememberHeavyChoice, handleSelectComputePolicy, handleAnswerQuestion])
 
   // Active in-flight step for #now (v17 live slot)
   const activeStep = useMemo(() => {
@@ -2274,20 +2320,20 @@ export default function ExperimentPage({
         return
       }
 
-      if (activeQuestion && !answeredQuestions[activeQuestion.id] && /^[1-9]$/.test(e.key)) {
+      if (activeQuestion && !answeredQuestions[activeQuestion.id] && !activeQuestion.answer && /^[1-9]$/.test(e.key)) {
         const idx = parseInt(e.key, 10) - 1
         const opts = activeQuestion.options || []
         if (opts[idx]) {
           e.preventDefault()
           const optText = typeof opts[idx] === 'string' ? opts[idx] : opts[idx].title || opts[idx].text || opts[idx].t
-          handleAnswerQuestion(activeQuestion.id, activeQuestion.text, optText)
+          submitQuestionChoice(activeQuestion, optText)
         }
         return
       }
     }
     window.addEventListener('keydown', handleGlobalKeyDown)
     return () => window.removeEventListener('keydown', handleGlobalKeyDown)
-  }, [selectedArtifact, activeQuestion, answeredQuestions, handleAnswerQuestion])
+  }, [selectedArtifact, activeQuestion, answeredQuestions, submitQuestionChoice])
 
   const isNarrowScreen = () => typeof window !== 'undefined' && window.innerWidth <= 700
 
@@ -3137,12 +3183,7 @@ export default function ExperimentPage({
               {/* Interactive Question Card inside #now */}
               {activeQuestion && !answeredQuestions[activeQuestion.id] && !activeQuestion.answer && (
                 (() => {
-                  const isHeavy = Boolean(
-                    activeQuestion.remember ||
-                    activeQuestion.isHeavy ||
-                    activeQuestion.type === 'compute' ||
-                    /cloud|gpu|cluster|surrogate|blender|render/i.test(activeQuestion.text)
-                  )
+                  const isHeavy = isQuestionHeavy(activeQuestion)
                   return (
                     <div className={`ask ${isHeavy ? 'hv' : ''}`}>
                       <div className="ak">
@@ -3160,19 +3201,7 @@ export default function ExperimentPage({
                             <button
                               key={i}
                               type="button"
-                              onClick={() => {
-                                if (isHeavy && rememberHeavyChoice) {
-                                  const policyToSet = /cloud/i.test(optText)
-                                    ? 'cloud'
-                                    : /device|local|machine/i.test(optText)
-                                    ? 'device'
-                                    : 'ask'
-                                  if (policyToSet !== 'ask') {
-                                    handleSelectComputePolicy(policyToSet)
-                                  }
-                                }
-                                handleAnswerQuestion(activeQuestion.id, activeQuestion.text, optText)
-                              }}
+                              onClick={() => submitQuestionChoice(activeQuestion, optText)}
                             >
                               {isHeavy ? (
                                 <span className="oi">
@@ -3356,6 +3385,25 @@ export default function ExperimentPage({
                         </u>
                       </button>
                     ))}
+                    {computeConfig?.configured && (
+                      <div className="cpo-ft">
+                        <span className="cpo-sum" title={computeConfig.summary || 'Configured'}>
+                          {computeConfig.summary}
+                        </span>
+                        <button
+                          type="button"
+                          className="cpo-edit"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setPendingComputePolicy(null)
+                            setIsComputeMenuOpen(false)
+                            setIsComputeModalOpen(true)
+                          }}
+                        >
+                          Configure
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -3366,7 +3414,7 @@ export default function ExperimentPage({
                     }}
                     aria-expanded={isComputeMenuOpen}
                     aria-label="Cloud compute settings"
-                    title={`Cloud compute: ${COMPUTE_POLICIES[computePolicy]?.label || 'Ask'}`}
+                    title={`Cloud compute: ${COMPUTE_POLICIES[computePolicy]?.label || 'On device'}`}
                   >
                     <CloudPolicyIcon policy={computePolicy} />
                   </button>
@@ -3654,6 +3702,21 @@ export default function ExperimentPage({
       <div className={`dz ${isDragOver ? 'on' : ''}`} id="dz">
         <div>Drop to attach</div>
       </div>
+
+      <ComputeSettingsModal
+        open={isComputeModalOpen}
+        initialConfig={computeConfig}
+        pendingPolicy={pendingComputePolicy}
+        onClose={() => {
+          setIsComputeModalOpen(false)
+          setPendingComputePolicy(null)
+        }}
+        onSaved={(saved) => {
+          setComputeConfig(saved)
+          setComputePolicy(saved?.configured ? saved.policy || 'device' : 'device')
+          setPendingComputePolicy(null)
+        }}
+      />
     </div>
   )
 }

@@ -90,14 +90,41 @@ class CinematicReplayWorkflow(BaseWorkflow):
         args = {"manifest_path": str(manifest), "out_dir": str(s.exp.artifacts_dir), "quality": quality, "width": width,
                 "height": height, "max_frames": max_frames, "stills": True, "make_glb": make_glb, "make_blend": make_blend,
                 "label": ""}
-        from shape_tools.runner import run_bpy
-        res = run_bpy(f"from shape_tools.replay import render_replay\nemit(render_replay(**{args!r}))\n",
-                      cwd=s.exp.dir, timeout=900 if quality == "fast" else 3600)
-        if not res["ok"] or not res.get("data"):
-            err = (res.get("error") or res.get("stderr") or "")[-600:]
-            hint = " Blender (bpy) is not available in this runtime." if "No module named 'bpy'" in err else ""
-            return s.finish(f"Blender render failed.{hint} {err}".strip(), success=False, motion_recorded=True)
-        d = res["data"]
+        d = None
+        if quality == "cinematic":
+            from tools.compute import decide_compute, run_cloud_job
+            if decide_compute(
+                ctx,
+                job_label="Cinematic Blender replay render",
+                est_local_desc="Path-traced Cycles rendering can take minutes locally.",
+                requires_gpu=True,
+            ) == "cloud":
+                rel_manifest = manifest.relative_to(s.exp.dir).as_posix() if manifest.is_relative_to(s.exp.dir) else f"replay_data/{manifest.name}"
+                cloud_res = run_cloud_job(
+                    ctx,
+                    exp_dir=s.exp.dir,
+                    artifacts_dir=s.exp.artifacts_dir,
+                    job_type="bpy_render_replay",
+                    manifest={"render_args": {k: v for k, v in args.items() if k not in ("manifest_path", "out_dir")}, "replay_manifest_rel": rel_manifest},
+                    input_dirs={Path(rel_manifest).parent.as_posix(): manifest.parent},
+                    step_label="Blender Cycles Replay",
+                )
+                if cloud_res.get("ok"):
+                    mp4_fallback = next((f for f in cloud_res.get("files", []) if str(f).lower().endswith(".mp4")), "cinematic.mp4")
+                    d = (cloud_res.get("result") or {}).get("data") or {"video": mp4_fallback, "artifacts": cloud_res.get("files", []), "engine": "CYCLES (Cloud)", "frames": max_frames or 150, "fps": 24, "resolution": [width or 1280, height or 720], "seconds": 0.0}
+                elif cloud_res.get("cancelled"):
+                    return s.finish("Blender render cancelled by user.", success=False, motion_recorded=True)
+                else:
+                    s.progress(f"Cloud render fell back to local device: {cloud_res.get('error', 'error')}")
+        if d is None:
+            from shape_tools.runner import run_bpy
+            res = run_bpy(f"from shape_tools.replay import render_replay\nemit(render_replay(**{args!r}))\n",
+                          cwd=s.exp.dir, timeout=900 if quality == "fast" else 3600)
+            if not res["ok"] or not res.get("data"):
+                err = (res.get("error") or res.get("stderr") or "")[-600:]
+                hint = " Blender (bpy) is not available in this runtime." if "No module named 'bpy'" in err else ""
+                return s.finish(f"Blender render failed.{hint} {err}".strip(), success=False, motion_recorded=True)
+            d = res["data"]
         for name in d.get("artifacts", []):
             s._note(name)
         if not d.get("video"):

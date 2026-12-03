@@ -121,6 +121,19 @@ def _hook(event: str, args: tuple) -> None:
         raise PermissionError("[o5-guard] network access is not allowed in run_script. Fetch data with the web tools before the script runs and read it from a file.")
 
 
+_INSTALLED = False
+
+
+def install_guard(write_roots: list[str] | tuple[str, ...], deny_roots: list[str] | tuple[str, ...] = ()) -> None:
+    """Install the write/spawn/network audit hook in-process for worker sandboxes."""
+    global _roots, _deny, _INSTALLED
+    _roots = [os.path.realpath(str(p)) for p in write_roots if p]
+    _deny = [os.path.realpath(str(p)) for p in deny_roots if p]
+    if not _INSTALLED:
+        _INSTALLED = True
+        sys.addaudithook(_hook)
+
+
 def main() -> None:
     if len(sys.argv) < 2:
         sys.exit("usage: script_guard.py <script.py> [args...]")
@@ -128,7 +141,7 @@ def main() -> None:
     sys.argv = [script, *sys.argv[2:]]
     if os.environ.get("O5_NO_SCRIPT_PATH") != "1":      # internal launchers must not shadow packages (kernel/mujoco.py vs mujoco)
         sys.path.insert(0, os.path.dirname(script))
-    sys.addaudithook(_hook)
+    install_guard(_roots, _deny)
     runpy.run_path(script, run_name="__main__")
 
 

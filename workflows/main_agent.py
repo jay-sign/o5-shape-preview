@@ -60,6 +60,8 @@ class MainAgent:
         guidance_drainer: Callable | None = None,
         ask_user: Callable | None = None,
         registry: WorkflowRegistry | None = None,
+        compute_policy: str | None = None,
+        compute_config_dir: Path | None = None,
     ):
         self.project = project
         self._experiment = experiment
@@ -77,6 +79,8 @@ class MainAgent:
             cancel_token=self.cancel_token,
             ask_user=self.ask_user,
             guidance_drainer=self.guidance_drainer,
+            compute_policy=compute_policy,
+            compute_config_dir=compute_config_dir,
         )
 
         self.agent = Agent(

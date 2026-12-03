@@ -288,13 +288,55 @@ class RLTrainingWorkflow(BaseWorkflow):
 
         s.phase("Training", f"{algo} on {task}")
         curve = []
+        if task in ("point_navigation", "project_world"):
+            from tools.compute import decide_compute, run_cloud_job
+            if decide_compute(ctx, job_label=f"{algo} RL training on {task}", est_local_desc=f"{timesteps} neural RL steps.", requires_gpu=True) == "cloud":
+                in_files = {}
+                in_dirs = {}
+                if task == "project_world":
+                    wx = ctx.project.world_xml if ctx.project is not None else None
+                    if wx and wx.is_file():
+                        in_dirs["world"] = wx.parent
+                        if wx.name != "world.xml":
+                            in_files["world/world.xml"] = wx
+                cloud_res = run_cloud_job(
+                    ctx,
+                    exp_dir=s.exp.dir,
+                    artifacts_dir=s.exp.artifacts_dir,
+                    job_type="rl_train",
+                    manifest={"task": task, "algorithm": algo, "timesteps": timesteps, "seed": seed},
+                    input_files=in_files,
+                    input_dirs=in_dirs,
+                    step_label=f"Cloud {algo} RL",
+                )
+                if cloud_res.get("ok"):
+                    ev = (cloud_res.get("result") or {}).get("evaluation") or {}
+                    for fname in cloud_res.get("files", []):
+                        s._note(fname)
+                    s.record("rl", {"task": task, "algorithm": algo, "compute": "cloud"}, task, {"seeds": 6 if task == "project_world" else 20},
+                             {"success_rate": ev.get("success_rate"), "mean_return": ev.get("mean_return")}, seed=seed, stage="evaluation")
+                    nums = [
+                        (f"{ev.get('success_rate', 0):.0%}", "Trained success"),
+                        (f"{ev.get('mean_return', 0):.2f}", "Mean return"),
+                        (algo, "Cloud RL"),
+                    ]
+                    s.headline(nums)
+                    return s.finish(f"{algo} on {task} (cloud GPU): success rate {ev.get('success_rate', 0):.0%}, mean return {ev.get('mean_return', 0):.2f}.", evaluation=ev)
+                if cloud_res.get("cancelled"):
+                    return s.finish("RL training cancelled by user.", success=False)
+                s.progress(f"Cloud RL fell back to local device: {cloud_res.get('error', 'error')}")
+
         if task in ("maze", "biped"):
             kwargs["progress_callback"] = lambda d: (curve.append((d["episode"], d["mean_return_last_100"])), s.check_cancel())
             kwargs["progress_interval"] = max(10, episodes // 40)
         try:
             trained = rl_task.train(**kwargs)
         except ImportError as exc:
-            return s.finish(f"Required RL dependency unavailable: {exc}", success=False)
+            return s.finish(
+                f"Required RL dependency unavailable locally: {exc} "
+                "To train PPO/SAC in the cloud, switch Cloud Compute to 'Ask each time' or 'Always use cloud'.",
+                success=False,
+            )
         s.phase("Evaluating", "held-out seeds, against a random policy")
         seeds = [1000 + i for i in range(6 if task == "project_world" else 20)]
         ev = rl_task.evaluate(trained.policy, seeds=seeds).summary

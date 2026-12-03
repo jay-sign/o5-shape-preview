@@ -95,10 +95,19 @@ class World:
         results = world.experiment("Test wind load on the structure")
     """
 
-    def __init__(self, project_dir: str | Path | Project, blend: str | Path | None = None, reporter=None):
+    def __init__(
+        self,
+        project_dir: str | Path | Project,
+        blend: str | Path | None = None,
+        reporter=None,
+        compute_policy: str | None = None,
+        compute_config_dir: str | Path | None = None,
+    ):
         self.project = project_dir if isinstance(project_dir, Project) else Project(project_dir)
         tool_scope.set_context(project=self.project, world=self)
         self.reporter = reporter
+        self.compute_policy = compute_policy
+        self.compute_config_dir = Path(compute_config_dir).resolve() if compute_config_dir else None
         self._cancelled = False
         self.used_fallback = False
         self._pending_question = None
@@ -174,7 +183,16 @@ class World:
             pass
         return items
 
-    def ask_user(self, prompt: str, options: list[str] | list[dict] | None = None, default: str | None = None) -> str:
+    def ask_user(
+        self,
+        prompt: str,
+        options: list[str] | list[dict] | None = None,
+        default: str | None = None,
+        *,
+        is_heavy: bool = False,
+        remember: bool = False,
+        msg_type: str = "ask",
+    ) -> str:
         """Use this method to ask the user a design or preference question with interactive choices.
         Args:
             prompt: The concise question to ask the user.
@@ -185,7 +203,9 @@ class World:
         q_id = f"q_{int(time.time() * 1000)}"
         q_data = {
             "id": q_id,
-            "type": "ask",
+            "type": msg_type,
+            "isHeavy": bool(is_heavy),
+            "remember": bool(remember),
             "question": prompt,
             "prompt": prompt,
             "options": parsed_opts,
@@ -349,6 +369,8 @@ class World:
             cancel_token=lambda: self._cancelled,
             guidance_drainer=self._drain_pending_guidance,
             ask_user=self.ask_user,
+            compute_policy=self.compute_policy,
+            compute_config_dir=self.compute_config_dir,
         )
         self._active_main_agent = agent
         try:
@@ -418,6 +440,8 @@ class World:
             cancel_token=lambda: self._cancelled,
             ask_user=self.ask_user,
             guidance_drainer=self._drain_pending_guidance,
+            compute_policy=self.compute_policy,
+            compute_config_dir=self.compute_config_dir,
         )
 
     def experiment(

@@ -681,6 +681,9 @@ class JsonReporter(Reporter):
         log(f"Waiting for user input: {q_data.get('question') or q_data.get('prompt')}")
         entry = {
             'type': 'ask',
+            'msg_type': q_data.get('type') or 'ask',
+            'isHeavy': bool(q_data.get('isHeavy')),
+            'remember': bool(q_data.get('remember')),
             'id': q_data.get('id'),
             'question': q_data.get('question') or q_data.get('prompt'),
             'prompt': q_data.get('prompt') or q_data.get('question'),
@@ -885,6 +888,9 @@ class Server:
             'start_explorer':  self._start_explorer,
             'stop_explorer':   self._stop_explorer,
             'explorer_status': self._explorer_status,
+            'get_compute_config': self._get_compute_config,
+            'set_compute_config': self._set_compute_config,
+            'test_compute_connection': self._test_compute_connection,
         }.get(method)
 
         if handler is None:
@@ -955,6 +961,29 @@ class Server:
         self._list_projects(0, {})
         self._check_service_status()
 
+    def _get_compute_config(self, req_id, _params):
+        from tools.compute import load_config, masked_config
+        cfg = load_config(self.store.base_dir)
+        emit({'id': req_id, 'result': masked_config(cfg)})
+
+    def _set_compute_config(self, req_id, params):
+        from tools.compute import clear_provider, masked_config, save_config
+        try:
+            if (params or {}).get('disconnect'):
+                cfg = clear_provider((params or {}).get('provider'), base_dir=self.store.base_dir)
+            else:
+                cfg = save_config(params or {}, base_dir=self.store.base_dir)
+            if self.current_env is not None and hasattr(self.current_env, 'compute_policy'):
+                self.current_env.compute_policy = cfg.get('policy')
+            emit({'id': req_id, 'result': masked_config(cfg)})
+        except Exception as exc:
+            emit({'id': req_id, 'error': str(exc)})
+
+    def _test_compute_connection(self, req_id, params):
+        from tools.compute import test_connection
+        res = test_connection(params or None, base_dir=self.store.base_dir)
+        emit({'id': req_id, 'result': res})
+
     def _list_models(self, req_id, _params):
         cloud = [
             {'id': 'gemini-3.8-flash-high', 'name': 'Gemini 3.8 Flash',
@@ -1014,6 +1043,7 @@ class Server:
         workflow = self.workflow_registry.get(workflow_id) if workflow_id else None
         requested_experiment_id = str(params.get('experiment_id') or '').strip() or None
         from_experiment_chat = bool(params.get('from_experiment_chat'))
+        compute_policy = params.get('compute_policy')
         run_id = str(params.get('run_id') or f"run_{uuid4().hex[:16]}")
 
         if workflow_id and workflow is None:
@@ -1133,7 +1163,12 @@ class Server:
                                'workflow_id': workflow_id,
                                }})
 
-                world = World(project_dir, reporter=reporter)
+                world = World(
+                    project_dir,
+                    reporter=reporter,
+                    compute_policy=compute_policy,
+                    compute_config_dir=self.store.base_dir,
+                )
                 world._start_time = time.time()
                 runner = world
                 self.current_env = world
@@ -1224,6 +1259,7 @@ class Server:
         files = self._resolve_files(params.get('files'))
         workflow_id = str(params.get('workflow_id') or '').strip() or None
         from_experiment_chat = bool(params.get('from_experiment_chat'))
+        compute_policy = params.get('compute_policy')
         run_id = str(params.get('run_id') or f"run_{uuid4().hex[:16]}")
 
         def fail(message):
@@ -1278,7 +1314,12 @@ class Server:
                                'workflow_id': workflow_id,
                                'experiment_chat': from_experiment_chat}})
 
-                world = World(p_dir, reporter=reporter)
+                world = World(
+                    p_dir,
+                    reporter=reporter,
+                    compute_policy=compute_policy,
+                    compute_config_dir=self.store.base_dir,
+                )
                 world.is_resumed = True
                 world._start_time = time.time()
                 runner = world
