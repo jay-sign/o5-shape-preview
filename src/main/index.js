@@ -2,8 +2,98 @@ import { app, BrowserWindow, ipcMain, shell, Menu, protocol, net, dialog, sessio
 import { join, resolve, sep, dirname, extname } from 'path'
 import { pathToFileURL } from 'url'
 import { readFile } from 'fs/promises'
-import { existsSync, readdirSync } from 'fs'
+import { existsSync, readdirSync, statSync, createReadStream } from 'fs'
 import { PythonBridge } from './pythonBridge'
+
+const MEDIA_MIME_TYPES = {
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.mkv': 'video/x-matroska',
+  '.avi': 'video/x-msvideo',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+}
+
+function createFileRangeResponse(filePath, rangeHeader, method = 'GET') {
+  const stat = statSync(filePath)
+  const size = stat.size
+  const ext = extname(filePath).toLowerCase()
+  const contentType = MEDIA_MIME_TYPES[ext] || 'application/octet-stream'
+
+  const baseHeaders = {
+    'Content-Type': contentType,
+    'Accept-Ranges': 'bytes',
+  }
+
+  let status = 200
+  let start = 0
+  let end = size > 0 ? size - 1 : 0
+  let contentLength = size
+
+  if (rangeHeader) {
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(String(rangeHeader).trim())
+    if (!match || (match[1] === '' && match[2] === '') || size === 0) {
+      return new Response(null, {
+        status: 416,
+        headers: { 'Content-Range': `bytes */${size}` },
+      })
+    }
+    if (match[1] === '') {
+      const suffixLen = Number(match[2])
+      start = Math.max(0, size - suffixLen)
+      end = size - 1
+    } else {
+      start = Number(match[1])
+      end = match[2] === '' ? size - 1 : Math.min(size - 1, Number(match[2]))
+    }
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= size) {
+      return new Response(null, {
+        status: 416,
+        headers: { 'Content-Range': `bytes */${size}` },
+      })
+    }
+    status = 206
+    contentLength = end - start + 1
+    baseHeaders['Content-Range'] = `bytes ${start}-${end}/${size}`
+  }
+
+  baseHeaders['Content-Length'] = String(contentLength)
+  if (method === 'HEAD' || size === 0) {
+    return new Response(null, { status, headers: baseHeaders })
+  }
+
+  let fileStream = null
+  const body = new ReadableStream({
+    start(controller) {
+      fileStream = createReadStream(filePath, { start, end })
+      fileStream.on('data', (chunk) => {
+        try {
+          controller.enqueue(chunk)
+        } catch {
+          fileStream?.destroy()
+        }
+      })
+      fileStream.on('end', () => {
+        try {
+          controller.close()
+        } catch {}
+      })
+      fileStream.on('error', (err) => {
+        try {
+          controller.error(err)
+        } catch {}
+      })
+    },
+    cancel() {
+      if (fileStream && !fileStream.destroyed) {
+        fileStream.destroy()
+      }
+    },
+  })
+
+  return new Response(body, { status, headers: baseHeaders })
+}
 
 // Prefer GPU acceleration for the 3D viewer. Machines that need the legacy
 // fallback can opt in without penalizing every user.
@@ -301,6 +391,10 @@ app.whenReady().then(() => {
       }
       if (!isInsideApprovedRoot(filePath)) {
         return new Response('File access is not permitted', { status: 403 })
+      }
+      const mediaExt = extname(filePath).toLowerCase()
+      if (MEDIA_MIME_TYPES[mediaExt]) {
+        return createFileRangeResponse(filePath, request.headers.get('range'), request.method)
       }
       return await net.fetch(pathToFileURL(filePath).toString(), {
         headers: request.headers

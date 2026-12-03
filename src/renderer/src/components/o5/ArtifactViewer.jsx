@@ -312,24 +312,53 @@ function drawDrop(ctx, T) {
 
 /* 1. Video Viewer (VW.v) */
 export function VideoArtifactViewer({ artifact, src, onOpenDecelCurve }) {
-  const [isPlaying, setIsPlaying] = useState(true)
+  const isVideoFile = /\.(mp4|webm|mov|mkv|avi)$/i.test(artifact?.name || '')
+  const [isPlaying, setIsPlaying] = useState(!isVideoFile)
   const [time, setTime] = useState(0)
-  const [duration, setDuration] = useState(5.0)
+  const [duration, setDuration] = useState(isVideoFile ? 0 : 5.0)
+  const [videoMeta, setVideoMeta] = useState('')
   const [speedIdx, setSpeedIdx] = useState(0)
   const speeds = [1, 0.5, 0.25, 2]
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
-  const isVideoFile = /\.(mp4|webm|mov|mkv|avi)$/i.test(artifact?.name || '')
+
+  useEffect(() => {
+    setTime(0)
+    setDuration(isVideoFile ? 0 : 5.0)
+    setIsPlaying(!isVideoFile)
+    setVideoMeta('')
+  }, [src, isVideoFile])
 
   useEffect(() => {
     if (isVideoFile && videoRef.current) {
       const v = videoRef.current
       const onTimeUpdate = () => {
         setTime(v.currentTime)
-        if (v.duration && !isNaN(v.duration)) setDuration(v.duration)
+        if (v.duration && Number.isFinite(v.duration)) setDuration(v.duration)
       }
+      const onLoaded = () => {
+        if (v.duration && Number.isFinite(v.duration)) setDuration(v.duration)
+        if (v.videoWidth && v.videoHeight) {
+          setVideoMeta(`${v.videoWidth}×${v.videoHeight}${v.duration && Number.isFinite(v.duration) ? `, ${v.duration.toFixed(1)} s` : ''}`)
+        }
+      }
+      const onPlay = () => setIsPlaying(true)
+      const onPause = () => setIsPlaying(false)
+      const onEnded = () => setIsPlaying(false)
       v.addEventListener('timeupdate', onTimeUpdate)
-      return () => v.removeEventListener('timeupdate', onTimeUpdate)
+      v.addEventListener('loadedmetadata', onLoaded)
+      v.addEventListener('durationchange', onLoaded)
+      v.addEventListener('play', onPlay)
+      v.addEventListener('pause', onPause)
+      v.addEventListener('ended', onEnded)
+      return () => {
+        v.removeEventListener('timeupdate', onTimeUpdate)
+        v.removeEventListener('loadedmetadata', onLoaded)
+        v.removeEventListener('durationchange', onLoaded)
+        v.removeEventListener('play', onPlay)
+        v.removeEventListener('pause', onPause)
+        v.removeEventListener('ended', onEnded)
+      }
     } else if (canvasRef.current) {
       let animId
       let currentT = 0
@@ -345,15 +374,17 @@ export function VideoArtifactViewer({ artifact, src, onOpenDecelCurve }) {
       animId = requestAnimationFrame(loop)
       return () => cancelAnimationFrame(animId)
     }
-  }, [isVideoFile, isPlaying, speedIdx])
+  }, [isVideoFile, isPlaying, speedIdx, src])
 
   const togglePlay = () => {
     if (isVideoFile && videoRef.current) {
-      if (videoRef.current.paused) videoRef.current.play()
-      else videoRef.current.pause()
-      setIsPlaying(!videoRef.current.paused)
+      if (videoRef.current.paused) {
+        videoRef.current.play().catch(() => {})
+      } else {
+        videoRef.current.pause()
+      }
     } else {
-      setIsPlaying(!isPlaying)
+      setIsPlaying((prev) => !prev)
     }
   }
 
@@ -403,6 +434,7 @@ export function VideoArtifactViewer({ artifact, src, onOpenDecelCurve }) {
             ref={videoRef}
             src={src}
             playsInline
+            preload="metadata"
             controls={false}
             style={{ width: '100%', height: '100%', objectFit: 'contain' }}
             onClick={togglePlay}
@@ -472,7 +504,7 @@ export function VideoArtifactViewer({ artifact, src, onOpenDecelCurve }) {
       </div>
 
       <div className="vi">
-        <span>Candidate 03, 1080p, 60 fps</span>
+        <span>{videoMeta || artifact?.name || 'Video'}</span>
         {onOpenDecelCurve && (
           <button type="button" className="lk" onClick={onOpenDecelCurve}>
             See the deceleration curve
@@ -1926,10 +1958,12 @@ export default function ArtifactDetailViewer({
   const canCompare = compareCandidates.length > 0
 
   const toggleComparePlay = () => {
-    const next = !isComparePlaying
-    setIsComparePlaying(next)
-    if (videoRef1.current) next ? videoRef1.current.play() : videoRef1.current.pause()
-    if (videoRef2.current) next ? videoRef2.current.play() : videoRef2.current.pause()
+    const v1 = videoRef1.current
+    const v2 = videoRef2.current
+    const shouldPlay = v1 ? v1.paused : !isComparePlaying
+    setIsComparePlaying(shouldPlay)
+    if (v1) shouldPlay ? v1.play().catch(() => {}) : v1.pause()
+    if (v2) shouldPlay ? v2.play().catch(() => {}) : v2.pause()
   }
 
   const cycleCompareSpeed = () => {
@@ -1992,11 +2026,17 @@ export default function ArtifactDetailViewer({
                     loop
                     muted
                     playsInline
+                    preload="metadata"
+                    onPlay={() => setIsComparePlaying(true)}
+                    onPause={() => setIsComparePlaying(false)}
                     onTimeUpdate={() => {
                       if (videoRef1.current) setCompareTime(videoRef1.current.currentTime)
                     }}
                     onLoadedMetadata={() => {
-                      if (videoRef1.current) setCompareDuration(videoRef1.current.duration)
+                      const d1 = videoRef1.current?.duration || 0
+                      const d2 = videoRef2.current?.duration || 0
+                      const m = Math.max(d1, d2)
+                      if (m > 0 && Number.isFinite(m)) setCompareDuration(m)
                     }}
                   />
                 ) : (
@@ -2019,6 +2059,13 @@ export default function ArtifactDetailViewer({
                     loop
                     muted
                     playsInline
+                    preload="metadata"
+                    onLoadedMetadata={() => {
+                      const d1 = videoRef1.current?.duration || 0
+                      const d2 = videoRef2.current?.duration || 0
+                      const m = Math.max(d1, d2)
+                      if (m > 0 && Number.isFinite(m)) setCompareDuration(m)
+                    }}
                   />
                 ) : (
                   <img src={compSrc} alt={comparingWith.name} />

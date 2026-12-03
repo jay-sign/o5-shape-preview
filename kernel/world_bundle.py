@@ -30,7 +30,7 @@ from typing import Any
 
 WORLD_DIRNAME = "world"
 LOCK_NAME = "world.lock"
-BUNDLE_FILES = ("world.xml", "world.json", "scene.blend", "scene.glb")
+BUNDLE_FILES = ("world.xml", "world.json", "scene.blend", "scene.glb", "world.png", "world.svg")
 BUNDLE_DIRS = ("assets",)
 LARGE_BYTES = 8 * 1024 * 1024
 

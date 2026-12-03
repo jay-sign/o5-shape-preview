@@ -1060,6 +1060,8 @@ export default function ExperimentPage({
   const mainRef = useRef(null)
   const computeMenuRef = useRef(null)
   const videoRefs = useRef({})
+  const activeVideoKeyRef = useRef(null)
+  const [playingVideos, setPlayingVideos] = useState({})
 
   const artifacts = useMemo(() => getArtifacts(project, logEntries, blendPath, glbPath, files), [project, logEntries, blendPath, glbPath, files])
   const fileDeliverables = useMemo(() => {
@@ -1213,20 +1215,20 @@ export default function ExperimentPage({
       }
 
       if (e.key === ' ') {
-        const vList = Object.values(videoRefs.current).filter(Boolean)
-        if (vList.length > 0) {
+        const activeVid = activeVideoKeyRef.current ? videoRefs.current[activeVideoKeyRef.current] : null
+        const v = activeVid || Object.values(videoRefs.current).find(Boolean)
+        if (v) {
           e.preventDefault()
-          const v = vList[0]
-          v.paused ? v.play() : v.pause()
+          v.paused ? v.play().catch(() => {}) : v.pause()
         }
         return
       }
 
       if (e.key === ',' || e.key === '.') {
-        const vList = Object.values(videoRefs.current).filter(Boolean)
-        if (vList.length > 0) {
+        const activeVid = activeVideoKeyRef.current ? videoRefs.current[activeVideoKeyRef.current] : null
+        const v = activeVid || Object.values(videoRefs.current).find(Boolean)
+        if (v) {
           e.preventDefault()
-          const v = vList[0]
           v.pause()
           v.currentTime = Math.max(0, v.currentTime + (e.key === '.' ? 1 / 30 : -1 / 30))
           return
@@ -2810,16 +2812,32 @@ export default function ExperimentPage({
                   const isVideo = kind === 'v'
                   const is3D = kind === 'm'
                   const info = getArtifactInfo(art.name)
+                  const vidKey = `${block.id || blockIdx}:${art.name}`
+                  const isVidPlaying = Boolean(playingVideos[vidKey])
 
                   return (
                     <figure key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className={`cg ${isVideo ? 'vid' : is3D ? 'm3d' : ''}`}>
                       <div className="med">
                         {isVideo ? (
                           <video
-                            ref={(el) => (videoRefs.current[art.name] = el)}
+                            ref={(el) => {
+                              if (el) videoRefs.current[vidKey] = el
+                              else delete videoRefs.current[vidKey]
+                            }}
                             src={src}
                             controls
                             playsInline
+                            preload="metadata"
+                            onPlay={() => {
+                              activeVideoKeyRef.current = vidKey
+                              setPlayingVideos((prev) => ({ ...prev, [vidKey]: true }))
+                            }}
+                            onPause={() => {
+                              setPlayingVideos((prev) => ({ ...prev, [vidKey]: false }))
+                            }}
+                            onEnded={() => {
+                              setPlayingVideos((prev) => ({ ...prev, [vidKey]: false }))
+                            }}
                             style={{ width: '100%', height: '100%', display: 'block' }}
                           />
                         ) : kind === 'p' ? (
@@ -2848,12 +2866,15 @@ export default function ExperimentPage({
                             <button
                               type="button"
                               onClick={() => {
-                                const v = videoRefs.current[art.name]
-                                if (v) v.paused ? v.play() : v.pause()
+                                const v = videoRefs.current[vidKey]
+                                if (!v) return
+                                activeVideoKeyRef.current = vidKey
+                                v.paused ? v.play().catch(() => {}) : v.pause()
                               }}
-                              aria-label="Play or pause video"
+                              aria-label={isVidPlaying ? 'Pause video' : 'Play video'}
+                              title={isVidPlaying ? 'Pause' : 'Play'}
                             >
-                              <Icon name="play" />
+                              <Icon name={isVidPlaying ? 'pause' : 'play'} />
                             </button>
                           )}
                           <button
