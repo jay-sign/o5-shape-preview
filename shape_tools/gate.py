@@ -21,8 +21,8 @@ from pathlib import Path
 
 from . import registry
 
-MODEL = "gemini-3.8-flash-high"
-CLIENT = "ANTIGRAVITY"
+MODEL = "auto"
+CLIENT = "GEMINI-WEB"
 
 
 def main(argv: list[str] | None = None) -> int:

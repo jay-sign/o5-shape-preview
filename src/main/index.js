@@ -171,15 +171,31 @@ const dataDir = isDev
   ? join(__dirname, '../..')
   : join(app.getPath('userData'), 'o5-shape-data')
 
+function resolveAppIconPath() {
+  const iconFile = process.platform === 'win32' ? 'icon.ico' : 'icon.png'
+  const candidates = [
+    join(__dirname, '../../resources', iconFile),
+    join(process.resourcesPath, 'icons', iconFile),
+    join(process.resourcesPath, 'resources', iconFile),
+    join(app.getAppPath(), 'resources', iconFile),
+  ]
+  return candidates.find((p) => existsSync(p))
+}
+
 function createWindow() {
   Menu.setApplicationMenu(null)
+
+  const windowIcon = resolveAppIconPath()
+  if (process.platform === 'darwin' && isDev && windowIcon) {
+    app.dock?.setIcon(windowIcon)
+  }
 
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     minWidth: 800,
     minHeight: 600,
-    icon: join(__dirname, '../../resources/icon.ico'),
+    ...(windowIcon ? { icon: windowIcon } : {}),
     backgroundColor: '#121212',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
@@ -265,6 +281,7 @@ app.whenReady().then(() => {
   }
   addApprovedFileRoot(dataDir)
   addApprovedFileRoot(join(dataDir, 'projects'))
+  addApprovedFileRoot(join(dataDir, 'demos'))
   addApprovedFileRoot(join(process.resourcesPath, 'starters'))
   if (process.env.LOCALAPPDATA) {
     addApprovedFileRoot(join(process.env.LOCALAPPDATA, 'o5-shape-preview'))

@@ -88,14 +88,250 @@ class ProjectStore:
         self._on_error = on_error or _default_on_error
         # Re-entrant so update() can read and write inside one acquisition.
         self._lock = threading.RLock()
+        self._slug_paths: dict[str, Path] = {}
 
     # ─────────────────────────────────────────────────────────────────────
     # Locations
     # ─────────────────────────────────────────────────────────────────────
 
+    # Folder basenames inside projects/ or demos/ that hold internal data or code,
+    # never standalone project roots during recursive discovery.
+    _NON_PROJECT_DIRS = frozenset({
+        ".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__",
+        ".pytest_cache", ".explorer", ".snapshots", "experiments", "chats",
+        "artifacts", "overlays", "references", "frames", "temp_frames", "temp",
+        "assets", "source", "code", "results", "runs", "data", "docs",
+        "showcase", "outputs", "tests", "examples", "report", "video",
+    })
+
     @property
     def projects_dir(self) -> Path:
         return self.base_dir / "projects"
+
+    @property
+    def demos_dir(self) -> Path:
+        return self.base_dir / "demos"
+
+    def _is_legacy_chat_stub_only(self, p_dir: Path, data: dict | None) -> bool:
+        """Detect category folders accidentally stamped with an empty chats/001 stub."""
+        chats_dir = p_dir / "chats"
+        if not chats_dir.is_dir():
+            return False
+        if isinstance(data, dict) and (data.get("kind") or "log" in data or "prompt" in data or "id" in data):
+            return False
+        if any(p_dir.glob("*.blend")) or any(p_dir.glob("*.glb")) or detect_forms(p_dir) or (p_dir / "experiments").is_dir():
+            return False
+        has_child_dirs = any(
+            c.is_dir() and not c.name.startswith(".") and c.name.lower() != "chats"
+            and c.name.lower() not in self._NON_PROJECT_DIRS
+            for c in p_dir.iterdir()
+        )
+        if not has_child_dirs:
+            return False
+        for c_dir in chats_dir.iterdir():
+            if not c_dir.is_dir() or c_dir.name.startswith("."):
+                continue
+            if any(c_dir.glob("*.blend")) or any(c_dir.glob("*.glb")) or any(c_dir.glob("*.png")) or (c_dir / "design.md").is_file():
+                return False
+            c_data = self.read(c_dir, filename="chat.json") or {}
+            if c_data.get("log") or c_data.get("files") or c_data.get("has_blend") or c_data.get("has_glb"):
+                return False
+        return True
+
+    def _has_modern_markers(self, p_dir: Path, data: dict | None = None) -> bool:
+        return bool(
+            (isinstance(data, dict) and data.get("kind") == "o5-shape-preview-project")
+            or (p_dir / "experiments").is_dir()
+            or detect_forms(p_dir)
+        )
+
+    def _has_legacy_markers(self, p_dir: Path, data: dict | None = None) -> bool:
+        if self._is_legacy_chat_stub_only(p_dir, data):
+            return False
+        if any(p_dir.glob("*.blend")) or any(p_dir.glob("*.glb")) or (p_dir / "source" / "world.blend").is_file() or (p_dir / "source" / "world.glb").is_file():
+            return True
+        if isinstance(data, dict) and any(k in data for k in ("id", "prompt", "log", "status", "files", "completed", "duration")):
+            return True
+        chats_dir = p_dir / "chats"
+        if chats_dir.is_dir():
+            for c_dir in chats_dir.iterdir():
+                if not c_dir.is_dir() or c_dir.name.startswith("."):
+                    continue
+                if any(c_dir.glob("*.blend")) or any(c_dir.glob("*.glb")) or any(c_dir.glob("*.png")) or (c_dir / "design.md").is_file():
+                    return True
+                c_data = self.read(c_dir, filename="chat.json") or {}
+                if c_data:
+                    return True
+        return False
+
+    def _is_project_dir(self, p_dir: Path) -> bool:
+        if not (p_dir.is_dir() and not p_dir.name.startswith(".") and p_dir.name.lower() not in self._NON_PROJECT_DIRS):
+            return False
+        data = self.read(p_dir, filename="project.json")
+        return self._has_modern_markers(p_dir, data) or self._has_legacy_markers(p_dir, data)
+
+    def _needs_legacy_migration(self, p_dir: Path, data: dict | None) -> bool:
+        """Only migrate directories that actually contain legacy project artifacts or manifests."""
+        if self._has_modern_markers(p_dir, data):
+            return False
+        if not self._has_legacy_markers(p_dir, data):
+            return False
+        if isinstance(data, dict) and ("log" in data or "prompt" in data):
+            return True
+        return not (p_dir / "chats").is_dir() and (any(p_dir.glob("*.blend")) or any(p_dir.glob("*.glb")))
+
+    def _has_nested_projects(self, container_dir: Path, max_depth: int = 2) -> bool:
+        if max_depth <= 0 or not container_dir.is_dir():
+            return False
+        for child in container_dir.iterdir():
+            if not child.is_dir() or child.name.startswith(".") or child.name.lower() in self._NON_PROJECT_DIRS:
+                continue
+            if self._is_project_dir(child):
+                return True
+            if self._has_nested_projects(child, max_depth=max_depth - 1):
+                return True
+        return False
+
+    def _iter_project_dirs(self, root: Path, *, max_depth: int = 3) -> list[Path]:
+        """Discover actual project directories under `root`, skipping grouping containers unless empty of subprojects."""
+        found: list[Path] = []
+        if not root.is_dir():
+            return found
+
+        def walk(current: Path, depth: int):
+            try:
+                children = sorted(current.iterdir(), key=lambda x: x.name.lower())
+            except OSError:
+                return
+            for child in children:
+                if not child.is_dir() or child.name.startswith("."):
+                    continue
+                if child.name.lower() in self._NON_PROJECT_DIRS:
+                    continue
+                if self._is_project_dir(child):
+                    found.append(child)
+                    continue
+                if depth < max_depth:
+                    walk(child, depth + 1)
+
+        walk(root, 1)
+        return found
+
+    def _discover_project_entries(self) -> list[dict]:
+        """Return deduplicated project entries from projects/, demos/, and projects_registry.json."""
+        entries: list[dict] = []
+        seen_paths: set[str] = set()
+        used_slugs: set[str] = set()
+
+        def allocate_slug(p_dir: Path, group_hint: str | None = None) -> str:
+            base = p_dir.name or "project"
+            if base not in used_slugs:
+                used_slugs.add(base)
+                return base
+            if group_hint:
+                pref = re.sub(r"[^a-zA-Z0-9_-]+", "_", f"{group_hint}__{base}").strip("_")
+                if pref and pref not in used_slugs:
+                    used_slugs.add(pref)
+                    return pref
+            digest = hashlib.sha256(str(p_dir.resolve()).encode("utf-8")).hexdigest()[:8]
+            cand = f"{base}__{digest}"
+            n = 2
+            while cand in used_slugs:
+                cand = f"{base}__{digest}_{n}"
+                n += 1
+            used_slugs.add(cand)
+            return cand
+
+        # 1. Direct app-owned projects in <base_dir>/projects/
+        direct_proj_paths: list[Path] = []
+        nested_proj_paths: list[Path] = []
+        if self.projects_dir.is_dir():
+            proj_root_resolved = self.projects_dir.resolve()
+            for p_dir in self._iter_project_dirs(self.projects_dir):
+                if p_dir.resolve().parent == proj_root_resolved:
+                    direct_proj_paths.append(p_dir)
+                else:
+                    nested_proj_paths.append(p_dir)
+
+        for p_dir in direct_proj_paths:
+            resolved = str(p_dir.resolve())
+            if resolved in seen_paths:
+                continue
+            seen_paths.add(resolved)
+            slug = allocate_slug(p_dir)
+            entries.append({"path": p_dir, "slug": slug, "name": p_dir.name, "group": "Projects", "is_demo": False})
+
+        # 2. Explicitly registered external / opened project folders
+        try:
+            reg = self._load_registry()
+            for item in reg.get("projects", []):
+                raw_path = item.get("path", "")
+                if not raw_path:
+                    continue
+                p_dir = Path(raw_path)
+                if not p_dir.is_dir():
+                    continue
+                resolved = str(p_dir.resolve())
+                if resolved in seen_paths:
+                    continue
+                seen_paths.add(resolved)
+                reg_slug = str(item.get("slug") or "")
+                if reg_slug and reg_slug not in used_slugs:
+                    used_slugs.add(reg_slug)
+                    slug = reg_slug
+                else:
+                    slug = allocate_slug(p_dir, "external")
+                in_demos = False
+                if self.demos_dir.is_dir():
+                    try:
+                        in_demos = p_dir.resolve().is_relative_to(self.demos_dir.resolve())
+                    except Exception:
+                        in_demos = False
+                entries.append({
+                    "path": p_dir,
+                    "slug": slug,
+                    "name": item.get("name") or p_dir.name,
+                    "group": "Demos" if in_demos else "External",
+                    "is_demo": in_demos,
+                })
+        except Exception:
+            pass
+
+        # 3. Projects organized inside grouping subfolders of <base_dir>/projects/ (e.g. Legacy Projects/, Demos/)
+        if self.projects_dir.is_dir():
+            proj_root_resolved = self.projects_dir.resolve()
+            for p_dir in nested_proj_paths:
+                resolved = str(p_dir.resolve())
+                if resolved in seen_paths:
+                    continue
+                seen_paths.add(resolved)
+                rel = p_dir.resolve().relative_to(proj_root_resolved)
+                group = rel.parts[0] if len(rel.parts) > 1 else "Projects"
+                entries.append({
+                    "path": p_dir,
+                    "slug": allocate_slug(p_dir, group),
+                    "name": p_dir.name,
+                    "group": group,
+                    "is_demo": group.lower() == "demos",
+                })
+
+        # 4. Separate root <base_dir>/demos/ library (when present)
+        if self.demos_dir.is_dir():
+            for p_dir in self._iter_project_dirs(self.demos_dir):
+                resolved = str(p_dir.resolve())
+                if resolved in seen_paths:
+                    continue
+                seen_paths.add(resolved)
+                entries.append({
+                    "path": p_dir,
+                    "slug": allocate_slug(p_dir, "demo"),
+                    "name": p_dir.name,
+                    "group": "Demos",
+                    "is_demo": True,
+                })
+
+        self._slug_paths = {e["slug"]: e["path"] for e in entries}
+        return entries
 
     def _registry_file(self) -> Path:
         # Keep the registry beside the configured application data.  Previously
@@ -150,25 +386,38 @@ class ProjectStore:
         with self._lock:
             reg = self._load_registry()
             projects = reg.setdefault("projects", [])
-            existing_slugs = {str(item.get("slug") or "") for item in projects}
+            discovered = self._discover_project_entries()
+            existing_slugs = {str(item.get("slug") or "") for item in projects} | {str(e.get("slug") or "") for e in discovered}
             for item in projects:
                 if Path(item.get("path", "")).resolve() == p_dir:
                     item["path"] = str(p_dir)
                     if name:
                         item["name"] = name
                     item["last_opened"] = time.time()
+                    if item.get("slug"):
+                        self._slug_paths[str(item["slug"])] = p_dir
                     self._write_registry(reg)
                     return item
+            for disc in discovered:
+                if Path(disc["path"]).resolve() == p_dir:
+                    return {
+                        "path": str(p_dir),
+                        "slug": disc["slug"],
+                        "name": name or disc.get("name") or p_dir.name,
+                        "project_id": (self.read(p_dir, filename="project.json") or {}).get("id") or f"project_{uuid.uuid4().hex}",
+                        "last_opened": time.time(),
+                    }
             slug = self._external_slug(p_dir, existing_slugs)
             manifest = self.read(p_dir, filename="project.json") or {}
             entry = {
                 "path": str(p_dir),
                 "slug": slug,
-                "name": name or slug,
+                "name": name or p_dir.name or slug,
                 "project_id": manifest.get("id") or f"project_{uuid.uuid4().hex}",
                 "last_opened": time.time()
             }
             projects.append(entry)
+            self._slug_paths[slug] = p_dir
             self._write_registry(reg)
             return entry
 
@@ -177,11 +426,15 @@ class ProjectStore:
             return slug
         if isinstance(slug, str):
             p = Path(slug)
-            if p.exists() and p.is_dir():
+            if (p.is_absolute() or len(p.parts) > 1) and p.exists() and p.is_dir():
                 return p
         candidate = self.projects_dir / slug
         if candidate.is_dir():
-            return candidate
+            if self._is_project_dir(candidate) or not self._has_nested_projects(candidate):
+                return candidate
+        cached = self._slug_paths.get(slug)
+        if cached and cached.is_dir():
+            return cached
         try:
             reg = self._load_registry()
             for item in reg.get("projects", []):
@@ -192,6 +445,12 @@ class ProjectStore:
                     p = Path(item.get("path", ""))
                     if p.is_dir():
                         return p
+        except Exception:
+            pass
+        try:
+            for entry in self._discover_project_entries():
+                if entry["slug"] == slug:
+                    return entry["path"]
         except Exception:
             pass
         return candidate
@@ -523,26 +782,26 @@ class ProjectStore:
             pass
 
     def migrate_all(self, active_slug: str | None = None):
-        """Scan all project folders on disk and migrate them into the modern schema."""
-        if not self.projects_dir.exists():
-            return
-        for p in self.projects_dir.iterdir():
-            if p.is_dir() and not p.name.startswith('.'):
+        """Scan actual project folders on disk and migrate legacy projects without touching container folders."""
+        for p in self._iter_project_dirs(self.projects_dir):
+            if active_slug and p.name == active_slug:
+                continue
+            try:
+                data = self.read(p, filename="project.json")
+                if self._needs_legacy_migration(p, data):
+                    self.migrate_project(p)
+                else:
+                    self._reconcile_chats(p)
+            except Exception as exc:
+                self._on_error(f"Failed to migrate project {p}: {exc}")
+        if self.demos_dir.is_dir():
+            for p in self._iter_project_dirs(self.demos_dir):
                 if active_slug and p.name == active_slug:
                     continue
                 try:
-                    data = self.read(p, filename="project.json")
-                    is_modern = bool(
-                        (data and data.get("kind") == "o5-shape-preview-project")
-                        or (p / "experiments").is_dir()
-                        or bool(detect_forms(p))
-                    )
-                    if not is_modern and (not data or 'log' in data or 'prompt' in data or not (p / 'chats').exists()):
-                        self.migrate_project(p)
-                    else:
-                        self._reconcile_chats(p)
+                    self._reconcile_chats(p)
                 except Exception as exc:
-                    self._on_error(f"Failed to migrate project {p}: {exc}")
+                    self._on_error(f"Failed to reconcile demo {p}: {exc}")
 
     def reconcile_stale_generations(self, active_slug: str | None = None):
         """Clean up any leftover 'generating' status from crashes / restarts on disk."""
@@ -888,19 +1147,23 @@ class ProjectStore:
 
         return exp_data
 
-    def summary(self, project_dir: Path | str, *, active_slug: str | None = None, slug_override: str | None = None) -> dict:
+    def summary(
+        self,
+        project_dir: Path | str,
+        *,
+        active_slug: str | None = None,
+        slug_override: str | None = None,
+        name_override: str | None = None,
+        group: str | None = None,
+        is_demo: bool = False,
+    ) -> dict:
         """One sidebar entry: project metadata, experiment count, latest experiment time, and scene status."""
         p_dir = self._resolve_dir(project_dir)
         slug = slug_override or p_dir.name
         is_active = active_slug == slug
 
         data = self.read(p_dir, filename="project.json") or {}
-        is_modern = bool(
-            (data and data.get("kind") == "o5-shape-preview-project")
-            or (p_dir / "experiments").is_dir()
-            or bool(detect_forms(p_dir))
-        )
-        if not is_modern and (not data or 'log' in data or 'prompt' in data or not (p_dir / "chats").exists()):
+        if self._needs_legacy_migration(p_dir, data):
             data = self.migrate_project(p_dir)
 
         experiments = self.list_chat_summaries(slug)
@@ -908,9 +1171,10 @@ class ProjectStore:
         latest_experiment_time = experiments[0]["created"] if experiments else None
         first_prompt = data.get("prompt") or (experiments[-1]["prompt"] if experiments else slug.split('__')[0].replace('_', ' '))
 
-        # Pure 1:1 Folder Naming: The project display name is strictly the folder name (slug)
-        name = slug
-        world_name = slug
+        # Pure 1:1 Folder Naming: Display name comes from the folder name (or explicit override)
+        display_name = name_override or (data.get("name") if data.get("kind") == "o5-shape-preview-project" and data.get("name") and data.get("name") != slug else None) or p_dir.name
+        name = display_name
+        world_name = display_name
         created = float(data.get("created") or 0.0)
 
         scene = self.scene_for(p_dir)
@@ -964,36 +1228,28 @@ class ProjectStore:
             "blend_path": str(blend_file) if blend_file else None,
             "has_glb": glb_file is not None or (has_scene and str(scene).endswith(".glb")),
             "glb_path": str(glb_file) if glb_file else (str(scene) if has_scene and str(scene).endswith(".glb") else None),
+            "group": group or ("Demos" if is_demo else "Projects"),
+            "is_demo": bool(is_demo),
         }
 
     def list_summaries(self, *, active_slug: str | None = None) -> list[dict]:
-        """Every project, newest first (active generating project pinned at top)."""
+        """Every discovered project, newest first (active generating project pinned at top)."""
         summaries = []
-        seen_dirs = set()
-
-        if self.projects_dir.exists():
-            for p in self.projects_dir.iterdir():
-                if p.is_dir() and not p.name.startswith("."):
-                    try:
-                        resolved = str(p.resolve())
-                        seen_dirs.add(resolved)
-                        summaries.append(self.summary(resolved, active_slug=active_slug))
-                    except Exception as exc:
-                        self._on_error(f"Failed to summarize {p}: {exc}")
-
-        try:
-            reg = self._load_registry()
-            for item in reg.get("projects", []):
-                p_path = Path(item.get("path", "")).resolve()
-                p_str = str(p_path)
-                if p_path.is_dir() and p_str not in seen_dirs:
-                    seen_dirs.add(p_str)
-                    try:
-                        summaries.append(self.summary(p_path, active_slug=active_slug, slug_override=item.get("slug")))
-                    except Exception as exc:
-                        self._on_error(f"Failed to summarize registered project {p_path}: {exc}")
-        except Exception:
-            pass
+        for entry in self._discover_project_entries():
+            p_path = entry["path"]
+            try:
+                summaries.append(
+                    self.summary(
+                        p_path,
+                        active_slug=active_slug,
+                        slug_override=entry["slug"],
+                        name_override=entry.get("name"),
+                        group=entry.get("group"),
+                        is_demo=bool(entry.get("is_demo")),
+                    )
+                )
+            except Exception as exc:
+                self._on_error(f"Failed to summarize project {p_path}: {exc}")
 
         # Active generating project first, then newest chat/created to oldest
         def sort_key(item: dict):
@@ -1014,15 +1270,10 @@ class ProjectStore:
         if not project_dir.exists():
             return None
 
-        # Preserve a registered external project's unique route key in every
-        # response.  Returning its raw folder basename here would reintroduce
-        # collisions after it had safely been registered under a unique slug.
+        # Preserve unique route keys (for registered external, nested, or demo projects).
         if isinstance(slug, str) and not Path(slug).exists():
             try:
-                for item in self._load_registry().get("projects", []):
-                    if item.get("slug") == slug and Path(item.get("path", "")).resolve() == project_dir.resolve():
-                        break
-                else:
+                if self.dir_for(slug).resolve() != project_dir.resolve():
                     slug = project_dir.name
             except Exception:
                 slug = project_dir.name
@@ -1030,12 +1281,7 @@ class ProjectStore:
             slug = project_dir.name
 
         data = self.read(project_dir, filename="project.json")
-        is_modern = bool(
-            (data and data.get("kind") == "o5-shape-preview-project")
-            or (project_dir / "experiments").is_dir()
-            or bool(detect_forms(project_dir))
-        )
-        if not is_modern and (not data or 'log' in data or 'prompt' in data or not (project_dir / "chats").exists()):
+        if self._needs_legacy_migration(project_dir, data):
             data = self.migrate_project(project_dir)
 
         chats = self.list_chat_summaries(slug)
@@ -1713,7 +1959,7 @@ class ProjectStore:
                     and not f.name.startswith(('.', 'project.json', 'activity.json', 'runs.jsonl', 'conversation.json', 'conversation_archive.jsonl'))
                     and f.name not in ref_names
                     and f.name not in seen_names
-                    and f.suffix.lower() in ('.blend', '.glb', '.gltf', '.png', '.jpg', '.jpeg', '.mp4', '.webm', '.xml', '.md', '.py', '.json', '.csv', '.html')):
+                    and f.suffix.lower() in ('.blend', '.glb', '.gltf', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.mp4', '.webm', '.xml', '.md', '.py', '.json', '.csv', '.html', '.pdf', '.pptx')):
                 seen_names.add(f.name)
                 rel = str(f.relative_to(project_dir)).replace("\\", "/")
                 artifacts_list.append({
@@ -1842,7 +2088,7 @@ class ProjectStore:
                                 and not f.name.startswith(('.', 'chat.json', 'project.json', 'activity.json', 'runs.jsonl', 'headline.json', 'conversation.json', 'conversation_archive.jsonl'))
                                 and f.name not in ref_names
                                 and f.name not in seen_names
-                                and f.suffix.lower() in ('.blend', '.glb', '.gltf', '.png', '.jpg', '.jpeg', '.mp4', '.webm', '.xml', '.md', '.py', '.json', '.csv', '.html')):
+                                and f.suffix.lower() in ('.blend', '.glb', '.gltf', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.mp4', '.webm', '.xml', '.md', '.py', '.json', '.csv', '.html', '.pdf', '.pptx')):
                             seen_names.add(f.name)
                             rel = str(f.relative_to(project_dir)).replace("\\", "/")
                             artifacts_list.append({

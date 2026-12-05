@@ -87,7 +87,13 @@ def kit_agent_tool(wf: BaseWorkflow, ctx: WorkflowContext) -> Callable:
         state.update(runs=0, last_ok=None, last=None)       # each call is its own job: no draft budget or result carried over
         note = ""
         try:
-            agent = _make_agent()("kit_agent.md")
+            base = _make_agent()
+            if getattr(ctx, "model", None):
+                base.model = ctx.model
+            rep = getattr(ctx, "reporter", None)
+            if rep and hasattr(rep, "warning"):
+                base.on_warning = rep.warning
+            agent = base("kit_agent.md")
         except Exception as exc:
             agent = None
             note = f"The workflow agent could not start ({type(exc).__name__}); ran the workflow with its defaults instead."

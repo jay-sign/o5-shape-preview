@@ -7,7 +7,13 @@ from tools.web_tools import WebClient
 
 
 @pytest.fixture
-def server():
+def server(monkeypatch):
+    # Ensure ambient proxy env vars on the machine do not intercept 127.0.0.1 test requests.
+    for key in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+
     class H(http.server.BaseHTTPRequestHandler):
         def log_message(self, *a): pass
         def do_GET(self):

@@ -95,10 +95,12 @@ class ExperimentResumeWorkflow(BaseWorkflow):
         tool_scope.set_context(project=project, experiment=experiment)
 
         base_agent = Agent(
-            model=DEFAULT_MODEL,
+            model=getattr(ctx, "model", None) or DEFAULT_MODEL,
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
         )
+        if reporter and hasattr(reporter, "warning"):
+            base_agent.on_warning = reporter.warning
 
         design_path = experiment.design_path.relative_to(project.dir)
         experiment_design_path = str(design_path)

@@ -2105,7 +2105,8 @@ export default function ExperimentPage({
           })
           worldEmitted = true
         }
-        if (!introEmitted && (introText || briefMetrics.length > 0)) {
+        const hasOwnNarration = turn.entries.some((e) => e.type === 'assistant_text' && (e.text || '').trim())
+        if (!introEmitted && !hasOwnNarration && (introText || briefMetrics.length > 0)) {
           blocks.push({
             type: 'editorial_intro',
             id: 'editorial-intro',
@@ -2131,10 +2132,15 @@ export default function ExperimentPage({
       turnEnds[tIdx] = blocks.length
     })
 
-    // Media nobody claimed goes at the end of the last turn that actually did work, never under a message
-    // that was just sent. (It is always in the side panel too.)
-    // (only videos: loose images are not deliverables, they stay on their tool row and in the Files panel)
-    const leftovers = inStreamMedia.filter((art) => !emittedMedia.has(art.name) && getArtifactKind(art.name) === 'v')
+    // Media nobody claimed goes at the end of the last turn that actually did work only if no video
+    // has been shown inline yet (otherwise secondary cuts/clips stay accessible in the Artifacts drawer).
+    const hasEmittedVideo = Array.from(emittedMedia).some((name) => getArtifactKind(name) === 'v')
+    let leftovers = []
+    if (!hasEmittedVideo) {
+      const unclaimedVideos = inStreamMedia.filter((art) => !emittedMedia.has(art.name) && getArtifactKind(art.name) === 'v')
+      const nonClipVideos = unclaimedVideos.filter((art) => !/(?:^|[/\\])clip_\d+\./i.test(art.name))
+      leftovers = (nonClipVideos.length > 0 ? nonClipVideos : unclaimedVideos).slice(0, 2)
+    }
     if (leftovers.length > 0) {
       let target = -1
       turns.forEach((t, i) => { if (t.entries.length > 0) target = i })

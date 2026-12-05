@@ -16,8 +16,15 @@ import os
 import runpy
 import sys
 
-_roots = [os.path.realpath(p) for p in os.environ.get("O5_WRITE_ROOTS", "").split(os.pathsep) if p]
-_deny = [os.path.realpath(p) for p in os.environ.get("O5_DENY_ROOTS", "").split(os.pathsep) if p]
+def _canonical(path) -> str:
+    # Some Windows filesystem providers return unresolved '..' segments from
+    # realpath. Collapse them before checking containment, and compare case
+    # consistently with the underlying Windows filesystem.
+    return os.path.normcase(os.path.normpath(os.path.realpath(os.fsdecode(path))))
+
+
+_roots = [_canonical(p) for p in os.environ.get("O5_WRITE_ROOTS", "").split(os.pathsep) if p]
+_deny = [_canonical(p) for p in os.environ.get("O5_DENY_ROOTS", "").split(os.pathsep) if p]
 _SECRET_PARTS = {".credentials", ".ssh", ".aws", ".gnupg"}
 _NO_SPAWN = {"sh", "bash", "zsh", "dash", "fish", "ksh", "csh", "tcsh", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh",
              "rm", "rmdir", "del", "mv", "cp", "chmod", "chown", "curl", "wget", "ssh", "scp", "nc", "ncat", "sudo"}
@@ -34,7 +41,7 @@ def _check(target, action: str) -> None:
     if os.fsdecode(target) == os.devnull:
         return
     try:
-        real = os.path.realpath(os.fsdecode(target))
+        real = _canonical(target)
     except (TypeError, ValueError):
         return
     if any(_under(real, d) for d in _deny):
@@ -127,8 +134,8 @@ _INSTALLED = False
 def install_guard(write_roots: list[str] | tuple[str, ...], deny_roots: list[str] | tuple[str, ...] = ()) -> None:
     """Install the write/spawn/network audit hook in-process for worker sandboxes."""
     global _roots, _deny, _INSTALLED
-    _roots = [os.path.realpath(str(p)) for p in write_roots if p]
-    _deny = [os.path.realpath(str(p)) for p in deny_roots if p]
+    _roots = [_canonical(str(p)) for p in write_roots if p]
+    _deny = [_canonical(str(p)) for p in deny_roots if p]
     if not _INSTALLED:
         _INSTALLED = True
         sys.addaudithook(_hook)

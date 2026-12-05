@@ -259,9 +259,9 @@ def assemble_sources(bundle: Path) -> None:
         shutil.copy2(f, bundle / f.name)
         print(f"  Copied {f.name}")
 
-    # 3. Copy ai/ module (excluding auth scripts and docs)
+    # 3. Copy ai/ module (keep runtime auth bootstrap; exclude OAuth login scripts and docs)
     print("  Copying ai/ module...")
-    copy_tree_no_cache(ROOT / "ai", bundle / "ai", skip_names=["auth", "thirdparty"], skip_extensions=[".md", ".txt"])
+    copy_tree_no_cache(ROOT / "ai", bundle / "ai", skip_names=["antigravity_auth.py", "codex_auth.py", "thirdparty"], skip_extensions=[".md", ".txt"])
 
     # 4. Copy shape_tools/ (excluding dev inspection tools, reports, out trace, and docs)
     print("  Copying shape_tools/...")

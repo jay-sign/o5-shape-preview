@@ -62,6 +62,7 @@ class MainAgent:
         registry: WorkflowRegistry | None = None,
         compute_policy: str | None = None,
         compute_config_dir: Path | None = None,
+        model: str | None = None,
     ):
         self.project = project
         self._experiment = experiment
@@ -71,6 +72,7 @@ class MainAgent:
         self.guidance_drainer = guidance_drainer
         self.ask_user = ask_user
         self.registry = registry or default_registry()
+        self.model = (str(model).strip() if model else "") or DEFAULT_MODEL
 
         self.ctx = WorkflowContext(
             project=self.project,
@@ -81,13 +83,16 @@ class MainAgent:
             guidance_drainer=self.guidance_drainer,
             compute_policy=compute_policy,
             compute_config_dir=compute_config_dir,
+            model=self.model,
         )
 
         self.agent = Agent(
-            model=DEFAULT_MODEL,
+            model=self.model,
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
         )
+        if reporter and hasattr(reporter, "warning"):
+            self.agent.on_warning = reporter.warning
         self.agent.system_prompt = self._build_system_prompt()
 
         self._init_tools()
@@ -724,11 +729,12 @@ class MainAgent:
         _render_stream(response)
         steering_notes: list[str] = []
 
-        def _append_guidance(pending: list[dict[str, Any]], target_parts: list[Any]) -> None:
+        def _collect_guidance(pending: list[dict[str, Any]]) -> tuple[str | None, list[str]]:
             guidance_lines: list[str] = []
+            guidance_files: list[str] = []
             for g in pending:
                 msg_text = g.get("message", "").strip()
-                g_files = g.get("files") or []
+                g_files = [str(fpath) for fpath in (g.get("files") or []) if fpath]
                 if msg_text:
                     steering_notes.append(msg_text)
                     guidance_lines.append(f"[USER STEERING DIRECTIVE]: {msg_text}")
@@ -742,14 +748,9 @@ class MainAgent:
                             "files": g_files,
                             "time": time.time(),
                         })
-            if guidance_lines:
-                target_parts.append({"text": "\n\n".join(guidance_lines)})
-            for g in pending:
-                for fpath in (g.get("files") or []):
-                    try:
-                        target_parts.append(self.agent._process_file(fpath))
-                    except Exception as exc:
-                        print(f"Warning: could not attach steer file {fpath}: {exc}")
+                guidance_files.extend(g_files)
+            text_block = "\n\n".join(guidance_lines) if guidance_lines else None
+            return text_block, guidance_files
 
         # Agent loop for tool execution
         rounds = 0
@@ -760,47 +761,52 @@ class MainAgent:
                     # Never end a long turn silently: ask for a plain-language wrap-up and use that as the reply.
                     if reporter and hasattr(reporter, "warning"):
                         reporter.warning(f"This turn used {MAX_TOOL_ROUNDS} tool rounds, so I'm wrapping up with what is done so far.")
-                    wrap = [{"text": (
+                    wrap_text = (
                         f"[SYSTEM] Tool budget for this turn is used up ({MAX_TOOL_ROUNDS} rounds). Do NOT call more tools. "
                         "Write the final reply now: what is finished (with file names), what is not finished or failed, "
-                        "and the single best next step. Be honest about anything that did not work.")}]
-                    skipped = []
-                    for tc in response.tool_calls:      # every pending call still needs a response part
-                        skipped.extend(ToolResponse(output={"error": "Skipped: tool budget for this turn is used up."})
-                                       ._with_name(tc.name).to_parts(self.agent))
-                    trace = response._trace
-                    trace.append({"role": "user", "parts": skipped + wrap})
-                    response = self.agent.tools._respond_stream(trace, self.agent)
+                        "and the single best next step. Be honest about anything that did not work."
+                    )
+                    skipped = [
+                        ToolResponse(output={"error": "Skipped: tool budget for this turn is used up."})._with_name(tc.name)
+                        for tc in response.tool_calls  # every pending call still needs a response part
+                    ]
+                    response = self.agent.tools.respond(skipped, context=response, extra_text=wrap_text)
                     _render_stream(response)
                     break
                 tools_used.extend(tc.name for tc in response.tool_calls)
                 results = _run_tools(response.tool_calls)
                 pending = self.ctx.drain_guidance()
 
-                response_parts = []
-                for tr in results:
-                    response_parts.extend(tr.to_parts(self.agent))
-
+                extra_blocks: list[str] = []
                 if rounds == SOFT_TOOL_ROUNDS:
-                    response_parts.append({"text": (
+                    extra_blocks.append(
                         f"[SYSTEM] You have used {rounds} tool rounds this turn. Converge: stop exploring, finish the "
                         "deliverable with what you have, and if something cannot be done with the available tools say so "
-                        "plainly instead of working around it. Do not create scratch files in the project folder.")})
+                        "plainly instead of working around it. Do not create scratch files in the project folder."
+                    )
+                extra_files: list[str] = []
                 if pending:
-                    _append_guidance(pending, response_parts)
+                    g_text, extra_files = _collect_guidance(pending)
+                    if g_text:
+                        extra_blocks.append(g_text)
 
-                trace = response._trace
-                trace.append({"role": "user", "parts": response_parts})
-                response = self.agent.tools._respond_stream(trace, self.agent)
+                response = self.agent.tools.respond(
+                    results,
+                    context=response,
+                    extra_text="\n\n".join(extra_blocks) if extra_blocks else None,
+                    extra_files=extra_files or None,
+                )
                 _render_stream(response)
             elif pending := self.ctx.drain_guidance():
-                user_parts: list[Any] = []
-                _append_guidance(pending, user_parts)
-                if not user_parts:
+                g_text, extra_files = _collect_guidance(pending)
+                if not g_text and not extra_files:
                     break
-                trace = response._trace
-                trace.append({"role": "user", "parts": user_parts})
-                response = self.agent.tools._respond_stream(trace, self.agent)
+                response = self.agent.tools.respond(
+                    [],
+                    context=response,
+                    extra_text=g_text,
+                    extra_files=extra_files or None,
+                )
                 _render_stream(response)
             else:
                 break

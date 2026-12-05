@@ -93,6 +93,9 @@ def test_main_agent_emits_guidance_once_upon_drain_without_recording_user_chat_t
         def chat(self, prompt, files=None, stream=True):
             return NS(has_tool_calls=False, text="Initial reply.", _trace=[{"role": "user", "parts": [{"text": prompt}]}])
 
+        def respond(self, results=(), *, context=None, extra_text=None, extra_files=None):
+            return NS(has_tool_calls=False, text="Answered with steering.", _trace=getattr(context, "_trace", []))
+
         def _respond_stream(self, trace, agent):
             return NS(has_tool_calls=False, text="Answered with steering.", _trace=trace)
 

@@ -374,10 +374,26 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
 
 
 def _user_message(error: Any) -> str:
-    """The text a user sees for a failed run. Sign-in problems get a plain instruction instead of an internal folder path."""
+    """Translate low-level provider/auth errors into accurate user-facing guidance."""
     text = str(error)
     if text.startswith("No valid credentials found"):
-        return "You are not signed in to a model provider. Open the app's sign-in (account) settings, sign in, then send your message again."
+        return (
+            "You are not signed in to the configured model provider. "
+            "By default o5 Shape uses zero-login Gemini Web (`O5_MODEL=auto`), or run the provider auth script "
+            "(`python ai/auth/codex_auth.py` or `python ai/auth/antigravity_auth.py`) and try again."
+        )
+    if "signed-out sessions cannot run Imagen" in text:
+        return (
+            "Image generation via Gemini Web requires signed-in cookies. "
+            "Run `python ai/auth/gemini_web_auth.py` to add optional cookies, or retry without image generation."
+        )
+    if "HTTP 401:" in text or "HTTP 403:" in text:
+        return (
+            f"Gemini Web rejected the session ({text}). Retry in a moment to refresh the anonymous session, "
+            "or update saved cookies via `python ai/auth/gemini_web_auth.py`."
+        )
+    if "HTTP 429:" in text:
+        return "Gemini Web rate-limited the request (HTTP 429). Pause briefly and try again."
     return text
 
 
@@ -499,10 +515,11 @@ class JsonReporter(Reporter):
         self._emit('thought', {'topic': topic})
 
     def text(self, chunk):
-        if chunk:
-            with self._lock:
-                self._accumulated_text.append(str(chunk))
-                self._segment_text.append(str(chunk))
+        if not chunk:
+            return
+        with self._lock:
+            self._accumulated_text.append(str(chunk))
+            self._segment_text.append(str(chunk))
         self._emit('text', {'content': chunk})
 
     def flush_text(self):
@@ -986,11 +1003,13 @@ class Server:
 
     def _list_models(self, req_id, _params):
         cloud = [
-            {'id': 'gemini-3.8-flash-high', 'name': 'Gemini 3.8 Flash',
+            {'id': 'auto', 'name': 'Gemini Auto (4 Hydrogen)',
              'provider': 'google'},
-            {'id': 'gemini-3.7-flash-high', 'name': 'Gemini 3.7 Flash',
+            {'id': 'hydrogen', 'name': 'Gemini 4 Hydrogen',
              'provider': 'google'},
-            {'id': 'gemini-3.1-pro-high', 'name': 'Gemini 3.1 Pro',
+            {'id': 'neon', 'name': 'Gemini 4 Neon',
+             'provider': 'google'},
+            {'id': 'carbon', 'name': 'Gemini 4 Carbon',
              'provider': 'google'},
         ]
 
@@ -1168,6 +1187,7 @@ class Server:
                     reporter=reporter,
                     compute_policy=compute_policy,
                     compute_config_dir=self.store.base_dir,
+                    model=model,
                 )
                 world._start_time = time.time()
                 runner = world
@@ -1319,6 +1339,7 @@ class Server:
                     reporter=reporter,
                     compute_policy=compute_policy,
                     compute_config_dir=self.store.base_dir,
+                    model=model,
                 )
                 world.is_resumed = True
                 world._start_time = time.time()

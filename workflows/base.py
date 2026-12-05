@@ -20,6 +20,7 @@ class WorkflowContext:
     guidance_drainer: Callable | None = None  # In-flight steering drainer
     compute_policy: str | None = None  # 'device' | 'ask' | 'cloud'
     compute_config_dir: Path | None = None  # AppData dir holding compute_config.json
+    model: str | None = None  # Optional model override from server/caller
     extra: dict[str, Any] = field(default_factory=dict)
 
     def is_cancelled(self) -> bool:

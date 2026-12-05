@@ -102,12 +102,14 @@ class World:
         reporter=None,
         compute_policy: str | None = None,
         compute_config_dir: str | Path | None = None,
+        model: str | None = None,
     ):
         self.project = project_dir if isinstance(project_dir, Project) else Project(project_dir)
         tool_scope.set_context(project=self.project, world=self)
         self.reporter = reporter
         self.compute_policy = compute_policy
         self.compute_config_dir = Path(compute_config_dir).resolve() if compute_config_dir else None
+        self.model = (str(model).strip() if model else "") or DEFAULT_MODEL
         self._cancelled = False
         self.used_fallback = False
         self._pending_question = None
@@ -120,10 +122,12 @@ class World:
         self._guidance_queue = queue.Queue()
 
         self.agent = Agent(
-            model=DEFAULT_MODEL,
+            model=self.model,
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None
         )
+        if reporter and hasattr(reporter, "warning"):
+            self.agent.on_warning = reporter.warning
 
         if blend:
             outcome = self.from_blend(Path(blend).resolve())
@@ -347,7 +351,13 @@ class World:
         )
         self.world_xml_path.write_text(xml, encoding="utf-8")
 
-    def chat(self, prompt: str, files: list[str] | None = None, experiment_id: str | None = None) -> str:
+    def chat(
+        self,
+        prompt: str,
+        files: list[str] | None = None,
+        experiment_id: str | None = None,
+        model: str | None = None,
+    ) -> str:
         """Process a conversational turn using the Main Chat Agent."""
         from workflows.main_agent import MainAgent
         if experiment_id:
@@ -371,6 +381,7 @@ class World:
             ask_user=self.ask_user,
             compute_policy=self.compute_policy,
             compute_config_dir=self.compute_config_dir,
+            model=model or self.model,
         )
         self._active_main_agent = agent
         try:
@@ -407,7 +418,7 @@ class World:
             NOT an experiment prompt (e.g. 'Drop an egg safely').
         """
         try:
-            env = Environment(self.project, reporter=self.reporter)
+            env = Environment(self.project, reporter=self.reporter, model=self.model)
             self._active_env = env
             result = env.generate(world_prompt)
             self.used_fallback = bool(getattr(env, "used_fallback", False))
@@ -442,6 +453,7 @@ class World:
             guidance_drainer=self._drain_pending_guidance,
             compute_policy=self.compute_policy,
             compute_config_dir=self.compute_config_dir,
+            model=self.model,
         )
 
     def experiment(

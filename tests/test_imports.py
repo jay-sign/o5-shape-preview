@@ -1,17 +1,24 @@
 """Every application module imports on a bare install (optional packages must not break a whole package)."""
 import importlib
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP_DIRS = {"libs", "tests", "projects", "node_modules", "out", "scripts", "gen", "generators", "__pycache__", "docs", "resources", "dist", "build", "backend-bundle", "sandbox", "scratch"}
+SKIP_DIRS = {
+    "libs", "tests", "projects", "demos", "node_modules", "out", "scripts",
+    "gen", "generators", "__pycache__", "docs", "resources", "dist", "build",
+    "backend-bundle", "sandbox", "scratch",
+}
 
 
 def _modules():
-    for path in ROOT.rglob("*.py"):
-        rel = path.relative_to(ROOT)
-        if any(part in SKIP_DIRS or part.startswith(".") for part in rel.parts) or path.name == "__main__.py":
-            continue
-        yield ".".join(rel.with_suffix("").parts).removesuffix(".__init__")
+    for root, dirs, files in os.walk(ROOT):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+        for fname in sorted(files):
+            if not fname.endswith(".py") or fname == "__main__.py":
+                continue
+            rel = Path(root, fname).relative_to(ROOT)
+            yield ".".join(rel.with_suffix("").parts).removesuffix(".__init__")
 
 
 def test_every_module_imports():

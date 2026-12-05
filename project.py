@@ -235,14 +235,13 @@ class Project:
             "build_master.py", "temp_test.py",
             "master_simulation.blend*", "scene_simulation.blend*", "scene_simulation_v4.blend",
         ]
-        # Target experiment: most recently modified non-legacy experiment, or any latest experiment
+        # Only sweep leftover scratch renders when this folder already holds active non-legacy experiments;
+        # never relocate user files in a freshly opened external folder before an experiment runs.
         non_legacy = [e for e in self.experiments if not e.id.startswith("exp_legacy_")]
-        candidate_exps = non_legacy if non_legacy else self.experiments
-        if candidate_exps:
-            target_exp = max(candidate_exps, key=lambda e: e.dir.stat().st_mtime)
-            target_artifacts = target_exp.artifacts_dir
-        else:
-            target_artifacts = self.dir / "artifacts"
+        if not non_legacy:
+            return
+        target_exp = max(non_legacy, key=lambda e: e.dir.stat().st_mtime)
+        target_artifacts = target_exp.artifacts_dir
         target_artifacts.mkdir(parents=True, exist_ok=True)
 
         for pat in polluting_patterns:

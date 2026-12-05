@@ -185,25 +185,20 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
         if ctx:
             self._render_stream(response, ctx)
 
-        def _append_guidance(pending, target_parts, prefix: str):
+        def _collect_guidance(pending, prefix: str) -> tuple[str | None, list[str]]:
             rep = getattr(ctx, "reporter", None) if ctx else None
             guidance_lines = []
+            guidance_files: list[str] = []
             for g in pending:
                 msg_text = str(g.get("message") or "").strip()
-                g_files = g.get("files") or []
+                g_files = [str(fpath) for fpath in (g.get("files") or []) if fpath]
                 if msg_text:
                     guidance_lines.append(f"{prefix}: {msg_text}")
                 if msg_text or g_files:
                     if rep and hasattr(rep, "user_guidance"):
                         rep.user_guidance(msg_text or "Attachment", files=g_files)
-            if guidance_lines:
-                target_parts.append({"text": "\n\n".join(guidance_lines)})
-            for g in pending:
-                for fpath in (g.get("files") or []):
-                    try:
-                        target_parts.append(agent_instance._process_file(fpath))
-                    except Exception as exc:
-                        print(f"Warning: could not attach steer file {fpath}: {exc}")
+                guidance_files.extend(g_files)
+            return ("\n\n".join(guidance_lines) if guidance_lines else None), guidance_files
 
         rounds = 0
         while True:
@@ -214,26 +209,29 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
                 results = self._run_tools(agent_instance.tools, response.tool_calls, ctx) if ctx else []
                 pending = ctx.drain_guidance() if ctx else []
 
-                response_parts = []
-                for tr in results:
-                    response_parts.extend(tr.to_parts(agent_instance))
-
-                if pending:
-                    _append_guidance(pending, response_parts, "[USER STEERING DIRECTIVE DURING RUN]")
-
-                trace = response._trace
-                trace.append({"role": "user", "parts": response_parts})
-                response = agent_instance.tools._respond_stream(trace, agent_instance)
+                g_text, g_files = (
+                    _collect_guidance(pending, "[USER STEERING DIRECTIVE DURING RUN]")
+                    if pending else (None, [])
+                )
+                response = agent_instance.tools.respond(
+                    results,
+                    context=response,
+                    extra_text=g_text,
+                    extra_files=g_files or None,
+                )
                 if ctx:
                     self._render_stream(response, ctx)
 
             elif ctx and (pending := ctx.drain_guidance()):
-                user_parts = []
-                _append_guidance(pending, user_parts, "[USER STEERING DIRECTIVE]")
-
-                trace = response._trace
-                trace.append({"role": "user", "parts": user_parts})
-                response = agent_instance.tools._respond_stream(trace, agent_instance)
+                g_text, g_files = _collect_guidance(pending, "[USER STEERING DIRECTIVE]")
+                if not g_text and not g_files:
+                    break
+                response = agent_instance.tools.respond(
+                    [],
+                    context=response,
+                    extra_text=g_text,
+                    extra_files=g_files or None,
+                )
                 self._render_stream(response, ctx)
 
             else:
@@ -346,10 +344,12 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
         tool_scope.set_context(project=project, experiment=experiment)
 
         base_agent = Agent(
-            model=DEFAULT_MODEL,
+            model=getattr(ctx, "model", None) or DEFAULT_MODEL,
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
         )
+        if reporter and hasattr(reporter, "warning"):
+            base_agent.on_warning = reporter.warning
 
         design_path = experiment.design_path.relative_to(project.dir)
         experiment_design_path = str(design_path)

@@ -110,7 +110,7 @@ const ProjectGroup = memo(function ProjectGroup({
   onDeleteChat,
   onDeleteExperiment,
 }) {
-  const name = project.slug || project.name || 'Untitled'
+  const name = project.name || project.slug || 'Untitled'
   const displayName = name.length > 40 ? name.slice(0, 40) + '…' : name
   const experiments = project.experiments || project.chats || []
   const hasGeneratingChat = isGenerating && generatingSlug === project.slug
@@ -285,6 +285,35 @@ export default function Sidebar({
     })
   }, [sortedProjects, searchQuery, showSearch])
 
+  const [collapsedGroups, setCollapsedGroups] = useState(() => new Set())
+  const toggleGroupCollapse = (groupName) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev)
+      if (next.has(groupName)) next.delete(groupName)
+      else next.add(groupName)
+      return next
+    })
+  }
+
+  const groupedSections = useMemo(() => {
+    const order = ['Projects', 'External', 'Demos', 'Legacy Projects']
+    const map = new Map()
+    filteredProjects.forEach((p) => {
+      const g = p.group || (p.is_demo ? 'Demos' : 'Projects')
+      if (!map.has(g)) map.set(g, [])
+      map.get(g).push(p)
+    })
+    return Array.from(map.entries())
+      .sort(([a], [b]) => {
+        const ia = order.indexOf(a)
+        const ib = order.indexOf(b)
+        if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+        return a.localeCompare(b)
+      })
+      .map(([groupName, items]) => ({ groupName, items }))
+  }, [filteredProjects])
+  const showGroupHeaders = !(showSearch && searchQuery.trim()) && groupedSections.length > 1
+
   // ── Collapsed Rail ──────────────────────────────────────────────────
   if (isCollapsed) {
     return (
@@ -443,12 +472,14 @@ export default function Sidebar({
         )}
       </div>
 
-      {/* Section label */}
-      <div className="sidebar-section-header">
-        <span className="sidebar-section-label">
-          {showSearch && searchQuery ? 'Search Results' : 'Projects'}
-        </span>
-      </div>
+      {/* Section label (shown as single header when searching or only one group exists) */}
+      {(!showGroupHeaders || isLoading || filteredProjects.length === 0) && (
+        <div className="sidebar-section-header">
+          <span className="sidebar-section-label">
+            {showSearch && searchQuery ? 'Search Results' : 'Projects'}
+          </span>
+        </div>
+      )}
 
       {/* Projects list */}
       <div className="sidebar-projects">
@@ -471,6 +502,50 @@ export default function Sidebar({
               {searchQuery ? 'Try a different keyword' : 'Create your first project'}
             </div>
           </div>
+        ) : showGroupHeaders ? (
+          groupedSections.map(({ groupName, items }) => {
+            const isGroupCollapsed = collapsedGroups.has(groupName)
+            return (
+              <div key={groupName} className="sidebar-group-block">
+                <button
+                  type="button"
+                  className="sidebar-section-header"
+                  onClick={() => toggleGroupCollapse(groupName)}
+                  style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', paddingLeft: 6, paddingRight: 6 }}
+                  aria-expanded={!isGroupCollapsed}
+                >
+                  <span className="sidebar-section-label">{groupName} ({items.length})</span>
+                  <svg
+                    width="11" height="11" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"
+                    style={{ opacity: 0.55, transform: isGroupCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)', transition: 'transform 120ms ease' }}
+                  >
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+                {!isGroupCollapsed && items.map((p, pIdx) => (
+                  <ProjectGroup
+                    key={`${p.slug || 'proj'}-${pIdx}`}
+                    project={p}
+                    isActiveProject={currentTargetSlug === p.slug}
+                    isExpanded={effectiveExpanded.has(p.slug)}
+                    onToggleExpand={toggleExpand}
+                    generatingSlug={generatingSlug}
+                    generatingChatId={generatingChatId}
+                    isGenerating={isGenerating}
+                    activeChatId={activeChatId}
+                    loadingChatId={loadingChatId}
+                    onSelectProject={handleOpenProj}
+                    onSelectChat={handleOpenCh}
+                    onRenameProject={onRenameProject}
+                    onDeleteProject={onDeleteProject}
+                    onNewChat={handleStartChat}
+                    onDeleteChat={onDeleteChat}
+                  />
+                ))}
+              </div>
+            )
+          })
         ) : (
           filteredProjects.map((p, pIdx) => (
             <ProjectGroup

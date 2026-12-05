@@ -37,7 +37,7 @@ class BuildConfig:
 
     # -- Model --
     model: str = DEFAULT_MODEL
-    client_type: str = "ANTIGRAVITY"
+    client_type: str = "GEMINI-WEB"
 
     # -- Prompts --
     prompts_dir: str = "prompts"
@@ -178,6 +178,8 @@ class Environment:
                     prompts_dir=self.prompts_dir,
                     primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
                 )
+                if self.reporter and hasattr(self.reporter, "warning"):
+                    self.agent.on_warning = self.reporter.warning
             except Exception as exc:
                 self.agent = None
                 self.warnings = [f"Agent initialization deferred: {exc}"]
