@@ -3,13 +3,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import shutil
-import tempfile
 import time
 from typing import Any
 from uuid import uuid4
 
 from atomic_io import write_text_atomic
+from tools.scratch import scratch
 
 from .config import load_config, make_backend, provider_summary
 from .safe_zip import pack_job_bundle
@@ -126,113 +125,111 @@ def run_cloud_job(
     if reporter and hasattr(reporter, "tool_started"):
         reporter.tool_started(up_call_id, "submit_cloud_job", {"provider": backend.name, "job_type": job_type})
 
-    tmpdir = Path(tempfile.mkdtemp(prefix="o5_cloud_"))
-    try:
-        job_zip = tmpdir / "job.zip"
-        bytes_map = {"manifest.json": json.dumps(full_manifest, indent=2).encode("utf-8")}
-        pack_job_bundle(
-            job_zip,
-            files=input_files,
-            dirs=input_dirs,
-            bytes_map=bytes_map,
-        )
-        remote_id = backend.submit(job_zip, full_manifest)
-        if reporter and hasattr(reporter, "tool_finished"):
-            reporter.tool_finished(up_call_id, "submit_cloud_job", result={"job_id": remote_id, "provider": backend.name})
+    with scratch("o5_cloud_") as tmpdir:
+        try:
+            job_zip = tmpdir / "job.zip"
+            bytes_map = {"manifest.json": json.dumps(full_manifest, indent=2).encode("utf-8")}
+            pack_job_bundle(
+                job_zip,
+                files=input_files,
+                dirs=input_dirs,
+                bytes_map=bytes_map,
+            )
+            remote_id = backend.submit(job_zip, full_manifest)
+            if reporter and hasattr(reporter, "tool_finished"):
+                reporter.tool_finished(up_call_id, "submit_cloud_job", result={"job_id": remote_id, "provider": backend.name})
 
-        _record_cloud_job(exp_dir, {
-            "job_id": remote_id,
-            "local_id": job_id,
-            "provider": backend.name,
-            "job_type": job_type,
-            "status": "running",
-            "submitted_at": time.time(),
-        })
+            _record_cloud_job(exp_dir, {
+                "job_id": remote_id,
+                "local_id": job_id,
+                "provider": backend.name,
+                "job_type": job_type,
+                "status": "running",
+                "submitted_at": time.time(),
+            })
 
-        if reporter and hasattr(reporter, "tool_started"):
-            reporter.tool_started(chk_call_id, "poll_cloud_job", {"job_id": remote_id, "task": step_label})
+            if reporter and hasattr(reporter, "tool_started"):
+                reporter.tool_started(chk_call_id, "poll_cloud_job", {"job_id": remote_id, "task": step_label})
 
-        started = time.time()
-        last_status = {}
-        polls = 0
-        while True:
-            if ctx is not None and hasattr(ctx, "is_cancelled") and ctx.is_cancelled():
-                backend.cancel(remote_id)
-                _record_cloud_job(exp_dir, {"job_id": remote_id, "status": "cancelled", "finished_at": time.time()})
-                if reporter and hasattr(reporter, "tool_finished"):
-                    reporter.tool_finished(chk_call_id, "poll_cloud_job", error="Cancelled by user")
-                return {"ok": False, "cancelled": True, "error": "Cloud job cancelled by user."}
+            started = time.time()
+            last_status = {}
+            polls = 0
+            while True:
+                if ctx is not None and hasattr(ctx, "is_cancelled") and ctx.is_cancelled():
+                    backend.cancel(remote_id)
+                    _record_cloud_job(exp_dir, {"job_id": remote_id, "status": "cancelled", "finished_at": time.time()})
+                    if reporter and hasattr(reporter, "tool_finished"):
+                        reporter.tool_finished(chk_call_id, "poll_cloud_job", error="Cancelled by user")
+                    return {"ok": False, "cancelled": True, "error": "Cloud job cancelled by user."}
 
-            if time.time() - started > timeout_s:
-                backend.cancel(remote_id)
-                _record_cloud_job(exp_dir, {"job_id": remote_id, "status": "timeout", "finished_at": time.time()})
-                if reporter and hasattr(reporter, "tool_finished"):
-                    reporter.tool_finished(chk_call_id, "poll_cloud_job", error="Timed out")
-                return {"ok": False, "error": f"Cloud job timed out after {int(timeout_s)}s."}
+                if time.time() - started > timeout_s:
+                    backend.cancel(remote_id)
+                    _record_cloud_job(exp_dir, {"job_id": remote_id, "status": "timeout", "finished_at": time.time()})
+                    if reporter and hasattr(reporter, "tool_finished"):
+                        reporter.tool_finished(chk_call_id, "poll_cloud_job", error="Timed out")
+                    return {"ok": False, "error": f"Cloud job timed out after {int(timeout_s)}s."}
 
-            st = backend.poll(remote_id)
-            last_status = st
-            status = str(st.get("status") or "").lower()
-            if reporter and hasattr(reporter, "step_progress"):
-                detail = st.get("detail") or f"{step_label} ({backend.name})"
+                st = backend.poll(remote_id)
+                last_status = st
+                status = str(st.get("status") or "").lower()
+                if reporter and hasattr(reporter, "step_progress"):
+                    detail = st.get("detail") or f"{step_label} ({backend.name})"
+                    try:
+                        reporter.step_progress(
+                            call_id=chk_call_id,
+                            name="poll_cloud_job",
+                            detail=detail,
+                            progress=st.get("progress"),
+                            eta_s=st.get("eta_s"),
+                        )
+                    except TypeError:
+                        pass
+
+                if status == "done":
+                    break
+                if status in ("failed", "cancelled", "error"):
+                    err_msg = st.get("error") or f"Cloud worker status: {status}"
+                    _record_cloud_job(exp_dir, {"job_id": remote_id, "status": status, "error": err_msg, "finished_at": time.time()})
+                    if reporter and hasattr(reporter, "tool_finished"):
+                        reporter.tool_finished(chk_call_id, "poll_cloud_job", error=err_msg)
+                    return {"ok": False, "error": err_msg}
+
+                polls += 1
+                time.sleep(0.25 if polls <= 4 else 2.0)
+
+            out_zip = tmpdir / "artifacts.zip"
+            extracted = backend.download(remote_id, artifacts_dir, out_zip)
+            result_payload = dict(last_status.get("result") or {})
+            meta_file = Path(artifacts_dir) / "_cloud_result.json"
+            if meta_file.is_file():
                 try:
-                    reporter.step_progress(
-                        call_id=chk_call_id,
-                        name="poll_cloud_job",
-                        detail=detail,
-                        progress=st.get("progress"),
-                        eta_s=st.get("eta_s"),
-                    )
-                except TypeError:
+                    loaded_meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                    if isinstance(loaded_meta, dict) and not result_payload:
+                        result_payload = loaded_meta
+                except Exception:
                     pass
-
-            if status == "done":
-                break
-            if status in ("failed", "cancelled", "error"):
-                err_msg = st.get("error") or f"Cloud worker status: {status}"
-                _record_cloud_job(exp_dir, {"job_id": remote_id, "status": status, "error": err_msg, "finished_at": time.time()})
-                if reporter and hasattr(reporter, "tool_finished"):
-                    reporter.tool_finished(chk_call_id, "poll_cloud_job", error=err_msg)
-                return {"ok": False, "error": err_msg}
-
-            polls += 1
-            time.sleep(0.25 if polls <= 4 else 2.0)
-
-        out_zip = tmpdir / "artifacts.zip"
-        extracted = backend.download(remote_id, artifacts_dir, out_zip)
-        result_payload = dict(last_status.get("result") or {})
-        meta_file = Path(artifacts_dir) / "_cloud_result.json"
-        if meta_file.is_file():
-            try:
-                loaded_meta = json.loads(meta_file.read_text(encoding="utf-8"))
-                if isinstance(loaded_meta, dict) and not result_payload:
-                    result_payload = loaded_meta
-            except Exception:
-                pass
-            try:
-                meta_file.unlink()
-            except OSError:
-                pass
-        _record_cloud_job(exp_dir, {
-            "job_id": remote_id,
-            "status": "done",
-            "files": extracted,
-            "finished_at": time.time(),
-        })
-        if reporter and hasattr(reporter, "tool_finished"):
-            reporter.tool_finished(chk_call_id, "poll_cloud_job", result={"files": len(extracted)})
-        return {
-            "ok": True,
-            "job_id": remote_id,
-            "files": extracted,
-            "result": result_payload,
-        }
-    except Exception as exc:
-        if reporter and hasattr(reporter, "tool_finished"):
-            reporter.tool_finished(chk_call_id, "poll_cloud_job", error=str(exc))
-        return {"ok": False, "error": str(exc)}
-    finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
+                try:
+                    meta_file.unlink()
+                except OSError:
+                    pass
+            _record_cloud_job(exp_dir, {
+                "job_id": remote_id,
+                "status": "done",
+                "files": extracted,
+                "finished_at": time.time(),
+            })
+            if reporter and hasattr(reporter, "tool_finished"):
+                reporter.tool_finished(chk_call_id, "poll_cloud_job", result={"files": len(extracted)})
+            return {
+                "ok": True,
+                "job_id": remote_id,
+                "files": extracted,
+                "result": result_payload,
+            }
+        except Exception as exc:
+            if reporter and hasattr(reporter, "tool_finished"):
+                reporter.tool_finished(chk_call_id, "poll_cloud_job", error=str(exc))
+            return {"ok": False, "error": str(exc)}
 
 
 __all__ = ["decide_compute", "get_effective_policy", "run_cloud_job"]

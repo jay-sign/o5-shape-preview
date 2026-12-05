@@ -379,8 +379,8 @@ def _user_message(error: Any) -> str:
     if text.startswith("No valid credentials found"):
         return (
             "You are not signed in to the configured model provider. "
-            "By default o5 Shape uses zero-login Gemini Web (`O5_MODEL=auto`), or run the provider auth script "
-            "(`python ai/auth/codex_auth.py` or `python ai/auth/antigravity_auth.py`) and try again."
+            "By default o5 Shape uses zero-login Gemini Web (`client_type='GEMINI-WEB'`, `O5_MODEL=auto`). "
+            "Check your configured `O5_CLIENT_TYPE` / provider credentials and try again."
         )
     if "signed-out sessions cannot run Imagen" in text:
         return (
@@ -467,8 +467,10 @@ class JsonReporter(Reporter):
 
     def bind_experiment(self, experiment):
         """Scope the activity stream to the experiment that is currently running."""
+        prev_experiment_id = self.experiment_id
+        new_experiment_id = getattr(experiment, 'id', None)
         self.experiment_dir = Path(experiment.dir)
-        self.experiment_id = getattr(experiment, 'id', None)
+        self.experiment_id = new_experiment_id
         self._experiment_log_path = Path(experiment.dir) / "activity.json"
         try:
             previous = None
@@ -507,6 +509,34 @@ class JsonReporter(Reporter):
         # Persist early events too, including any world-generation work that
         # happened before the experiment folder was created.
         self._persist_experiment_activity()
+
+        if (
+            prev_experiment_id in (None, 'world_setup')
+            and new_experiment_id
+            and new_experiment_id != 'world_setup'
+        ):
+            if not bool(getattr(self.env, "is_resumed", False)) and self.project_dir and self._entries:
+                try:
+                    self.store.update(self.project_dir, filename="project.json", log=[])
+                except Exception:
+                    pass
+            if self.project_slug:
+                exp_title = ""
+                try:
+                    meta = self.store.read(self.experiment_dir, filename="experiment.json") or {}
+                    exp_title = str(meta.get("title") or meta.get("prompt") or "").strip()
+                    if meta.get("status") != "generating":
+                        self.store.update(self.experiment_dir, filename="experiment.json", status="generating")
+                except Exception:
+                    pass
+                self._emit('chat_rebound', {
+                    'slug': self.project_slug,
+                    'old_experiment_id': prev_experiment_id or 'world_setup',
+                    'experiment_id': new_experiment_id,
+                    'chat_id': new_experiment_id,
+                    'title': exp_title,
+                    'is_world': False,
+                })
 
     # -- Model output -------------------------------------------------------
 
@@ -789,10 +819,8 @@ class JsonReporter(Reporter):
                     return
                 snapshot = [dict(entry) for entry in self._experiment_entries]
         try:
-            self._experiment_log_path.parent.mkdir(parents=True, exist_ok=True)
-            temp_path = self._experiment_log_path.with_name(self._experiment_log_path.name + ".tmp")
-            temp_path.write_text(safe_json_dumps(snapshot, indent=2) + "\n", encoding="utf-8")
-            temp_path.replace(self._experiment_log_path)
+            from atomic_io import write_text_atomic
+            write_text_atomic(self._experiment_log_path, safe_json_dumps(snapshot, indent=2) + "\n", encoding="utf-8")
         except Exception as exc:
             log(f"Failed to persist experiment activity log: {exc}")
 
@@ -802,34 +830,37 @@ class JsonReporter(Reporter):
         return min(10.0, self.FLUSH_INTERVAL + size / 150.0)
 
     def flush(self, force: bool = False):
-        """Write the buffered log into project.json if it's time (or forced)."""
+        """Write the buffered log into project.json (for world_setup) or experiment activity.json."""
         with self._lock:
             if self._pending == 0 or self.project_dir is None:
                 return
             if not force and (self._pending < self.FLUSH_EVERY and
                               time.time() - self._last_flush < self._interval()):
                 return
-            # Copy inside the lock; the build thread keeps mutating entries.
-            project_activity_snapshot = [dict(entry) for entry in self._entries]
+            # Copy inside the lock; once scoped to an experiment, keep project.json["log"] isolated.
+            project_activity_snapshot = (
+                [dict(entry) for entry in self._entries]
+                if self._experiment_log_path is None else None
+            )
             experiment_activity_snapshot = (
                 [dict(entry) for entry in self._experiment_entries]
                 if self._experiment_entries is not None else None
             )
-            # Keep the project-wide log compact; full expanded tool details are
-            # stored only in the experiment-scoped activity file.
-            if experiment_activity_snapshot is not None:
-                project_activity_snapshot = project_activity_snapshot[-self.PROJECT_LOG_LIMIT:]
-            snapshot = [
-                {key: value for key, value in entry.items() if key not in ('input', 'result_detail')}
-                for entry in project_activity_snapshot
-            ]
+            snapshot = (
+                [
+                    {key: value for key, value in entry.items() if key not in ('input', 'result_detail')}
+                    for entry in project_activity_snapshot
+                ]
+                if project_activity_snapshot is not None else None
+            )
             self._pending = 0
             self._last_flush = time.time()
 
-        try:
-            self.store.update(self.project_dir, log=snapshot)
-        except Exception as exc:
-            log(f"Failed to persist activity log: {exc}")
+        if snapshot is not None:
+            try:
+                self.store.update(self.project_dir, log=snapshot)
+            except Exception as exc:
+                log(f"Failed to persist activity log: {exc}")
 
         if self._experiment_log_path and experiment_activity_snapshot is not None:
             self._persist_experiment_activity(experiment_activity_snapshot)
@@ -854,9 +885,58 @@ class Server:
         self.workflow_registry = default_registry()
         self.current_env: Any | None = None
         self.build_thread: threading.Thread | None = None
+        self._build_lock = threading.Lock()
         self.current_run_id: str | None = None
+        self._early_guidance: list[dict[str, Any]] = []
+        self._early_guidance_run_id: str | None = None
+        self._early_guidance_lock = threading.Lock()
         self.service_enabled = True
         self.explorer_mgr = ExplorerManager()
+
+    def _start_build_thread(self, target, run_id: str, workflow_id: str | None, req_id: int, fail_fn):
+        """Atomically verify no build is active, clear cancel state, and launch the worker thread."""
+        from shape_tools.runner import reset_cancelled
+        with self._build_lock:
+            if self.build_thread is not None and self.build_thread.is_alive():
+                if self.current_env is None or getattr(self.current_env, '_cancelled', False):
+                    self.build_thread.join(timeout=2.0)
+                if self.build_thread.is_alive():
+                    return fail_fn('A build is already running')
+            reset_cancelled()
+            self._arm_early_guidance(run_id)
+            self.build_thread = threading.Thread(target=target, daemon=True)
+            self.build_thread.start()
+        return {'started': True, 'workflow_id': workflow_id, 'run_id': run_id, 'job_id': req_id}
+
+    def _arm_early_guidance(self, run_id: str) -> None:
+        """Prepare early-steering buffer before emitting build_started."""
+        with self._early_guidance_lock:
+            self._early_guidance = []
+            self._early_guidance_run_id = run_id
+            self.current_run_id = run_id
+
+    def _bind_active_env(self, run_id: str, env: Any) -> None:
+        """Atomically bind the active build World and flush any early steering."""
+        with self._early_guidance_lock:
+            self.current_env = env
+            self.current_run_id = run_id
+            pending = list(self._early_guidance) if self._early_guidance_run_id == run_id else []
+            if self._early_guidance_run_id == run_id:
+                self._early_guidance.clear()
+        if env is not None and hasattr(env, 'inject_guidance'):
+            for item in pending:
+                log(f"Flushing buffered early user guidance: {item['message']}")
+                env.inject_guidance(item['message'], files=item.get('files') or [])
+
+    def _clear_active_env(self, run_id: str) -> None:
+        """Clear active build references and any unconsumed early steering for run_id."""
+        with self._early_guidance_lock:
+            self.current_env = None
+            if self.current_run_id == run_id:
+                self.current_run_id = None
+            if self._early_guidance_run_id == run_id:
+                self._early_guidance.clear()
+                self._early_guidance_run_id = None
 
         # Warm up heavy simulation modules in background so user builds start immediately
         def _warmup():
@@ -900,8 +980,6 @@ class Server:
             'get_experiment':  self._get_chat,
             'delete_chat':     self._delete_chat,
             'delete_experiment': self._delete_chat,
-            'list_models':     self._list_models,
-            'local_ask':       self._local_ask,
             'start_explorer':  self._start_explorer,
             'stop_explorer':   self._stop_explorer,
             'explorer_status': self._explorer_status,
@@ -970,7 +1048,14 @@ class Server:
         if path:
             self.store.base_dir = Path(path)
             self.store.base_dir.mkdir(parents=True, exist_ok=True)
-            self.store.ensure_dirs()
+            self.store.projects_dir.mkdir(parents=True, exist_ok=True)
+            def _bg_migrate():
+                try:
+                    self.store.migrate_all(active_slug=self.active_slug)
+                    self._list_projects(0, {})
+                except Exception as exc:
+                    log(f"Background migration warning: {exc}")
+            threading.Thread(target=_bg_migrate, daemon=True).start()
         log(f"Data dir set to: {path}")
         emit({'id': req_id, 'result': 'ok'})
 
@@ -997,35 +1082,14 @@ class Server:
             emit({'id': req_id, 'error': str(exc)})
 
     def _test_compute_connection(self, req_id, params):
-        from tools.compute import test_connection
-        res = test_connection(params or None, base_dir=self.store.base_dir)
-        emit({'id': req_id, 'result': res})
-
-    def _list_models(self, req_id, _params):
-        cloud = [
-            {'id': 'auto', 'name': 'Gemini Auto (4 Hydrogen)',
-             'provider': 'google'},
-            {'id': 'hydrogen', 'name': 'Gemini 4 Hydrogen',
-             'provider': 'google'},
-            {'id': 'neon', 'name': 'Gemini 4 Neon',
-             'provider': 'google'},
-            {'id': 'carbon', 'name': 'Gemini 4 Carbon',
-             'provider': 'google'},
-        ]
-
-        local = []
-        models_dir = ROOT_DIR / 'ai' / 'local_llms' / 'models'
-        if models_dir.exists():
-            for path in models_dir.iterdir():
-                if path.suffix == '.gguf':
-                    local.append({
-                        'id': path.stem,
-                        'name': path.stem.replace('_', ' ').replace('-', ' '),
-                        'provider': 'local',
-                        'size_gb': round(path.stat().st_size / (1024 ** 3), 1),
-                    })
-
-        emit({'id': req_id, 'result': {'cloud': cloud, 'local': local}})
+        def _probe():
+            try:
+                from tools.compute import test_connection
+                res = test_connection(params or None, base_dir=self.store.base_dir)
+                emit({'id': req_id, 'result': res})
+            except Exception as exc:
+                emit({'id': req_id, 'error': str(exc)})
+        threading.Thread(target=_probe, daemon=True).start()
 
     def _experiment_chat_message(self, req_id, params):
         """Unified conversational entry point: routes message turns to the Main Chat Agent."""
@@ -1065,31 +1129,18 @@ class Server:
         compute_policy = params.get('compute_policy')
         run_id = str(params.get('run_id') or f"run_{uuid4().hex[:16]}")
 
-        if workflow_id and workflow is None:
-            return {'started': False, 'error': f'Unknown workflow: {workflow_id}'}
-
-        if not self.service_enabled:
-            message = 'The generation service is currently disabled.'
-            if from_experiment_chat:
-                return {'started': False, 'error': message}
+        def fail_start(message):
             emit({'id': req_id, 'event': 'error', 'data': {'message': message}, 'error': message})
             return {'started': False, 'error': message}
 
-        if not prompt:
-            message = 'Empty prompt'
-            if not from_experiment_chat:
-                emit({'id': req_id, 'event': 'error', 'data': {'message': message}, 'error': message})
-            return {'started': False, 'error': message}
+        if workflow_id and workflow is None:
+            return fail_start(f'Unknown workflow: {workflow_id}')
 
-        # One build at a time
-        if self.build_thread is not None and self.build_thread.is_alive():
-            if self.current_env is None or getattr(self.current_env, '_cancelled', False):
-                self.build_thread.join(timeout=2.0)
-            if self.build_thread.is_alive():
-                message = 'A build is already running'
-                if not from_experiment_chat:
-                    emit({'id': req_id, 'event': 'error', 'data': {'message': message}, 'error': message})
-                return {'started': False, 'error': message}
+        if not self.service_enabled:
+            return fail_start('The generation service is currently disabled.')
+
+        if not prompt:
+            return fail_start('Empty prompt')
 
         if files:
             log(f"Attachments: {files}")
@@ -1100,24 +1151,30 @@ class Server:
             runner = None
             experiment = None
             cleanup_dir = None
+            created_new_project = False
+            target_cleanup_exp_id = requested_experiment_id if requested_experiment_id and requested_experiment_id != 'world_setup' else None
             try:
                 # Resolve world (project)
+                proj_data = {}
                 if project_param and self.store.dir_for(project_param).is_dir():
                     project_slug = project_param
                     proj_data = self.store.read(self.store.dir_for(project_slug), filename="project.json") or {}
                     world_name = project_slug
-                    self.store.update(self.store.dir_for(project_slug), filename="project.json", status="generating")
                 else:
                     proj = self.store.create_project(prompt, prompt=prompt)
                     project_slug = proj['slug']
                     world_name = project_slug
-                    self.store.update(self.store.dir_for(project_slug), filename="project.json", status="generating")
+                    created_new_project = True
                 project_dir = self.store.dir_for(project_slug)
                 cleanup_dir = project_dir
+
+                explicit_world_setup = (requested_experiment_id == 'world_setup')
 
                 # Check if this is an experiment prompt
                 if workflow:
                     is_exp = workflow.kind == 'experiment'
+                elif explicit_world_setup:
+                    is_exp = False
                 elif project_param and self.store.dir_for(project_param).is_dir():
                     if mode in ('world', 'experiment'):
                         is_exp = mode == 'experiment'      # the UI said so explicitly
@@ -1126,10 +1183,8 @@ class Server:
                 else:
                     is_exp = False
 
-                experiment_id = requested_experiment_id
-                if experiment_id == 'world_setup':
-                    experiment_id = None
-                if not experiment_id and is_exp:
+                experiment_id = None if explicit_world_setup else requested_experiment_id
+                if not experiment_id and is_exp and not explicit_world_setup:
                     exp_dir_base = project_dir / "experiments"
                     existing_dirs = [child for child in exp_dir_base.iterdir() if child.is_dir() and not child.name.startswith('.')] if exp_dir_base.is_dir() else []
                     existing_ids = [child.name for child in existing_dirs]
@@ -1144,6 +1199,20 @@ class Server:
                     if exp_dir.is_dir():
                         self.store.update(exp_dir, filename="experiment.json", status="generating")
                         self.store.update(exp_dir, filename="chat.json", status="generating")
+                if not experiment_id:
+                    self.store.update(project_dir, filename="project.json", status="generating")
+                target_cleanup_exp_id = experiment_id
+
+                continuing_world_chat = bool(
+                    explicit_world_setup
+                    and project_param
+                    and (
+                        bool(proj_data.get('log'))
+                        or bool(proj_data.get('completed'))
+                        or (project_dir / 'conversation.json').is_file()
+                    )
+                )
+                prior_world_duration = float(proj_data.get('duration') or 0.0) if continuing_world_chat else 0.0
 
                 effective_exp_id = experiment_id or 'world_setup'
 
@@ -1161,26 +1230,31 @@ class Server:
                 has_scene = primary_world is not None
 
                 # Emit build_started IMMEDIATELY at t=0 so UI opens the experiment tab and streams logs
-                emit({'id': req_id, 'event': 'build_started',
-                      'data': {'slug': project_slug,
-                               'name': project_slug,
-                               'experiment_id': effective_exp_id,
-                               'chat_id': effective_exp_id,  # backward-compat alias
-                               'is_world': not is_exp,
-                               'prompt': prompt,
-                               'experiment_prompt': prompt,
-                               'project_dir': str(project_dir),
-                               'has_scene': has_scene,
-                               'scene_path': str(primary_world) if primary_world else None,
-                               'has_blend': blend_file is not None,
-                               'blend_path': str(blend_file) if blend_file else None,
-                               'has_glb': glb_file is not None,
-                               'glb_path': str(glb_file) if glb_file else None,
-                               'files': files,
-                               'run_id': run_id,
-                               'experiment_chat': from_experiment_chat,
-                               'workflow_id': workflow_id,
-                               }})
+                build_started_data = {
+                    'slug': project_slug,
+                    'name': project_slug,
+                    'experiment_id': effective_exp_id,
+                    'chat_id': effective_exp_id,  # backward-compat alias
+                    'is_world': not is_exp,
+                    'prompt': prompt,
+                    'experiment_prompt': prompt,
+                    'project_dir': str(project_dir),
+                    'has_scene': has_scene,
+                    'scene_path': str(primary_world) if primary_world else None,
+                    'has_blend': blend_file is not None,
+                    'blend_path': str(blend_file) if blend_file else None,
+                    'has_glb': glb_file is not None,
+                    'glb_path': str(glb_file) if glb_file else None,
+                    'files': files,
+                    'run_id': run_id,
+                    'experiment_chat': from_experiment_chat,
+                    'workflow_id': workflow_id,
+                }
+                if continuing_world_chat:
+                    build_started_data['resumed'] = True
+                    if prior_world_duration > 0:
+                        build_started_data['duration'] = prior_world_duration
+                emit({'id': req_id, 'event': 'build_started', 'data': build_started_data})
 
                 world = World(
                     project_dir,
@@ -1189,19 +1263,25 @@ class Server:
                     compute_config_dir=self.store.base_dir,
                     model=model,
                 )
+                if continuing_world_chat:
+                    world.is_resumed = True
+                    world._base_duration = prior_world_duration
                 world._start_time = time.time()
                 runner = world
-                self.current_env = world
-                self.current_run_id = run_id
                 reporter.bind(world)
 
                 experiment = None
                 if experiment_id:
                     experiment = world.project.experiment(experiment_id)
                     reporter.bind_experiment(experiment)
+                self._bind_active_env(run_id, world)
 
                 # Primary Conversational Interface: MainAgent
-                reply = world.chat(prompt, files=files, experiment_id=experiment_id)
+                effective_prompt = (
+                    f"[Requested workflow tool `{workflow.tool_name}` (id={workflow.id})]\n\n{prompt}"
+                    if workflow is not None else prompt
+                )
+                reply = world.chat(effective_prompt, files=files, experiment_id=experiment_id)
                 active_exp = getattr(world, '_active_experiment', None) or experiment
 
                 final_status = (
@@ -1224,48 +1304,71 @@ class Server:
                     self._finalize(req_id, runner, 'error', error=exc, experiment=experiment or getattr(runner, '_active_experiment', None))
             finally:
                 if runner is None and cleanup_dir is not None:
-                    # Failed before the world existed: do not leave the project stuck in "generating".
+                    # Failed before the world existed: reset only the target that started generating.
                     try:
-                        self.store.update(cleanup_dir, filename="project.json", status='error')
-                        if requested_experiment_id:
-                            exp_dir = cleanup_dir / "experiments" / requested_experiment_id
+                        if target_cleanup_exp_id:
+                            exp_dir = cleanup_dir / "experiments" / target_cleanup_exp_id
                             if exp_dir.is_dir():
                                 self.store.update(exp_dir, filename="experiment.json", status='error')
                                 self.store.update(exp_dir, filename="chat.json", status='error')
+                        if not target_cleanup_exp_id or created_new_project:
+                            self.store.update(cleanup_dir, filename="project.json", status='error')
                     except Exception as exc:
                         log(f"Could not reset status after failed start: {exc}")
-                self.current_env = None
-                if self.current_run_id == run_id:
-                    self.current_run_id = None
+                self._clear_active_env(run_id)
                 self._list_projects(0, {})
 
-        self.build_thread = threading.Thread(target=run, daemon=True)
-        self.build_thread.start()
-        return {'started': True, 'workflow_id': workflow_id, 'run_id': run_id, 'job_id': req_id}
+        return self._start_build_thread(run, run_id, workflow_id, req_id, fail_start)
 
     def _send_guidance(self, req_id, params):
         """Inject user guidance/directives into the currently active build loop."""
-        message = params.get('message', '').strip()
+        message = str(params.get('message') or '').strip()
         files = self._resolve_files(params.get('files'))
-        if not message:
+        if not message and not files:
             emit({'id': req_id, 'error': 'Empty guidance message'})
             return
+        effective_message = message or 'Use the attached files as additional references for the current build.'
 
-        env = self.current_env
+        buffered = False
+        with self._early_guidance_lock:
+            env = self.current_env
+            if (
+                env is None
+                and self._early_guidance_run_id
+                and self.build_thread is not None
+                and self.build_thread.is_alive()
+            ):
+                self._early_guidance.append({'message': effective_message, 'files': files})
+                buffered = True
+
         if env is not None:
-            log(f"Injected user guidance: {message}")
+            log(f"Injected user guidance: {effective_message}")
             if hasattr(env, 'inject_guidance'):
-                env.inject_guidance(message, files=files)
+                env.inject_guidance(effective_message, files=files)
+            emit({'id': req_id, 'result': 'ok'})
+        elif buffered:
+            log(f"Buffered early user guidance before env bind: {effective_message}")
             emit({'id': req_id, 'result': 'ok'})
         else:
             emit({'id': req_id, 'error': 'No active generation running'})
 
     def _cancel_guidance(self, req_id, params):
         """Cancel a pending user guidance directive before it is consumed."""
-        message = params.get('message', '').strip()
-        env = self.current_env
+        message = str(params.get('message') or '').strip()
+        removed_early = False
+        with self._early_guidance_lock:
+            env = self.current_env
+            if self._early_guidance:
+                before = len(self._early_guidance)
+                self._early_guidance = [
+                    g for g in self._early_guidance
+                    if g.get('message') != message
+                ]
+                removed_early = len(self._early_guidance) < before
         if env is not None and hasattr(env, 'cancel_guidance'):
             env.cancel_guidance(message)
+            emit({'id': req_id, 'result': 'ok'})
+        elif removed_early:
             emit({'id': req_id, 'result': 'ok'})
         else:
             emit({'id': req_id, 'result': 'no_op'})
@@ -1283,8 +1386,6 @@ class Server:
         run_id = str(params.get('run_id') or f"run_{uuid4().hex[:16]}")
 
         def fail(message):
-            if from_experiment_chat:
-                return {'started': False, 'error': message}
             emit({'id': req_id, 'event': 'error', 'data': {'message': message}, 'error': message})
             return {'started': False, 'error': message}
 
@@ -1297,12 +1398,6 @@ class Server:
         p_dir = self.store.dir_for(slug)
         if not p_dir.is_dir():
             return fail(f'Project not found: {slug}')
-
-        if self.build_thread is not None and self.build_thread.is_alive():
-            if self.current_env is None or getattr(self.current_env, '_cancelled', False):
-                self.build_thread.join(timeout=2.0)
-            if self.build_thread.is_alive():
-                return fail('A build is already running')
 
         def run():
             from world import World
@@ -1344,14 +1439,16 @@ class Server:
                 world.is_resumed = True
                 world._start_time = time.time()
                 runner = world
-                self.current_env = world
-                self.current_run_id = run_id
                 reporter.bind(world)
+                target_exp = experiment_id if (experiment_id and experiment_id not in ("001", "world_setup")) else None
+                if target_exp:
+                    experiment = world.project.experiment(target_exp)
+                    reporter.bind_experiment(experiment)
+                self._bind_active_env(run_id, world)
 
                 if instruction:
                     reporter.continuation_started(instruction, files=files)
 
-                target_exp = experiment_id if (experiment_id and experiment_id not in ("001", "world_setup")) else None
                 target_exp_dir = (p_dir / "experiments" / target_exp) if target_exp else None
                 has_contract = bool(
                     target_exp_dir and (
@@ -1392,14 +1489,10 @@ class Server:
                     traceback.print_exc(file=sys.stderr)
                     self._finalize(req_id, runner, 'error', error=exc, experiment=experiment or getattr(runner, '_active_experiment', None))
             finally:
-                self.current_env = None
-                if self.current_run_id == run_id:
-                    self.current_run_id = None
+                self._clear_active_env(run_id)
                 self._list_projects(0, {})
 
-        self.build_thread = threading.Thread(target=run, daemon=True)
-        self.build_thread.start()
-        return {'started': True, 'workflow_id': workflow_id, 'run_id': run_id, 'job_id': req_id}
+        return self._start_build_thread(run, run_id, workflow_id, req_id, fail)
 
     def _finalize(self, req_id, env, status: str, experiment: Any = None, error: BaseException | None = None):
         """
@@ -1432,6 +1525,11 @@ class Server:
 
             if experiment is None and getattr(env, '_active_experiment', None) is not None:
                 experiment = env._active_experiment
+            elif experiment is None and reporter and getattr(reporter, 'experiment_id', None) not in (None, 'world_setup'):
+                try:
+                    experiment = env.project.experiment(reporter.experiment_id)
+                except Exception:
+                    experiment = None
 
             exp_id = experiment.id if experiment else (getattr(reporter, 'experiment_id', None) or 'world_setup')
             artifacts = []
@@ -1490,10 +1588,16 @@ class Server:
                 if experiment and hasattr(experiment, 'dir') and Path(experiment.dir).is_dir():
                     self.store.update(Path(experiment.dir), filename="experiment.json", **fields)
                     self.store.update(Path(experiment.dir), filename="chat.json", **fields)
-                    # For root project manifest, preserve high-level project status without experiment-specific text/answer
-                    proj_fields = {k: v for k, v in fields.items() if k not in ('text', 'answer', 'error')}
-                    proj_fields['status'] = 'idle'
-                    self.store.update(project_dir, **proj_fields)
+                    # Keep world_setup's chat log, duration, and status isolated from experiment runs.
+                    existing_proj = self.store.read(project_dir, filename="project.json") or {}
+                    proj_fields = {
+                        k: v for k, v in fields.items()
+                        if k in ('scene_path', 'blend_path', 'glb_path', 'has_scene', 'has_blend', 'has_glb')
+                    }
+                    if existing_proj.get('status') == 'generating':
+                        proj_fields['status'] = 'complete' if (has_scene or existing_proj.get('log')) else 'ready'
+                    if proj_fields:
+                        self.store.update(project_dir, **proj_fields)
                 else:
                     self.store.update(project_dir, **fields)
             except Exception as exc:
@@ -1797,32 +1901,6 @@ class Server:
         self._list_projects(0, {})
 
     # ─────────────────────────────────────────────────────────────────────
-    # Local models
-    # ─────────────────────────────────────────────────────────────────────
-
-    def _local_ask(self, req_id, params):
-        """One-shot question to a local GGUF model. Unrelated to the build flow."""
-        model_name = params.get('model', 'qwen3-4b')
-        prompt = params.get('prompt', '').strip()
-
-        if not prompt:
-            emit({'id': req_id, 'error': 'Empty prompt'})
-            return
-
-        def run():
-            try:
-                from ai.local_llms import LocalLLM
-                reply = LocalLLM(model_name).ask(prompt)
-                emit({'id': req_id, 'result': {'text': reply.text,
-                                               'thought': reply.thought,
-                                               'code': reply.code}})
-            except Exception as exc:
-                log(f"Local LLM error: {exc}")
-                emit({'id': req_id, 'error': str(exc)})
-
-        threading.Thread(target=run, daemon=True).start()
-
-    # ─────────────────────────────────────────────────────────────────────
     # Explorer — live Blender .blend interactive exploration
     # ─────────────────────────────────────────────────────────────────────
 
@@ -1933,17 +2011,17 @@ class Server:
 import socket
 
 def _free_port(preferred: int = 8765) -> int:
-    """Return preferred if available and bindable, otherwise an ephemeral port."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        try:
-            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            probe.bind(("127.0.0.1", preferred))
-            return preferred
-        except OSError:
-            pass
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+    """Return preferred if available and bindable without SO_REUSEADDR hijacking, otherwise an ephemeral port."""
+    for port in (preferred, 0):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            try:
+                if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                    probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                probe.bind(("127.0.0.1", port))
+                return probe.getsockname()[1]
+            except OSError:
+                continue
+    raise OSError("Could not allocate a free loopback port")
 
 
 class ExplorerManager:
@@ -1955,7 +2033,14 @@ class ExplorerManager:
         self.thread = None
         self.port: int | None = None
         self.slug: str | None = None
+        self.auth_token: str | None = None
         self._lock = threading.Lock()
+
+    def _url(self) -> str | None:
+        if self.port is None:
+            return None
+        tok = f"?token={self.auth_token}" if self.auth_token else ""
+        return f"http://127.0.0.1:{self.port}/{tok}"
 
     def start(self, project_dir: Path, blend_path: Path, slug: str, preferred_port: int = 8765) -> dict:
         with self._lock:
@@ -1963,10 +2048,11 @@ class ExplorerManager:
             if self.slug == slug and self.server is not None and self.port is not None:
                 try:
                     with socket.create_connection(("127.0.0.1", self.port), timeout=0.2):
+                        url = self._url()
                         log(f"Explorer already running for {slug} at http://127.0.0.1:{self.port}/")
                         return {
                             "ok": True,
-                            "url": f"http://127.0.0.1:{self.port}/",
+                            "url": url,
                             "port": self.port,
                             "slug": slug,
                         }
@@ -1978,20 +2064,24 @@ class ExplorerManager:
             if not blend_path.exists():
                 raise FileNotFoundError(f"No .blend file found at {blend_path}")
 
+            import secrets
             from werkzeug.serving import make_server
-            import importlib
-            import explorer.server
-            try:
-                importlib.reload(explorer.server)
-            except Exception:
-                pass
             from explorer.server import create_app
 
-            port = _free_port(preferred_port)
-            app = create_app(project_dir, blend_path)
+            token = secrets.token_urlsafe(24)
+            app = create_app(project_dir, blend_path, auth_token=token)
             session = app.config.get("SESSION")
 
-            srv = make_server("127.0.0.1", port, app, threaded=True)
+            srv = None
+            for candidate_port in (preferred_port, 0):
+                try:
+                    srv = make_server("127.0.0.1", candidate_port, app, threaded=True)
+                    break
+                except OSError:
+                    continue
+            if srv is None:
+                raise OSError("Unable to bind Explorer HTTP server on loopback")
+            port = srv.server_port
             t = threading.Thread(target=srv.serve_forever, daemon=True)
             t.start()
 
@@ -2014,11 +2104,13 @@ class ExplorerManager:
             self.thread = t
             self.port = port
             self.slug = slug
+            self.auth_token = token
 
+            url = self._url()
             log(f"Explorer live for {slug} at http://127.0.0.1:{port}/")
             return {
                 "ok": True,
-                "url": f"http://127.0.0.1:{port}/",
+                "url": url,
                 "port": port,
                 "slug": slug,
             }
@@ -2050,6 +2142,7 @@ class ExplorerManager:
         self.thread = None
         self.port = None
         self.slug = None
+        self.auth_token = None
 
     def stop(self) -> dict:
         with self._lock:
@@ -2064,7 +2157,7 @@ class ExplorerManager:
                 "active": active,
                 "slug": self.slug,
                 "port": self.port,
-                "url": f"http://127.0.0.1:{self.port}/" if active else None,
+                "url": self._url() if active else None,
             }
 
 

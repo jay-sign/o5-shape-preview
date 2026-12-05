@@ -37,11 +37,30 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 import threading
 import time
 import uuid
 import hashlib
+
+
+def _rmtree_force(path: Path) -> None:
+    """Remove a directory tree on Windows even when read-only pinned world files exist."""
+    if not path.exists():
+        return
+
+    def _on_err(func, target, _exc):
+        try:
+            os.chmod(target, stat.S_IWRITE)
+            func(target)
+        except OSError:
+            pass
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=lambda f, p, e: _on_err(f, p, e))
+    else:
+        shutil.rmtree(path, onerror=_on_err)
 
 try:
     from utils.json_utils import safe_json_dumps, safe_json_loads, sanitize_for_json
@@ -421,13 +440,31 @@ class ProjectStore:
             self._write_registry(reg)
             return entry
 
+    @staticmethod
+    def _safe_child_name(name: str, label: str = "identifier") -> str:
+        """Ensure an identifier is a single, non-traversing child directory name."""
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or name in (".", "..")
+            or "\x00" in name
+            or "/" in name
+            or "\\" in name
+            or ".." in Path(name).parts
+        ):
+            raise ValueError(f"Invalid {label}: {name!r}")
+        return name
+
     def dir_for(self, slug: str) -> Path:
         if isinstance(slug, Path):
             return slug
         if isinstance(slug, str):
+            if "\x00" in slug or ".." in Path(slug).parts:
+                raise ValueError(f"Invalid project identifier: {slug!r}")
             p = Path(slug)
             if (p.is_absolute() or len(p.parts) > 1) and p.exists() and p.is_dir():
                 return p
+        self._safe_child_name(slug, "project slug")
         candidate = self.projects_dir / slug
         if candidate.is_dir():
             if self._is_project_dir(candidate) or not self._has_nested_projects(candidate):
@@ -457,7 +494,7 @@ class ProjectStore:
 
     def chat_dir_for(self, project_slug: str, chat_id: str) -> Path:
         """Return the path to a chat directory."""
-        return self.dir_for(project_slug) / "chats" / chat_id
+        return self.dir_for(project_slug) / "chats" / self._safe_child_name(chat_id, "chat_id")
 
     def ensure_dirs(self):
         """Create base_dir/projects if missing and migrate all projects to modern schema."""
@@ -989,7 +1026,6 @@ class ProjectStore:
         """
         p_dir = self._resolve_dir(target_dir)
         path = self._target_file(p_dir, filename)
-        tmp = path.with_suffix(path.suffix + ".tmp")
 
         try:
             payload = safe_json_dumps(data, indent=2)
@@ -999,15 +1035,9 @@ class ProjectStore:
 
         with self._lock:
             try:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                tmp.write_text(payload, encoding="utf-8")
-                os.replace(tmp, path)
+                write_text_atomic(path, payload, encoding="utf-8")
             except Exception as exc:
                 self._on_error(f"Failed to write {path}: {exc}")
-                try:
-                    tmp.unlink(missing_ok=True)
-                except Exception:
-                    pass
 
     def update(self, target_dir: Path | str, filename: str | dict | None = None, **fields) -> dict:
         """Read-modify-write project.json or chat.json under a single lock acquisition."""
@@ -1162,9 +1192,10 @@ class ProjectStore:
         slug = slug_override or p_dir.name
         is_active = active_slug == slug
 
-        data = self.read(p_dir, filename="project.json") or {}
-        if self._needs_legacy_migration(p_dir, data):
-            data = self.migrate_project(p_dir)
+        with self._lock:
+            data = self.read(p_dir, filename="project.json") or {}
+            if self._needs_legacy_migration(p_dir, data):
+                data = self.migrate_project(p_dir)
 
         experiments = self.list_chat_summaries(slug)
         experiment_count = len(experiments)
@@ -1280,30 +1311,31 @@ class ProjectStore:
         else:
             slug = project_dir.name
 
-        data = self.read(project_dir, filename="project.json")
-        if self._needs_legacy_migration(project_dir, data):
-            data = self.migrate_project(project_dir)
+        with self._lock:
+            data = self.read(project_dir, filename="project.json")
+            if self._needs_legacy_migration(project_dir, data):
+                data = self.migrate_project(project_dir)
 
-        chats = self.list_chat_summaries(slug)
-        chat_count = len(chats)
-        latest_chat_time = chats[0]["created"] if chats else None
-        first_prompt = chats[-1]["prompt"] if chats else (data.get("prompt") or slug.split('__')[0].replace('_', ' '))
+            chats = self.list_chat_summaries(slug)
+            chat_count = len(chats)
+            latest_chat_time = chats[0]["created"] if chats else None
+            first_prompt = chats[-1]["prompt"] if chats else (data.get("prompt") or slug.split('__')[0].replace('_', ' '))
 
-        name = data.get("name")
-        if not name or name == first_prompt or name == data.get("prompt") or len(name.split()) > 5:
-            extracted_title = None
-            for cand in [project_dir / "design.md", *(project_dir / "chats").glob("*/design.md")]:
-                if cand.is_file():
-                    try:
-                        extracted_title = extract_world_name_from_design(cand.read_text(encoding="utf-8"))
-                        if extracted_title:
-                            break
-                    except Exception:
-                        pass
-            name = extracted_title or derive_world_name(name or first_prompt)
-            if data and data.get("name") != name:
-                data["name"] = name
-                self.write(project_dir, data, filename="project.json")
+            name = data.get("name")
+            if not name or name == first_prompt or name == data.get("prompt") or len(name.split()) > 5:
+                extracted_title = None
+                for cand in [project_dir / "design.md", *(project_dir / "chats").glob("*/design.md")]:
+                    if cand.is_file():
+                        try:
+                            extracted_title = extract_world_name_from_design(cand.read_text(encoding="utf-8"))
+                            if extracted_title:
+                                break
+                        except Exception:
+                            pass
+                name = extracted_title or derive_world_name(name or first_prompt)
+                if data and data.get("name") != name:
+                    data["name"] = name
+                    self.write(project_dir, data, filename="project.json")
         created = float(data.get("created") or 0.0)
 
         scene = self.scene_for(project_dir)
@@ -1369,15 +1401,15 @@ class ProjectStore:
         with self._lock:
             manifest = self.read(project_dir, filename="project.json") or {}
             proj_id = manifest.get("id")
-            app_owned = project_dir.resolve().parent == self.projects_dir.resolve()
+            app_owned = project_dir.resolve().is_relative_to(self.projects_dir.resolve())
             if app_owned or delete_files:
-                shutil.rmtree(project_dir, ignore_errors=True)
+                _rmtree_force(project_dir)
+                self._slug_paths.pop(slug, None)
                 if proj_id:
                     try:
                         from project import default_app_data_dir
                         app_data_p = default_app_data_dir() / "projects" / proj_id
-                        if app_data_p.is_dir():
-                            shutil.rmtree(app_data_p, ignore_errors=True)
+                        _rmtree_force(app_data_p)
                     except Exception:
                         pass
                 action = "deleted"
@@ -1388,6 +1420,7 @@ class ProjectStore:
                     if item.get("slug") != slug and Path(item.get("path", "")).resolve() != project_dir.resolve()
                 ]
                 self._write_registry(reg)
+                self._slug_paths.pop(slug, None)
                 action = "unregistered"
         return action
 
@@ -1425,6 +1458,24 @@ class ProjectStore:
             data["name"] = new_slug
             data["slug"] = new_slug
             self.write(target_dir, data, filename="project.json")
+            self._slug_paths.pop(slug, None)
+            self._slug_paths[new_slug] = target_dir
+
+            for sub_name, mf in (("experiments", "experiment.json"), ("experiments", "chat.json"), ("chats", "chat.json")):
+                sub_dir = target_dir / sub_name
+                if sub_dir.is_dir():
+                    for child in sub_dir.iterdir():
+                        mpath = child / mf
+                        if child.is_dir() and mpath.is_file():
+                            try:
+                                mdata = safe_json_loads(mpath.read_text(encoding="utf-8", errors="replace"))
+                                if isinstance(mdata, dict):
+                                    mdata["project_slug"] = new_slug
+                                    if "slug" in mdata:
+                                        mdata["slug"] = new_slug
+                                    write_text_atomic(mpath, safe_json_dumps(mdata, indent=2))
+                            except Exception:
+                                pass
 
             try:
                 reg = self._load_registry()
@@ -1514,12 +1565,12 @@ class ProjectStore:
                     except Exception as exc:
                         self._on_error(f"Failed to summarize chat {d}: {exc}")
 
-        # 3. Base World Setup (only when a world/scene exists, or no experiments exist yet)
+        # 3. Base World Setup (when a scene or root chat history exists, or no experiments exist yet)
         if "world_setup" not in seen_ids:
             try:
                 is_active = bool(active_chat_id and active_chat_id == "world_setup")
                 w_summary = self.world_summary(project_slug, is_active=is_active)
-                if w_summary and (w_summary.get("has_scene") or len(summaries) == 0):
+                if w_summary and (w_summary.get("has_scene") or w_summary.get("has_chat") or len(summaries) == 0):
                     summaries.append(w_summary)
             except Exception as exc:
                 self._on_error(f"Failed to summarize world setup for {project_slug}: {exc}")
@@ -1532,6 +1583,7 @@ class ProjectStore:
 
     def experiment_summary(self, project_slug: str, experiment_id: str, *, is_active: bool = False) -> dict:
         """Returns a summary for one experiment."""
+        self._safe_child_name(experiment_id, "experiment_id")
         project_dir = self.dir_for(project_slug)
         exp_dir = project_dir / "experiments" / experiment_id
         artifacts_dir = exp_dir / "artifacts"
@@ -1639,7 +1691,9 @@ class ProjectStore:
             status = "generating"
         elif raw_status == "generating":
             status = "interrupted"
-        elif raw_status in ("complete", "needs_attention", "interrupted", "failed", "cancelled"):
+        elif raw_status in ("error", "failed"):
+            status = "failed"
+        elif raw_status in ("complete", "needs_attention", "interrupted", "cancelled", "stopped"):
             status = raw_status
         elif has_answer or has_review or artifacts:
             status = "complete"
@@ -1866,9 +1920,11 @@ class ProjectStore:
         glb_file = self.glb_for(project_dir)
         has_scene = has_world_xml or blend_file is not None or glb_file is not None or bool(detect_forms(project_dir))
 
+        has_root_conv = (project_dir / "conversation.json").is_file()
         raw_log = p_data.get("log") or []
+        has_chat = has_root_conv or bool(raw_log)
         prompt = p_data.get("prompt")
-        if not (has_scene or raw_log or prompt):
+        if not (has_scene or has_chat or prompt):
             return None
 
         title = "World Setup"
@@ -1882,10 +1938,8 @@ class ProjectStore:
                 pass
         if title == "World Setup" and prompt:
             clean_p = prompt.strip().splitlines()[0]
-            if len(clean_p) > 35:
-                title = f"World: {clean_p[:35]}…"
-            else:
-                title = f"World: {clean_p}"
+            short_p = f"{clean_p[:45]}…" if len(clean_p) > 45 else clean_p
+            title = f"World: {short_p}" if has_scene else short_p
 
         created = float(p_data.get("created") or 0.0)
         if created <= 0:
@@ -1894,7 +1948,9 @@ class ProjectStore:
             except Exception:
                 created = time.time()
 
-        raw_status = p_data.get("status", "complete" if has_scene else "ready")
+        raw_status = p_data.get("status")
+        if raw_status in (None, "", "idle"):
+            raw_status = "complete" if (has_scene or p_data.get("completed")) else "ready"
         status = "generating" if is_active else self.derive_status(raw_status, has_scene, is_active)
         duration = float(p_data.get("duration") or 0.0)
 
@@ -1925,6 +1981,7 @@ class ProjectStore:
             "scene_path": str(self.primary_world_path(project_dir)) if has_scene else None,
             "files": p_data.get("files") or [],
             "artifacts": artifacts,
+            "has_chat": has_chat,
             "is_world": True,
         }
 
@@ -2036,6 +2093,11 @@ class ProjectStore:
             if w_data:
                 return w_data
 
+        self._safe_child_name(chat_id, "chat_id")
+        with self._lock:
+            return self._load_chat_unlocked(project_dir, project_slug, chat_id, is_active=is_active)
+
+    def _load_chat_unlocked(self, project_dir: Path, project_slug: str, chat_id: str, *, is_active: bool = False) -> dict | None:
         # 1. Check experiments/
         exp_dir = project_dir / "experiments" / chat_id
         if not exp_dir.is_dir():
@@ -2345,6 +2407,7 @@ class ProjectStore:
         """Deletes an experiment or chat directory. False if neither was there."""
         if chat_id in ("world_setup", "base_world", "world"):
             return False
+        self._safe_child_name(chat_id, "chat_id")
         project_dir = self.dir_for(project_slug)
         exp_dir = project_dir / "experiments" / chat_id
         if not exp_dir.is_dir() and (project_dir / "experiments" / f"exp_legacy_{chat_id}").is_dir():
@@ -2361,17 +2424,16 @@ class ProjectStore:
             return False
 
         with self._lock:
-            shutil.rmtree(target, ignore_errors=True)
+            _rmtree_force(target)
             if target == exp_dir and chat_dir.is_dir():
-                shutil.rmtree(chat_dir, ignore_errors=True)
+                _rmtree_force(chat_dir)
             try:
                 manifest = self.read(project_dir, filename="project.json") or {}
                 proj_id = manifest.get("id")
                 if proj_id:
                     from project import default_app_data_dir
                     app_exp = default_app_data_dir() / "projects" / proj_id / "experiments" / chat_id
-                    if app_exp.is_dir():
-                        shutil.rmtree(app_exp, ignore_errors=True)
+                    _rmtree_force(app_exp)
             except Exception:
                 pass
         return True

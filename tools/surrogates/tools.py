@@ -579,7 +579,15 @@ def _build_surrogate_tools(store: Optional[SurrogateStore] = None) -> ToolCollec
         df_out = pd.DataFrame(candidates)
         saved_file = None
         if output_path:
-            p = Path(output_path).resolve()
+            try:
+                from tools.tool_scope import tool_scope
+            except ImportError:
+                p = Path(output_path).resolve()
+            else:
+                try:
+                    p = tool_scope.resolve(output_path, write=True)
+                except ValueError as exc:
+                    return {"success": False, "error": str(exc)}
             p.parent.mkdir(parents=True, exist_ok=True)
             if p.suffix.lower() == ".json":
                 df_out.to_json(p, orient="records", indent=2)

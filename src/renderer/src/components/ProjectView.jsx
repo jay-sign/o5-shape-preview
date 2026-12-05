@@ -859,6 +859,24 @@ export default function ProjectView({
   const [pendingInstruction, setPendingInstruction] = useState(null)
   const inputRef = useRef(null)
   const fileInputRef = useRef(null)
+  const attachmentsRef = useRef(attachments)
+  attachmentsRef.current = attachments
+
+  const revokeBlobUrl = useCallback((url) => {
+    if (typeof url === 'string' && url.startsWith('blob:')) {
+      try {
+        URL.revokeObjectURL(url)
+      } catch {}
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      for (const att of attachmentsRef.current || []) {
+        revokeBlobUrl(att?.previewUrl)
+      }
+    }
+  }, [revokeBlobUrl])
 
   // Clear pending instruction when it arrives in liveLog or when generation ends
   useEffect(() => {
@@ -999,7 +1017,11 @@ export default function ProjectView({
   }
 
   const removeAttachment = (idx) => {
-    setAttachments((prev) => prev.filter((_, i) => i !== idx))
+    setAttachments((prev) => {
+      const removed = prev[idx]
+      revokeBlobUrl(removed?.previewUrl)
+      return prev.filter((_, i) => i !== idx)
+    })
   }
 
   const handleSelectStarter = async (starter) => {

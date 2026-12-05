@@ -204,4 +204,4 @@ def test_an_unknown_place_is_reported_not_replaced_by_the_demo_city(tmp_path):
     import pytest
     from kernel import city_world
     with pytest.raises(city_world.CityWorldError, match="Could not load"):
-        city_world.build("Nowhere Land", 800, tmp_path / "o")
+        city_world.build("zzzxq_nonexistent_osm_place_98765", 800, tmp_path / "o")

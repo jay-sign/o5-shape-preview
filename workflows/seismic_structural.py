@@ -209,9 +209,11 @@ class SeismicStructuralWorkflow(BaseWorkflow):
                     header_json=json.dumps(headers),
                     rows_json=json.dumps(rows_tbl),
                 )
-                tbl_path = experiment.artifacts_dir / "seismic_report.md"
-                tbl_path.write_text(tbl_res.get("table", ""), encoding="utf-8")
-                artifacts_created.append("seismic_report.md")
+                md_text = tbl_res.get("markdown", tbl_res.get("table", ""))
+                if md_text:
+                    tbl_path = experiment.artifacts_dir / "seismic_report.md"
+                    tbl_path.write_text(md_text, encoding="utf-8")
+                    artifacts_created.append("seismic_report.md")
         except Exception as exc:
             print(f"Warning: could not generate seismic table: {exc}")
 

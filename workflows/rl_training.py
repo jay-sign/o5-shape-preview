@@ -188,28 +188,6 @@ def _maze_walls(size: int, density: float, seed: int, start, goal) -> set:
 
 
 class RLTrainingWorkflow(BaseWorkflow):
-    routing = "Train a reinforcement-learning policy (tabular Q-learning on a maze, PPO on continuous point navigation) and measure it against a random baseline on held-out seeds"
-
-    @property
-    def id(self) -> str:
-        return "rl_training"
-
-    @property
-    def tool_name(self) -> str:
-        return "run_rl_training"
-
-    @property
-    def title(self) -> str:
-        return "Reinforcement Learning Training"
-
-    @property
-    def description(self) -> str:
-        return (
-            "Uses the agentforge library (Q-learning and Stable-Baselines3 PPO through one RLTask interface). Trains a policy on a "
-            "random-walled maze or on continuous point navigation, evaluates it and a random baseline on held-out seeds, and "
-            "returns the learning curve, a comparison chart and the saved policy."
-        )
-
     @property
     def routing(self) -> str:
         return (
@@ -296,9 +274,17 @@ class RLTrainingWorkflow(BaseWorkflow):
                 if task == "project_world":
                     wx = ctx.project.world_xml if ctx.project is not None else None
                     if wx and wx.is_file():
-                        in_dirs["world"] = wx.parent
-                        if wx.name != "world.xml":
+                        proj_dir = ctx.project.dir.resolve()
+                        if wx.parent.resolve() != proj_dir:
+                            in_dirs["world"] = wx.parent
+                            if wx.name != "world.xml":
+                                in_files["world/world.xml"] = wx
+                        else:
                             in_files["world/world.xml"] = wx
+                            if (proj_dir / "world").is_dir():
+                                in_dirs["world"] = proj_dir / "world"
+                            if (proj_dir / "assets").is_dir():
+                                in_dirs["world/assets"] = proj_dir / "assets"
                 cloud_res = run_cloud_job(
                     ctx,
                     exp_dir=s.exp.dir,

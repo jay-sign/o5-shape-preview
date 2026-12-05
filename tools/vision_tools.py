@@ -51,10 +51,25 @@ def attach_file(path: str) -> ToolResponse:
         hint = " Use sample_video_frames to look at a video." if (mimetypes.guess_type(file_path.name)[0] or "").startswith("video/") else ""
         return ToolResponse(output={"success": False, "error": f"file is too large to attach ({size / 1e6:.0f} MB; limit {MAX_ATTACH_BYTES // 1_000_000} MB).{hint}"}, files=[])
     mime_type, _ = mimetypes.guess_type(file_path.name)
+    rel_path: str | None = None
+    for base, prefix in (
+        (getattr(tool_scope, "root", None), ""),
+        (getattr(tool_scope, "temp_dir", None), "temp/"),
+        (getattr(getattr(tool_scope, "project", None), "dir", None), ""),
+    ):
+        if base is None:
+            continue
+        try:
+            rel_path = prefix + str(file_path.relative_to(Path(base).resolve())).replace("\\", "/")
+            break
+        except ValueError:
+            continue
+    if rel_path is None:
+        rel_path = str(file_path).replace("\\", "/")
     return ToolResponse(
         output={
             "success": True,
-            "path": str(file_path.relative_to(tool_scope.root)),
+            "path": rel_path,
             "bytes": file_path.stat().st_size,
             "mime_type": mime_type or "application/octet-stream",
         },

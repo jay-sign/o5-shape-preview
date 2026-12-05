@@ -16,9 +16,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
-import torch
-import torch.nn as nn
-import torch.optim as optim
+try:
+    import torch
+    import torch.nn as nn
+    import torch.optim as optim
+except ImportError:
+    torch = None  # type: ignore[assignment]
+
+    class _NnStub:
+        Module = object
+
+    nn = _NnStub()  # type: ignore[assignment]
+    optim = None  # type: ignore[assignment]
 
 
 # ─────────────────────────────────────────────────────────────
@@ -102,6 +111,8 @@ class AdaptiveSurrogate:
     """
 
     def __init__(self, config: Optional[SurrogateConfig] = None):
+        if torch is None:
+            raise ImportError("AdaptiveSurrogate requires PyTorch (torch), which is not installed.")
         self.config = config or SurrogateConfig()
         self.models: List[SurrogateNet] = []
         self.input_dim: Optional[int] = None

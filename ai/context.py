@@ -382,6 +382,16 @@ class ContextManager:
             return self.compress_history(prepared, agent=agent)
         return prepared
 
+    def compact_trace_in_place(self, trace: list[dict], agent: Agent | None = None) -> bool:
+        """Compact an in-progress trace list in-place when over the token ceiling."""
+        if not self.should_compress_history(trace):
+            return False
+        compacted = self.compress_history(trace, agent=agent)
+        if compacted is not trace and len(compacted) < len(trace):
+            trace[:] = compacted
+            return True
+        return False
+
     def trim_history(self, history: list[dict], keep_recent: int | None = None) -> list[dict]:
         max_turns = self.history.max_turns if keep_recent is None else keep_recent
         if max_turns is None or len(history) <= max_turns:
@@ -443,6 +453,12 @@ class ContextManager:
             summary, len(older_text), len(summary), strategy_used, error=error
         )
         self._record(result)
+        if recent and recent[0].get("role") == "user":
+            ack_message = {
+                "role": "model",
+                "parts": [{"text": "Understood. Continuing from the compacted conversation summary."}],
+            }
+            return [summary_message, ack_message, *recent]
         return [summary_message, *recent]
 
     @staticmethod
@@ -480,8 +496,10 @@ class ContextManager:
         return "\n\n".join(lines)
 
     def _fallback_history(self, messages: list[dict]) -> str:
-        # Keep the newest complete messages that fit under the tool-output ceiling.
+        # Keep the newest complete messages that fit within the history token budget.
         max_chars = self.tools.max_chars
+        if self.history.max_tokens is not None:
+            max_chars = min(max_chars, max(4_000, int(self.history.max_tokens) * 2))
         kept = list(messages)
         while kept:
             text = self._history_to_text(kept)

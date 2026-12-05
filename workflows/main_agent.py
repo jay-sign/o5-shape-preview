@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from model_config import DEFAULT_MODEL
+from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL
 
 import fnmatch
 import json
@@ -29,6 +29,7 @@ _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 
 MEMORY_MESSAGES = 40          # recent conversation messages replayed to the model each turn
 MEMORY_MESSAGE_CHARS = 6000   # per replayed message
+MEMORY_TOTAL_CHARS = 80_000   # cap replayed seed history so Turn 1 leaves room for tools & tool outputs
 MAX_TOOL_ROUNDS = 90          # tool-call rounds per user turn before the turn is wrapped up
 SOFT_TOOL_ROUNDS = 35         # at this point the model is reminded to converge or report what is left
 
@@ -88,6 +89,7 @@ class MainAgent:
 
         self.agent = Agent(
             model=self.model,
+            client_type=DEFAULT_CLIENT_TYPE,
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
         )
@@ -293,6 +295,12 @@ class MainAgent:
             merged.pop(0)
         if merged and merged[-1]["role"] != "model":
             merged.pop()                       # chat() appends the next user message
+        # Drop oldest pairs when total seeded chars exceed MEMORY_TOTAL_CHARS
+        total_chars = sum(len(m["parts"][0].get("text", "")) for m in merged)
+        while len(merged) >= 2 and total_chars > MEMORY_TOTAL_CHARS:
+            for idx in range(2):
+                total_chars -= len(merged[0]["parts"][0].get("text", ""))
+                merged.pop(0)
         return merged
 
     # ─────────────────────────────────────────────────────────────────────────

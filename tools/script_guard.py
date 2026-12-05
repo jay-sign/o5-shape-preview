@@ -25,7 +25,8 @@ def _canonical(path) -> str:
 
 _roots = [_canonical(p) for p in os.environ.get("O5_WRITE_ROOTS", "").split(os.pathsep) if p]
 _deny = [_canonical(p) for p in os.environ.get("O5_DENY_ROOTS", "").split(os.pathsep) if p]
-_SECRET_PARTS = {".credentials", ".ssh", ".aws", ".gnupg"}
+_SECRET_PARTS = {".credentials", "credentials", ".ssh", ".aws", ".gnupg"}
+_SECRET_FILES = {"compute_config.json", "projects_registry.json", "credentials_data.json"}
 _NO_SPAWN = {"sh", "bash", "zsh", "dash", "fish", "ksh", "csh", "tcsh", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh",
              "rm", "rmdir", "del", "mv", "cp", "chmod", "chown", "curl", "wget", "ssh", "scp", "nc", "ncat", "sudo"}
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
@@ -97,7 +98,12 @@ def _is_secret(path) -> bool:
         return False
     low = [p.lower() for p in real.replace("\\", "/").split("/")]
     name = low[-1] if low else ""
-    return bool(set(low) & _SECRET_PARTS) or name.startswith(".env") or name.endswith((".pem", ".key", ".p12", ".pfx"))
+    return (
+        bool(set(low) & _SECRET_PARTS)
+        or name in _SECRET_FILES
+        or name.startswith(".env")
+        or name.endswith((".pem", ".key", ".p12", ".pfx"))
+    )
 
 
 def _hook(event: str, args: tuple) -> None:
@@ -116,9 +122,20 @@ def _hook(event: str, args: tuple) -> None:
         _check(args[1], "write")
     elif os.environ.get("O5_ALLOW_SPAWN") == "1" and event in ("subprocess.Popen", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty"):
         # worker commands may start helper programs (ffmpeg, blender) and worker processes of their own interpreter;
-        # a shell string or a file/network utility would step around the write confinement above
-        if event == "os.system" or os.path.basename(_first_cmd(args)).lower() in _NO_SPAWN:
+        # a shell string, file/network utility, or inline python -c would step around the write confinement above.
+        cmd0 = _first_cmd(args)
+        base = os.path.basename(cmd0).lower()
+        if event == "os.system" or base in _NO_SPAWN:
             raise PermissionError("[o5-guard] shells and file or network utilities cannot be started from a script. Call the library or program directly.")
+        if event == "subprocess.Popen" and not _is_library_probe(args):
+            argv = args[1] if len(args) > 1 and isinstance(args[1], (list, tuple)) else []
+            is_py = (
+                base in ("python", "python.exe", "python3", "python3.exe", "py", "py.exe")
+                or base.startswith("python3.")
+                or (cmd0 and os.path.realpath(cmd0) == os.path.realpath(sys.executable))
+            )
+            if is_py and any(str(a) == "-c" or str(a).startswith("-c") or str(a) == "-" for a in argv[1:3]):
+                raise PermissionError("[o5-guard] inline Python subprocesses (-c/stdin) are not allowed from a guarded script.")
         return
     elif event == "subprocess.Popen" and _is_library_probe(args):
         return    # library loaders (ctypes.util.find_library, glfw's version check; both run when importing mujoco on Linux)

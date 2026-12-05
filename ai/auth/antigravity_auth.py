@@ -47,6 +47,7 @@ class OAuthCallbackHandler(BaseHTTPRequestHandler):
     """HTTP handler to capture OAuth callback."""
 
     auth_code: Optional[str] = None
+    auth_state: Optional[str] = None
     error: Optional[str] = None
 
     def log_message(self, format: str, *args) -> None:
@@ -59,6 +60,7 @@ class OAuthCallbackHandler(BaseHTTPRequestHandler):
 
         if "code" in params:
             OAuthCallbackHandler.auth_code = params["code"][0]
+            OAuthCallbackHandler.auth_state = params.get("state", [None])[0]
             self._send_success_response()
         elif "error" in params:
             OAuthCallbackHandler.error = params.get("error_description", params["error"])[0]
@@ -263,15 +265,18 @@ class OAuthCallbackHandler(BaseHTTPRequestHandler):
 
 def login():
     """Authenticate with Google OAuth via browser."""
+    import secrets
     print("\nOpening browser for Google login...")
     print("Please check your browser window.")
 
+    state = secrets.token_urlsafe(32)
     # Build authorization URL
     auth_params = {
         "client_id": CLIENT_ID,
         "redirect_uri": REDIRECT_URI,
         "response_type": "code",
         "scope": " ".join(SCOPES),
+        "state": state,
         "access_type": "offline",
         "prompt": "consent",
     }
@@ -279,6 +284,7 @@ def login():
 
     # Start local server
     OAuthCallbackHandler.auth_code = None
+    OAuthCallbackHandler.auth_state = None
     OAuthCallbackHandler.error = None
 
     server = HTTPServer(("localhost", REDIRECT_PORT), OAuthCallbackHandler)
@@ -303,6 +309,10 @@ def login():
 
     if not OAuthCallbackHandler.auth_code:
         print("\n✗ Authentication timed out.")
+        return
+
+    if OAuthCallbackHandler.auth_state != state:
+        print("\n✗ State mismatch — possible CSRF attack!")
         return
 
     print("\nAuthorization code received. Exchanging for tokens...")

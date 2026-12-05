@@ -47,7 +47,11 @@ def test_script_outside_experiment_refused(exp, tmp_path):
 
 def test_spawn_allowed_for_worker_scripts(exp):
     _, e = exp
-    (e.dir / "sp.py").write_text("import subprocess;print(subprocess.run(['echo','spawned'],capture_output=True,text=True).stdout)")
+    (e.dir / "sp.py").write_text(
+        "import subprocess, sys\n"
+        "res = subprocess.run([sys.executable, '--version'], capture_output=True, text=True)\n"
+        "print((res.stdout or res.stderr).strip(), 'spawned')\n"
+    )
     out = run_command(["python3", "sp.py"])
     assert out["success"] is True and "spawned" in out["stdout"], out
 

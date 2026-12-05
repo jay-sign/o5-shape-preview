@@ -1,7 +1,7 @@
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
-const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
+const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 const REPO = path.resolve(__dirname, '..', '..'), OUT = REPO + '/out/renderer';
-const SHOTS = process.env.UI_SHOTS || '/tmp/uitest';
+const SHOTS = process.env.UI_SHOTS || path.join(os.tmpdir(), 'uitest');
 fs.mkdirSync(SHOTS, { recursive: true });
 const DATA = fs.mkdtempSync(SHOTS + '/data-'), PROJ = fs.mkdtempSync(SHOTS + '/proj-');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
@@ -11,7 +11,13 @@ const srv = http.createServer((q, r) => {
 });
 (async () => {
   await new Promise(r => srv.listen(8765, r));
-  const py = cp.spawn('python3', ['server.py'], { cwd: REPO, env: { ...process.env, PYTHONUNBUFFERED: '1', MUJOCO_GL: 'egl' } });
+  const venvPy = process.platform === 'win32'
+    ? path.join(REPO, '.venv', 'Scripts', 'python.exe')
+    : path.join(REPO, '.venv', 'bin', 'python');
+  const pyExe = fs.existsSync(venvPy) ? venvPy : (process.platform === 'win32' ? 'python' : 'python3');
+  const pyEnv = { ...process.env, PYTHONUNBUFFERED: '1' };
+  if (process.platform === 'linux') pyEnv.MUJOCO_GL = 'egl';
+  const py = cp.spawn(pyExe, ['server.py'], { cwd: REPO, env: pyEnv });
   let id = 0, ready = false, projects = [], page, buf = '';
   const log = [];
   py.stderr.on('data', d => log.push('PY ' + d.toString().slice(0, 300)));

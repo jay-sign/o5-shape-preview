@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from model_config import DEFAULT_MODEL
+from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL
 
 import json
 import os
@@ -31,7 +31,7 @@ from tools import (
     qa_tools,
     tool_scope,
 )
-from .base import BaseWorkflow, WorkflowContext
+from .base import BaseWorkflow, WorkflowContext, make_ask_user_tool
 
 _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 
@@ -341,10 +341,16 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             reporter.bind_experiment(experiment)
 
         resolved_references = self._resolve_references(project, experiment, references, reporter)
-        tool_scope.set_context(project=project, experiment=experiment)
+        tool_scope.set_context(
+            project=project,
+            experiment=experiment,
+            world=ctx.extra.get("world") if hasattr(ctx, "extra") else None,
+            compute_ctx=ctx,
+        )
 
         base_agent = Agent(
             model=getattr(ctx, "model", None) or DEFAULT_MODEL,
+            client_type=DEFAULT_CLIENT_TYPE,
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
         )
@@ -374,7 +380,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             experiment_design_tools,
         )
         if ctx.ask_user:
-            designer.tools.add(ctx.ask_user)
+            designer.tools.add(make_ask_user_tool(ctx.ask_user))
 
         self._execute_agent_loop(designer, prompt, files=resolved_references, ctx=ctx)
 

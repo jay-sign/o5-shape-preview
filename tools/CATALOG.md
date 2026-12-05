@@ -71,7 +71,7 @@ The Worker has access to mathematical and evolutionary search engines:
 The Worker can produce professional deliverables:
 
 - **Video:**
-  - MuJoCo frames via `mujoco.Renderer` (`MUJOCO_GL=egl`) written to MP4 with `imageio`; follow-camera and side-by-side comparisons are done by the Worker. Cinematic Blender video comes only from the `run_visual_physics` workflow.
+  - MuJoCo frames via `mujoco.Renderer` (`MUJOCO_GL=egl` auto-configured on headless Linux; leave unset on Windows/macOS) written to MP4 with `imageio`; follow-camera and side-by-side comparisons are done by the Worker. Cinematic Blender video comes only from the `run_visual_physics` workflow.
 - **Visuals & Architecture Diagrams (`visuals_tools` in `tools.artifacts`)**:
   - `make_diagram`: Automatic Sugiyama layout for system architecture, pipeline, flow, and hierarchy diagrams (SVG + PNG).
   - `make_sequence_diagram`: Sequence diagram of communication across services or agent tool loops.

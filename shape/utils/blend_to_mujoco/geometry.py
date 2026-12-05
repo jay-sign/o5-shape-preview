@@ -247,6 +247,8 @@ def _hull_geom(hull) -> CollisionGeom:
 
 
 def _plan(m: trimesh.Trimesh, hint: str, q: dict, allow_split: bool) -> CollisionPlan:
+    if hint == "none":
+        return CollisionPlan("none", [])
     diag = float(np.linalg.norm(m.extents))
     pts = _samples(m)
     if hint in ("auto", "box") and (hint == "box" or _is_sheet(m)):

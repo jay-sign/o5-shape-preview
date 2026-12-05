@@ -23,8 +23,13 @@ MAX_DRAFTS = 4          # up to 3 drafts plus 1 final run (matches prompts/kit_a
 def _make_agent():
     """The agent factory; replaced in tests."""
     from ai import Agent
-    from model_config import DEFAULT_MODEL
-    return Agent(model=DEFAULT_MODEL, prompts_dir=_PACKAGE_DIR / "prompts", primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None)
+    from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL
+    return Agent(
+        model=DEFAULT_MODEL,
+        client_type=DEFAULT_CLIENT_TYPE,
+        prompts_dir=_PACKAGE_DIR / "prompts",
+        primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
+    )
 
 
 def _first_message(wf: BaseWorkflow, kit, project, brief: str, engine_doc: str) -> str:

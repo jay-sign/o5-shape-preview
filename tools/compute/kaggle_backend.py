@@ -15,6 +15,8 @@ KAGGLE_API = "https://www.kaggle.com/api/v1"
 INPUT_DATASET_SLUG = "o5-shape-job-input"
 RUNNER_KERNEL_SLUG = "o5-shape-compute-runner"
 
+_KAGGLE_PUSH_LOCK = __import__("threading").Lock()
+
 _KERNEL_BOOTSTRAP_TEMPLATE = r'''
 import json, os, pathlib, shutil, socket, subprocess, sys, tempfile, zipfile
 
@@ -25,7 +27,12 @@ OUT_DIR = pathlib.Path(tempfile.mkdtemp(prefix="o5_out_"))
 
 bundle_candidates = list(IN_ROOT.rglob("*.o5bundle")) + list(IN_ROOT.rglob("job*.zip"))
 if bundle_candidates:
+    root_real = os.path.realpath(JOB_DIR)
     with zipfile.ZipFile(bundle_candidates[0], "r") as zf:
+        for info in zf.infolist():
+            dest_real = os.path.realpath(os.path.join(root_real, info.filename))
+            if dest_real != root_real and not dest_real.startswith(root_real + os.sep):
+                raise RuntimeError(f"Unsafe zip member path: {info.filename!r}")
         zf.extractall(JOB_DIR)
 else:
     manifests = list(IN_ROOT.rglob("manifest.json"))
@@ -269,7 +276,7 @@ class KaggleBackend:
             p = repo_root / sub
             if p.is_dir():
                 dirs[sub] = p
-        for lib in ("agentforge", "evolab", "o5_studio"):
+        for lib in ("agentforge", "cityflow", "evolab", "o5_studio"):
             p = repo_root / "libs" / lib / lib
             if p.is_dir():
                 dirs[f"libs/{lib}/{lib}"] = p
@@ -289,9 +296,10 @@ class KaggleBackend:
         job_id = str(manifest.get("job_id") or f"kaggle_{int(time.time())}")
         staged_zip = Path(job_zip).with_name("job_kaggle.o5bundle")
         self._package_with_runtime(Path(job_zip), staged_zip)
-        self._push_input_dataset(staged_zip, job_id)
-        # Brief settle window for private dataset version indexing before kernel push
-        time.sleep(2.0)
+        with _KAGGLE_PUSH_LOCK:
+            self._push_input_dataset(staged_zip, job_id)
+            # Brief settle window for private dataset version indexing before kernel push
+            time.sleep(2.0)
 
         payload = {
             "slug": self._kernel_ref,

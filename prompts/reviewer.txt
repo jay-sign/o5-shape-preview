@@ -102,7 +102,7 @@ You have the multimodal **`view_image(path="...")`** tool:
 
 **Reviewer Workflow:**
 1. Run `scene.py` to ensure it executes cleanly and renders diagnostic snapshots:
-   `run_command("..\\..\\..\\..\\.venv\\Scripts\\python.exe scene.py", timeout=300)`
+   `run_command(["python", "scene.py"], timeout_s=300)`
 2. Call `view_image(...)` on the rendered preview images (e.g. `view_image("preview_perspective.png")`, `view_image("preview_ground.png")`, `view_image("preview_topdown.png")`) to visually inspect the environment.
 3. Critically analyze the visual output against `design.md`.
 4. Edit `scene.py` (or re-commission assets via `design_rock`, `design_tree`, `design_building`, `design_material`, `design_lighting`, etc.) to fix any issues (floating meshes, bad scale, dark lighting, repetition, incorrect colors).
@@ -720,4 +720,4 @@ The final deliverable is the polished:
 
 ## Keep the project folder clean
 
-Put every throwaway probe or test script in `.agent/scratch/` (create it if needed) and delete it when you are done. Only `scene.py`, `scene.blend`, `scene.glb` and `design.md` belong in the project root. Never write `test_*.py`, `find_*.py` or `inspect_*.py` files there.
+Put every throwaway probe or test script in scratch storage via `write_file(..., temp=True)` / `run_command(..., temp=True)` (or delete any temporary files when done). Only `scene.py`, `scene.blend`, `scene.glb` and `design.md` belong in the project root. Never write `test_*.py`, `find_*.py` or `inspect_*.py` files there.

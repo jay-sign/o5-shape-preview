@@ -4,16 +4,24 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from tools.scratch import make_scratch, prune, prune_experiment, scratch
 
-SKIP_DIRS = {"libs", "projects", "node_modules", "out", "scratch", "tests", ".venv", "generators", "_inspect", "__pycache__", ".git", "release", "dist"}
-ALLOW = {"tools/scratch.py", "tools/code_editor.py", "shape_tools/replay.py"}   # code_editor: atomic-rename temp beside target; replay: child process, dir=$O5_TEMP_DIR
+SKIP_DIRS = {"libs", "projects", "demos", "sandbox", "cloud_worker", "backend-bundle", "build", "node_modules", "out", "scratch", "tests", ".venv", "generators", "_inspect", "__pycache__", ".git", "release", "dist"}
+ALLOW = {"tools/scratch.py", "tools/code_editor.py", "shape_tools/replay.py", "tools/compute/kaggle_backend.py", "tools/compute/runner_entry.py"}   # kaggle_backend: remote Kaggle bootstrap script string; runner_entry: runs inside isolated cloud job_dir
 BANNED = re.compile(r"tempfile\.(mkdtemp|TemporaryDirectory|NamedTemporaryFile|gettempdir|mkstemp)|\"\.temp\"|'\.temp'|/ \"_frames\"|_temp_video_frames")
+
+
+def _iter_python_files():
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for fname in filenames:
+            if fname.endswith(".py"):
+                yield Path(dirpath) / fname
 
 
 def test_no_system_or_visible_temp_in_source():
     bad = []
-    for p in ROOT.rglob("*.py"):
+    for p in _iter_python_files():
         rel = p.relative_to(ROOT).as_posix()
-        if SKIP_DIRS & set(p.relative_to(ROOT).parts) or rel in ALLOW:
+        if rel in ALLOW:
             continue
         for n, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
             if BANNED.search(line) and not line.lstrip().startswith("#"):

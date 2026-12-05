@@ -803,10 +803,30 @@ command_tools = ToolCollection()
 
 
 def _checked(command: list[str], env: dict[str, str] | None):
-    """When an experiment is active, apply the agent path policy to the command (see script_runner.guard_command)."""
+    """Apply path/command policy for active experiment or project context."""
     from .tool_scope import tool_scope
     experiment = tool_scope.experiment
     if experiment is None:
+        if tool_scope.project is None or not command:
+            return command, env
+        from .fs_policy import FsPolicy, PolicyError, is_secret
+        from .script_runner import _PY_NAMES, _SHELLS, guard_command
+        program = Path(command[0]).name.lower()
+        if program in _SHELLS:
+            raise ValueError("shells are not available. Run the program directly with run_command, or write a Python script and run it.")
+        is_python = program in _PY_NAMES or program.startswith("python3.") or Path(command[0]).resolve() == Path(sys.executable).resolve()
+        if is_python:
+            rest = command[1:]
+            if rest and rest[0] == "-m" and len(rest) > 1 and rest[1] in ("pytest", "unittest"):
+                return command, env
+            if not rest or rest[0].startswith("-"):
+                raise ValueError("inline Python (-c, -m, stdin) is not available. Write the code to a .py file inside the project and run it with run_command(['python', 'file.py']).")
+            try:
+                script = tool_scope.resolve(rest[0], must_exist=True, write=True)
+            except ValueError as exc:
+                raise ValueError(str(exc)) from exc
+            if is_secret(script) or script.suffix != ".py" or not script.is_file():
+                raise ValueError(f"'{rest[0]}' is not an allowed .py file inside the project.")
         return command, env
     from .fs_policy import FsPolicy, PolicyError
     from .script_runner import guard_command
@@ -815,6 +835,12 @@ def _checked(command: list[str], env: dict[str, str] | None):
     except PolicyError as exc:
         raise ValueError(str(exc)) from exc
     return argv, ({**(env or {}), **extra} if extra else env)
+
+
+def _check_shell_allowed() -> None:
+    from .tool_scope import tool_scope
+    if tool_scope.experiment is not None or tool_scope.project is not None:
+        raise ValueError("shells are not available inside a project or experiment. Use run_command with an argument list.")
 
 
 def _guard(fn):
@@ -873,6 +899,7 @@ def run_shell(script: str, cwd: str = ".", timeout_s: int = 120, wait_s: float =
         temp: If True, executes inside the experiment's temporary AppData directory (keeps project root clean).
     """
     target_cwd = "temp" if temp and cwd == "." else cwd
+    _check_shell_allowed()
     return _engine.run(script, shell=True, cwd=target_cwd, timeout_s=timeout_s, wait_s=wait_s, env=env, max_chars=max_chars)
 
 
@@ -913,6 +940,7 @@ def start_shell(script: str, cwd: str = ".", timeout_s: int = 600, env: dict[str
         temp: If True, executes inside the experiment's temporary AppData directory (keeps project root clean).
     """
     target_cwd = "temp" if temp and cwd == "." else cwd
+    _check_shell_allowed()
     return _engine.start(script, shell=True, cwd=target_cwd, timeout_s=timeout_s, env=env, interactive=interactive)
 
 

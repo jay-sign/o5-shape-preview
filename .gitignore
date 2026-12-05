@@ -141,6 +141,10 @@ server/node_modules/
 /sandbox
 /ai/.credentials
 /checkpoints
+compute_config.json
+projects_registry.json
+out.txt
+xx.xls
 
 # One-off dev scripts
 scratch/

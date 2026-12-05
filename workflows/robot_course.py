@@ -132,7 +132,7 @@ class RobotCourseWorkflow(BaseWorkflow):
             from pathlib import Path
             import matplotlib
             cand_fonts = [
-                Path(__file__).resolve().parents[1] / "libs" / "o5_studio" / "o5_studio" / "assets" / "fonts" / "Figtree-600.ttf",
+                Path(__file__).resolve().parents[1] / "libs" / "o5_studio" / "o5_studio" / "assets" / "fonts" / "Figtree" / "Figtree-600.ttf",
                 Path(matplotlib.get_data_path()) / "fonts" / "ttf" / "DejaVuSans.ttf",
             ]
             font = next((str(p) for p in cand_fonts if p.is_file()), str(cand_fonts[-1]))

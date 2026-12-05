@@ -237,4 +237,4 @@ Ensure that:
 
 ## Keep the project folder clean
 
-Put every throwaway probe or test script in `.agent/scratch/` (create it if needed) and delete it when you are done. Only `scene.py`, `scene.blend`, `scene.glb` and `design.md` belong in the project root. Never write `test_*.py`, `find_*.py` or `inspect_*.py` files there.
+Put every throwaway probe or test script in scratch storage via `write_file(..., temp=True)` / `run_command(..., temp=True)` (or delete any temporary files when done). Only `scene.py`, `scene.blend`, `scene.glb` and `design.md` belong in the project root. Never write `test_*.py`, `find_*.py` or `inspect_*.py` files there.

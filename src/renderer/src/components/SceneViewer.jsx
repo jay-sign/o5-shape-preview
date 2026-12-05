@@ -27,6 +27,31 @@ export default function SceneViewer({ glbPath, onBack }) {
 
     let raf
     let mounted = true
+    let envTexture = null
+
+    const disposeMaterial = (mat) => {
+      if (!mat) return
+      const texKeys = ['map', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'normalMap', 'aoMap', 'bumpMap', 'alphaMap', 'lightMap', 'envMap']
+      for (const key of texKeys) {
+        if (mat[key] && typeof mat[key].dispose === 'function') {
+          mat[key].dispose()
+        }
+      }
+      if (typeof mat.dispose === 'function') mat.dispose()
+    }
+
+    const disposeObjectTree = (root) => {
+      if (!root) return
+      root.traverse((obj) => {
+        if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+          obj.geometry.dispose()
+        }
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+          mats.forEach(disposeMaterial)
+        }
+      })
+    }
 
     const W = container.clientWidth
     const H = container.clientHeight
@@ -52,7 +77,7 @@ export default function SceneViewer({ glbPath, onBack }) {
       const pmrem = new THREE.PMREMGenerator(renderer)
       pmrem.compileEquirectangularShader()
       const roomEnv = new RoomEnvironment()
-      const envTexture = pmrem.fromScene(roomEnv, 0.04).texture
+      envTexture = pmrem.fromScene(roomEnv, 0.04).texture
       scene.environment = envTexture
       roomEnv.dispose()
       pmrem.dispose()
@@ -148,7 +173,10 @@ export default function SceneViewer({ glbPath, onBack }) {
           buffer.buffer || buffer,
           '',
           (gltf) => {
-            if (!mounted) return
+            if (!mounted) {
+              disposeObjectTree(gltf?.scene)
+              return
+            }
             const model = gltf.scene
             scene.add(model)
 
@@ -270,6 +298,12 @@ export default function SceneViewer({ glbPath, onBack }) {
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('resize', onResize)
       window.removeEventListener('wheel', onWheel)
+      disposeObjectTree(scene)
+      if (envTexture && typeof envTexture.dispose === 'function') {
+        envTexture.dispose()
+      }
+      scene.environment = null
+      renderer.renderLists?.dispose?.()
       renderer.dispose()
       if (container.contains(renderer.domElement)) container.removeChild(renderer.domElement)
     }

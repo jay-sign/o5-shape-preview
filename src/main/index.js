@@ -145,7 +145,11 @@ const OPENABLE_EXTENSIONS = new Set([
 function isInsideApprovedRoot(candidate) {
   try {
     const resolved = resolve(candidate)
-    return [...approvedFileRoots].some((root) => resolved === root || resolved.startsWith(root + sep))
+    const cmp = process.platform === 'win32' ? resolved.toLowerCase() : resolved
+    return [...approvedFileRoots].some((root) => {
+      const r = process.platform === 'win32' ? root.toLowerCase() : root
+      return cmp === r || cmp.startsWith(r + sep)
+    })
   } catch {
     return false
   }
@@ -167,9 +171,11 @@ function rememberProjectPaths(value) {
 }
 
 // Internal data directory for projects
-const dataDir = isDev
-  ? join(__dirname, '../..')
-  : join(app.getPath('userData'), 'o5-shape-data')
+const dataDir = process.env.O5_DATA_DIR
+  ? resolve(process.env.O5_DATA_DIR)
+  : isDev
+    ? join(__dirname, '../..')
+    : join(app.getPath('userData'), 'o5-shape-data')
 
 function resolveAppIconPath() {
   const iconFile = process.platform === 'win32' ? 'icon.ico' : 'icon.png'
@@ -283,6 +289,7 @@ app.whenReady().then(() => {
   addApprovedFileRoot(join(dataDir, 'projects'))
   addApprovedFileRoot(join(dataDir, 'demos'))
   addApprovedFileRoot(join(process.resourcesPath, 'starters'))
+  addApprovedFileRoot(app.getPath('userData'))
   if (process.env.LOCALAPPDATA) {
     addApprovedFileRoot(join(process.env.LOCALAPPDATA, 'o5-shape-preview'))
   }

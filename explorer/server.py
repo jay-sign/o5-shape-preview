@@ -21,9 +21,11 @@ Two things here are load-bearing rather than defensive:
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -476,14 +478,17 @@ class Session:
 
     def shutdown(self) -> None:
         proc, self.proc, self.opened = self.proc, None, {}
-        if proc is None or proc.poll() is not None:
-            return
         try:
-            proc.stdin.write(proto.encode({"id": 0, "cmd": "quit"}))
-            proc.stdin.flush()
-            proc.wait(timeout=10)
-        except Exception:
-            proc.kill()
+            if proc is not None and proc.poll() is None:
+                try:
+                    proc.stdin.write(proto.encode({"id": 0, "cmd": "quit"}))
+                    proc.stdin.flush()
+                    proc.wait(timeout=2)
+                except Exception:
+                    proc.kill()
+        finally:
+            if self.frame_dir.is_dir():
+                shutil.rmtree(self.frame_dir, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------------
@@ -491,10 +496,25 @@ class Session:
 # ---------------------------------------------------------------------------
 
 
-def create_app(project: Path, blend: Path | None = None) -> Flask:
+_LOCAL_ORIGIN_RE = re.compile(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$", re.IGNORECASE)
+
+
+def _apply_cors_headers(response: Response) -> Response:
+    """Restrict CORS strictly to loopback origins and omit Private-Network exposure."""
+    origin = request.headers.get("Origin", "")
+    if origin and _LOCAL_ORIGIN_RE.match(origin):
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Vary"] = "Origin"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-Explorer-Token"
+    return response
+
+
+def create_app(project: Path, blend: Path | None = None, *, auth_token: str | None = None) -> Flask:
     app = Flask(__name__, static_folder=None)
     session = Session(Path(project), blend)
     app.config["SESSION"] = session
+    app.config["AUTH_TOKEN"] = auth_token
 
     def fail(exc: Exception, status: int = 500) -> Response:
         response = jsonify({
@@ -505,23 +525,34 @@ def create_app(project: Path, blend: Path | None = None) -> Flask:
         response.status_code = status
         return response
 
+    @app.before_request
+    def check_token() -> Response | None:
+        if not auth_token or request.method == "OPTIONS":
+            return None
+        # Static JS/CSS assets under /web/ have no side effects and load inside index.html.
+        if request.endpoint == "asset":
+            return None
+        supplied = request.headers.get("X-Explorer-Token", "")
+        if not supplied:
+            auth = request.headers.get("Authorization", "")
+            if auth.startswith("Bearer "):
+                supplied = auth[7:].strip()
+        if not supplied:
+            supplied = request.args.get("token", "")
+        if not supplied or not hmac.compare_digest(supplied, auth_token):
+            resp = jsonify({"ok": False, "error": "Unauthorized"})
+            resp.status_code = 401
+            return resp
+        return None
+
     @app.after_request
     def add_cors_headers(response: Response) -> Response:
-        response.headers["Access-Control-Allow-Origin"] = "*"
-        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS, PUT, DELETE"
-        response.headers["Access-Control-Allow-Headers"] = "*"
-        response.headers["Access-Control-Allow-Private-Network"] = "true"
-        return response
+        return _apply_cors_headers(response)
 
     @app.route("/", defaults={"path": ""}, methods=["OPTIONS"])
     @app.route("/<path:path>", methods=["OPTIONS"])
     def options_preflight(path=""):
-        resp = Response("", status=204)
-        resp.headers["Access-Control-Allow-Origin"] = "*"
-        resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS, PUT, DELETE"
-        resp.headers["Access-Control-Allow-Headers"] = "*"
-        resp.headers["Access-Control-Allow-Private-Network"] = "true"
-        return resp
+        return _apply_cors_headers(Response("", status=204))
 
     @app.get("/")
     def index() -> Response:
@@ -632,8 +663,9 @@ def serve(
     host: str = "127.0.0.1",
     port: int = 8765,
     blend: Path | None = None,
+    auth_token: str | None = None,
 ) -> None:
-    app = create_app(project, blend)
+    app = create_app(project, blend, auth_token=auth_token)
     # threaded so a probe or a /scene poll is not stuck behind a Cycles frame at
     # the HTTP layer; the worker itself is still strictly one at a time.
     app.run(host=host, port=port, threaded=True, debug=False, use_reloader=False)

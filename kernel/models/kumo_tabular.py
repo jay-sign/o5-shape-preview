@@ -23,7 +23,10 @@ import os
 import sys
 import numpy as np
 import pandas as pd
-import torch
+try:
+    import torch
+except ImportError:
+    torch = None  # type: ignore[assignment]
 
 try:                                   # NVIDIA's foundation-model package is optional; the rest of kernel.models must load without it
     import sdm
@@ -110,8 +113,8 @@ class KumoTabular:
         size: Literal["small", "medium", "large"] = "large",
         device: Optional[Union[str, torch.device]] = None,
     ):
-        if sdm is None:
-            raise ImportError("The KumoTabular foundation model needs the 'sdm' package, which is not installed here. Use backend='adaptive_ensemble' for numeric data.")
+        if torch is None or sdm is None:
+            raise ImportError("The KumoTabular foundation model needs both 'torch' and 'sdm', which are not installed here. Use backend='adaptive_ensemble' for numeric data.")
         self.task_str = "regression"
         self.task = sdm.Task.regression
         self.size = size

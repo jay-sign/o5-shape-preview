@@ -91,7 +91,11 @@ jobs:
       - name: Assemble Standalone Python Backend
         shell: bash
         run: |
-          python build_backend.py
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./.venv/Scripts/python build_backend.py
+          else
+            ./.venv/bin/python build_backend.py
+          fi
 
       - name: Install Node Dependencies
         run: npm ci || npm install

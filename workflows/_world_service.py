@@ -208,7 +208,7 @@ def create_world(ctx: WorkflowContext, prompt: str | None = None, references: li
     used_fallback = False
     failure: str | None = None
     try:
-        env = Environment(project, reporter=reporter, model=getattr(ctx, "model", None))
+        env = Environment(project, reporter=reporter, files=references, model=getattr(ctx, "model", None))
         if hasattr(ctx, "extra") and ctx.extra.get("world"):
             ctx.extra["world"]._active_env = env
         env.generate(effective_prompt)

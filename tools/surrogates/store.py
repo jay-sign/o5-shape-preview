@@ -19,7 +19,10 @@ from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
-import torch
+try:
+    import torch
+except ImportError:
+    torch = None  # type: ignore[assignment]
 
 # Ensure headless root is in sys.path
 _HEADLESS_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -53,12 +56,12 @@ def load_dataset(data: Union[dict, list, str, Path, pd.DataFrame]) -> pd.DataFra
             return pd.DataFrame(data, columns=cols)
         raise ValueError("Unsupported list structure for dataset.")
     elif isinstance(data, (str, Path)):
-        csv_path = data
         try:
             from tools.tool_scope import tool_scope
-            csv_path = tool_scope.resolve(csv_path, must_exist=True)
-        except Exception:
-            csv_path = Path(csv_path).resolve()
+        except ImportError:
+            csv_path = Path(data).resolve()
+        else:
+            csv_path = tool_scope.resolve(data, must_exist=True)
 
         if not csv_path.is_file():
             raise FileNotFoundError(f"Dataset CSV file not found: {csv_path}")

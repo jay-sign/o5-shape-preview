@@ -31,6 +31,7 @@ class ToolScope:
         self._default_project: Any = None
         self._default_experiment: Any = None
         self._default_world: Any = None
+        self._default_compute_ctx: Any = None
 
         self._bound_root: ContextVar[Path | None] = ContextVar("bound_tool_root", default=None)
         self._bound_jobs_dir: ContextVar[Path | None] = ContextVar("bound_tool_jobs_dir", default=None)
@@ -40,6 +41,7 @@ class ToolScope:
         self._bound_project: ContextVar[Any] = ContextVar("bound_tool_project", default=None)
         self._bound_experiment: ContextVar[Any] = ContextVar("bound_tool_experiment", default=None)
         self._bound_world: ContextVar[Any] = ContextVar("bound_tool_world", default=None)
+        self._bound_compute_ctx: ContextVar[Any] = ContextVar("bound_tool_compute_ctx", default=None)
 
     @property
     def root(self) -> Path:
@@ -120,6 +122,14 @@ class ToolScope:
         with self._lock:
             return self._default_world
 
+    @property
+    def active_compute_ctx(self) -> Any:
+        bound = self._bound_compute_ctx.get()
+        if bound is not None:
+            return bound
+        with self._lock:
+            return self._default_compute_ctx
+
     def get_context(self) -> dict[str, Any]:
         """Return the current context dictionary."""
         return {
@@ -135,6 +145,7 @@ class ToolScope:
         experiment: Any = None,
         world: Any = None,
         *,
+        compute_ctx: Any = None,
         root: str | Path | None = None,
         jobs_dir: str | Path | None = None,
         backups_dir: str | Path | None = None,
@@ -146,6 +157,8 @@ class ToolScope:
         with self._lock:
             if world is not None:
                 self._default_world = world
+            if compute_ctx is not None:
+                self._default_compute_ctx = compute_ctx
             if project is not None:
                 self._default_project = project
                 if hasattr(project, "dir"):
@@ -192,6 +205,7 @@ class ToolScope:
             self._bound_project.set(self._default_project)
             self._bound_experiment.set(self._default_experiment)
             self._bound_world.set(self._default_world)
+            self._bound_compute_ctx.set(self._default_compute_ctx)
 
     def resolve(self, path: str | Path = ".", *, must_exist: bool = False, temp: bool = False, write: bool = False) -> Path:
         """Resolve a visible-project or disposable temp path without allowing escape.

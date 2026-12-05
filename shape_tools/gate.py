@@ -38,11 +38,12 @@ def main(argv: list[str] | None = None) -> int:
     if str(registry.REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(registry.REPO_ROOT))
     from ai import Agent
+    from model_config import DEFAULT_CLIENT_TYPE
 
     from . import design
 
     out = Path(args.out) if args.out else registry.EXP_ROOT / "projects" / "_gate"
-    agent = Agent(model=args.model, client_type=CLIENT)
+    agent = Agent(model=args.model, client_type=DEFAULT_CLIENT_TYPE if CLIENT == "GEMINI-WEB" else CLIENT)
     design.bind(agent, project_dir=out, out_dir=out / "design", iterations=args.iterations)
 
     if args.kind == "material":

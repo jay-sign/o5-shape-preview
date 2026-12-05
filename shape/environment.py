@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from model_config import DEFAULT_MODEL
+from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL
 
 import json
 import os
@@ -37,7 +37,7 @@ class BuildConfig:
 
     # -- Model --
     model: str = DEFAULT_MODEL
-    client_type: str = "GEMINI-WEB"
+    client_type: str = DEFAULT_CLIENT_TYPE
 
     # -- Prompts --
     prompts_dir: str = "prompts"
@@ -168,6 +168,7 @@ class Environment:
                     copied_files.append(src_file)
             self.files = copied_files
 
+        self.warnings: list[str] = []
         if agent is not None:
             self.agent = agent
         else:
@@ -182,12 +183,11 @@ class Environment:
                     self.agent.on_warning = self.reporter.warning
             except Exception as exc:
                 self.agent = None
-                self.warnings = [f"Agent initialization deferred: {exc}"]
+                self.warnings.append(f"Agent initialization deferred: {exc}")
 
         self.active: Agent | None = None
         self._agents: list[Agent] = []
         self.guidance_queue: queue.Queue[tuple[str, list[str]]] = queue.Queue()
-        self.warnings: list[str] = []
         self.phases_run: list[str] = []
         self._cancelled = False
         self.used_fallback = False

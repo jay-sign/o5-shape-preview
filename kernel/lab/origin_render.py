@@ -11,7 +11,11 @@ Deterministic given the recorded simulation; frames render in parallel and are e
 from __future__ import annotations
 
 import math
+import os
+import shutil
 import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from multiprocessing import get_context
 from pathlib import Path
@@ -484,19 +488,31 @@ def render_film(cine: Cinematic, out_mp4: str | Path, workers: int = 2, progress
     _G["cine"] = cine
     todo = list(only) if only is not None else list(range(cine.total))
     done = 0
-    with get_context("fork").Pool(max(1, workers)) as pool:
-        for _ in pool.imap_unordered(_render_one, [(i, str(tmp)) for i in todo], chunksize=4):
-            done += 1
-            if progress and done % 20 == 0:
-                progress(done, len(todo))
-    if poster is not None:
-        j = cine.segments[0].n + cine.segments[1].n + int(cine.segments[2].n * 0.93)
-        src = tmp / f"f_{j:05d}.png"
-        if not src.exists():
-            _render_one((j, str(tmp)))
-        Image.open(src).convert("RGB").save(poster, quality=96)
-    if only is None:
-        cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-framerate", str(cine.fps), "-i", str(tmp / "f_%05d.png"),
-               "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out_mp4)]
-        subprocess.run(cmd, check=True)
-    return {"frames": len(todo), "frames_dir": str(tmp), "fps": cine.fps, "duration_s": round(cine.total / cine.fps, 1)}
+    keep_frames = bool(frames_dir) or only is not None
+    try:
+        if hasattr(os, "fork") and sys.platform.startswith("linux"):
+            with get_context("fork").Pool(max(1, workers)) as pool:
+                for _ in pool.imap_unordered(_render_one, [(i, str(tmp)) for i in todo], chunksize=4):
+                    done += 1
+                    if progress and done % 20 == 0:
+                        progress(done, len(todo))
+        else:
+            with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+                for _ in pool.map(_render_one, [(i, str(tmp)) for i in todo]):
+                    done += 1
+                    if progress and done % 20 == 0:
+                        progress(done, len(todo))
+        if poster is not None:
+            j = cine.segments[0].n + cine.segments[1].n + int(cine.segments[2].n * 0.93)
+            src = tmp / f"f_{j:05d}.png"
+            if not src.exists():
+                _render_one((j, str(tmp)))
+            Image.open(src).convert("RGB").save(poster, quality=96)
+        if only is None:
+            cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-framerate", str(cine.fps), "-i", str(tmp / "f_%05d.png"),
+                   "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out_mp4)]
+            subprocess.run(cmd, check=True)
+        return {"frames": len(todo), "frames_dir": str(tmp) if keep_frames else None, "fps": cine.fps, "duration_s": round(cine.total / cine.fps, 1)}
+    finally:
+        if not keep_frames:
+            shutil.rmtree(tmp, ignore_errors=True)

@@ -69,7 +69,12 @@ class Session:
         self.reporter = ctx.reporter
         if self.reporter and hasattr(self.reporter, "bind_experiment"):
             self.reporter.bind_experiment(self.exp)
-        tool_scope.set_context(project=ctx.project, experiment=self.exp)
+        tool_scope.set_context(
+            project=ctx.project,
+            experiment=self.exp,
+            world=ctx.extra.get("world") if hasattr(ctx, "extra") else None,
+            compute_ctx=ctx,
+        )
         self.exp.artifacts_dir.mkdir(parents=True, exist_ok=True)
         self.artifacts: list[str] = []
         self.video_notes: dict[str, list[str]] = {}

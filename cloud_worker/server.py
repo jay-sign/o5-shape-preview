@@ -16,7 +16,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -102,18 +104,58 @@ def _parse_multipart(content_type: str, body: bytes) -> dict[str, tuple[bytes, d
     return out
 
 
+_VALID_JOB_ID = re.compile(r"^wjob_[0-9a-f]{1,32}$")
+DEFAULT_MAX_UPLOAD_BYTES = int(os.environ.get("O5_CLOUD_MAX_UPLOAD_MB", "512")) * 1024 * 1024
+DEFAULT_JOB_TTL_S = int(os.environ.get("O5_CLOUD_JOB_TTL_S", "3600"))
+
+
+def _kill_process_tree(proc: subprocess.Popen) -> None:
+    """Terminate a worker subprocess and any children it spawned."""
+    if proc.poll() is not None:
+        return
+    try:
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, timeout=3)
+        elif hasattr(os, "killpg"):
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        else:
+            proc.kill()
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+
+
 class JobManager:
     """Executes uploaded jobs sequentially/isolated in child Python subprocesses."""
 
-    def __init__(self, work_root: Path | None = None) -> None:
+    def __init__(self, work_root: Path | None = None, *, max_concurrent_jobs: int = 1, job_ttl_s: int = DEFAULT_JOB_TTL_S) -> None:
         self.work_root = (work_root or Path(tempfile.gettempdir()) / "o5_cloud_worker").resolve()
         self.work_root.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._jobs: dict[str, dict[str, Any]] = {}
         self._procs: dict[str, subprocess.Popen] = {}
+        self._exec_sem = threading.Semaphore(max(1, int(max_concurrent_jobs)))
+        self._job_ttl_s = max(0, int(job_ttl_s))
         self.capabilities = detect_capabilities()
 
+    def _cleanup_expired_jobs(self) -> None:
+        if self._job_ttl_s <= 0:
+            return
+        now = time.time()
+        expired: list[tuple[str, Path]] = []
+        with self._lock:
+            for jid, rec in list(self._jobs.items()):
+                finished_at = rec.get("finished_at")
+                if rec.get("status") in ("done", "failed", "cancelled") and finished_at and (now - finished_at) > self._job_ttl_s:
+                    expired.append((jid, Path(rec["job_root"])))
+                    self._jobs.pop(jid, None)
+        for _jid, root in expired:
+            shutil.rmtree(root, ignore_errors=True)
+
     def submit(self, bundle_bytes: bytes, manifest: dict[str, Any]) -> str:
+        self._cleanup_expired_jobs()
         job_id = f"wjob_{uuid4().hex[:12]}"
         job_root = self.work_root / job_id
         in_dir = job_root / "in"
@@ -150,15 +192,24 @@ class JobManager:
         return job_id
 
     def _run_job(self, job_id: str) -> None:
-        try:
-            self._run_job_inner(job_id)
-        except Exception as exc:
+        with self._exec_sem:
             with self._lock:
-                self._procs.pop(job_id, None)
                 rec = self._jobs.get(job_id)
-                if rec is not None:
-                    rec["status"] = "failed"
-                    rec["error"] = f"{type(exc).__name__}: {exc}"
+                if rec and rec.get("cancelled"):
+                    rec["status"] = "cancelled"
+                    rec["error"] = "Cancelled by client"
+                    rec["finished_at"] = time.time()
+                    return
+            try:
+                self._run_job_inner(job_id)
+            except Exception as exc:
+                with self._lock:
+                    self._procs.pop(job_id, None)
+                    rec = self._jobs.get(job_id)
+                    if rec is not None:
+                        rec["status"] = "failed"
+                        rec["error"] = f"{type(exc).__name__}: {exc}"
+                        rec["finished_at"] = time.time()
 
     def _run_job_inner(self, job_id: str) -> None:
         with self._lock:
@@ -181,17 +232,27 @@ class JobManager:
         env["PYTHONPATH"] = os.pathsep.join(py_paths + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
         env.setdefault("PYTHONUTF8", "1")
         env.setdefault("MPLBACKEND", "Agg")
-        env.setdefault("MUJOCO_GL", "egl")
+        if sys.platform.startswith("linux"):
+            env.setdefault("MUJOCO_GL", "egl")
 
         runner_script = repo_root / "tools" / "compute" / "runner_entry.py"
         if not runner_script.is_file():
             runner_script = in_dir / "tools" / "compute" / "runner_entry.py"
         cmd = [sys.executable, str(runner_script), str(in_dir), str(out_dir), str(prog_file)]
-        proc = subprocess.Popen(cmd, cwd=str(in_dir), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        popen_kwargs: dict[str, Any] = {
+            "cwd": str(in_dir),
+            "env": env,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "text": True,
+        }
+        if sys.platform != "win32":
+            popen_kwargs["start_new_session"] = True
+        proc = subprocess.Popen(cmd, **popen_kwargs)
         with self._lock:
             self._procs[job_id] = proc
             if self._jobs[job_id].get("cancelled"):
-                proc.kill()
+                _kill_process_tree(proc)
 
         stdout, stderr = proc.communicate()
         with self._lock:
@@ -200,10 +261,12 @@ class JobManager:
             if rec.get("cancelled"):
                 rec["status"] = "cancelled"
                 rec["error"] = "Cancelled by client"
+                rec["finished_at"] = time.time()
                 return
             if proc.returncode != 0:
                 rec["status"] = "failed"
                 rec["error"] = (stderr or stdout or f"Worker exited with code {proc.returncode}")[-800:]
+                rec["finished_at"] = time.time()
                 return
             parsed = {}
             for line in reversed((stdout or "").splitlines()):
@@ -217,6 +280,7 @@ class JobManager:
             if parsed and parsed.get("ok") is False:
                 rec["status"] = "failed"
                 rec["error"] = str(parsed.get("error") or "Job reported failure")
+                rec["finished_at"] = time.time()
                 return
 
             art_zip = job_root / "artifacts.zip"
@@ -227,6 +291,7 @@ class JobManager:
             rec["phase"] = "Completed"
             rec["detail"] = "Ready for download"
             rec["status"] = "done"
+            rec["finished_at"] = time.time()
 
     def status(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:
@@ -270,10 +335,7 @@ class JobManager:
             rec["cancelled"] = True
             proc = self._procs.get(job_id)
             if proc and proc.poll() is None:
-                try:
-                    proc.kill()
-                except Exception:
-                    pass
+                _kill_process_tree(proc)
             return True
 
 
@@ -283,6 +345,7 @@ def create_app_server(
     token: str = "",
     label: str = "",
     work_root: Path | None = None,
+    max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES,
 ) -> tuple[ThreadingHTTPServer, JobManager]:
     """Create the configured worker HTTP server and JobManager."""
     mgr = JobManager(work_root=work_root)
@@ -327,6 +390,8 @@ def create_app_server(
                 })
             if path.startswith("/jobs/") and path.endswith("/artifacts"):
                 job_id = path[len("/jobs/"):-len("/artifacts")].strip("/")
+                if not _VALID_JOB_ID.match(job_id):
+                    return self._send_json(400, {"error": "Invalid job ID"})
                 zpath = mgr.artifacts_zip(job_id)
                 if not zpath:
                     return self._send_json(404, {"error": "Artifacts not ready"})
@@ -340,6 +405,8 @@ def create_app_server(
                 return
             if path.startswith("/jobs/"):
                 job_id = path[len("/jobs/"):].strip("/")
+                if not _VALID_JOB_ID.match(job_id):
+                    return self._send_json(400, {"error": "Invalid job ID"})
                 st = mgr.status(job_id)
                 if not st:
                     return self._send_json(404, {"error": "Job not found"})
@@ -351,9 +418,14 @@ def create_app_server(
                 return self._send_json(401, {"error": "Unauthorized"})
             path = self.path.split("?", 1)[0]
             if path == "/jobs":
-                length = int(self.headers.get("Content-Length", "0") or 0)
+                try:
+                    length = int(self.headers.get("Content-Length", "0") or 0)
+                except ValueError:
+                    return self._send_json(400, {"error": "Invalid Content-Length"})
                 if length <= 0:
                     return self._send_json(400, {"error": "Empty request body"})
+                if length > max_upload_bytes:
+                    return self._send_json(413, {"error": f"Payload exceeds max upload limit ({max_upload_bytes} bytes)"})
                 body = self.rfile.read(length)
                 ctype = self.headers.get("Content-Type", "")
                 try:
@@ -367,6 +439,8 @@ def create_app_server(
                     return self._send_json(400, {"error": str(exc)})
             if path.startswith("/jobs/") and path.endswith("/cancel"):
                 job_id = path[len("/jobs/"):-len("/cancel")].strip("/")
+                if not _VALID_JOB_ID.match(job_id):
+                    return self._send_json(400, {"error": "Invalid job ID"})
                 ok = mgr.cancel(job_id)
                 return self._send_json(200 if ok else 404, {"ok": ok})
             return self._send_json(404, {"error": "Not found"})

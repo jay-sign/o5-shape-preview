@@ -70,7 +70,12 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
 
         if reporter and hasattr(reporter, "bind_experiment"):
             reporter.bind_experiment(experiment)
-        tool_scope.set_context(project=project, experiment=experiment)
+        tool_scope.set_context(
+            project=project,
+            experiment=experiment,
+            world=ctx.extra.get("world") if hasattr(ctx, "extra") else None,
+            compute_ctx=ctx,
+        )
 
         if reporter and hasattr(reporter, "phase_started"):
             reporter.phase_started(
@@ -107,7 +112,8 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
         df = pd.DataFrame(rows)
         feature_cols = [c for c in df.columns if c != target_metric and pd.api.types.is_numeric_dtype(df[c])]
         if not feature_cols:
-            df["stiffness"] = [50.0, 150.0, 300.0, 600.0, 1200.0, 2000.0][:len(df)]
+            import numpy as _np
+            df["stiffness"] = [float(x) for x in _np.linspace(50.0, 2000.0, len(df))]
             feature_cols = ["stiffness"]
 
         if surrogate_tools is None:
@@ -174,7 +180,7 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
         # 5. Sensitivity Analysis
         sens_fn = surrogate_tools.get("get_feature_sensitivity")
         sens_res = sens_fn(surrogate_id=surrogate_id, num_samples=150)
-        sensitivities = sens_res.get("sensitivity_indices", {})
+        sensitivities = sens_res.get("relative_importance_percentage") or sens_res.get("sensitivity_indices", {})
 
         artifacts_created = []
 
@@ -191,7 +197,7 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
                         title=f"Global Sensitivity Decomposition for {target_metric}",
                         categories_json=json.dumps(names),
                         values_json=json.dumps(vals),
-                        y_label="Sobol Variance Index",
+                        y_label="Relative Importance (%)",
                     )
                     artifacts_created.append("sensitivity_ranking.png")
         except Exception as exc:
@@ -200,32 +206,54 @@ class SurrogateOptimizeWorkflow(BaseWorkflow):
         # Artifact 2: Top Candidates Markdown Table
         try:
             if top_candidates:
-                headers = list(top_candidates[0].keys())
-                rows_tbl = [[str(round(v, 2) if isinstance(v, float) else v) for v in c.values()] for c in top_candidates]
+                first = top_candidates[0]
+                if isinstance(first.get("parameters"), dict):
+                    param_cols = list(first["parameters"].keys())
+                    headers = [*param_cols, f"predicted_{target_metric}", "lower", "upper", "uncertainty"]
+                    rows_tbl = [
+                        [
+                            *[
+                                round(float(v), 3) if isinstance((v := c.get("parameters", {}).get(k)), (int, float)) else str(v)
+                                for k in param_cols
+                            ],
+                            round(float(c.get("median", 0.0)), 4),
+                            round(float(c.get("lower", 0.0)), 4),
+                            round(float(c.get("upper", 0.0)), 4),
+                            round(float(c.get("uncertainty", 0.0)), 4),
+                        ]
+                        for c in top_candidates
+                    ]
+                    best_spec = [""] * len(param_cols) + ["min" if goal == "minimize" else "max", "", "", ""]
+                else:
+                    headers = list(first.keys())
+                    rows_tbl = [[str(round(v, 3) if isinstance(v, float) else v) for v in c.values()] for c in top_candidates]
+                    best_spec = [""] * len(headers)
                 tbl_fn = table_tools.get("make_markdown_table")
                 if tbl_fn:
                     tbl_res = tbl_fn(
                         header_json=json.dumps(headers),
                         rows_json=json.dumps(rows_tbl),
-                        best_json=json.dumps({"row": 0}),
+                        best_json=json.dumps(best_spec),
                     )
-                    out_path = experiment.artifacts_dir / "optimal_candidates.md"
-                    out_path.write_text(tbl_res.get("table", ""), encoding="utf-8")
-                    artifacts_created.append("optimal_candidates.md")
+                    md_text = tbl_res.get("markdown", tbl_res.get("table", ""))
+                    if md_text:
+                        out_path = experiment.artifacts_dir / "optimal_candidates.md"
+                        out_path.write_text(md_text, encoding="utf-8")
+                        artifacts_created.append("optimal_candidates.md")
         except Exception as exc:
             print(f"Warning: could not create top candidates table: {exc}")
 
         best_cand = top_candidates[0] if top_candidates else {}
+        best_val = best_cand.get("median", best_cand.get(f"predicted_{target_metric}", "optimal"))
+        top_drv = sens_res.get("top_driver") or (max(sensitivities, key=sensitivities.get) if sensitivities else "primary parameter")
         num_screened = gen_res.get("num_generated", candidate_count)
         summary_msg = (
             f"Screened {num_screened} Latin Hypercube candidates against neural surrogate '{surrogate_id}' in {time.time() - _wall0:.1f}s. "
-            f"Optimal design achieves predicted {target_metric} = {best_cand.get(f'predicted_{target_metric}', 'optimal')}. "
-            f"Top parameter driver: {max(sensitivities, key=sensitivities.get) if sensitivities else 'primary parameter'}."
+            f"Optimal design achieves predicted {target_metric} = {best_val}. "
+            f"Top parameter driver: {top_drv}."
         )
 
         from ._lab import write_headline
-        best_val = best_cand.get(f"predicted_{target_metric}", "optimal")
-        top_drv = max(sensitivities, key=sensitivities.get) if sensitivities else "primary"
         write_headline(
             experiment.dir,
             title=self.title,

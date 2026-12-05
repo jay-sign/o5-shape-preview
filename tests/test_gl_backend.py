@@ -1,6 +1,24 @@
+import os
 import sys
 
+import pytest
+
 import libs_path
+
+
+@pytest.fixture(autouse=True)
+def _restore_gl_env():
+    """Do not leak MUJOCO_GL / DISPLAY env changes to later tests."""
+    keys = ("MUJOCO_GL", "DISPLAY", "WAYLAND_DISPLAY")
+    saved = {k: os.environ.get(k) for k in keys}
+    try:
+        yield
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
 
 def test_headless_linux_gets_an_offscreen_backend(monkeypatch):

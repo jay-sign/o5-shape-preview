@@ -22,7 +22,7 @@ def _parent(spec, parent):
     return parent if parent is not None else spec.worldbody
 
 
-def _joint(body, name, jtype, axis, *, stiffness=0.0, damping=0.0, rng_deg=None, armature=0.0):
+def _joint(body, name, jtype, axis, *, stiffness=0.0, damping=0.0, rng_deg=None, rng=None, armature=0.0):
     j = body.add_joint(name=name, type=jtype, axis=list(axis))
     for attr, val in (("stiffness", stiffness), ("damping", damping)):      # 3.16 stores these as polynomial coefficients [const, lin, quad]
         try:
@@ -30,8 +30,9 @@ def _joint(body, name, jtype, axis, *, stiffness=0.0, damping=0.0, rng_deg=None,
         except TypeError:
             setattr(j, attr, float(val))
     j.armature = float(armature)
-    if rng_deg is not None:
-        j.range = [float(rng_deg[0]), float(rng_deg[1])]
+    limits = rng if rng is not None else rng_deg
+    if limits is not None:
+        j.range = [float(limits[0]), float(limits[1])]
         j.limited = mujoco.mjtLimited.mjLIMITED_TRUE
     return j
 
@@ -48,6 +49,9 @@ def box(spec, name, pos, half, *, parent=None, dynamic=False, mass=None, density
 
 def ball(spec, name, pos, radius, mass, *, parent=None, friction=(0.8, 0.005, 0.0001), rgba=(0.9, 0.3, 0.2, 1), velocity=None):
     """Free sphere. `velocity` is not applied here (do it in setup with measure.kick)."""
+    if velocity is not None:
+        import warnings
+        warnings.warn("ball(velocity=...) is ignored by MjSpec builder; apply initial velocity after compile via measure.kick().", stacklevel=2)
     b = _parent(spec, parent).add_body(name=name, pos=list(pos))
     b.add_freejoint(name=f"{name}_free")
     b.add_geom(name=f"{name}_g", type=G.mjGEOM_SPHERE, size=[radius, 0, 0], mass=mass, friction=list(friction), rgba=list(rgba))
@@ -60,6 +64,9 @@ def domino_chain(spec, points, headings, *, height=0.06, width=None, thickness=N
     """Dominoes standing at base positions `points` (N, 3) facing along `headings` (N,) radians. Proportions default to a real domino
     (width = height/2, thickness = height/6). Returns the list of body names in chain order. Measured rule: spacing about 0.9 x height
     propagates reliably on flat ground; on slopes above ~5 deg use planks (see the domino-chain skill)."""
+    if spacing_scale is not None:
+        import warnings
+        warnings.warn("domino_chain(spacing_scale=...) is ignored because explicit `points` determine placement.", stacklevel=2)
     w = width or height / 2; t = thickness or height / 6
     names = []
     n = len(points)
@@ -202,7 +209,7 @@ def payload_container(spec, pos, *, size=(0.12, 0.12, 0.12), wall=0.006, contain
     p = c.add_body(name=f"{name}_payload", pos=[0, 0, 0])
     for ax, nm in ((0, "x"), (1, "y"), (2, "z")):
         a = [0, 0, 0]; a[ax] = 1
-        _joint(p, f"{name}_s{nm}", J.mjJNT_SLIDE, a, stiffness=suspension_stiffness, damping=suspension_damping, rng_deg=(-stroke, stroke))
+        _joint(p, f"{name}_s{nm}", J.mjJNT_SLIDE, a, stiffness=suspension_stiffness, damping=suspension_damping, rng=(-stroke, stroke))
     p.add_geom(name=f"{name}_egg", type=G.mjGEOM_ELLIPSOID, size=list(payload_size), mass=payload_mass, rgba=[0.97, 0.95, 0.88, 1], contype=0, conaffinity=0)
     p.add_site(name=f"{name}_site", pos=[0, 0, 0], size=[0.004, 0, 0])
     spec.add_sensor(name=f"{name}_accel", type=mujoco.mjtSensor.mjSENS_ACCELEROMETER, objtype=mujoco.mjtObj.mjOBJ_SITE, objname=f"{name}_site")

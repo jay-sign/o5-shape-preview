@@ -91,7 +91,7 @@ def _run(pol, name, body):
 def test_guard_allows_normal_work(env):
     pol, proj, exp, app = env
     out = _run(pol, "ok", "import json, tempfile, math\nopen('out.json','w').write(json.dumps({'x': math.pi}))\n"
-                          "open('temp_probe.txt','w').write('x')\nwith tempfile.TemporaryFile() as f: f.write(b'1')\nprint(open('" + str(proj / 'world.xml') + "').read())")
+                          "open('temp_probe.txt','w').write('x')\nwith tempfile.TemporaryFile() as f: f.write(b'1')\nprint(open(" + repr(str(proj / 'world.xml')) + ").read())")
     assert "succeeded" in out and "<mujoco/>" in out
     assert (exp / "out.json").is_file()
 

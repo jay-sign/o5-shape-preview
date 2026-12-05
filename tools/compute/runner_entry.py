@@ -51,6 +51,8 @@ def _run_bpy_render_replay(job_dir: Path, out_dir: Path, manifest: dict[str, Any
     args = dict(manifest.get("render_args") or {})
     rel_manifest = str(manifest.get("replay_manifest_rel") or "replay_data/run.json")
     manifest_path = (job_dir / rel_manifest).resolve()
+    if not manifest_path.is_relative_to(job_dir.resolve()):
+        raise ValueError(f"Unsafe replay_manifest_rel path: {rel_manifest!r}")
     args["manifest_path"] = str(manifest_path)
     args["out_dir"] = str(out_dir)
 
@@ -221,6 +223,9 @@ def _run_experiment_exec(job_dir: Path, out_dir: Path, manifest: dict[str, Any],
         max_wall_clock_s=budget_raw.get("max_wall_clock_s"),
     )
     world_xml = (job_dir / "world" / "world.xml")
+    tmp_dir = job_dir / "_tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    os.environ["O5_TEMP_DIR"] = str(tmp_dir)
     _install_sandbox_guard(job_dir, out_dir)
     records = execute(
         sim_path,

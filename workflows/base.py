@@ -100,3 +100,36 @@ class BaseWorkflow(ABC):
         dynamic_workflow_tool.__doc__ = f"{self.description}\n\nTitle: {self.title}"
         return dynamic_workflow_tool
 
+
+def make_ask_user_tool(ask_fn_or_getter: Callable) -> Callable:
+    """Wrap an interactive ask callback into a schema-clean ``ask_user`` agent tool."""
+
+    def ask_user(question: str, options: list[str], default: str = "") -> str:
+        """Ask the user one short question with 2-4 concrete options and wait for the answer.
+
+        Use this instead of asking in plain chat whenever you need a decision that changes what
+        you plan or build. The user can also type their own answer.
+
+        Args:
+            question: One short, specific question.
+            options: 2-4 short option labels, best option first.
+            default: Option used if the user does not answer in time (defaults to the first option).
+        """
+        opts = [str(o).strip() for o in (options or []) if str(o).strip()][:4]
+        if len(opts) < 2:
+            return (
+                "No interactive choice needed (fewer than 2 options given). "
+                "Pick the most reasonable option yourself, record it, and continue."
+            )
+        cb = ask_fn_or_getter() if getattr(ask_fn_or_getter, "_is_getter", False) else ask_fn_or_getter
+        if cb is None:
+            return (
+                "No interactive channel is available. Pick the most reasonable option yourself, "
+                "record it in Assumptions, and continue."
+            )
+        answer = cb(question, options=opts, default=default or opts[0])
+        return f"The user answered: {answer}"
+
+    return ask_user
+
+

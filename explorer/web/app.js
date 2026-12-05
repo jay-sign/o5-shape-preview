@@ -110,18 +110,15 @@ class Explorer {
       captureConfigSummary: document.getElementById("capture-config-summary"),
       captureResOptions: document.getElementById("capture-res-options"),
       captureQualityOptions: document.getElementById("capture-quality-options"),
-      resDetailHint: document.getElementById("res-detail-hint"),
-      qualityDetailHint: document.getElementById("quality-detail-hint"),
       captureBtn: document.getElementById("capture-btn"),
       capturingOverlay: document.getElementById("capturing-overlay"),
       cancelCaptureBtn: document.getElementById("cancel-capture-btn"),
-      centerBtn: document.getElementById("center-btn"),
-      resetBtn: document.getElementById("reset-btn"),
       overlay: document.getElementById("overlay"),
       overlayBody: document.getElementById("overlay-body"),
       firstFrameLoader: document.getElementById("first-frame-loader"),
       loaderMessage: document.getElementById("loader-message"),
     };
+    this._authToken = new URLSearchParams(window.location.search).get("token") || "";
     this.captureConfig = {
       res: safeGetStorage("shape_capture_res", "2k"),
       quality: safeGetStorage("shape_capture_quality", "max"),
@@ -169,10 +166,16 @@ class Explorer {
 
   // -- boot -----------------------------------------------------------------
 
+  _apiFetch(url, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (this._authToken) headers["X-Explorer-Token"] = this._authToken;
+    return fetch(url, { ...options, headers });
+  }
+
   async boot() {
     let data;
     try {
-      const response = await fetch("/scene");
+      const response = await this._apiFetch("/scene");
       data = await response.json();
     } catch (err) {
       return this.fatal(`could not reach the server: ${err.message}`);
@@ -222,7 +225,7 @@ class Explorer {
       button.disabled = true;
       button.textContent = "building…";
       const log = document.getElementById("build-log");
-      const response = await fetch("/build", { method: "POST" });
+      const response = await this._apiFetch("/build", { method: "POST" });
       const report = await response.json();
       if (report.ok) {
         button.textContent = "built - reloading";
@@ -339,8 +342,6 @@ class Explorer {
       captureConfigSummary,
       captureResOptions,
       captureQualityOptions,
-      resDetailHint,
-      qualityDetailHint,
       captureBtn,
       cancelCaptureBtn,
     } = this.el;
@@ -551,7 +552,7 @@ class Explorer {
     };
     const started = performance.now();
     try {
-      const response = await fetch("/render", {
+      const response = await this._apiFetch("/render", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -668,7 +669,7 @@ class Explorer {
 
   async refreshTimings() {
     try {
-      const data = await (await fetch("/scene")).json();
+      const data = await (await this._apiFetch("/scene")).json();
       if (!data.ok) return;
       this.scene.timings = data.timings;
       this.superseded = data.stats.dropped_frames;
@@ -772,7 +773,7 @@ class Explorer {
 
       // Poll server status
       try {
-        const res = await fetch(`/progress?token=${encodeURIComponent(captureToken)}`);
+        const res = await this._apiFetch(`/progress?token=${encodeURIComponent(captureToken)}`);
         const data = await res.json();
         if (data.ok && data.progress && data.progress.active && textEl && this._capturing) {
           if (data.progress.status) {
@@ -798,7 +799,7 @@ class Explorer {
         token: captureToken,
       };
 
-      const response = await fetch("/render", {
+      const response = await this._apiFetch("/render", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -851,7 +852,7 @@ class Explorer {
       this._captureAbort = null;
     }
     try {
-      await fetch("/cancel", { method: "POST" });
+      await this._apiFetch("/cancel", { method: "POST" });
     } catch {}
     this._capturing = false;
     this.controls.enabled = true;

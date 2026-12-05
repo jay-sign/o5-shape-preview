@@ -197,7 +197,7 @@ def bundle_remote_runtime(bundle_dir: Path):
         p = bundle_dir / sub
         if p.is_dir():
             dirs[sub] = p
-    for lib in ("agentforge", "evolab", "o5_studio"):
+    for lib in ("agentforge", "cityflow", "evolab", "o5_studio"):
         p = bundle_dir / "libs" / lib / lib
         if p.is_dir():
             dirs[f"libs/{lib}/{lib}"] = p

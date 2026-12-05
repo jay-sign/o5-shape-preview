@@ -45,6 +45,17 @@ from .gemini_web import MODELS, MODEL_TIERS
 # Helpers
 # -----------------------------------------------------------------------------
 
+_CRED_WRITE_LOCK = threading.Lock()
+
+
+def _write_json_atomic(path: Path, data: Any, *, indent: int = 2) -> None:
+    """Write credential JSON atomically under a lock so concurrent refreshes never corrupt files."""
+    tmp = path.with_suffix(path.suffix + f".{uuid.uuid4().hex[:8]}.tmp")
+    with _CRED_WRITE_LOCK:
+        tmp.write_text(json.dumps(data, indent=indent), encoding="utf-8")
+        os.replace(tmp, path)
+
+
 def _parse_json_text(text: str | None) -> dict[str, Any] | list[Any] | None:
     """
     Parse text as JSON, handling markdown code blocks.
@@ -1444,7 +1455,7 @@ class ToolKit:
         is_web = getattr(agent, "client_type", "") == "GEMINI-WEB"
 
         # Compress oversized tool responses if enabled
-        if results and self._agent.context.enabled:
+        if results and agent.context.enabled:
             query = self._extract_user_query(trace)
             results = [self._compress_if_needed(r, query, agent) for r in results]
 
@@ -1464,6 +1475,11 @@ class ToolKit:
                     print(f"Warning: could not attach continuation file {fpath}: {exc}", file=sys.stderr)
         if response_parts:
             trace.append({"role": "user", "parts": response_parts})
+
+        # Keep long single-turn tool loops within context limits.
+        if agent.context.compact_trace_in_place(trace, agent=agent):
+            if is_web and web_state is not None:
+                web_state.reset_conversation()
 
         # 2. Return streaming or blocking based on context type
         if is_web:
@@ -2149,6 +2165,7 @@ class Agent:
         # 6. Cancellation Support
         self._cancel_event = threading.Event()
         self._children: "weakref.WeakSet[Agent]" = weakref.WeakSet()
+        self._cred_lock = threading.Lock()
         self._active_http_lock = threading.Lock()
         self._active_http_responses: set[Any] = set()
         _LIVE_AGENTS.add(self)
@@ -2222,6 +2239,7 @@ class Agent:
         clone._current_cred_index = 0
         clone._using_backup_model = False
         clone._cancel_event = threading.Event()
+        clone._cred_lock = threading.Lock()
         clone._active_http_lock = threading.Lock()
         clone._active_http_responses = set()
         _LIVE_AGENTS.add(clone)
@@ -2403,8 +2421,7 @@ class Agent:
                 # Write back to file immediately
                 token_data['project_id'] = project_id
                 try:
-                    with open(filepath, 'w') as f:
-                        json.dump(token_data, f, indent=4)
+                    _write_json_atomic(filepath, token_data, indent=4)
                     print(f"[+] Successfully saved project_id '{project_id}' to {filepath.name}")
                 except Exception as e:
                     print(f"[-] Failed to save project_id to file: {e}")
@@ -2445,6 +2462,27 @@ class Agent:
             return True
         return False
 
+    def _get_cred_lock(self) -> threading.Lock:
+        lock = self.__dict__.get("_cred_lock")
+        if lock is None:
+            lock = threading.Lock()
+            self._cred_lock = lock
+        return lock
+
+    def _ordered_credential_candidates(self, preferred: Any | None = None) -> list[Any]:
+        """Return a thread-safe snapshot of credentials to try, putting ``preferred`` first."""
+        with self._get_cred_lock():
+            pool = list(self.credential_pool)
+            if not pool:
+                return []
+            start_idx = self._current_cred_index % len(pool)
+            if preferred is not None:
+                for i, c in enumerate(pool):
+                    if c is preferred:
+                        start_idx = i
+                        break
+            return pool[start_idx:] + pool[:start_idx]
+
     def _rotate_credential(self) -> Credentials | None:
         """
         Rotate to the next credential in the pool.
@@ -2452,23 +2490,24 @@ class Agent:
         Returns:
             Next credential, or None if all credentials exhausted.
         """
-        self._current_cred_index += 1
-        if self._current_cred_index >= len(self.credential_pool):
-            return None  # All credentials exhausted
+        with self._get_cred_lock():
+            self._current_cred_index += 1
+            if self._current_cred_index >= len(self.credential_pool):
+                return None  # All credentials exhausted
 
-        creds = self.credential_pool[self._current_cred_index]
+            creds = self.credential_pool[self._current_cred_index]
 
-        if isinstance(creds, CodexCredential):
-            # Only refresh if token is actually expired (mirrors Gemini's _ensure_active_token)
-            if not creds.valid:
-                self._refresh_codex_token(creds)
-        elif isinstance(creds, GeminiWebCredential):
-            pass
-        else:
-            creds = self._ensure_active_token(creds)
+            if isinstance(creds, CodexCredential):
+                # Only refresh if token is actually expired (mirrors Gemini's _ensure_active_token)
+                if not creds.valid:
+                    self._refresh_codex_token(creds)
+            elif isinstance(creds, GeminiWebCredential):
+                pass
+            else:
+                creds = self._ensure_active_token(creds)
 
-        self.credentials = creds
-        return creds
+            self.credentials = creds
+            return creds
 
     def _is_account_level_403(self, error_text: str = "") -> bool:
         """Return True if a 403 error indicates an account-level block/verification."""
@@ -2510,6 +2549,69 @@ class Agent:
             with lock:
                 active.discard(resp)
 
+    def _quarantine_credential(self, target_cred: Any | None, error_text: str = "") -> bool:
+        """Remove a specific 403-flagged credential from the active pool safely."""
+        with self._get_cred_lock():
+            if not self.credential_pool:
+                self.credentials = None
+                return False
+
+            idx = None
+            if target_cred is not None:
+                for i, candidate in enumerate(self.credential_pool):
+                    if candidate is target_cred:
+                        idx = i
+                        break
+            if idx is None:
+                # Already removed concurrently by another task
+                if target_cred is not None and hasattr(target_cred, "expired"):
+                    target_cred.expired = True
+                return bool(self.credential_pool)
+
+            # Extract the verification URL from the JSON error payload
+            validation_url = "URL not found in response. Log in manually via browser."
+            try:
+                if error_text:
+                    err_json = json.loads(error_text)
+                    if isinstance(err_json, list) and len(err_json) > 0:
+                        err_json = err_json[0]
+                    details = err_json.get("error", {}).get("details", [])
+                    for detail in details:
+                        if "metadata" in detail and "validation_url" in detail["metadata"]:
+                            validation_url = detail["metadata"]["validation_url"]
+                            break
+                        if "links" in detail:
+                            for link in detail["links"]:
+                                if link.get("description") == "Verify your account":
+                                    validation_url = link.get("url")
+                                    break
+            except Exception:
+                pass
+
+            dead_cred = self.credential_pool.pop(idx)
+            if hasattr(dead_cred, "expired"):
+                dead_cred.expired = True
+            account_name = getattr(dead_cred, "account_name", None) or getattr(dead_cred, "email", "unknown")
+
+            print(
+                f"[Agent] {account_name} requires verification (403). Removed from rotation pool for this session. Verify: {validation_url}",
+                file=sys.stderr,
+            )
+
+            if not self.credential_pool:
+                self.credentials = None
+                self._current_cred_index = 0
+                return False
+
+            if self._current_cred_index >= len(self.credential_pool):
+                self._current_cred_index = 0
+
+            nxt = self.credential_pool[self._current_cred_index]
+            if not isinstance(nxt, (CodexCredential, GeminiWebCredential)):
+                nxt = self._ensure_active_token(nxt)
+            self.credentials = nxt
+            return True
+
     def _quarantine_current_credential(self, error_text: str = "") -> bool:
         """
         Removes the current 403-flagged credential from the active pool.
@@ -2518,58 +2620,22 @@ class Agent:
         """
         if not self.credential_pool:
             return False
-
-        # Extract the verification URL from the JSON error payload
-        validation_url = "URL not found in response. Log in manually via browser."
-        try:
-            if error_text:
-                err_json = json.loads(error_text)
-
-                # --- FIX: Google API sometimes wraps the error dict in a list ---
-                if isinstance(err_json, list) and len(err_json) > 0:
-                    err_json = err_json[0]
-
-                details = err_json.get("error", {}).get("details", [])
-                for detail in details:
-                    # Method A: Check in metadata
-                    if "metadata" in detail and "validation_url" in detail["metadata"]:
-                        validation_url = detail["metadata"]["validation_url"]
-                        break
-                    # Method B: Check in links array
-                    if "links" in detail:
-                        for link in detail["links"]:
-                            if link.get("description") == "Verify your account":
-                                validation_url = link.get("url")
-                                break
-        except Exception:
-            pass  # If JSON parsing fails, just use the fallback string
-
-        # Remove the dead credential
-        dead_cred = self.credential_pool.pop(self._current_cred_index)
-        account_name = getattr(dead_cred, 'account_name', 'unknown')
-
-        # Clean single-line print
-        print(
-            f"[Agent] {account_name} requires verification (403). Removed from rotation pool for this session. Verify: {validation_url}",
-            file=sys.stderr)
-
-        if not self.credential_pool:
-            self.credentials = None
-            return False
-
-        # Adjust index to prevent out-of-bounds after shrinking the list
-        if self._current_cred_index >= len(self.credential_pool):
-            self._current_cred_index = 0
-
-        # Assign the next valid credential
-        self.credentials = self._ensure_active_token(self.credential_pool[self._current_cred_index])
-        return True
+        with self._get_cred_lock():
+            if not self.credential_pool:
+                return False
+            idx = min(self._current_cred_index, len(self.credential_pool) - 1)
+            target = self.credential_pool[idx]
+        return self._quarantine_credential(target, error_text)
 
     def _reset_credential_rotation(self):
         """Reset credential index to start fresh rotation."""
-        self._current_cred_index = 0
-        if self.client_type not in ("CODEX", "GEMINI-WEB"):
-            self.credentials = self._ensure_active_token(self.credential_pool[0])
+        with self._get_cred_lock():
+            self._current_cred_index = 0
+            if self.credential_pool:
+                cred0 = self.credential_pool[0]
+                if self.client_type not in ("CODEX", "GEMINI-WEB"):
+                    cred0 = self._ensure_active_token(cred0)
+                self.credentials = cred0
 
     def _get_active_model(self) -> str:
         """Get the currently active model (primary or backup)."""
@@ -2596,8 +2662,14 @@ class Agent:
 
     def _reset_retry_state(self):
         """Reset retry state after successful request."""
-        self._current_cred_index = 0
-        self._using_backup_model = False
+        with self._get_cred_lock():
+            self._current_cred_index = 0
+            self._using_backup_model = False
+            if self.credential_pool:
+                cred0 = self.credential_pool[0]
+                if self.client_type not in ("CODEX", "GEMINI-WEB"):
+                    cred0 = self._ensure_active_token(cred0)
+                self.credentials = cred0
 
     # -------------------------------------------------------------------------
     # Codex Provider Methods
@@ -2661,15 +2733,15 @@ class Agent:
                 if data.get("refresh_token"):
                     cred.refresh_token = data["refresh_token"]
 
-                # Save refreshed token back to disk
+                # Save refreshed token back to disk atomically under lock
                 if cred._filepath and cred._filepath.exists():
-                    with open(cred._filepath, "r") as f:
-                        file_data = json.load(f)
-                    file_data["access_token"] = cred.access_token
-                    if data.get("refresh_token"):
-                        file_data["refresh_token"] = cred.refresh_token
-                    with open(cred._filepath, "w") as f:
-                        json.dump(file_data, f, indent=2)
+                    with _CRED_WRITE_LOCK:
+                        with open(cred._filepath, "r", encoding="utf-8") as f:
+                            file_data = json.load(f)
+                        file_data["access_token"] = cred.access_token
+                        if data.get("refresh_token"):
+                            file_data["refresh_token"] = cred.refresh_token
+                    _write_json_atomic(cred._filepath, file_data, indent=2)
             else:
                 print(f"[Agent] Codex token refresh failed: HTTP {resp.status_code}", file=sys.stderr)
         except Exception as e:
@@ -2995,242 +3067,215 @@ class Agent:
         return result
 
     async def _generate_codex(self, session: aiohttp.ClientSession, index: int,
-                               prompt: str | list[dict], creds, files: list[str] = None) -> Response:
+                              prompt: str | list[dict], creds, files: list[str] = None) -> Response:
         """
         Internal async method to call the Codex Responses API (blocking mode).
-        Includes retry logic with credential rotation.
+        Includes single-cred 401 refresh retry and credential rotation.
         """
-        # Note: _reset_retry_state() is already called by the caller (_generate())
         last_error = None
+        candidates = self._ordered_credential_candidates(creds)
+        if not candidates:
+            return Response(error="All Codex credentials exhausted. Last error: empty pool")
 
-        for cred_attempt in range(len(self.credential_pool)):
-            current_creds = self.credentials
-            headers = self._codex_headers(current_creds)
-            payload = self._build_codex_payload(prompt, files)
-            url = f"{CODEX_API_BASE}/responses"
+        url = f"{CODEX_API_BASE}/responses"
+        payload = self._build_codex_payload(prompt, files)
 
-            try:
-                async with session.post(url, headers=headers, json=payload) as response:
-                    if response.status == 401:
-                        # Token expired — refresh off the event loop to avoid blocking
-                        await asyncio.to_thread(self._refresh_codex_token, current_creds)
-                        headers = self._codex_headers(current_creds)  # rebuild with new token
-                        continue
+        for current_creds in candidates:
+            if not getattr(current_creds, "valid", True):
+                await asyncio.to_thread(self._refresh_codex_token, current_creds)
 
-                    if response.status == 403:
-                        # Account banned/restricted — quarantine and try next
-                        err_text = await response.text()
-                        last_error = f"HTTP 403: {err_text[:200]}"
-                        current_creds.expired = True
-                        account = getattr(current_creds, 'email', 'unknown')
-                        print(f"[Agent] Codex account {account} returned 403, marking as expired.", file=sys.stderr)
-                        if self._rotate_credential() is None:
+            for auth_attempt in range(2):
+                headers = self._codex_headers(current_creds)
+                try:
+                    async with session.post(url, headers=headers, json=payload) as response:
+                        if response.status == 401:
+                            if auth_attempt == 0:
+                                await asyncio.to_thread(self._refresh_codex_token, current_creds)
+                                continue
+                            last_error = "HTTP 401: Unauthorized after token refresh"
                             break
-                        continue
 
-                    if response.status == 200:
-                        # Read full SSE response using iter_any to avoid readline buffer limits
-                        raw_data = b""
-                        async for chunk in response.content.iter_any():
-                            raw_data += chunk
-                        lines = raw_data.split(b"\n")
+                        if response.status == 403:
+                            err_text = await response.text()
+                            last_error = f"HTTP 403: {err_text[:200]}"
+                            if not self._quarantine_credential(current_creds, err_text):
+                                return Response(error=f"All Codex credentials exhausted. Last error: {last_error}")
+                            break
 
-                        parsed = self._parse_codex_sse(lines)
+                        if response.status == 200:
+                            raw_data = b""
+                            async for chunk in response.content.iter_any():
+                                raw_data += chunk
+                            parsed = self._parse_codex_sse(raw_data.split(b"\n"))
 
-                        if "error" in parsed:
-                            last_error = parsed["error"]
-                            if self._rotate_credential() is None:
+                            if "error" in parsed:
+                                last_error = parsed["error"]
                                 break
-                            continue
 
-                        # Build Response object
-                        resp_obj = Response()
-                        if parsed["text"]:
-                            resp_obj.text = parsed["text"].strip()
-                        if parsed["thought"]:
-                            resp_obj.thought = parsed["thought"].strip()
-                        if parsed["finish_reason"]:
-                            resp_obj.finish_reason = parsed["finish_reason"]
+                            resp_obj = Response()
+                            if parsed["text"]:
+                                resp_obj.text = parsed["text"].strip()
+                            if parsed["thought"]:
+                                resp_obj.thought = parsed["thought"].strip()
+                            if parsed["finish_reason"]:
+                                resp_obj.finish_reason = parsed["finish_reason"]
 
-                        # Store encrypted reasoning content as thought_signature
-                        # This gets replayed via _trace_to_codex_input on subsequent turns
-                        if parsed["reasoning_items"]:
-                            resp_obj._codex_reasoning_items = parsed["reasoning_items"]
-                            # Also set thought_signature so the trace stores it
-                            resp_obj.thought_signature = "__codex_reasoning__"
+                            if parsed["reasoning_items"]:
+                                resp_obj._codex_reasoning_items = parsed["reasoning_items"]
+                                resp_obj.thought_signature = "__codex_reasoning__"
 
-                        # Convert tool calls
-                        for tc_data in parsed["tool_calls"]:
-                            args = tc_data.get("arguments", "{}")
-                            try:
-                                args_dict = json.loads(args)
-                            except json.JSONDecodeError:
-                                args_dict = {"raw": args}
-                            tc = ToolCall(
-                                name=tc_data.get("name", ""),
-                                args=args_dict,
-                            )
-                            # Attach reasoning to first tool call for trace replay
-                            if parsed["reasoning_items"] and not tc.thought_signature:
-                                tc.thought_signature = "__codex_reasoning__"
-                                tc._codex_reasoning_items = parsed["reasoning_items"]
-                            resp_obj.tool_calls.append(tc)
+                            for tc_data in parsed["tool_calls"]:
+                                args = tc_data.get("arguments", "{}")
+                                try:
+                                    args_dict = json.loads(args)
+                                except json.JSONDecodeError:
+                                    args_dict = {"raw": args}
+                                tc = ToolCall(name=tc_data.get("name", ""), args=args_dict)
+                                if parsed["reasoning_items"] and not tc.thought_signature:
+                                    tc.thought_signature = "__codex_reasoning__"
+                                    tc._codex_reasoning_items = parsed["reasoning_items"]
+                                resp_obj.tool_calls.append(tc)
 
-                        self._reset_retry_state()
-                        return resp_obj
+                            self._reset_retry_state()
+                            return resp_obj
 
-                    else:
                         err_text = await response.text()
                         last_error = f"HTTP {response.status}: {err_text[:500]}"
-
-                        if response.status == 429 or response.status == 503:
+                        if response.status in (429, 503):
                             account = getattr(current_creds, 'email', 'unknown')
                             print(f"[Agent] Retryable error on {account} ({self._get_active_model()}): {response.status}",
                                   file=sys.stderr)
-                            if self._rotate_credential() is None:
-                                break
-                            continue
-                        elif response.status == 400:
-                            # Bad request — don't retry, return error
-                            return Response(error=last_error)
-                        else:
-                            account = getattr(current_creds, 'email', 'unknown')
-                            print(f"[Agent] Non-retryable error on {account}: {response.status}",
-                                  file=sys.stderr)
-                            return Response(error=last_error)
+                            break
+                        account = getattr(current_creds, 'email', 'unknown')
+                        print(f"[Agent] Non-retryable error on {account}: {response.status}", file=sys.stderr)
+                        return Response(error=last_error)
 
-            except Exception as e:
-                last_error = str(e) or repr(e)
-                account = getattr(current_creds, 'email', 'unknown')
-                print(f"[Agent] Exception on {account}: {e}", file=sys.stderr)
-                if self._rotate_credential() is None:
+                except Exception as e:
+                    last_error = str(e) or repr(e)
+                    account = getattr(current_creds, 'email', 'unknown')
+                    print(f"[Agent] Exception on {account}: {e}", file=sys.stderr)
                     break
-                continue
 
         return Response(error=f"All Codex credentials exhausted. Last error: {last_error}")
 
     async def _generate_stream_codex(self, session: aiohttp.ClientSession,
-                                      prompt: str | list[dict], creds,
-                                      files: list[str] = None) -> AsyncGenerator[str | dict[str, str], None]:
+                                     prompt: str | list[dict], creds,
+                                     files: list[str] = None) -> AsyncGenerator[str | dict[str, str], None]:
         """
         Internal async method to STREAM the Codex Responses API.
         Yields dict chunks compatible with _iterate_generator.
         """
-        # Note: _reset_retry_state() is already called by the caller (_generate_stream())
         last_error = None
+        candidates = self._ordered_credential_candidates(creds)
+        if not candidates:
+            yield {"type": "error", "content": "All Codex credentials exhausted: empty pool"}
+            return
 
-        for cred_attempt in range(len(self.credential_pool)):
-            current_creds = self.credentials
-            headers = self._codex_headers(current_creds)
-            payload = self._build_codex_payload(prompt, files)
-            url = f"{CODEX_API_BASE}/responses"
+        url = f"{CODEX_API_BASE}/responses"
+        payload = self._build_codex_payload(prompt, files)
 
-            try:
-                async with session.post(url, headers=headers, json=payload) as response:
-                    if response.status == 401:
-                        # Token expired — refresh off the event loop
-                        await asyncio.to_thread(self._refresh_codex_token, current_creds)
-                        continue
+        for current_creds in candidates:
+            if not getattr(current_creds, "valid", True):
+                await asyncio.to_thread(self._refresh_codex_token, current_creds)
 
-                    if response.status == 403:
-                        # Account banned/restricted — quarantine and try next
-                        err_text = await response.text()
-                        last_error = f"HTTP 403: {err_text[:200]}"
-                        current_creds.expired = True
-                        account = getattr(current_creds, 'email', 'unknown')
-                        print(f"[Agent] Codex stream account {account} returned 403, marking as expired.", file=sys.stderr)
-                        if self._rotate_credential() is None:
+            for auth_attempt in range(2):
+                headers = self._codex_headers(current_creds)
+                try:
+                    async with session.post(url, headers=headers, json=payload) as response:
+                        if response.status == 401:
+                            if auth_attempt == 0:
+                                await asyncio.to_thread(self._refresh_codex_token, current_creds)
+                                continue
+                            last_error = "HTTP 401: Unauthorized after token refresh"
                             break
-                        continue
 
-                    if response.status != 200:
-                        err_text = await response.text()
-                        last_error = f"HTTP {response.status}: {err_text[:500]}"
+                        if response.status == 403:
+                            err_text = await response.text()
+                            last_error = f"HTTP 403: {err_text[:200]}"
+                            if not self._quarantine_credential(current_creds, err_text):
+                                yield {"type": "error", "content": last_error}
+                                return
+                            break
 
-                        # Retryable: rate-limit or server errors — try next credential
-                        if response.status in (429, 503):
-                            account = getattr(current_creds, 'email', 'unknown')
-                            print(f"[Agent] Stream retryable error on {account}: {response.status}", file=sys.stderr)
-                            if self._rotate_credential() is None:
+                        if response.status != 200:
+                            err_text = await response.text()
+                            last_error = f"HTTP {response.status}: {err_text[:500]}"
+
+                            if response.status in (429, 503):
+                                account = getattr(current_creds, 'email', 'unknown')
+                                print(f"[Agent] Stream retryable error on {account}: {response.status}", file=sys.stderr)
                                 break
-                            continue
 
-                        # Non-retryable: bad request, auth failure already handled above, etc.
-                        # Do NOT burn through the credential pool — the same payload will
-                        # always fail regardless of which account is used. Report immediately.
-                        yield {"type": "text", "content": f"\n[Agent Error: {last_error}]"}
-                        return
+                            yield {"type": "error", "content": last_error}
+                            return
 
-                    # Stream SSE events
-                    buffer = b""
-                    async for chunk in response.content.iter_any():
-                        buffer += chunk
-                        while b"\n" in buffer:
-                            line_bytes, buffer = buffer.split(b"\n", 1)
-                            line = line_bytes.decode("utf-8", errors="replace").strip()
+                        buffer = b""
+                        async for chunk in response.content.iter_any():
+                            buffer += chunk
+                            while b"\n" in buffer:
+                                line_bytes, buffer = buffer.split(b"\n", 1)
+                                line = line_bytes.decode("utf-8", errors="replace").strip()
 
-                            if not line or not line.startswith("data:"):
-                                continue
+                                if not line or not line.startswith("data:"):
+                                    continue
 
-                            try:
-                                event = json.loads(line[5:].strip())
-                            except json.JSONDecodeError:
-                                continue
+                                try:
+                                    event = json.loads(line[5:].strip())
+                                except json.JSONDecodeError:
+                                    continue
 
-                            et = event.get("type", "")
+                                et = event.get("type", "")
 
-                            if et == "response.output_text.delta":
-                                yield {"type": "text", "content": event.get("delta", "")}
+                                if et == "response.output_text.delta":
+                                    yield {"type": "text", "content": event.get("delta", "")}
 
-                            elif et == "response.reasoning_summary_text.delta":
-                                yield {"type": "thought", "content": event.get("delta", "")}
+                                elif et == "response.reasoning_summary_text.delta":
+                                    yield {"type": "thought", "content": event.get("delta", "")}
 
-                            elif et == "response.output_item.done":
-                                item = event.get("item", {})
-                                if item.get("type") == "function_call":
-                                    args_str = item.get("arguments", "{}")
-                                    try:
-                                        args_dict = json.loads(args_str)
-                                    except json.JSONDecodeError:
-                                        args_dict = {"raw": args_str}
-                                    yield {
-                                        "type": "function_call",
-                                        "content": {
-                                            "name": item.get("name", ""),
-                                            "args": args_dict,
-                                        }
-                                    }
-                                elif item.get("type") == "reasoning":
-                                    # Yield encrypted reasoning for trace replay on next turn
-                                    enc = item.get("encrypted_content")
-                                    if enc:
+                                elif et == "response.output_item.done":
+                                    item = event.get("item", {})
+                                    if item.get("type") == "function_call":
+                                        args_str = item.get("arguments", "{}")
+                                        try:
+                                            args_dict = json.loads(args_str)
+                                        except json.JSONDecodeError:
+                                            args_dict = {"raw": args_str}
                                         yield {
-                                            "type": "codex_reasoning",
+                                            "type": "function_call",
                                             "content": {
-                                                "id": item.get("id", ""),
-                                                "encrypted_content": enc,
-                                                "summary": item.get("summary", []),
+                                                "name": item.get("name", ""),
+                                                "args": args_dict,
                                             }
                                         }
+                                    elif item.get("type") == "reasoning":
+                                        enc = item.get("encrypted_content")
+                                        if enc:
+                                            yield {
+                                                "type": "codex_reasoning",
+                                                "content": {
+                                                    "id": item.get("id", ""),
+                                                    "encrypted_content": enc,
+                                                    "summary": item.get("summary", []),
+                                                }
+                                            }
 
-                            elif et == "response.completed":
-                                yield {"type": "finish_reason", "content": "STOP"}
+                                elif et == "response.completed":
+                                    yield {"type": "finish_reason", "content": "STOP"}
 
-                            elif et == "response.failed":
-                                err = event.get("response", {}).get("error", {})
-                                yield {"type": "text", "content": f"\n[Agent Error: {err.get('message', str(err))}]"}
+                                elif et == "response.failed":
+                                    err = event.get("response", {}).get("error", {})
+                                    msg = err.get("message", str(err)) if isinstance(err, dict) else str(err)
+                                    yield {"type": "error", "content": msg or "Codex response.failed"}
+                                    return
 
-                    # Successfully streamed — done
-                    self._reset_retry_state()
-                    return
+                        self._reset_retry_state()
+                        return
 
-            except Exception as e:
-                last_error = str(e) or repr(e)
-                if self._rotate_credential() is None:
+                except Exception as e:
+                    last_error = str(e) or repr(e)
                     break
-                continue
 
-        yield {"type": "text", "content": f"\n[Agent Error: {last_error or 'Unknown error'}]"}
+        yield {"type": "error", "content": last_error or "Unknown Codex stream error"}
 
     def _antigravity_headers(self, token: str, session_id: str | None = None, accept: str | None = None) -> dict[str, str]:
         """Build HTTP headers matching the Antigravity Hub client."""
@@ -4068,27 +4113,24 @@ class Agent:
         Includes endpoint fallback, inline 401 refresh, short capacity retry,
         credential rotation, and backup model fallback.
         """
-        self._reset_retry_state()
         last_error = None
 
         if self.client_type == "CODEX":
             return await self._generate_codex(session, index, prompt, creds, files)
 
         base_urls = self._get_antigravity_base_urls()
+        models_to_try = [self._get_active_model()]
+        if not self._using_backup_model and self.backup_model and self.backup_model not in models_to_try:
+            models_to_try.append(self.backup_model)
 
-        for model_attempt in range(2):
-            active_model = self._get_active_model()
-            max_cred_tries = len(self.credential_pool)
+        for model_idx, active_model in enumerate(models_to_try):
+            if model_idx > 0:
+                print(f"[Agent] Switching to backup model: {active_model}")
+            candidates = self._ordered_credential_candidates(creds if model_idx == 0 else None)
 
-            for _ in range(max_cred_tries):
-                if not self.credential_pool:
-                    break
-                current_creds = self.credentials
+            for current_creds in candidates:
                 project_id = getattr(current_creds, 'project_id', None)
-
                 if not project_id:
-                    if self._rotate_credential() is None:
-                        break
                     continue
 
                 if current_creds.expired:
@@ -4128,7 +4170,7 @@ class Agent:
 
                                     if response.status == 403:
                                         if self._is_account_level_403(err_text) or is_last_ep:
-                                            if not self._quarantine_current_credential(err_text):
+                                            if not self._quarantine_credential(current_creds, err_text):
                                                 return Response(error=f"All credentials and models exhausted. Last error: {last_error}")
                                             quarantined = True
                                             break
@@ -4172,17 +4214,6 @@ class Agent:
                     if quarantined or should_rotate:
                         break
 
-                if quarantined:
-                    continue
-                if should_rotate:
-                    if self._rotate_credential() is None:
-                        break
-                    continue
-
-            if model_attempt == 0 and self._switch_to_backup_model():
-                continue
-            break
-
         return Response(error=f"All credentials and models exhausted. Last error: {last_error}")
 
     async def _generate_stream(self, session: aiohttp.ClientSession, prompt: str | list[dict],
@@ -4195,7 +4226,6 @@ class Agent:
         Includes endpoint fallback, inline 401 refresh, short capacity retry,
         credential rotation, and backup model fallback.
         """
-        self._reset_retry_state()
         last_error = None
 
         if self.client_type == "CODEX":
@@ -4204,20 +4234,18 @@ class Agent:
             return
 
         base_urls = self._get_antigravity_base_urls()
+        models_to_try = [self._get_active_model()]
+        if not self._using_backup_model and self.backup_model and self.backup_model not in models_to_try:
+            models_to_try.append(self.backup_model)
 
-        for model_attempt in range(2):
-            active_model = self._get_active_model()
-            max_cred_tries = len(self.credential_pool)
+        for model_idx, active_model in enumerate(models_to_try):
+            if model_idx > 0:
+                print(f"[Agent] Switching to backup model: {active_model}")
+            candidates = self._ordered_credential_candidates(creds if model_idx == 0 else None)
 
-            for _ in range(max_cred_tries):
-                if not self.credential_pool:
-                    break
-                current_creds = self.credentials
+            for current_creds in candidates:
                 project_id = getattr(current_creds, 'project_id', None)
-
                 if not project_id:
-                    if self._rotate_credential() is None:
-                        break
                     continue
 
                 if current_creds.expired:
@@ -4253,7 +4281,7 @@ class Agent:
 
                                         if response.status == 403:
                                             if self._is_account_level_403(err_text) or is_last_ep:
-                                                if not self._quarantine_current_credential(err_text):
+                                                if not self._quarantine_credential(current_creds, err_text):
                                                     yield f"[Stream Error: All credentials and models exhausted. Last error: {last_error}]"
                                                     return
                                                 quarantined = True
@@ -4313,9 +4341,9 @@ class Agent:
                                                 if "response" in data and isinstance(data["response"], dict):
                                                     data = data["response"]
 
-                                                candidates = data.get('candidates')
-                                                if candidates:
-                                                    parts = candidates[0].get('content', {}).get('parts', [])
+                                                candidates_data = data.get('candidates')
+                                                if candidates_data:
+                                                    parts = candidates_data[0].get('content', {}).get('parts', [])
                                                     for p in parts:
                                                         if p.get('thoughtSignature'):
                                                             last_thought_sig = p.get('thoughtSignature')
@@ -4344,10 +4372,10 @@ class Agent:
                                                             if text_val:
                                                                 yield {"type": "text", "content": text_val}
 
-                                                    finish_reason = candidates[0].get('finishReason')
+                                                    finish_reason = candidates_data[0].get('finishReason')
                                                     if finish_reason:
                                                         yield {"type": "finish_reason", "content": finish_reason}
-                                                        grounding_meta = candidates[0].get('groundingMetadata')
+                                                        grounding_meta = candidates_data[0].get('groundingMetadata')
                                                         if grounding_meta:
                                                             yield {"type": "grounding_metadata", "content": grounding_meta}
                                                         if last_thought_sig:
@@ -4355,7 +4383,7 @@ class Agent:
                                                 else:
                                                     error = data.get('error')
                                                     if error:
-                                                        yield {"type": "text", "content": f"Error: {error}"}
+                                                        yield {"type": "error", "content": f"Error: {error}"}
 
                                             except json.JSONDecodeError:
                                                 break
@@ -4375,17 +4403,6 @@ class Agent:
 
                     if quarantined or should_rotate:
                         break
-
-                if quarantined:
-                    continue
-                if should_rotate:
-                    if self._rotate_credential() is None:
-                        break
-                    continue
-
-            if model_attempt == 0 and self._switch_to_backup_model():
-                continue
-            break
 
         yield f"[Stream Error: All credentials and models exhausted. Last error: {last_error}]"
 
@@ -4425,22 +4442,15 @@ class Agent:
             'text', 'mime_type', or 'error'.
         """
 
-        # Reset retry state for fresh attempt
-        self._reset_retry_state()
         last_error = None
+        candidates = self._ordered_credential_candidates(self.credentials)
 
         base_urls = self._get_antigravity_base_urls()
         timeout = aiohttp.ClientTimeout(total=180)
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            for _ in range(len(self.credential_pool)):
-                if not self.credential_pool:
-                    break
-                current_creds = self.credentials
+            for current_creds in candidates:
                 project_id = getattr(current_creds, 'project_id', None)
-
                 if not project_id:
-                    if self._rotate_credential() is None:
-                        break
                     continue
 
                 if current_creds.expired:
@@ -4522,11 +4532,11 @@ class Agent:
 
                                             for data in data_list:
                                                 inner = data.get('response', data)
-                                                candidates = inner.get('candidates', [])
-                                                if not candidates:
+                                                candidates_data = inner.get('candidates', [])
+                                                if not candidates_data:
                                                     continue
 
-                                                resp_parts = candidates[0].get('content', {}).get('parts', [])
+                                                resp_parts = candidates_data[0].get('content', {}).get('parts', [])
                                                 for part in resp_parts:
                                                     inline = part.get('inlineData')
                                                     if inline:
@@ -4550,7 +4560,7 @@ class Agent:
 
                                     if response.status == 403:
                                         if self._is_account_level_403(err_text) or is_last_ep:
-                                            if not self._quarantine_current_credential(err_text):
+                                            if not self._quarantine_credential(current_creds, err_text):
                                                 return {"error": f"All credentials exhausted. Last error: {last_error}"}
                                             quarantined = True
                                             break
@@ -4593,13 +4603,6 @@ class Agent:
 
                     if quarantined or should_rotate:
                         break
-
-                if quarantined:
-                    continue
-                if should_rotate:
-                    if self._rotate_credential() is None:
-                        break
-                    continue
 
         return {"error": f"All credentials exhausted. Last error: {last_error}"}
 
@@ -4677,6 +4680,9 @@ class Agent:
                             elif kind == "codex_reasoning":
                                 # Codex encrypted reasoning item — store for trace replay on next turn
                                 yield StreamChunk(codex_reasoning=content)
+
+                            elif kind == "error":
+                                yield StreamChunk(error=str(content))
 
                             else:
                                 # Text
@@ -5088,6 +5094,10 @@ class Agent:
                 model=model or "default",
                 aspect_ratio=aspect_ratio,
                 save_path=save_path,
+            )
+        if getattr(self, "client_type", "") == "CODEX":
+            return ImageResponse(
+                error="generate_image() is not supported with client_type='CODEX'. Use 'GEMINI-WEB' or 'ANTIGRAVITY'."
             )
 
         effective_model = model or "gemini-3.1-flash-image"

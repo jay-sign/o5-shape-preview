@@ -13,6 +13,7 @@ front.
 from __future__ import annotations
 
 import argparse
+import secrets
 import socket
 import sys
 import threading
@@ -27,20 +28,17 @@ from explorer.server import Session, serve  # noqa: E402
 
 
 def _free_port(preferred: int) -> int:
-    """``preferred`` if it is free, otherwise whatever the OS hands out.
-
-    A stale explorer from a previous run holding the port should not stop this one
-    from starting; it just moves.
-    """
-    with socket.socket() as probe:
-        try:
-            probe.bind(("127.0.0.1", preferred))
-            return preferred
-        except OSError:
-            pass
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+    """``preferred`` if it is free, otherwise whatever the OS hands out."""
+    for port in (preferred, 0):
+        with socket.socket() as probe:
+            try:
+                if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                    probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                probe.bind(("127.0.0.1", port))
+                return probe.getsockname()[1]
+            except OSError:
+                continue
+    raise OSError("No free loopback port available")
 
 
 def _resolve(raw: str) -> tuple[Path, Path]:
@@ -117,7 +115,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     port = _free_port(args.port)
-    url = f"http://{args.host}:{port}/"
+    token = secrets.token_urlsafe(24)
+    url = f"http://{args.host}:{port}/?token={token}"
     print(f"\n  {blend}  ({blend.stat().st_size:,} bytes)")
     print(f"\n  {url}\n")
     print("  click the frame to capture the mouse, WASD to move, Esc to release")
@@ -126,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_browser:
         threading.Timer(1.0, webbrowser.open, args=(url,)).start()
     try:
-        serve(project, host=args.host, port=port, blend=blend)
+        serve(project, host=args.host, port=port, blend=blend, auth_token=token)
     except KeyboardInterrupt:
         print("\nstopped")
     return 0

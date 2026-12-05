@@ -14,6 +14,8 @@ What was removed and why:
 from __future__ import annotations
 
 from . import artifact_tools as _artifact, edit_tools as _edit, file_tools as _file
+from .artifacts import GROUPS as _ART_GROUPS, default_ws as _art_ws
+from .artifacts import _o5 as _o5_mod
 from .shell_tools import worker_command_tools as _commands
 
 
@@ -29,8 +31,12 @@ agent_edit_tools = _without(
     _edit, "write_file_chunked", "replace_symbol", "delete_symbol", "insert_into_class")
 agent_command_tools = _without(
     _commands, "write_command_input", "list_commands", "search_files", "list_files")
-agent_artifact_tools = _without(
-    _artifact, "create_deck", "add_bullets_slide", "add_image_slide", "add_split_slide", "add_metrics_slide",
+_worker_catalog_tools = _o5_mod.catalog.build(
+    _art_ws, [n for n in _ART_GROUPS if n not in ("catalog", "deck", "qa")]
+)
+agent_artifact_tools = _worker_catalog_tools + _without(
+    _artifact, "get_toolkit_catalog", "describe_tool",
+    "create_deck", "add_bullets_slide", "add_image_slide", "add_split_slide", "add_metrics_slide",
     "add_table_slide", "add_compare_slide", "add_steps_slide", "add_statement_slide", "add_section_slide",
     "add_quote_slide", "add_custom_slide", "remove_slide", "get_deck_outline", "build_deck")
 

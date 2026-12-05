@@ -29,10 +29,10 @@ const ExperimentItem = memo(function ExperimentItem({
 }) {
   const expId = experiment.experiment_id || experiment.chat_id || experiment.id
   const isWorld = Boolean(experiment.is_world || expId === 'world_setup')
-  const defaultTitle = isWorld
-    ? (experiment.title || 'World Setup')
-    : (experiment.title || (experiment.prompt ? (experiment.prompt.length > 45 ? experiment.prompt.slice(0, 45) + '…' : experiment.prompt) : (expId || 'Untitled')))
-  const title = defaultTitle
+  const promptLabel = experiment.prompt
+    ? (experiment.prompt.length > 45 ? experiment.prompt.slice(0, 45) + '…' : experiment.prompt)
+    : ''
+  const title = experiment.title || promptLabel || (isWorld ? 'World Setup' : (expId || 'Untitled'))
   const relTime = formatRelativeTime(experiment.created)
 
   return (

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from model_config import DEFAULT_MODEL
+from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL
 
 from typing import Any
 import os
@@ -123,6 +123,7 @@ class World:
 
         self.agent = Agent(
             model=self.model,
+            client_type=DEFAULT_CLIENT_TYPE,
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None
         )
@@ -160,15 +161,28 @@ class World:
         }
         with self._guidance_lock:
             self._pending_guidance.append(item)
-        self._guidance_queue.put(item)
+            self._guidance_queue.put(item)
 
     def cancel_guidance(self, message: str):
         """Cancel pending guidance directives matching message text or ID."""
+        def _matches(g: dict) -> bool:
+            return g.get("message") == message or g.get("id") == message
+
         with self._guidance_lock:
             self._pending_guidance = [
                 g for g in self._pending_guidance
-                if g.get("message") != message and g.get("id") != message
+                if not _matches(g)
             ]
+            kept = []
+            while True:
+                try:
+                    item = self._guidance_queue.get_nowait()
+                except queue.Empty:
+                    break
+                if not _matches(item):
+                    kept.append(item)
+            for item in kept:
+                self._guidance_queue.put(item)
 
     def _has_pending_guidance(self) -> bool:
         """Check if any user guidance messages are waiting to be processed."""
@@ -222,29 +236,31 @@ class World:
         self._user_answer = None
         self._active_env = None
 
-        if self.reporter:
-            if hasattr(self.reporter, "ask_question"):
-                self.reporter.ask_question(q_data)
-            elif hasattr(self.reporter, "_emit"):
-                self.reporter._add({'type': 'ask', **q_data})
-                self.reporter._emit('ask_question', q_data)
+        try:
+            if self.reporter:
+                if hasattr(self.reporter, "ask_question"):
+                    self.reporter.ask_question(q_data)
+                elif hasattr(self.reporter, "_emit"):
+                    self.reporter._add({'type': 'ask', **q_data})
+                    self.reporter._emit('ask_question', q_data)
 
-        # Wait for user input from UI (or cancel/timeout)
-        answered = self._answer_event.wait(timeout=ASK_TIMEOUT_S)
+            # Wait for user input from UI (or cancel/timeout)
+            answered = self._answer_event.wait(timeout=ASK_TIMEOUT_S)
 
-        if self._cancelled:
-            return "Cancelled by user."
+            if self._cancelled:
+                return "Cancelled by user."
 
-        answer = self._user_answer if self._user_answer else q_data["default"]
-        timed_out = not answered and not self._user_answer
+            answer = self._user_answer if self._user_answer else q_data["default"]
+            timed_out = not answered and not self._user_answer
 
-        if self.reporter:
-            if hasattr(self.reporter, "question_answered"):
-                self.reporter.question_answered(q_id, answer)
-            elif hasattr(self.reporter, "_emit"):
-                self.reporter._emit('question_answered', {'id': q_id, 'answer': answer})
+            if self.reporter:
+                if hasattr(self.reporter, "question_answered"):
+                    self.reporter.question_answered(q_id, answer)
+                elif hasattr(self.reporter, "_emit"):
+                    self.reporter._emit('question_answered', {'id': q_id, 'answer': answer})
+        finally:
+            self._pending_question = None
 
-        self._pending_question = None
         if timed_out:
             return (f"{answer} (the user did not answer within {ASK_TIMEOUT_S // 60} minutes, "
                     "so this default was used; state that assumption in your results)")
@@ -359,6 +375,9 @@ class World:
         model: str | None = None,
     ) -> str:
         """Process a conversational turn using the Main Chat Agent."""
+        from shape_tools.runner import reset_cancelled
+        reset_cancelled()
+        self._cancelled = False
         from workflows.main_agent import MainAgent
         if experiment_id:
             self._active_experiment = self.project.experiment(experiment_id)
@@ -404,6 +423,14 @@ class World:
                                 tmp_conv = exp_conv_path.with_name("conversation.json.tmp")
                                 tmp_conv.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
                                 tmp_conv.replace(exp_conv_path)
+                                if prev_root_msgs == 0:
+                                    root_conv_path.unlink(missing_ok=True)
+                                elif len(root_conv["messages"]) > prev_root_msgs:
+                                    trimmed = dict(root_conv)
+                                    trimmed["messages"] = root_conv["messages"][:prev_root_msgs]
+                                    tmp_root = root_conv_path.with_name("conversation.json.tmp")
+                                    tmp_root.write_text(json.dumps(trimmed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                                    tmp_root.replace(root_conv_path)
                         except Exception:
                             pass
             self._active_main_agent = None
@@ -418,6 +445,9 @@ class World:
             NOT an experiment prompt (e.g. 'Drop an egg safely').
         """
         try:
+            from shape_tools.runner import reset_cancelled
+            reset_cancelled()
+            self._cancelled = False
             env = Environment(self.project, reporter=self.reporter, model=self.model)
             self._active_env = env
             result = env.generate(world_prompt)

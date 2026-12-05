@@ -101,7 +101,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         pivot: list[float] | tuple[float, float, float] | str = "auto",
         axis: str = "Y",
         revolutions: float = 3.0,
-        frames: int = 120,
+        frames: int = 0,
         fps: int = 24,
         gravity: float = -9.81,
         render_mode: str = "preview_video",
@@ -181,11 +181,45 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 custom_sim_script = candidate
                 break
 
-        # If user explicitly requested custom script execution or "classroom_spin" on a scene with custom script:
-        if action in ("custom_script", "classroom_spin") and custom_sim_script:
+        # If user explicitly requested custom script execution or "classroom_spin":
+        if action == "custom_script":
+            if not custom_sim_script:
+                return {
+                    "success": False,
+                    "workflow_id": self.id,
+                    "experiment_id": experiment.id,
+                    "artifacts": [],
+                    "summary": "Not rendered: action 'custom_script' requires a 'simulation.py' script in the experiment or project directory.",
+                }
             return self._run_custom_script(
                 ctx, custom_sim_script, blend_source, render_mode=render_mode, frames=frames, fps=fps
             )
+        if action == "classroom_spin":
+            if custom_sim_script:
+                return self._run_custom_script(
+                    ctx, custom_sim_script, blend_source, render_mode=render_mode, frames=frames, fps=fps
+                )
+            if blend_source is not None:
+                return self._run_enclosure_kinematics(
+                    ctx=ctx,
+                    blend_source=blend_source,
+                    action="room_spin",
+                    pivot=pivot,
+                    axis=axis,
+                    revolutions=revolutions,
+                    frames=frames,
+                    fps=fps,
+                    gravity=gravity,
+                    render_mode=render_mode,
+                    opts=opts,
+                )
+            return {
+                "success": False,
+                "workflow_id": self.id,
+                "experiment_id": experiment.id,
+                "artifacts": [],
+                "summary": "Not rendered: 'classroom_spin' requires a classroom .blend scene or 'simulation.py'.",
+            }
 
         # -------------------------------------------------------------
         # 2. Dispatch Action
@@ -770,17 +804,49 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         elif render_mode == "none":
             mode_arg = "--setup-only"
 
-        # Execute the script in python with bpy
+        # Execute the script in python with bpy (cancellable & bounded)
+        from shape_tools.runner import register_active_process, unregister_active_process
         cmd = [sys.executable, str(script_path), mode_arg]
-        run_kwargs: dict[str, Any] = {
+        pop_kwargs: dict[str, Any] = {
             "cwd": str(script_path.parent),
-            "capture_output": True,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
             "text": True,
+            "encoding": "utf-8",
+            "errors": "replace",
             "stdin": subprocess.DEVNULL,
         }
         if os.name == "nt":
-            run_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-        proc = subprocess.run(cmd, **run_kwargs)
+            pop_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+
+        timeout_s = max(120, int(frames or 120) * 5)
+        proc = subprocess.Popen(cmd, **pop_kwargs)
+        register_active_process(proc)
+        stdout, stderr = "", ""
+        timed_out = False
+        try:
+            deadline = time.time() + timeout_s
+            while True:
+                if ctx.is_cancelled():
+                    try:
+                        proc.kill()
+                    except OSError:
+                        pass
+                    raise AgentCancelled("Custom physics script stopped by user.")
+                try:
+                    stdout, stderr = proc.communicate(timeout=0.25)
+                    break
+                except subprocess.TimeoutExpired:
+                    if time.time() > deadline:
+                        timed_out = True
+                        try:
+                            proc.kill()
+                            stdout, stderr = proc.communicate(timeout=2)
+                        except Exception:
+                            pass
+                        break
+        finally:
+            unregister_active_process(proc)
 
         artifacts = []
         for ext in ("*.mp4", "*.blend", "*.glb", "*.png", "*.md"):
@@ -792,16 +858,28 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                         shutil.copy2(p, dest)
                     artifacts.append(p.name)
 
-        return {
-            "success": proc.returncode == 0,
+        ok = (not timed_out) and (proc.returncode == 0)
+        err_tail = (stderr or "").strip()[-1000:]
+        if ok:
+            summary = f"Executed custom physics script '{script_path.name}' successfully."
+        elif timed_out:
+            summary = f"Custom physics script '{script_path.name}' timed out after {timeout_s}s."
+        else:
+            summary = f"Custom physics script '{script_path.name}' failed (exit {proc.returncode}): {err_tail or 'see stderr'}"
+
+        result_dict: dict[str, Any] = {
+            "success": ok,
             "workflow_id": self.id,
             "experiment_id": experiment.id,
             "action": "custom_script",
             "script": str(script_path),
             "artifacts": sorted(list(set(artifacts))),
-            "stdout": proc.stdout[-1000:] if proc.stdout else "",
-            "summary": f"Executed custom physics script '{script_path.name}' successfully.",
+            "stdout": stdout[-1000:] if stdout else "",
+            "summary": summary,
         }
+        if not ok:
+            result_dict["error"] = err_tail or summary
+        return result_dict
 
     # ─────────────────────────────────────────────────────────────────────────
     # Procedural Scenarios (Fallbacks & Primitives)

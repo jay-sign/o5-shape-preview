@@ -1044,7 +1044,24 @@ export default function ExperimentPage({
 
   // Clear transient experiment view states when switching between experiments or projects
   const expKey = `${project?.slug || project?.project_slug || ''}::${project?.experiment_id || project?.chat_id || project?.id || ''}`
+  const prevExpRef = useRef({ key: expKey, isRunning })
   useEffect(() => {
+    const prev = prevExpRef.current
+    prevExpRef.current = { key: expKey, isRunning }
+    if (prev.key === expKey) return
+    const [prevSlug, prevId] = String(prev.key || '').split('::')
+    const [nextSlug] = String(expKey || '').split('::')
+    const isRunningHydrationOrRebind = Boolean(
+      isRunning &&
+      prev.isRunning &&
+      (
+        (!prevSlug && nextSlug) ||
+        (prevSlug === nextSlug && (!prevId || prevId === 'world_setup'))
+      )
+    )
+    if (isRunningHydrationOrRebind) {
+      return
+    }
     setSelectedArtifact(null)
     setPanelMode('normal')
     setQueuedMessages([])
@@ -1054,7 +1071,7 @@ export default function ExperimentPage({
     setInstruction('')
     setAttachedFiles([])
     setIsLocallyStopped(false)
-  }, [expKey])
+  }, [expKey, isRunning])
 
   // Auto-dequeue queued messages once they appear in the log (consumed by agent, or when generation finishes)
   useEffect(() => {
@@ -1065,12 +1082,29 @@ export default function ExperimentPage({
       .filter(Boolean)
     setQueuedMessages((prev) =>
       prev.filter((q) => {
-        const qText = (q.text || '').trim().toLowerCase()
-        if (!qText) return false
-        return !loggedTexts.includes(qText)
+        const matchText = (q.guidanceText || q.text || '').trim().toLowerCase()
+        if (!matchText) return (q.files || []).length > 0
+        return !loggedTexts.includes(matchText)
       })
     )
   }, [logEntries, queuedMessages.length])
+
+  useEffect(() => {
+    const onGuidanceRejected = (e) => {
+      const detail = e?.detail || {}
+      const rejectedText = String(detail.guidance || detail.text || '').trim()
+      if (rejectedText) {
+        setQueuedMessages((prev) =>
+          prev.filter((q) => String(q.guidanceText || q.text || '').trim() !== rejectedText)
+        )
+      }
+      if (detail.error) {
+        setAttachmentError(detail.error)
+      }
+    }
+    window.addEventListener('o5:guidance-rejected', onGuidanceRejected)
+    return () => window.removeEventListener('o5:guidance-rejected', onGuidanceRejected)
+  }, [])
 
   useEffect(() => {
     if (!isRunning) {
@@ -2268,7 +2302,9 @@ export default function ExperimentPage({
     }
 
     if (isRunning) {
-      setQueuedMessages((prev) => [...prev, { id: Date.now(), text, files: filesToSend }])
+      const guidanceText = text || 'Use the attached files as additional references for the current build.'
+      const label = text || filesToSend.map((f) => f?.name || (typeof f === 'string' ? f.split(/[\\/]/).pop() : 'Attachment')).filter(Boolean).join(', ') || 'Attached reference'
+      setQueuedMessages((prev) => [...prev, { id: Date.now(), text, guidanceText, label, files: filesToSend }])
       onSendGuidance?.(text, filesToSend)
     } else {
       const slug = project?.slug || project?.project_slug || projectName
@@ -3264,13 +3300,13 @@ export default function ExperimentPage({
                 <div className="qd">
                   {queuedMessages.map((q) => (
                     <div className="q" key={q.id}>
-                      <span className="t">{q.text}</span>
+                      <span className="t">{q.label || q.text || 'Attached reference'}</span>
                       <small>Queued</small>
                       <button
                         type="button"
                         onClick={() => {
                           setQueuedMessages((prev) => prev.filter((x) => x.id !== q.id))
-                          onCancelGuidance?.(q.text)
+                          onCancelGuidance?.(q.guidanceText || q.text || 'Use the attached files as additional references for the current build.')
                         }}
                         aria-label="Remove queued message"
                       >

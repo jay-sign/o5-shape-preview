@@ -28,11 +28,20 @@ class RemoteWorkerBackend:
             h["Authorization"] = f"Bearer {self.token}"
         return h
 
+    def _session(self) -> requests.Session:
+        sess = requests.Session()
+        host = (urlparse(self.url).hostname or "").lower()
+        if host in ("127.0.0.1", "localhost", "::1"):
+            sess.trust_env = False
+        sess.headers.update(self._headers())
+        return sess
+
     def health(self) -> dict[str, Any]:
         if not self.url:
             return {"ok": False, "error": "Server URL is empty."}
         try:
-            r = requests.get(f"{self.url}/health", headers=self._headers(), timeout=8.0)
+            with self._session() as sess:
+                r = sess.get(f"{self.url}/health", timeout=8.0)
             if r.status_code == 401:
                 return {"ok": False, "error": "Authentication failed: access token was rejected (401)."}
             if r.status_code >= 400:
@@ -64,14 +73,13 @@ class RemoteWorkerBackend:
             return {"ok": False, "error": f"Connection failed: {exc}"}
 
     def submit(self, job_zip: Path, manifest: dict[str, Any]) -> str:
-        with Path(job_zip).open("rb") as fh:
+        with Path(job_zip).open("rb") as fh, self._session() as sess:
             files = {
                 "bundle": ("job.zip", fh, "application/zip"),
                 "manifest": (None, json.dumps(manifest), "application/json"),
             }
-            r = requests.post(
+            r = sess.post(
                 f"{self.url}/jobs",
-                headers=self._headers(),
                 files=files,
                 timeout=max(self.timeout_s, 120.0),
             )
@@ -86,7 +94,8 @@ class RemoteWorkerBackend:
         return job_id
 
     def poll(self, job_id: str) -> dict[str, Any]:
-        r = requests.get(f"{self.url}/jobs/{job_id}", headers=self._headers(), timeout=15.0)
+        with self._session() as sess:
+            r = sess.get(f"{self.url}/jobs/{job_id}", timeout=15.0)
         if r.status_code >= 400:
             return {"status": "failed", "error": f"Poll failed (HTTP {r.status_code}): {r.text[:200]}"}
         data = r.json()
@@ -103,9 +112,8 @@ class RemoteWorkerBackend:
     def download(self, job_id: str, dest_dir: Path, tmp_zip: Path) -> list[str]:
         tmp_zip = Path(tmp_zip)
         tmp_zip.parent.mkdir(parents=True, exist_ok=True)
-        with requests.get(
+        with self._session() as sess, sess.get(
             f"{self.url}/jobs/{job_id}/artifacts",
-            headers=self._headers(),
             stream=True,
             timeout=max(self.timeout_s, 180.0),
         ) as r:
@@ -119,8 +127,9 @@ class RemoteWorkerBackend:
 
     def cancel(self, job_id: str) -> bool:
         try:
-            r = requests.post(f"{self.url}/jobs/{job_id}/cancel", headers=self._headers(), timeout=8.0)
-            return r.status_code < 400
+            with self._session() as sess:
+                r = sess.post(f"{self.url}/jobs/{job_id}/cancel", timeout=8.0)
+                return r.status_code < 400
         except Exception:
             return False
 

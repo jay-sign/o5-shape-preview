@@ -532,7 +532,7 @@ class RipgrepSearcher:
             cmd.extend(['--glob', f'!{exc}'])
             cmd.extend(['--glob', f'!**/{exc}/**'])
         
-        cmd.extend([pattern, path])
+        cmd.extend(['-e', pattern, '--', path])
         
         try:
             proc = subprocess.Popen(

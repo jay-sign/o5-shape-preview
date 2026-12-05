@@ -239,16 +239,25 @@ def run_evaluations(evaluations_json: str) -> dict[str, Any]:
         plan = load_plan(experiment.design_path)
         evaluations = _evaluations(evaluations_json)
         world = tool_scope.active_world
+        fallback = tool_scope.active_compute_ctx
         if len(evaluations) >= _CLOUD_EVAL_THRESHOLD:
             from types import SimpleNamespace
             from tools.compute.gate import decide_compute
 
+            source = world if world is not None else fallback
+            if source is not None and callable(getattr(source, "is_cancelled", None)):
+                cancel_cb = source.is_cancelled
+            elif source is not None:
+                cancel_cb = lambda: bool(getattr(source, "_cancelled", False))
+            else:
+                cancel_cb = lambda: False
+
             ctx = SimpleNamespace(
-                compute_config_dir=getattr(world, "compute_config_dir", None) if world is not None else None,
-                compute_policy=getattr(world, "compute_policy", None) if world is not None else None,
-                ask_user=getattr(world, "ask_user", None) if world is not None else None,
-                reporter=getattr(world, "reporter", None) if world is not None else None,
-                is_cancelled=(lambda: bool(getattr(world, "_cancelled", False))) if world is not None else (lambda: False),
+                compute_config_dir=getattr(source, "compute_config_dir", None) if source is not None else None,
+                compute_policy=getattr(source, "compute_policy", None) if source is not None else None,
+                ask_user=getattr(source, "ask_user", None) if source is not None else None,
+                reporter=getattr(source, "reporter", None) if source is not None else None,
+                is_cancelled=cancel_cb,
             )
             if decide_compute(
                 ctx,

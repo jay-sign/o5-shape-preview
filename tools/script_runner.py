@@ -44,6 +44,8 @@ def kill_active_scripts() -> int:
 def _clean_env(policy: FsPolicy) -> dict[str, str]:
     import os
     env = {k: v for k, v in os.environ.items() if not any(w in k.upper() for w in _ENV_DROP)}
+    if not sys.platform.startswith("linux") and env.get("MUJOCO_GL", "").strip().lower() == "egl":
+        env.pop("MUJOCO_GL", None)
     policy.temp_dir.mkdir(parents=True, exist_ok=True)
     env.update({
         "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", "MPLBACKEND": "Agg",

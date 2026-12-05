@@ -170,7 +170,7 @@ seconds and a full scene takes longer than that to build, so the default reports
 a timeout on a script that was working fine.
 
 ```
-run_command("..\\..\\..\\..\\.venv\\Scripts\\python.exe scene.py", timeout=300)
+run_command(["python", "scene.py"], timeout_s=300)
 ```
 
 **Always use `review_scene("scene.py")` instead of writing custom camera scripts or calling `view_image` manually.**
@@ -189,7 +189,7 @@ Fix what it finds and re-run `review_scene("scene.py")` if substantial changes w
 - `"stale"` — most findings were already reported in earlier reviews and your fixes
   didn't resolve them. This means the issues are likely at the limit of what
   iterative script changes can achieve. Apply your best remaining judgment,
-  export `scene.glb`, and move on.
+  export `scene.blend` (and `scene.glb`), and move on.
 - `"converged"` — no findings. The scene is clean. Export and finish.
 
 When convergence is "stale", do NOT call review_scene again — you will get the
@@ -673,7 +673,7 @@ Floating objects or awkward geometric collisions ruin 3D scenes. You MUST follow
    ```
 
 2. **PROP & VEGETATION GROUND ANCHORING:**
-   - Every single tree, lamp post, fence post, barrel, crate, bench, and grass tuft placed at `(x, y)` MUST sample its base Z from `z = get_terrain_z(x, y)`.
+   - Every single tree, lamp post, fence post, barrel, crate, bench, and grass tuft placed at `(x, y)` MUST sample its base Z from your single terrain elevation authority (`st.height_at(ground, x, y)` / `st.place_on(obj, ground, x, y, ...)` for `st.make("terrain", ...)` grounds, or your `get_terrain_z(x, y)` helper for custom-built terrain).
    - NEVER hardcode `z = 0` for props when the terrain has elevation.
 
 3. **BUILDING FOUNDATION SKIRTS (ANTI-SLOPE FLOATING):**
@@ -707,4 +707,4 @@ Always aim to make the final environment **substantially more impressive, detail
 
 ## Keep the project folder clean
 
-Put every throwaway probe or test script in `.agent/scratch/` (create it if needed) and delete it when you are done. Only `scene.py`, `scene.blend`, `scene.glb` and `design.md` belong in the project root. Never write `test_*.py`, `find_*.py` or `inspect_*.py` files there.
+Put every throwaway probe or test script in scratch storage via `write_file(..., temp=True)` / `run_command(..., temp=True)` (or delete any temporary files when done). Only `scene.py`, `scene.blend`, `scene.glb` and `design.md` belong in the project root. Never write `test_*.py`, `find_*.py` or `inspect_*.py` files there.

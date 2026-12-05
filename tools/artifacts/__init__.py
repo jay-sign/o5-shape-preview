@@ -77,7 +77,7 @@ def tool_names(root=None) -> dict:
 
 default_ws = Workspace()
 
-catalog_tools = catalog.build(default_ws, [n for n in GROUPS if n != "catalog"])
+catalog_tools = catalog.build(default_ws, [n for n in GROUPS if n not in ("catalog", "qa")])
 design_tools = designtools.build(default_ws)
 chart_tools = charts.build(default_ws)
 diagram_tools = diagrams.build(default_ws)

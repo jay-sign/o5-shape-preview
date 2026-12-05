@@ -78,9 +78,19 @@ class Workspace:
         if self._explicit_root is None:
             try:
                 from tools.tool_scope import tool_scope
+                exp = tool_scope.experiment
+                proj = tool_scope.project
                 temp_dir = tool_scope.temp_dir
             except Exception:
+                exp = None
+                proj = None
                 temp_dir = None
+            if exp is not None:
+                try:
+                    from tools.fs_policy import FsPolicy, PolicyError
+                    return FsPolicy.for_experiment(exp, proj).resolve_write(norm)
+                except PolicyError as e:
+                    raise ValueError(str(e)) from e
             if temp_dir is not None and (
                 norm in ("temp", "scratch")
                 or norm.startswith(("temp/", "scratch/"))

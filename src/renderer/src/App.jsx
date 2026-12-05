@@ -101,6 +101,9 @@ export default function App() {
     return () => clearTimeout(failsafe)
   }, [])
   const initialProjectSelectedRef = useRef(false)
+  const isGeneratingRef = useRef(false)
+  const activeBuildReqIdRef = useRef(null)
+  const pendingGuidanceReqsRef = useRef(new Map())
   const targetProjectSlugRef = useRef(null)
   const activeChatIdRef = useRef(null)
   const openChatRef = useRef(null)
@@ -109,6 +112,7 @@ export default function App() {
   const liveLogRef = useRef([])
   const liveTextRef = useRef('')
 
+  useEffect(() => { isGeneratingRef.current = isGenerating }, [isGenerating])
   useEffect(() => { targetProjectSlugRef.current = targetProjectSlug }, [targetProjectSlug])
   useEffect(() => { activeChatIdRef.current = activeChatId }, [activeChatId])
   useEffect(() => { openChatRef.current = openChat }, [openChat])
@@ -205,12 +209,62 @@ export default function App() {
       // Handle results from get_project / list_projects / list_chats / get_chat / new_chat / list_experiments / get_experiment
       if ('error' in msg && !msg.event) {
         setLoadingChatId(null)
-        setIsGenerating(false)
-        setIsCancelling(false)
-        setGeneratingSlug(null)
+        if (msg.id != null && pendingGuidanceReqsRef.current.has(msg.id)) {
+          const guidanceEntry = pendingGuidanceReqsRef.current.get(msg.id)
+          pendingGuidanceReqsRef.current.delete(msg.id)
+          console.warn('Guidance rejected by backend:', msg.error, guidanceEntry)
+          window.dispatchEvent(new CustomEvent('o5:guidance-rejected', {
+            detail: { ...(guidanceEntry || {}), error: msg.error },
+          }))
+          return
+        }
+        if (msg.id != null && msg.id === activeBuildReqIdRef.current) {
+          activeBuildReqIdRef.current = null
+          setIsGenerating(false)
+          isGeneratingRef.current = false
+          setIsCancelling(false)
+          setGeneratingSlug(null)
+          setGeneratingChatId(null)
+          generatingSlugRef.current = null
+          generatingChatIdRef.current = null
+        }
+        return
       }
 
       if ('result' in msg) {
+        if (msg.id != null && pendingGuidanceReqsRef.current.has(msg.id)) {
+          pendingGuidanceReqsRef.current.delete(msg.id)
+        }
+        if (msg.result?.started === false) {
+          if (msg.id != null && msg.id === activeBuildReqIdRef.current) {
+            activeBuildReqIdRef.current = null
+            setIsGenerating(false)
+            isGeneratingRef.current = false
+            setIsCancelling(false)
+            setGeneratingSlug(null)
+            setGeneratingChatId(null)
+            generatingSlugRef.current = null
+            generatingChatIdRef.current = null
+            const errMsg = msg.result?.error || 'Could not start generation'
+            setOpenChat((prev) => (prev && prev.status === 'error' ? prev : {
+              id: 'err_' + Date.now(),
+              experiment_id: null,
+              chat_id: null,
+              slug: targetProjectSlugRef.current,
+              project_slug: targetProjectSlugRef.current,
+              name: 'Build failed',
+              prompt: livePromptRef.current || 'Build failed',
+              status: 'error',
+              error: errMsg,
+              created: Date.now() / 1000,
+              artifacts: [],
+              has_blend: false,
+              has_glb: false,
+              log: [],
+            }))
+          }
+          return
+        }
         if (Array.isArray(msg.result)) {
           setProjects(msg.result)
           setProjectsLoaded(true)
@@ -260,7 +314,10 @@ export default function App() {
             setProjects((prev) =>
               prev.map((p) => (p.slug === projData.slug ? { ...p, ...projData } : p))
             )
-            if (targetProjectSlugRef.current === projData.slug && !openChatRef.current) {
+            const isGeneratingCurrentProj = Boolean(
+              isGeneratingRef.current && generatingSlugRef.current === projData.slug
+            )
+            if (targetProjectSlugRef.current === projData.slug && !openChatRef.current && !isGeneratingCurrentProj) {
               const exps = projData.experiments || projData.chats || []
               if (exps.length > 0) {
                 const targetExp = exps[0]
@@ -359,7 +416,11 @@ export default function App() {
           const promptText = msg.data?.prompt || livePromptRef.current || ''
           const nowTs = Date.now() / 1000
 
+          if (msg.id != null) {
+            activeBuildReqIdRef.current = msg.id
+          }
           setIsGenerating(true)
+          isGeneratingRef.current = true
           setGeneratingSlug(slug)
           setGeneratingChatId(experimentId)
           generatingSlugRef.current = slug
@@ -405,6 +466,7 @@ export default function App() {
                 id: experimentId,
                 experiment_id: experimentId,
                 chat_id: experimentId,
+                is_world: Boolean(msg.data?.is_world),
                 prompt: promptText,
                 created: nowTs,
                 status: 'generating'
@@ -449,6 +511,74 @@ export default function App() {
               }, ...prev]
             })
           }
+          break
+        }
+
+        case 'chat_rebound': {
+          const reboundSlug = msg.data?.slug || null
+          const oldExpId = msg.data?.old_experiment_id || 'world_setup'
+          const newExpId = msg.data?.experiment_id || msg.data?.chat_id || null
+          if (!reboundSlug || !newExpId) break
+
+          if (
+            generatingSlugRef.current === reboundSlug &&
+            (!generatingChatIdRef.current || generatingChatIdRef.current === oldExpId)
+          ) {
+            setGeneratingChatId(newExpId)
+            generatingChatIdRef.current = newExpId
+          }
+          if (
+            targetProjectSlugRef.current === reboundSlug &&
+            (!activeChatIdRef.current || activeChatIdRef.current === oldExpId)
+          ) {
+            setActiveChatId(newExpId)
+            activeChatIdRef.current = newExpId
+          }
+          setOpenChat((prev) => {
+            if (!prev) return prev
+            const sameProj = prev.slug === reboundSlug || prev.project_slug === reboundSlug
+            const prevId = prev.experiment_id || prev.chat_id || prev.id
+            if (!sameProj || (prevId && prevId !== oldExpId)) return prev
+            const updated = {
+              ...prev,
+              id: newExpId,
+              experiment_id: newExpId,
+              chat_id: newExpId,
+              is_world: Boolean(msg.data?.is_world),
+              ...(msg.data?.title ? { title: msg.data.title } : {}),
+            }
+            openChatRef.current = updated
+            return updated
+          })
+          setProjects((prev) =>
+            prev.map((p) => {
+              if (p.slug !== reboundSlug) return p
+              const currentExps = p.experiments || p.chats || []
+              const withoutDup = currentExps.filter((e) => {
+                const eid = e.experiment_id || e.chat_id || e.id
+                return eid !== newExpId
+              })
+              const replaced = withoutDup.map((e) => {
+                const eid = e.experiment_id || e.chat_id || e.id
+                if (eid !== oldExpId) return e
+                return {
+                  ...e,
+                  id: newExpId,
+                  experiment_id: newExpId,
+                  chat_id: newExpId,
+                  is_world: Boolean(msg.data?.is_world),
+                  ...(msg.data?.title ? { title: msg.data.title } : {}),
+                }
+              })
+              return {
+                ...p,
+                experiments: replaced,
+                chats: replaced,
+                experiment_count: replaced.length,
+                chat_count: replaced.length,
+              }
+            })
+          )
           break
         }
 
@@ -779,7 +909,9 @@ export default function App() {
             (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current || !generatingChatIdRef.current)
           )
 
+          activeBuildReqIdRef.current = null
           setIsGenerating(false)
+          isGeneratingRef.current = false
           setIsCancelling(false)
           setGeneratingSlug(null)
           setGeneratingChatId(null)
@@ -886,7 +1018,9 @@ export default function App() {
             (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current || !generatingChatIdRef.current)
           )
 
+          activeBuildReqIdRef.current = null
           setIsGenerating(false)
+          isGeneratingRef.current = false
           setIsCancelling(false)
           setGeneratingSlug(null)
           setGeneratingChatId(null)
@@ -962,12 +1096,15 @@ export default function App() {
         case 'error': {
           const finishedSlug = msg.data?.slug || generatingSlugRef.current || targetProjectSlug
           const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current
+          const slugMatches = finishedSlug ? targetProjectSlugRef.current === finishedSlug : !targetProjectSlugRef.current
           const isWatchingRun = Boolean(
-            targetProjectSlugRef.current === finishedSlug &&
+            slugMatches &&
             (!activeChatIdRef.current || activeChatIdRef.current === finishedChatId || activeChatIdRef.current === generatingChatIdRef.current)
           )
 
+          activeBuildReqIdRef.current = null
           setIsGenerating(false)
+          isGeneratingRef.current = false
           setIsCancelling(false)
           setGeneratingSlug(null)
           setGeneratingChatId(null)
@@ -1062,10 +1199,12 @@ export default function App() {
     const existingProj = effectiveSlug ? projects.find((p) => p.slug === effectiveSlug) : null
 
     const rawExperimentId = explicitExperimentId || (openChatRef.current?.experiment_id || openChatRef.current?.chat_id || (openChatRef.current ? activeChatIdRef.current : undefined)) || undefined
-    const experimentId = (rawExperimentId === 'world_setup' || String(rawExperimentId || '').startsWith('err_')) ? undefined : rawExperimentId
+    const experimentId = String(rawExperimentId || '').startsWith('err_') ? undefined : rawExperimentId
+    const openChatId = openChatRef.current?.experiment_id || openChatRef.current?.chat_id || openChatRef.current?.id || null
+    const isContinuingOpenChat = Boolean(experimentId && openChatRef.current && openChatId === experimentId)
 
     // 1. Optimistic transition: Immediately switch view to ExperimentPage in running mode
-    if (!experimentId) {
+    if (!isContinuingOpenChat) {
       setOpenChat(null)
       openChatRef.current = null
     }
@@ -1081,6 +1220,7 @@ export default function App() {
     setLiveBlendPath(existingProj?.blend_path || null)
     setLiveProjectPath(existingProj?.path || null)
     setIsGenerating(true)
+    isGeneratingRef.current = true
     setIsCancelling(false)
     setGeneratingSlug(effectiveSlug || null)
     generatingSlugRef.current = effectiveSlug || null
@@ -1097,7 +1237,7 @@ export default function App() {
       try {
         computePolicy = localStorage.getItem('o5_compute_policy') || 'device'
       } catch {}
-      await window.api.send('build', {
+      const reqId = await window.api.send('build', {
         prompt: trimmed,
         files,
         project: effectiveSlug,
@@ -1105,11 +1245,18 @@ export default function App() {
         from_experiment_chat: Boolean(experimentId),
         compute_policy: computePolicy,
       })
+      if (typeof reqId === 'number' && reqId > 0 && !activeBuildReqIdRef.current) {
+        activeBuildReqIdRef.current = reqId
+      }
     } catch (err) {
       console.error('[handleGenerate] Failed to dispatch build:', err)
+      activeBuildReqIdRef.current = null
       setIsGenerating(false)
+      isGeneratingRef.current = false
       setGeneratingSlug(null)
       setGeneratingChatId(null)
+      generatingSlugRef.current = null
+      generatingChatIdRef.current = null
     }
   }, [isGenerating, backendReady, targetProjectSlug, projects])
 
@@ -1143,8 +1290,11 @@ export default function App() {
 
     if (isThisActiveGeneratingExp) {
       // Return directly to the live running generation view without fetching partial on-disk log
-      setOpenChat(null)
-      openChatRef.current = null
+      const openId = openChatRef.current?.experiment_id || openChatRef.current?.chat_id || openChatRef.current?.id || null
+      if (openChatRef.current && openId !== expId) {
+        setOpenChat(null)
+        openChatRef.current = null
+      }
       setLoadingChatId(null)
       setViewMode('project')
       return
@@ -1424,12 +1574,20 @@ export default function App() {
     const filePaths = (files || [])
       .map((file) => (typeof file === 'string' ? file : file?.path))
       .filter(Boolean)
-    if ((!text && filePaths.length === 0) || !isGenerating) return
+    if ((!text && filePaths.length === 0) || (!isGenerating && !isGeneratingRef.current)) return
     const guidance = text || 'Use the attached files as additional references for the current build.'
     try {
-      await (window.api?.sendGuidance ? window.api.sendGuidance(guidance, filePaths) : window.api?.send('send_guidance', { message: guidance, files: filePaths }))
+      const reqId = await (window.api?.sendGuidance
+        ? window.api.sendGuidance(guidance, filePaths)
+        : window.api?.send('send_guidance', { message: guidance, files: filePaths }))
+      if (typeof reqId === 'number' && reqId > 0) {
+        pendingGuidanceReqsRef.current.set(reqId, { guidance, text })
+      }
     } catch (err) {
       console.error('Failed to send guidance:', err)
+      window.dispatchEvent(new CustomEvent('o5:guidance-rejected', {
+        detail: { guidance, text, error: err?.message || 'Failed to send guidance' },
+      }))
     }
   }, [isGenerating])
 
@@ -1475,11 +1633,20 @@ export default function App() {
         // Carry forward previous generation time so live timer continues smoothly
         setGeneratingStartTime(Date.now() - (prevElapsed * 1000))
       }
+      setIsGenerating(true)
+      isGeneratingRef.current = true
+      setIsCancelling(false)
+      setGeneratingSlug(slug)
+      generatingSlugRef.current = slug
+      if (chatId) {
+        setGeneratingChatId(chatId)
+        generatingChatIdRef.current = chatId
+      }
       let computePolicy = 'device'
       try {
         computePolicy = localStorage.getItem('o5_compute_policy') || 'device'
       } catch {}
-      await window.api?.send('resume_build', {
+      const reqId = await window.api?.send('resume_build', {
         slug,
         experiment_id: chatId,
         chat_id: chatId,
@@ -1487,8 +1654,18 @@ export default function App() {
         files: filePaths,
         compute_policy: computePolicy,
       })
+      if (typeof reqId === 'number' && reqId > 0 && !activeBuildReqIdRef.current) {
+        activeBuildReqIdRef.current = reqId
+      }
     } catch (err) {
       console.error('Failed to resume build:', err)
+      activeBuildReqIdRef.current = null
+      setIsGenerating(false)
+      isGeneratingRef.current = false
+      setGeneratingSlug(null)
+      setGeneratingChatId(null)
+      generatingSlugRef.current = null
+      generatingChatIdRef.current = null
     }
   }, [openChat, activeChatId, isGenerating])
 

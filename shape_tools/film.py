@@ -59,9 +59,9 @@ def film_trajectory(session, traj: dict, quality: str = "fast", width: int = 0, 
                 job_type="bpy_render_replay",
                 manifest={
                     "render_args": cloud_args,
-                    "replay_manifest_rel": f"replay_data/{Path(manifest).name}",
+                    "replay_manifest_rel": f"{data_dir}/{Path(manifest).name}",
                 },
-                input_dirs={"replay_data": replay_dir},
+                input_dirs={data_dir: replay_dir},
                 step_label=f"Rendering {video_name} on cloud",
             )
             if not cloud.get("ok"):
