@@ -4,6 +4,7 @@ from .evolver import EvolutionOutcome, Evolver
 from .ga import GeneticAlgorithm, ga_optimize
 from .map_elites import Elite, MAPElites
 from .morphology import MorphologyGenome, evaluate_creature_locomotion
+from . import creatures, slime
 
 __all__ = [
     "CMAES",
@@ -14,6 +15,8 @@ __all__ = [
     "MAPElites",
     "MorphologyGenome",
     "cma_es_optimize",
+    "creatures",
     "evaluate_creature_locomotion",
     "ga_optimize",
+    "slime",
 ]

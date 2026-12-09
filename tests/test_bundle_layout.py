@@ -25,12 +25,50 @@ def _run(bundle, tmp_path, code):
 
 
 def test_bundle_has_the_folders_and_data_the_app_needs(bundle):
-    for rel in ("kits/robot/PLAYBOOK.md", "kits/robot/skills/walk.json", "libs/agentforge/agentforge", "libs/cityflow/cityflow",
-                "libs/evolab/evolab", "libs/o5_studio/o5_studio", "prompts/main_agent.md", "tools/CATALOG.md",
-                "docs/API_CHEATSHEET.md", "tools/api_inspect.pyc", "workflows/registry.pyc", "kits/base.pyc"):
+    for rel in (
+        "kits/robot/PLAYBOOK.md",
+        "kits/robot/skills/walk.json",
+        "kits/robot/references/ruins_parkour/course_plan.json",
+        "kits/voting/PLAYBOOK.md",
+        "kits/city/PLAYBOOK.md",
+        "kits/slime/PLAYBOOK.md",
+        "kits/driving/PLAYBOOK.md",
+        "kits/village/PLAYBOOK.md",
+        "kits/soft_creatures/PLAYBOOK.md",
+        "kits/impact/assets/ferrari_scan.npz",
+        "kits/blender_physics/presets.pyc",
+        "libs/agentforge/agentforge",
+        "libs/agentforge/agentforge/envs/terrain_driving/weights/best.npz",
+        "libs/cityflow/cityflow",
+        "libs/cityflow/cityflow/web/three.min.js",
+        "libs/evolab/evolab",
+        "libs/evolab/evolab/creatures/sim.js",
+        "libs/o5_studio/o5_studio",
+        "prompts/main_agent.md",
+        "tools/CATALOG.md",
+        "docs/API_CHEATSHEET.md",
+        "tools/api_inspect.pyc",
+        "workflows/registry.pyc",
+        "kits/base.pyc",
+    ):
         assert (bundle / rel).exists(), rel
     assert not (bundle / "workflows" / "registry.py").exists()                     # source is stripped, as in a release
     assert not list((bundle / "libs").rglob("tests"))                              # dev folders stay out
+
+
+def test_remote_runtime_zip_excludes_heavy_binaries(tmp_path):
+    import zipfile
+    import build_backend
+
+    build_backend.assemble_sources(tmp_path)
+    build_backend.bundle_remote_runtime(tmp_path)
+    rt_zip = tmp_path / "tools" / "compute" / "remote_runtime.zip"
+    assert rt_zip.exists()
+    with zipfile.ZipFile(rt_zip, "r") as zf:
+        names = zf.namelist()
+    assert any(n.startswith("kits/") for n in names)
+    for name in names:
+        assert not name.endswith((".glb", ".hdr", ".blend", "ferrari_scan.npz", "three.min.js", ".dll", ".so", ".dylib")), name
 
 
 def test_kit_and_library_workflows_run_from_the_bundle(bundle, tmp_path):
@@ -51,7 +89,7 @@ def test_kit_and_library_workflows_run_from_the_bundle(bundle, tmp_path):
         import agentforge, cityflow, evolab, o5_studio
         print(json.dumps({"ok": [a["success"], b["success"], c["success"]], "playbooks": all(k.playbook() for k in all_kits()), "kits": len(all_kits())}))
     """)
-    assert out["ok"] == [True, True, True] and out["playbooks"] and out["kits"] >= 8
+    assert out["ok"] == [True, True, True] and out["playbooks"] and out["kits"] >= 15
 
 
 def test_tools_keep_their_descriptions_in_compiled_form(bundle, tmp_path):

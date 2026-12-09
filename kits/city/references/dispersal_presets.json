@@ -1,0 +1,22 @@
+{
+  "plans": {
+    "baseline": "Everyone leaves at once onto unmodified surrounding streets",
+    "staged": "Gate-by-gate phased release staggering egress peaks (typically cuts car-park wait substantially)",
+    "oneway": "Contraflow egress corridors converting inbound lanes near the venue outward",
+    "relief": "Dedicated temporary bypass/relief link to higher-capacity arterials",
+    "shuttle": "High-capacity dedicated shuttle + transit push shifting drivers off bottleneck car parks",
+    "playbook": "Combined staged release + transit/shuttle priority + intersection control (best all-round clearance)"
+  },
+  "stress_variants": [
+    "Wet weather / reduced saturation flow",
+    "Higher car mode share",
+    "Articulated bottleneck / single exit lane closure",
+    "Synchronized burst egress",
+    "Transit delay / shuttle headways doubled"
+  ],
+  "typical_attendance_benchmarks": {
+    "demo_arena": 25000,
+    "mid_stadium": 45000,
+    "major_stadium": 75000
+  }
+}

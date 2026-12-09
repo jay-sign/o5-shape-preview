@@ -385,8 +385,8 @@ export function isPrimaryDeliverable(filename = '') {
   // 1. Core summary reports
   if (['report.md', 'summary.md', 'report.pdf', 'paper.pdf'].includes(name) || ext === 'pdf') return true
 
-  // 2. Structured answer/results
-  if (['answer.json', 'results.json', 'summary.json'].includes(name)) return true
+  // 2. Structured answer/results & numeric telemetry
+  if (['answer.json', 'results.json', 'summary.json', 'metrics.json'].includes(name) || ext === 'npz') return true
 
   // 3. Telemetry, tables, spreadsheets
   if (['csv', 'tsv', 'xlsx', 'xls'].includes(ext)) return true
@@ -641,11 +641,43 @@ const LOG_ARTIFACT_DIR_TOOLS = new Set([
   'publish_video',
   'save_file',
   'make_video_from_images',
+  'make_video_from_frames',
   'make_line_chart',
   'make_bar_chart',
+  'make_comparison_chart',
+  'make_interactive_chart',
   'make_diagram',
+  'make_interactive_diagram',
+  'make_table_image',
   'build_report_html',
+  'build_results_report',
   'run_visual_physics',
+])
+
+const LOG_ARTIFACT_TOOLS = new Set([
+  'write_file',
+  'edit_file',
+  'record_artifact',
+  'publish_video',
+  'save_file',
+  'make_video_from_images',
+  'make_video_from_frames',
+  'make_line_chart',
+  'make_bar_chart',
+  'make_comparison_chart',
+  'make_interactive_chart',
+  'make_diagram',
+  'make_interactive_diagram',
+  'make_table_image',
+  'build_report_html',
+  'build_results_report',
+  'run_visual_physics',
+  'run_script',
+  'run_evaluations',
+  'generate_world_2d',
+  'generate_world',
+  'build_mjcf',
+  'export_model',
 ])
 
 function getArtifacts(project, liveLog, liveBlendPath, liveGlbPath, propFiles = []) {
@@ -674,9 +706,26 @@ function getArtifacts(project, liveLog, liveBlendPath, liveGlbPath, propFiles = 
     })
   }
 
-  const expPath = project?.experiment_path || project?.path ? String(project.experiment_path || project.path).replace(/\\/g, '/').replace(/\/$/, '') : ''
-  const projPath = project?.project_path ? String(project.project_path).replace(/\\/g, '/').replace(/\/$/, '') : ''
+  const expPath = project?.experiment_path ? String(project.experiment_path).replace(/\\/g, '/').replace(/\/$/, '') : ''
+  const projPath = (project?.project_path || project?.path) ? String(project.project_path || project.path).replace(/\\/g, '/').replace(/\/$/, '') : ''
   const basePath = expPath || projPath
+
+  const resolveRel = (rawPath, toolName = '') => {
+    let pStr = String(rawPath || '')
+    if (!pStr) return ''
+    if (basePath && !pStr.startsWith('/') && !pStr.includes(':')) {
+      const cleanRel = pStr.replace(/^\.\//, '').replace(/^[\/\\]+/, '')
+      if (/^(?:experiments|chats)[\/\\]/i.test(cleanRel) && projPath) {
+        pStr = `${projPath}/${cleanRel}`
+      } else if (/^artifacts[\/\\]/i.test(cleanRel) || LOG_ARTIFACT_DIR_TOOLS.has(toolName)) {
+        const cleanSub = cleanRel.replace(/^artifacts[\/\\]/i, '')
+        pStr = `${basePath}/artifacts/${cleanSub}`
+      } else {
+        pStr = `${basePath}/${cleanRel}`
+      }
+    }
+    return pStr
+  }
 
   const fileSource = Array.isArray(project?.artifacts_list) && project.artifacts_list.length > 0
     ? project.artifacts_list
@@ -686,22 +735,16 @@ function getArtifacts(project, liveLog, liveBlendPath, liveGlbPath, propFiles = 
   const saved = fileSource.map((artifact) => {
     if (typeof artifact === 'string') {
       const match = detailedMap.get(artifact)
-      let resolvedPath = match?.path || artifact
-      if (basePath && typeof resolvedPath === 'string' && !resolvedPath.startsWith('/') && !resolvedPath.includes(':')) {
-        const cleanSub = resolvedPath.replace(/^artifacts[\/\\]/, '')
-        resolvedPath = `${basePath}/artifacts/${cleanSub}`
-      }
+      const resolvedPath = resolveRel(match?.path || artifact, 'save_file')
       return {
         name: artifact.split(/[\\/]/).pop() || 'Deliverable',
         path: resolvedPath,
+        relative_path: match?.relative_path || artifact,
         size: match?.size || '',
+        mtime_ms: match?.mtime_ms || match?.mtime || undefined,
       }
     }
-    let p = artifact.path || artifact.name
-    if (basePath && typeof p === 'string' && !p.startsWith('/') && !p.includes(':')) {
-      const cleanSub = p.replace(/^artifacts[\/\\]/, '')
-      p = `${basePath}/artifacts/${cleanSub}`
-    }
+    const p = resolveRel(artifact.path || artifact.relative_path || artifact.name, '')
     return {
       ...artifact,
       name: artifact.name || artifact.path?.split(/[\\/]/).pop() || 'Deliverable',
@@ -709,33 +752,42 @@ function getArtifacts(project, liveLog, liveBlendPath, liveGlbPath, propFiles = 
       size: artifact.size_human || artifact.size || '',
     }
   })
-  const fromLog = (liveLog || [])
-    .filter((entry) => ['write_file', 'edit_file', 'record_artifact', 'publish_video', 'save_file', 'make_video_from_images', 'make_line_chart', 'make_bar_chart', 'make_diagram', 'build_report_html', 'run_visual_physics'].includes(entry?.name || entry?.tool) && !['running', 'failed', 'skipped'].includes(entry?.status))
-    .map((entry) => {
-      const toolName = entry?.name || entry?.tool || ''
-      let result = entry.result_detail || entry.result
-      if (typeof result === 'string') {
-        try { result = JSON.parse(result) } catch { result = null }
-      }
-      const mediaList = extractMediaFromEntry(entry)
-      const p = entry.path || entry.args?.file_path || entry.args?.path || entry.args?.save_path || entry.args?.output_path || entry.args?.artifact_path || entry.args?.filename || entry.args?.name || (mediaList.length > 0 ? mediaList[0] : null) || findArtifactPath(result)
-      if (p) {
-        let pStr = String(p)
-        if (isScratchOrInternalArtifactPath(pStr)) return null
-        if (basePath && !pStr.startsWith('/') && !pStr.includes(':')) {
-          const cleanRel = pStr.replace(/^\.\//, '').replace(/^[\/\\]+/, '')
-          if (/^artifacts[\/\\]/i.test(cleanRel) || LOG_ARTIFACT_DIR_TOOLS.has(toolName)) {
-            const cleanSub = cleanRel.replace(/^artifacts[\/\\]/i, '')
-            pStr = `${basePath}/artifacts/${cleanSub}`
-          } else {
-            pStr = `${basePath}/${cleanRel}`
-          }
-        }
-        return { name: String(p).split(/[\\/]/).pop(), path: pStr, size: entry.size || '' }
-      }
-      return null
+
+  const fromLog = []
+  ;(liveLog || []).forEach((entry) => {
+    const toolName = entry?.name || entry?.tool || ''
+    if (['running', 'failed', 'skipped'].includes(entry?.status)) return
+    const producedList = Array.isArray(entry?.produced) ? entry.produced : []
+    const hasKnownTool = LOG_ARTIFACT_TOOLS.has(toolName)
+    if (!hasKnownTool && producedList.length === 0) return
+
+    let result = entry.result_detail || entry.result
+    if (typeof result === 'string') {
+      try { result = JSON.parse(result) } catch { result = null }
+    }
+    const mediaList = extractMediaFromEntry(entry)
+    const candidates = [
+      ...producedList,
+      entry.path,
+      entry.args?.file_path,
+      entry.args?.path,
+      entry.args?.save_path,
+      entry.args?.output_path,
+      entry.args?.artifact_path,
+      entry.args?.filename,
+      entry.args?.name,
+      ...(mediaList.length > 0 ? mediaList : []),
+      findArtifactPath(result),
+    ].filter(Boolean)
+
+    candidates.forEach((rawCandidate) => {
+      const pStr = resolveRel(rawCandidate, toolName)
+      if (!pStr || isScratchOrInternalArtifactPath(pStr)) return
+      const name = pStr.split(/[\\/]/).pop()
+      if (!name || /^(?:chat|project|experiment|activity|headline|conversation)\.json$|^runs\.jsonl$/i.test(name)) return
+      fromLog.push({ name, path: pStr, size: entry.size || '' })
     })
-    .filter(Boolean)
+  })
 
   const sceneFiles = [liveBlendPath, liveGlbPath].filter(Boolean).map((p) => ({
     name: p.split(/[\\/]/).pop(),
@@ -743,10 +795,13 @@ function getArtifacts(project, liveLog, liveBlendPath, liveGlbPath, propFiles = 
     size: '',
   }))
 
-  const seen = new Set()
+  const seenKeys = new Set()
   return [...saved, ...fromLog, ...sceneFiles].filter((artifact) => {
-    if (!artifact?.name || seen.has(artifact.name) || refNames.has(artifact.name)) return false
-    seen.add(artifact.name)
+    if (!artifact?.name || refNames.has(artifact.name)) return false
+    const key = artifact.relative_path ? String(artifact.relative_path).replace(/\\/g, '/') : artifact.path ? String(artifact.path).replace(/\\/g, '/').toLowerCase() : artifact.name
+    if (seenKeys.has(key) || seenKeys.has(artifact.name)) return false
+    seenKeys.add(key)
+    seenKeys.add(artifact.name)
     return true
   })
 }
@@ -868,10 +923,10 @@ export default function ExperimentPage({
   const [openGroups, setOpenGroups] = useState({})
   const [isLocallyStopped, setIsLocallyStopped] = useState(false)
 
-  const toggleGroup = useCallback((id) => {
+  const toggleGroup = useCallback((id, currentOpen = false) => {
     setOpenGroups((prev) => ({
       ...prev,
-      [id]: !prev[id],
+      [id]: !currentOpen,
     }))
   }, [])
 
@@ -1689,21 +1744,29 @@ export default function ExperimentPage({
   const activeStep = useMemo(() => {
     if (!isRunning || isLocallyStopped) return null
 
-    // Look specifically for a currently running tool or thought in liveLog
+    const WRAPPER_TOOLS = new Set(['run_experiment', 'o5_studio'])
     const liveItems = Array.isArray(liveLog) ? liveLog : []
-    const runningLiveEntry = liveItems.slice().reverse().find((e) => {
-      const isRunningStatus = e.status === 'running'
-      const isToolOrThought = e.type === 'tool' || e.type === 'thought' || Boolean(e.name || e.tool || e.callId)
-      return isRunningStatus && isToolOrThought
-    })
+
+    // Prefer an active inner/leaf tool over long-running workflow wrappers (run_experiment, etc.)
+    const runningEntries = liveItems.filter((e) => (
+      e.status === 'running' && (e.type === 'tool' || Boolean(e.name || e.tool || e.callId))
+    ))
+    const runningLeaf = [...runningEntries].reverse().find((e) => !WRAPPER_TOOLS.has(e.name || e.tool))
+    const latestActivePhase = [...liveItems].reverse().find(
+      (e) => e.type === 'phase' && e.active !== false && e.phase !== 'World Ready' && e.progress !== 100
+    )
+    const latestThought = [...liveItems].reverse().find((e) => e.type === 'thought' && e.text)
+    const lastEntry = liveItems[liveItems.length - 1]
+    const runningLiveEntry = runningLeaf || (!latestActivePhase ? runningEntries[runningEntries.length - 1] : null)
 
     if (!runningLiveEntry) {
-      // Quiet status label when a phase is active between tool calls (never fabricate a 3D cube tool)
-      const activePhase = liveItems.slice().reverse().find((e) => e.type === 'phase')
-      if (activePhase && activePhase.phase !== 'World Ready' && activePhase.progress !== 100) {
-        const label = activePhase.text || activePhase.phase || 'Working'
-        const detail = activePhase.detail || ''
-        const progress = typeof activePhase.progress === 'number' ? activePhase.progress : null
+      if (latestActivePhase) {
+        const label = latestActivePhase.text || latestActivePhase.phase || 'Working'
+        const isFreshThought = lastEntry?.type === 'thought' && latestThought?.text
+        const detail = isFreshThought ? latestThought.text : (latestActivePhase.detail || '')
+        const progress = typeof latestActivePhase.progress === 'number' && latestActivePhase.progress > 0
+          ? latestActivePhase.progress
+          : null
         return {
           isPhase: true,
           tool: '',
@@ -1713,7 +1776,22 @@ export default function ExperimentPage({
           isJob: progress != null,
           progress,
           images: [],
-          id: activePhase.id || 'active-phase',
+          id: latestActivePhase.id || 'active-phase',
+          isLatest: true,
+        }
+      }
+      if (lastEntry?.type === 'thought' && lastEntry.text) {
+        return {
+          isPhase: false,
+          isThoughtOnly: true,
+          tool: 'thought',
+          label: 'Thinking',
+          detail: lastEntry.text,
+          isError: false,
+          isJob: false,
+          progress: null,
+          images: [],
+          id: lastEntry.id || 'active-thought',
           isLatest: true,
         }
       }
@@ -1739,11 +1817,9 @@ export default function ExperimentPage({
       detail = detail.slice(0, 140)
     }
     const isError = runningLiveEntry.status === 'failed' || runningLiveEntry.error || false
-    const progress = typeof runningLiveEntry.progress === 'number'
+    const progress = typeof runningLiveEntry.progress === 'number' && runningLiveEntry.progress > 0
       ? runningLiveEntry.progress
-      : runningLiveEntry.status === 'done'
-        ? 100
-        : null
+      : null
     const isJob = progress != null
     const images = extractMediaFromEntry(runningLiveEntry)
 
@@ -1801,8 +1877,8 @@ export default function ExperimentPage({
     }
     if (curTurn) turns.push(curTurn)
 
-    // Fallback: If no structured convMsgs, seed Turn 0 from initial prompt
-    if (turns.length === 0 && (prompt || livePrompt)) {
+    // Fallback: If no structured convMsgs, seed Turn 0 from initial prompt or active log entries
+    if (turns.length === 0 && (prompt || livePrompt || (Array.isArray(logEntries) && logEntries.length > 0))) {
       turns.push({
         index: 0,
         userMessage: {
@@ -1840,8 +1916,8 @@ export default function ExperimentPage({
       }
     }
 
-    // Exclude the currently executing step from completed entries so it renders in #now
-    const lastStepEntry = (isRunning && !isLocallyStopped && activeStep && !activeStep.isPhase)
+    // Exclude the currently executing leaf tool from completed entries so it renders in #now
+    const lastStepEntry = (isRunning && !isLocallyStopped && activeStep && !activeStep.isPhase && !activeStep.isThoughtOnly)
       ? (logEntries || []).find((e) => (e.id === activeStep.id || e.callId === activeStep.id))
       : null
     const entriesToProcess = lastStepEntry ? (logEntries || []).filter((e) => e !== lastStepEntry) : (logEntries || [])
@@ -1935,8 +2011,8 @@ export default function ExperimentPage({
       }
       const isNote = entry.type === 'warning' || entry.type === 'error' || entry.type === 'thought' || isGuidance
       const isError = entry.status === 'failed' || entry.error || entry.type === 'error' || false
-      const isJob = entry.isJob || entry.progress != null || ['fit_surrogate', 'make_video_from_images'].includes(rawTool)
-      const progress = entry.progress != null ? entry.progress : isJob ? (entry.status === 'done' ? 100 : null) : null
+      const isJob = entry.isJob || (typeof entry.progress === 'number' && entry.progress > 0) || ['fit_surrogate', 'make_video_from_images'].includes(rawTool)
+      const progress = (typeof entry.progress === 'number' && entry.progress > 0 && entry.progress < 100) ? entry.progress : null
       const images = extractMediaFromEntry(entry)
       // Warnings, errors, thoughts and mid-run user instructions keep their full message under the row.
       const rawNote = isNote || entry.type === 'design_step' ? (entry.text || entry.message || formatted?.detail || '') : ''
@@ -2054,6 +2130,16 @@ export default function ExperimentPage({
         }
 
         if (entry.type === 'phase') {
+          if (entry.phase && entry.phase !== 'World Ready') {
+            currentStepBuffer.push({
+              isPhaseDivider: true,
+              isNote: true,
+              tool: 'phase',
+              id: entry.id || `phase-${i}`,
+              label: entry.phase,
+              note: entry.note || entry.detail || '',
+            })
+          }
           continue
         }
 
@@ -2712,7 +2798,11 @@ export default function ExperimentPage({
               )}
 
               {/* Chronological Stream Blocks (Interleaved groups, cards, figures, narrative matching v3) */}
-              {streamBlocks.map((block, blockIdx) => {
+              {(() => {
+                const latestGroupId = isRunning
+                  ? ([...streamBlocks].reverse().find((b) => b.type === 'activity_group')?.id || null)
+                  : null
+                return streamBlocks.map((block, blockIdx) => {
                 if (block.type === 'user_bubble') {
                   return (
                     <div key={`${block.type}-${block.id || blockIdx}-${blockIdx}`} className="m">
@@ -2793,7 +2883,8 @@ export default function ExperimentPage({
                 }
 
                 if (block.type === 'activity_group') {
-                  const isOpen = Boolean(openGroups[block.id])
+                  const defaultOpen = Boolean(isRunning && latestGroupId && block.id === latestGroupId)
+                  const isOpen = openGroups[block.id] !== undefined ? Boolean(openGroups[block.id]) : defaultOpen
                   const uniqueTools = Array.from(
                     new Set((block.steps.some((s) => !s.isNote) ? block.steps.filter((s) => !s.isNote) : block.steps).map((s) => s.tool || s.name))
                   ).slice(0, 3)
@@ -2805,7 +2896,7 @@ export default function ExperimentPage({
                         type="button"
                         className="gh"
                         aria-expanded={isOpen}
-                        onClick={() => toggleGroup(block.id)}
+                        onClick={() => toggleGroup(block.id, isOpen)}
                       >
                         <span className="gi">
                           {uniqueTools.map((tName, tIdx) => (
@@ -2817,6 +2908,12 @@ export default function ExperimentPage({
                       </button>
                       <div className="gbody">
                         {block.steps.map((s, sIdx) => (
+                          s.isPhaseDivider ? (
+                            <div key={`${block.id}-phase-${s.id || sIdx}-${sIdx}`} className="sr phase-div">
+                              <span className="t">{s.label}</span>
+                              {s.note ? <em>{s.note}</em> : null}
+                            </div>
+                          ) : (
                           <div key={`${block.id}-step-${s.id || sIdx}-${sIdx}`} className={`sr ${s.isError ? 'err' : ''}`}>
                             <ToolIcon name={s.tool} />
                             <span className="t">{s.label}</span>
@@ -2869,12 +2966,13 @@ export default function ExperimentPage({
                             {s.detail && <em className={s.isError ? 'bad' : ''}>{s.detail}</em>}
                             <code className="tn">{STEP_TOOL_NAMES[s.tool] || (s.tool ? s.tool.replace(':', '_') : '')}</code>
                             {s.note && <p className={`sn ${s.noteKind || ''}`} title={s.note}>{s.note}</p>}
-                            {s.progress != null && (
+                            {s.progress != null && s.progress > 0 && s.progress < 100 && (
                               <i className="pg">
                                 <b style={{ width: `${s.progress}%` }} />
                               </i>
                             )}
                           </div>
+                          )
                         ))}
                       </div>
                     </div>
@@ -2896,7 +2994,7 @@ export default function ExperimentPage({
                 if (block.type === 'in_stream_figure') {
                   const art = block.artifact
                   const kind = getArtifactKind(art.name)
-                  const src = resolveMediaSrc ? resolveMediaSrc(art.path, projectPath) : art.path
+                  const src = resolveMediaSrc ? resolveMediaSrc(art.path, projectPath, art.mtime_ms || art.mtime) : art.path
                   const isVideo = kind === 'v'
                   const is3D = kind === 'm'
                   const info = getArtifactInfo(art.name)
@@ -3099,7 +3197,8 @@ export default function ExperimentPage({
                 }
 
                 return null
-              })}
+              })
+              })()}
 
               {/* In-Flight Skeleton Figure Placeholder (only shown while an actual media/world tool is running) */}
               {isRunning && !isLocallyStopped && activeStep && !activeStep.isPhase && (() => {
@@ -3197,7 +3296,7 @@ export default function ExperimentPage({
                       ? ` · about ${activeStep.etaSeconds >= 90 ? `${Math.round(activeStep.etaSeconds / 60)} min` : `${Math.round(activeStep.etaSeconds / 5) * 5} s`} left`
                       : ''}
                   </time>
-                  {!isWaitingForInput && activeStep && typeof activeStep.progress === 'number' && activeStep.progress < 100 && (
+                  {!isWaitingForInput && activeStep && typeof activeStep.progress === 'number' && activeStep.progress > 0 && activeStep.progress < 100 && (
                     <i className="pg"><b style={{ width: `${activeStep.progress}%` }} /></i>
                   )}
                 </div>
@@ -3513,10 +3612,17 @@ export default function ExperimentPage({
           </div>
 
           <div id="pbody" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-            {selectedArtifact ? (
+            {selectedArtifact ? (() => {
+              const liveSelected = artifacts.find(
+                (a) =>
+                  (selectedArtifact.relative_path && a.relative_path === selectedArtifact.relative_path) ||
+                  a.path === selectedArtifact.path ||
+                  a.name === selectedArtifact.name
+              ) || selectedArtifact
+              return (
               <ArtifactDetailViewer
-                key={selectedArtifact.path || selectedArtifact.name || 'artifact'}
-                artifact={selectedArtifact}
+                key={`${liveSelected.path || liveSelected.name || 'artifact'}-${liveSelected.mtime_ms || ''}`}
+                artifact={liveSelected}
                 artifacts={artifacts}
                 project={project}
                 projectPath={projectPath}
@@ -3539,7 +3645,8 @@ export default function ExperimentPage({
                 panelMode={panelMode}
                 setPanelMode={setPanelMode}
               />
-            ) : (
+              )
+            })() : (
               /* List View (.pl) matching o5 Shape.html */
               <div className="pl">
                 {artifacts.length === 0 && allRefs.length === 0 ? (
@@ -3555,8 +3662,8 @@ export default function ExperimentPage({
                       <>
                         {mediaItems.map((art, idx) => {
                           const info = getArtifactInfo(art.name)
-                          const effProjPath = projectPath || project?.project_path || project?.path
-                          const src = resolveMediaSrc ? resolveMediaSrc(art.path, effProjPath) : art.path
+                          const effProjPath = project?.experiment_path || projectPath || project?.project_path || project?.path
+                          const src = resolveMediaSrc ? resolveMediaSrc(art.path, effProjPath, art.mtime_ms || art.mtime) : art.path
                           const isFresh = art.name === freshArtifact
                           return (
                             <button
@@ -3578,7 +3685,7 @@ export default function ExperimentPage({
                                 <MediaThumb info={info} art={art} src={src} />
                               </div>
                               <div>
-                                <b>{art.name}</b>
+                                <b>{art.title || art.name}</b>
                                 <span>{getArtifactSubtitle(art, info)}</span>
                               </div>
                             </button>
@@ -3637,7 +3744,7 @@ export default function ExperimentPage({
                           </button>
                         )}
 
-                        {(showSecondaryFiles ? secondaryFiles : []).map((art, idx) => {
+                        {(showSecondaryFiles || (mediaItems.length === 0 && primaryFiles.length === 0) ? secondaryFiles : []).map((art, idx) => {
                           const { base, ext } = formatFilename(art.name)
                           const info = getArtifactInfo(art.name)
                           const isFresh = art.name === freshArtifact

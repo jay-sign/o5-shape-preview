@@ -1,13 +1,13 @@
 # Impact kit
 
-1. **Set the crash.** `mass` (kg) and `speed` (m/s): a 1200 kg car at 15 m/s (54 km/h) carries 135 kJ.
-2. **Choose absorbers.** `none` (rigid wall), `foam` (spring + damper cells in series, springs back a little), `crumple` (cells that crush at a constant force, like honeycomb).
-3. **Search the strength.** The workflow tries a range of strengths per absorber and keeps the lowest peak deceleration that does not bottom out. The ideal constant crush force is m v² / 2d.
-4. **Check.** `check_impact`: peak deceleration under 40 g, absorber not bottomed out.
-5. **Slow motion.** The impact lasts a tenth of a second; the film is recorded at 300 fps and played at 30 (10x slower).
+1. **Choose mode.**
+   - **`bumper` (default):** Compares bumper absorbers (`none`, `foam`, `crumple`) in MuJoCo (`mass` 50–40000 kg, `speed` 2–60 m/s, `depth` 0.2–1.5 m). Searches strengths to minimize peak deceleration without bottoming out. Ideal constant crush force is `m v² / 2d`.
+   - **`structural_crush`:** Drops a heavy rigid block (`block_mass` kg from `drop_height` m) onto a voxelized 3D elastoplastic car chassis (`kits.impact.crush`, calibrated to FMVSS-216 roof strength) and measures roof intrusion, plastic energy absorbed, glass fracture, and contact force (with optional Cycles mesh-bound render & HUD film).
+2. **Check.** `check_impact`: 1D peak deceleration under 40 g and not bottomed out; 3D roof crush intruding < 0.65 m and strength-to-weight benchmarked.
+3. **Slow motion.** Both modes film in slow motion (10x in bumper MuJoCo; speed-ramped 24 fps Cycles+HUD in `structural_crush`).
 
-Physics is plain rigid-body MuJoCo. The block starts with a velocity and contacts do the rest.
+**References:** Read `film` (`cam_distance`, `orbit_deg`, `max_frames_*`) and `structural_crush` via `read_reference`. Custom car `.glb` / `.npz` in project `references/` overrides bundled assets.
 
-**Camera and length.** `references/film.json` (`cam_distance`, `orbit_deg`, `max_frames_fast`, `max_frames_cinematic`); a copy in the project's `references/` overrides the bundled one.
-
-**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.impact.model` (`design(kind, mass, speed, depth, strength, cells, progressive)`, `build(d)`, `run(d, record, capture_fps, max_seconds)`), `shape.parts` (`payload_container`), and `shape_tools.film`. Inspect with `inspect_api("kits.impact.model")`.
+**Open reference entrypoints (`run_script` / `run_experiment`):**
+- 1D absorber rig: `kits.impact.model` (`design`, `build`, `run`), `shape.parts.payload_container`, `shape_tools.film`.
+- 3D structural lattice crush: `kits.impact.crush` (`build_structure`, `roof_crush_test`, `simulate`, `run_structural_crush`, `save`), `kits.impact.car_model`, `kits.impact.crush_render`, `kits.impact.crush_film`. Inspect with `inspect_api("kits.impact.crush")`.

@@ -17,16 +17,22 @@ _MAX_OUTPUT_CHARS = 8000
 _TOP_INDEX = (
     "Key importable modules (call inspect_api('<module_or_symbol>') for exact signatures & docstrings):\n"
     "- evolab: 2D agent evolution, World, World.from_project, World.from_image, Species, Brain, Body, Experiment, Study, templates\n"
+    "- evolab.creatures: 6x5 soft-body creature Lab (run/back/jump/reach across terrains), gait_page (interactive Gait Lab HTML), race videos\n"
+    "- evolab.village: multi-district puzzle village generator, village_experiment, village_study_data, build_diorama_html (3D Three.js), build_live_html (2D)\n"
     "- evolab.plots: plot_progress, plot_brain, plot_open, report, plot_portrait, plot_traits, plot_genotype, plot_gallery, plot_organs, plot_tradeoffs, plot_lineages\n"
     "- evolab.render: render_sim, render_sim_frames, record_mp4, record_gif, get_font\n"
     "- evolab.playground: export_replay (interactive HTML canvas replay builder)\n"
     "- evolab.theme: tokens, LIGHT, DARK, SPECIES, MATERIALS\n"
     "- agentforge: QLearningTrainer, RLTask, Simulation, GridNavigation, GridEvacuation, PointNavigation, BipedTerrain, CMAES, GeneticAlgorithm, MAPElites (+ lazy PPOTrainer, SACTrainer, SB3Trainer when PyTorch is installed)\n"
+    "- agentforge.evolve.slime & agentforge.evolve.creatures: spring-mass slime evolution (native C + NumPy fallback) and articulated MuJoCo spine/leg race evolution + offline Three.js HTML pages\n"
+    "- agentforge.envs.terrain_driving: 2D terrain heightfield car navigation, Scenario.from_world_2d/from_project_world, pretrained controller weights, export_replay_html\n"
     "- cityflow: City, Network, compare, assign, simulate, render_png, render_video, render_comparison_video, animate, build_report\n"
+    "- cityflow.event & cityflow.stadium_page: stadium event wave egress simulation, Stadium Night Three.js 3D visual builder\n"
     "- o5_studio: build_toolkit, publish_results, Workspace, resolve, THEMES, fonts\n"
     "- o5_studio.fonts: path, pil, register_matplotlib, PAIRINGS\n"
-    "- kernel.world_2d: 2D SVG/PNG world helpers\n"
+    "- kernel.world_2d & kernel.world_electorate: 2D SVG/PNG world helpers including electorate maps & RCV simulations\n"
     "- kernel.lab: policy, creature, evolution, society, traffic, flood, epidemic, planets\n"
+    "- kits.{impact.crush, robot.parkour, robot.parkour_scene, blender_physics.presets}: structural car crush FE/voxel pipeline, authored biped parkour IK & Blender procedural ruins/camper/classroom/orbital scene starters\n"
     "- shape.parts: MuJoCo procedural bodies (payload_container, shear_building, ground_shaker, domino_chain, hinged_bell, ramp, box, ball)"
 )
 

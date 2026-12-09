@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-KINDS = ("maze", "rooms", "terrain", "streets")
+KINDS = ("maze", "rooms", "terrain", "streets", "electorate")
 MIN_CELLS, MAX_CELLS = 8, 120
 PX_PER_M = 16
 
@@ -30,6 +30,7 @@ class Plan2D:
     rects: list[tuple[float, float, float, float, str, str]] = field(default_factory=list)   # x, y, w, h, role, name
     start: tuple[float, float] | None = None
     goal: tuple[float, float] | None = None
+    meta: dict = field(default_factory=dict)         # kind-specific data: an electorate keeps its blocs here
 
     def add(self, x, y, w, h, role, name=""):
         self.rects.append((float(x), float(y), float(w), float(h), role, name or role))
@@ -180,11 +181,23 @@ def _streets(rng, cols, rows) -> Plan2D:
 _MAKERS = {"maze": _maze, "rooms": _rooms, "terrain": _terrain, "streets": _streets}
 
 
+def _electorate(seed: int, cols: int, rows: int) -> Plan2D:
+    """A political landscape: voting blocs on a plane where position is opinion (see ``kernel.world_electorate``)."""
+    from .world_electorate import random_electorate
+    el = random_electorate(seed, cols, rows)
+    p = Plan2D("electorate", seed, cols, rows, meta={"electorate": el})
+    for b in el.blocs:
+        p.add(b.mu[0], b.mu[1], 0, 0, "bloc", b.name)
+    return p
+
+
 def generate(kind: str = "maze", seed: int = 0, cols: int = 40, rows: int = 40) -> Plan2D:
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {', '.join(KINDS)}.")
     if not (MIN_CELLS <= cols <= MAX_CELLS and MIN_CELLS <= rows <= MAX_CELLS):
         raise ValueError(f"cols and rows must be {MIN_CELLS}-{MAX_CELLS} (1 cell = 1 m).")
+    if kind == "electorate":
+        return _electorate(int(seed), int(cols), int(rows))
     rng = np.random.default_rng(int(seed))
     plan = _MAKERS[kind](rng, int(cols), int(rows))
     plan.seed = int(seed)
@@ -192,6 +205,9 @@ def generate(kind: str = "maze", seed: int = 0, cols: int = 40, rows: int = 40) 
 
 
 def svg(plan: Plan2D) -> str:
+    if plan.kind == "electorate":
+        from .world_electorate import svg as _svg
+        return _svg(plan.meta["electorate"], PX_PER_M)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {plan.width} {plan.height}" width="{plan.width * PX_PER_M}" height="{plan.height * PX_PER_M}">']
     for x, y, w, h, role, name in plan.rects:
         if w <= 0 or h <= 0:
@@ -205,6 +221,10 @@ def svg(plan: Plan2D) -> str:
 
 
 def png(plan: Plan2D, path: Path) -> None:
+    if plan.kind == "electorate":
+        from .world_electorate import render_image
+        render_image(plan.meta["electorate"]).save(path, "PNG")
+        return
     from PIL import Image, ImageDraw
     s = PX_PER_M
     img = Image.new("RGB", (plan.width * s, plan.height * s), COLOURS["floor"])
@@ -223,6 +243,13 @@ def manifest(plan: Plan2D) -> dict:
     m = WorldManifest(name=f"{plan.kind}_{plan.seed}", dimension="2d", gravity=None, units={"length": "m", "time": "s"},
                       bounds={"min": [0.0, 0.0], "max": [float(plan.width), float(plan.height)]},
                       description=f"A {plan.width} x {plan.height} m {plan.kind} (seed {plan.seed}).")
+    if plan.kind == "electorate":
+        from .world_electorate import entity_tags
+        el = plan.meta["electorate"]
+        sh = el.arrays()[0]
+        m.description = f"A {plan.width} x {plan.height} m political landscape (seed {plan.seed}): {len(el.blocs)} voting blocs; position is opinion."
+        m.entities = [Entity(id=b.name, kind="point", role="bloc", tags=entity_tags(b, float(s))) for b, s in zip(el.blocs, sh)]
+        return m
     for x, y, w, h, role, name in plan.rects:
         m.entities.append(Entity(id=name, kind="rect" if w and h else "point", role=role, tags=[]))
     for role, pt in (("start", plan.start), ("goal", plan.goal)):

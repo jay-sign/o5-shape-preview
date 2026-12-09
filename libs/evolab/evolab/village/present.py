@@ -163,3 +163,170 @@ def build(many_pkl, one_pkl, out_html, template=None, replays=None, verbose=True
     open(out_html, "w", encoding="utf-8").write(html)
     say("wrote", out_html, f"{len(html)/1e6:.1f} MB")
     return data
+
+
+_STAGE_KIND = {"fetch": 0, "workshop": 1, "cross": 2, "final": 3}
+_PART_ID = {"planks": 1, "rope": 2, "nails": 3, "key": 4}
+_DECOR_ID = {"well": 0, "market": 1, "lamp": 2, "workshop": 3, "gatehouse": 4}
+
+
+def village_live_dict(V, py_scores=None, dataset="test") -> dict:
+    """Serialize a ``Village`` for ``live_engine.js``, ``diorama_template.html``, and ``live_template.html``."""
+    return {
+        "seed": int(V.seed),
+        "name": village_name(int(V.seed)),
+        "set": str(dataset),
+        "W": int(V.W),
+        "H": int(V.H),
+        "start": [int(V.start[0]), int(V.start[1])],
+        "target": [int(V.target[0]), int(V.target[1])],
+        "wind": float(V.wind),
+        "kind": base64.b64encode(V.kind.astype(np.uint8).tobytes()).decode("ascii"),
+        "barriers": [
+            {
+                "kind": b["kind"],
+                "cells": [[int(c[0]), int(c[1])] for c in b["cells"]],
+                "axis": b["axis"],
+                "index": int(b["index"]),
+                "access": [int(b["access"][0]), int(b["access"][1])],
+                "landing": [int(b["landing"][0]), int(b["landing"][1])],
+            }
+            for b in V.barriers
+        ],
+        "stages": [
+            [
+                _STAGE_KIND.get(s["kind"], 0),
+                int(s["cell"][0]),
+                int(s["cell"][1]),
+                int(s.get("barrier", -1)),
+                _PART_ID.get(str(s.get("part", "")), 0),
+                str(s["label"]),
+            ]
+            for s in V.stages
+        ],
+        "carts": [
+            {
+                "path": [[int(p[0]), int(p[1])] for p in c["path"]],
+                "period": int(c["period"]),
+                "phase": int(c["phase"]),
+                "kind": c["kind"],
+            }
+            for c in V.carts
+        ],
+        "houses": [
+            [
+                int(h["x"]),
+                int(h["y"]),
+                int(h["w"]),
+                int(h["h"]),
+                int(h.get("roof", i % 6)),
+                1 if h.get("windmill") else 0,
+            ]
+            for i, h in enumerate(V.houses)
+        ],
+        "decor": [
+            [_DECOR_ID[dc["type"]], int(dc["x"]), int(dc["y"])]
+            for dc in V.decor
+            if dc["type"] in _DECOR_ID
+        ],
+        "py": dict(py_scores or {"many": 0.0, "one": 0.0, "random": 0.0}),
+    }
+
+
+def reference_snapshot(exp, genome, V, n_agents=8, t_snap=30) -> dict:
+    """Record exact Python sensor/hidden/output tensors for the JS ``verifyPort()`` check."""
+    w = to_world(V, n_agents, retire=False)
+    genomes = np.repeat(np.asarray(genome, np.float32)[None], n_agents, 0)
+    sim = exp._sim([(w.species_list[0], genomes)], steps=max(t_snap + 5, 60), world=w)
+    for _ in range(t_snap):
+        if sim.alive_count <= 0:
+            break
+        sim.step()
+    q = quest(sim)
+    idx = np.arange(sim.n, dtype=np.int32)
+    inp = sim._sense(idx)
+    acts = exp.spec.model.activations(sim.G[idx], inp, exp.spec.n_in, exp.spec.n_out)
+    hid = acts[1]
+    out = acts[-1]
+    stg_idx = np.minimum(q.stage[idx], max(0, q.S - 1))
+    pas = ((sim.tc[idx, q.pass_id] > 0) | (q.kind[stg_idx] == _STAGE_KIND["cross"])).astype(int)
+    return {
+        "seed": int(V.seed),
+        "t": int(sim.t),
+        "x": [float(v) for v in sim.x[idx]],
+        "y": [float(v) for v in sim.y[idx]],
+        "stage": [int(v) for v in q.stage[idx]],
+        "pas": [int(v) for v in pas],
+        "inp": [[float(x) for x in row] for row in inp],
+        "hid": [[float(x) for x in row] for row in hid],
+        "out": [[float(x) for x in row] for row in out],
+    }
+
+
+def village_study_data(many_exp, many_genome, one_genome=None, *, test_seeds=None, stress_seeds=None,
+                       n_eval_agents=40, steps=900, seed=1) -> dict:
+    """Evaluate trained traveller genomes across held-out & larger villages for interactive viewers."""
+    t_seeds = list(test_seeds) if test_seeds is not None else list(TEST_SEEDS[:12])
+    s_seeds = list(stress_seeds) if stress_seeds is not None else list(STRESS_SEEDS[:4])
+    rng = np.random.default_rng(int(seed) + 77)
+    g_many = np.asarray(many_genome, np.float32)
+    g_one = np.asarray(one_genome, np.float32) if one_genome is not None else g_many
+    g_rand = np.asarray(many_exp.spec.random_genomes(1, rng)[0], np.float32)
+
+    brains = {"many": g_many, "one": g_one, "random": g_rand}
+    villages = []
+    summary = {k: {"test": [], "larger": []} for k in brains}
+    for dset, size, dist, seeds in (
+        ("test", (72, 48), None, t_seeds),
+        ("larger", (96, 56), 5, s_seeds),
+    ):
+        for s in seeds:
+            V = generate(int(s), size, dist)
+            py_scores = {}
+            for name, g in brains.items():
+                w = to_world(V, n_eval_agents)
+                _, r = run_village(many_exp, np.repeat(g[None], n_eval_agents, 0), w, steps=steps)
+                pct = float(r["done"] * 100.0)
+                py_scores[name] = pct
+                summary[name][dset].append(pct)
+            villages.append(village_live_dict(V, py_scores=py_scores, dataset=dset))
+
+    ref = []
+    if t_seeds:
+        V_ref = generate(int(t_seeds[0]), (72, 48), None)
+        ref.append(reference_snapshot(many_exp, g_many, V_ref))
+
+    return {
+        "brains": {k: [float(x) for x in v] for k, v in brains.items()},
+        "villages": villages,
+        "ref": ref,
+        "summary": {
+            k: {
+                "test_mean": float(np.mean(v["test"])) if v["test"] else 0.0,
+                "larger_mean": float(np.mean(v["larger"])) if v["larger"] else 0.0,
+            }
+            for k, v in summary.items()
+        },
+    }
+
+
+def _render_live_html(template_name: str, data: dict, out_html: str) -> str:
+    here = os.path.dirname(os.path.abspath(__file__))
+    tpl = open(os.path.join(here, template_name), encoding="utf-8").read()
+    engine = open(os.path.join(here, "live_engine.js"), encoding="utf-8").read()
+    payload = {k: data[k] for k in ("brains", "villages", "ref")}
+    html = tpl.replace("/*__ENGINE__*/", engine).replace("/*__DATA__*/null", json.dumps(payload, separators=(",", ":")))
+    with open(out_html, "w", encoding="utf-8") as f:
+        f.write(html)
+    return out_html
+
+
+def build_diorama_html(data: dict, out_html: str) -> str:
+    """Write the offline interactive 3D Three.js Village Diorama viewer."""
+    return _render_live_html("diorama_template.html", data, out_html)
+
+
+def build_live_html(data: dict, out_html: str) -> str:
+    """Write the offline interactive 2D live Village Brain Inspector viewer."""
+    return _render_live_html("live_template.html", data, out_html)
+

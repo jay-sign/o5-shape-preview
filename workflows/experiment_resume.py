@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL
+from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL, client_type_for_model
 
 import json
 import os
@@ -99,9 +99,10 @@ class ExperimentResumeWorkflow(BaseWorkflow):
             compute_ctx=ctx,
         )
 
+        chosen_model = getattr(ctx, "model", None) or DEFAULT_MODEL
         base_agent = Agent(
-            model=getattr(ctx, "model", None) or DEFAULT_MODEL,
-            client_type=DEFAULT_CLIENT_TYPE,
+            model=chosen_model,
+            client_type=client_type_for_model(chosen_model, DEFAULT_CLIENT_TYPE),
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
         )

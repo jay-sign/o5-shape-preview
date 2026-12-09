@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL
+from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL, client_type_for_model
 
 import json
 import os
@@ -162,7 +162,9 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             error = None
             result = None
             try:
-                result = tool_kit.run(tc)
+                from tools.tool_scope import tool_scope
+                with tool_scope.bind_call(cid):
+                    result = tool_kit.run(tc)
             except AgentCancelled:
                 raise                  # a nested cancel must stop the stage, not become a tool error the agent reads and retries
             except Exception as exc:
@@ -348,9 +350,10 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
             compute_ctx=ctx,
         )
 
+        chosen_model = getattr(ctx, "model", None) or DEFAULT_MODEL
         base_agent = Agent(
-            model=getattr(ctx, "model", None) or DEFAULT_MODEL,
-            client_type=DEFAULT_CLIENT_TYPE,
+            model=chosen_model,
+            client_type=client_type_for_model(chosen_model, DEFAULT_CLIENT_TYPE),
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
         )
@@ -362,85 +365,102 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
         artifacts_rel = str(experiment.artifacts_dir.relative_to(project.dir))
 
         # ── Stage 1: Designer ────────────────────────────────────────────────
-        print("\033[1;36m[DESIGNING] Creating the experiment plan...\033[0m\n")
-        if reporter and hasattr(reporter, "phase_started"):
-            reporter.phase_started("Designing", "Creating the experiment plan...")
+        wf_ok = False
+        try:
+            print("\033[1;36m[DESIGNING] Creating the experiment plan...\033[0m\n")
+            if reporter and hasattr(reporter, "phase_started"):
+                reporter.phase_started("Designing", "Creating the experiment plan...")
 
-        designer = base_agent(
-            "experiment_designer.md",
-            experiment_design_path=experiment_design_path,
-        )
-        designer.tools.include(
-            api_tools,
-            agent_file_tools,
-            agent_edit_tools,
-            search_tools,
-            web_tools,
-            vision_tools,
-            experiment_design_tools,
-        )
-        if ctx.ask_user:
-            designer.tools.add(make_ask_user_tool(ctx.ask_user))
+            designer = base_agent(
+                "experiment_designer.md",
+                experiment_design_path=experiment_design_path,
+            )
+            designer.tools.include(
+                api_tools,
+                agent_file_tools,
+                agent_edit_tools,
+                search_tools,
+                web_tools,
+                vision_tools,
+                experiment_design_tools,
+            )
+            if ctx.ask_user:
+                designer.tools.add(make_ask_user_tool(ctx.ask_user))
 
-        self._execute_agent_loop(designer, prompt, files=resolved_references, ctx=ctx)
+            designer_resp = self._execute_agent_loop(designer, prompt, files=resolved_references, ctx=ctx)
 
-        if not experiment.design_path.is_file():
-            raise RuntimeError(
-                f"Experiment design contract was not created at '{design_path}'. "
-                f"The Designer stage ended without saving the experiment contract."
+            if not experiment.design_path.is_file():
+                # Lighter/fallback models occasionally emit the contract in chat instead of saving it.
+                has_draft = bool(getattr(designer_resp, "text", "") and len(designer_resp.text.strip()) > 40)
+                if has_draft or designer_resp is not None:
+                    recovery_prompt = (
+                        f"You did not save the experiment contract to `{experiment.design_path.name}` yet. "
+                        f"Do NOT repeat prose in chat — call `write_file` right now to write `{experiment.design_path.name}` "
+                        f"(under the experiment folder), then call `validate_experiment_design` until it returns valid=true, and stop."
+                    )
+                    self._execute_agent_loop(designer, recovery_prompt, files=resolved_references, ctx=ctx)
+
+            if not experiment.design_path.is_file():
+                raise RuntimeError(
+                    f"Experiment design contract was not created at '{design_path}'. "
+                    f"The Designer stage ended without saving the experiment contract."
+                )
+
+            # The Worker never runs on an invalid plan, and the plan is frozen from here on.
+            _contract.ensure_valid(
+                experiment, lambda text: self._execute_agent_loop(designer, text, files=resolved_references, ctx=ctx))
+            _contract.freeze(experiment)
+
+            # ── Stage 2: Worker ──────────────────────────────────────────────────
+            print("\n\033[1;36m[EXPERIMENTING] Executing the experiment plan...\033[0m\n")
+            if reporter and hasattr(reporter, "phase_started"):
+                reporter.phase_started("Experimenting", "Executing the experiment plan...")
+
+            worker = base_agent(
+                "worker.md",
+                experiment_design_path=experiment_design_path,
+                artifacts_rel=artifacts_rel,
+            )
+            worker.tools.include(
+                api_tools,
+                agent_file_tools,
+                agent_edit_tools,
+                search_tools,
+                agent_command_tools,
+                execution_tools,
+                vision_tools,
+                agent_artifact_tools,
             )
 
-        # The Worker never runs on an invalid plan, and the plan is frozen from here on.
-        _contract.ensure_valid(
-            experiment, lambda text: self._execute_agent_loop(designer, text, files=resolved_references, ctx=ctx))
-        _contract.freeze(experiment)
+            worker_prompt = (
+                f"Execute the approved experiment contract at {experiment_design_path}. "
+                f"Produce all required deliverables under {artifacts_rel}."
+            )
+            self._execute_agent_loop(worker, worker_prompt, files=resolved_references, ctx=ctx)
 
-        # ── Stage 2: Worker ──────────────────────────────────────────────────
-        print("\n\033[1;36m[EXPERIMENTING] Executing the experiment plan...\033[0m\n")
-        if reporter and hasattr(reporter, "phase_started"):
-            reporter.phase_started("Experimenting", "Executing the experiment plan...")
+            # ── Stage 3: Reviewer ────────────────────────────────────────────────
+            approved = self._review_and_revise(
+                ctx, base_agent, worker, experiment, experiment_design_path, artifacts_rel, resolved_references)
 
-        worker = base_agent(
-            "worker.md",
-            experiment_design_path=experiment_design_path,
-            artifacts_rel=artifacts_rel,
-        )
-        worker.tools.include(
-            api_tools,
-            agent_file_tools,
-            agent_edit_tools,
-            search_tools,
-            agent_command_tools,
-            execution_tools,
-            vision_tools,
-            agent_artifact_tools,
-        )
+            artifacts_list = _contract.list_artifacts(experiment)
+            wf_ok = True
 
-        worker_prompt = (
-            f"Execute the approved experiment contract at {experiment_design_path}. "
-            f"Produce all required deliverables under {artifacts_rel}."
-        )
-        self._execute_agent_loop(worker, worker_prompt, files=resolved_references, ctx=ctx)
-
-        # ── Stage 3: Reviewer ────────────────────────────────────────────────
-        approved = self._review_and_revise(
-            ctx, base_agent, worker, experiment, experiment_design_path, artifacts_rel, resolved_references)
-
-        artifacts_list = _contract.list_artifacts(experiment)
-
-        return {
-            "success": True,
-            "experiment_id": experiment.id,
-            "title": experiment.title,
-            "review_approved": approved,
-            "review_summary": experiment.review_summary,
-            "artifacts": artifacts_list,
-            "summary": (
-                f"Experiment '{experiment.title or experiment.id}' finished with verdict: "
-                f"{'APPROVED (PASS)' if approved else 'NEEDS_ATTENTION (FAIL)'}. "
-                f"Produced {len(artifacts_list)} deliverables in artifacts/."
-            ),
-        }
+            return {
+                "success": True,
+                "experiment_id": experiment.id,
+                "title": experiment.title,
+                "review_approved": approved,
+                "review_summary": getattr(experiment, "review_summary", ""),
+                "artifacts": artifacts_list,
+                "summary": (
+                    f"Experiment '{experiment.title or experiment.id}' finished with verdict: "
+                    f"{'APPROVED (PASS)' if approved else 'NEEDS_ATTENTION (FAIL)'}. "
+                    f"Produced {len(artifacts_list)} deliverables in artifacts/."
+                ),
+            }
+        finally:
+            if reporter and hasattr(reporter, "phase_ended"):
+                reporter.phase_ended(ok=wf_ok)
 
     def as_tool(self, ctx: WorkflowContext):
         wf_self = self

@@ -42,6 +42,7 @@ class ToolScope:
         self._bound_experiment: ContextVar[Any] = ContextVar("bound_tool_experiment", default=None)
         self._bound_world: ContextVar[Any] = ContextVar("bound_tool_world", default=None)
         self._bound_compute_ctx: ContextVar[Any] = ContextVar("bound_tool_compute_ctx", default=None)
+        self._bound_call_id: ContextVar[str | None] = ContextVar("bound_tool_call_id", default=None)
 
     @property
     def root(self) -> Path:
@@ -129,6 +130,29 @@ class ToolScope:
             return bound
         with self._lock:
             return self._default_compute_ctx
+
+    @property
+    def active_call_id(self) -> str | None:
+        return self._bound_call_id.get()
+
+    @property
+    def active_reporter(self) -> Any:
+        world = self.active_world
+        if world is not None:
+            rep = getattr(world, "reporter", None)
+            if rep is not None:
+                return rep
+        ctx = self.active_compute_ctx
+        return getattr(ctx, "reporter", None) if ctx is not None else None
+
+    @contextmanager
+    def bind_call(self, call_id: str | None):
+        """Temporarily bind the active tool call id for subprocess progress reporting."""
+        token = self._bound_call_id.set(call_id)
+        try:
+            yield
+        finally:
+            self._bound_call_id.reset(token)
 
     def get_context(self) -> dict[str, Any]:
         """Return the current context dictionary."""

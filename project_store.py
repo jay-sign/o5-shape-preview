@@ -31,6 +31,7 @@ The two facts worth knowing before editing:
 """
 
 from pathlib import Path
+from typing import Any
 from atomic_io import write_text_atomic
 from kernel.world_manifest import detect_forms
 import json
@@ -1615,7 +1616,6 @@ class ProjectStore:
         answer_path = exp_dir / "answer.json"
         has_review = review_path.is_file()
         has_answer = answer_path.is_file()
-        artifacts = [f.name for f in artifacts_dir.iterdir() if f.is_file()] if artifacts_dir.is_dir() else []
 
         # 1. Recover the true user prompt and status from experiment.json at t=0
         prompt = None
@@ -1629,6 +1629,12 @@ class ProjectStore:
                         prompt = exp_manifest["prompt"]
             except Exception:
                 pass
+        ref_names = {
+            Path(x.get("name") if isinstance(x, dict) else x).name
+            for x in ((exp_manifest or {}).get("files") or [])
+        } if isinstance(exp_manifest, dict) else set()
+        scanned_artifacts = self.scan_experiment_artifacts(project_dir, exp_dir, ref_names=ref_names)
+        artifacts = [a["name"] for a in scanned_artifacts]
 
         if not prompt and answer_path.is_file():
             try:
@@ -2008,24 +2014,8 @@ class ProjectStore:
         log_entries = self.normalize_log(raw_log)
         log_entries, mod = self._sanitize_log_images(log_entries, project_dir)
 
-        artifacts_list = []
-        seen_names = set()
         ref_names = {Path(x.get("name") if isinstance(x, dict) else x).name for x in (p_data.get("files") or [])}
-        for f in sorted(project_dir.iterdir(), key=lambda x: x.name):
-            if (f.is_file()
-                    and not f.name.startswith(('.', 'project.json', 'activity.json', 'runs.jsonl', 'conversation.json', 'conversation_archive.jsonl'))
-                    and f.name not in ref_names
-                    and f.name not in seen_names
-                    and f.suffix.lower() in ('.blend', '.glb', '.gltf', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.mp4', '.webm', '.xml', '.md', '.py', '.json', '.csv', '.html', '.pdf', '.pptx')):
-                seen_names.add(f.name)
-                rel = str(f.relative_to(project_dir)).replace("\\", "/")
-                artifacts_list.append({
-                    "name": f.name,
-                    "path": str(f.resolve()),
-                    "relative_path": rel,
-                    "size": f.stat().st_size,
-                    "ext": f.suffix.lower(),
-                })
+        artifacts_list = self.scan_world_artifacts(project_dir, ref_names=ref_names)
 
         contract_path = project_dir / "design.md"
         contract_text = contract_path.read_text(encoding="utf-8", errors="replace") if contract_path.is_file() else ""
@@ -2059,7 +2049,138 @@ class ProjectStore:
         return sanitize_for_json(data)
 
     _NESTED_SKIP = {"replay_data", "frames", "__pycache__", "temp", "scratch", "overlays", "world", "node_modules"}
-    _NESTED_EXT = (".png", ".jpg", ".jpeg", ".mp4", ".webm", ".glb", ".gltf", ".html", ".csv", ".md", ".pptx", ".pdf")
+    _NESTED_EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".mp4", ".webm", ".glb", ".gltf", ".html", ".csv", ".md", ".pptx", ".pdf", ".json", ".npz", ".py", ".xml")
+    _TOP_ARTIFACT_EXT = ('.blend', '.glb', '.gltf', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.mp4', '.webm', '.xml', '.md', '.py', '.json', '.npz', '.csv', '.html', '.pdf', '.pptx')
+    _INTERNAL_ARTIFACT_FILES = frozenset({
+        'chat.json', 'project.json', 'experiment.json', 'activity.json',
+        'runs.jsonl', 'script_runs.jsonl', 'headline.json', 'artifacts_meta.json',
+        'conversation.json', 'conversation_archive.jsonl',
+        'answer.frozen.md', 'experiment.frozen.md',
+    })
+
+    @classmethod
+    def _artifact_entry(cls, f: Path, base_dir: Path, fallback_dir: Path | None = None) -> dict[str, Any]:
+        """Build normalized artifact metadata for live snapshots and persisted chat payloads."""
+        try:
+            rel = str(f.relative_to(base_dir)).replace("\\", "/")
+        except ValueError:
+            rel = str(f.relative_to(fallback_dir)).replace("\\", "/") if fallback_dir else f.name
+        st = f.stat()
+        return {
+            "name": f.name,
+            "path": str(f.resolve()),
+            "relative_path": rel,
+            "size": st.st_size,
+            "mtime_ms": int(st.st_mtime_ns // 1_000_000),
+            "ext": f.suffix.lower(),
+        }
+
+    @classmethod
+    def _is_deliverable_file(cls, f: Path, ref_names: set[str], allowed_exts: tuple[str, ...]) -> bool:
+        return (
+            f.is_file()
+            and not f.name.startswith(".")
+            and f.name not in cls._INTERNAL_ARTIFACT_FILES
+            and f.name not in ref_names
+            and f.suffix.lower() in allowed_exts
+        )
+
+    @classmethod
+    def scan_world_artifacts(
+        cls,
+        project_dir: Path,
+        *,
+        ref_names: set[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Scan project-root deliverables (world_setup view)."""
+        refs = ref_names or set()
+        out: list[dict[str, Any]] = []
+        seen_rel: set[str] = set()
+        if not project_dir or not project_dir.is_dir():
+            return out
+        for f in sorted(project_dir.iterdir(), key=lambda x: x.name):
+            if cls._is_deliverable_file(f, refs, cls._TOP_ARTIFACT_EXT):
+                try:
+                    entry = cls._artifact_entry(f, project_dir)
+                except OSError:
+                    continue
+                if entry["relative_path"] not in seen_rel:
+                    seen_rel.add(entry["relative_path"])
+                    out.append(entry)
+        return out
+
+    @classmethod
+    def scan_experiment_artifacts(
+        cls,
+        project_dir: Path,
+        exp_dir: Path,
+        *,
+        ref_names: set[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Scan experiment deliverables across artifacts/, root files, scripts/, and overlays/."""
+        refs = ref_names or set()
+        out: list[dict[str, Any]] = []
+        seen_rel: set[str] = set()
+        if not exp_dir or not exp_dir.is_dir():
+            return out
+
+        meta_map: dict[str, dict[str, Any]] = {}
+        meta_path = exp_dir / "artifacts_meta.json"
+        if meta_path.is_file():
+            try:
+                raw_meta = safe_json_loads(meta_path.read_text(encoding="utf-8", errors="replace"))
+                if isinstance(raw_meta, dict):
+                    meta_map = raw_meta
+            except Exception:
+                meta_map = {}
+
+        def _append(f: Path) -> None:
+            try:
+                entry = cls._artifact_entry(f, project_dir, fallback_dir=exp_dir)
+            except OSError:
+                return
+            rel = entry["relative_path"]
+            meta = meta_map.get(rel) or meta_map.get(f.name)
+            if isinstance(meta, dict):
+                if isinstance(meta.get("title"), str) and meta["title"].strip():
+                    entry["title"] = meta["title"].strip()
+                if isinstance(meta.get("description"), str) and meta["description"].strip():
+                    entry["description"] = meta["description"].strip()
+                if isinstance(meta.get("order"), (int, float)):
+                    entry["_order"] = float(meta["order"])
+            if rel not in seen_rel:
+                seen_rel.add(rel)
+                out.append(entry)
+
+        artifacts_dir = exp_dir / "artifacts"
+        if artifacts_dir.is_dir():
+            for f in sorted(artifacts_dir.iterdir(), key=lambda x: x.name):
+                if cls._is_deliverable_file(f, refs, cls._TOP_ARTIFACT_EXT):
+                    _append(f)
+            for f in cls._nested_deliverables(artifacts_dir):
+                if f.name not in refs and f.name not in cls._INTERNAL_ARTIFACT_FILES:
+                    _append(f)
+
+        for f in sorted(exp_dir.iterdir(), key=lambda x: x.name):
+            if cls._is_deliverable_file(f, refs, cls._TOP_ARTIFACT_EXT):
+                _append(f)
+
+        for sub_name, exts in (("scripts", (".py", ".json", ".md", ".csv", ".txt")), ("overlays", (".json", ".py", ".xml"))):
+            sub_dir = exp_dir / sub_name
+            if not sub_dir.is_dir():
+                continue
+            for f in sorted(sub_dir.rglob("*"), key=lambda x: x.as_posix()):
+                rel_parts = f.relative_to(sub_dir).parts
+                if (
+                    len(rel_parts) <= 2
+                    and not any(p.startswith(".") or p in cls._NESTED_SKIP for p in rel_parts)
+                    and cls._is_deliverable_file(f, refs, exts)
+                ):
+                    _append(f)
+
+        if meta_map:
+            out.sort(key=lambda item: (0 if "_order" in item else 1, float(item.pop("_order", 0.0))))
+        return out
 
     @classmethod
     def _nested_deliverables(cls, artifacts_dir: Path, max_files: int = 100) -> list[Path]:
@@ -2139,35 +2260,8 @@ class ProjectStore:
                 except Exception:
                     pass
 
-            artifacts_list = []
-            seen_names = set()
             ref_names = {Path(x.get("name") if isinstance(x, dict) else x).name for x in (summary.get("files") or [])}
-            # Search both exp_dir / "artifacts" and exp_dir root
-            for search_dir in [artifacts_dir, exp_dir]:
-                if search_dir.is_dir():
-                    for f in sorted(search_dir.iterdir(), key=lambda x: x.name):
-                        if (f.is_file()
-                                and not f.name.startswith(('.', 'chat.json', 'project.json', 'activity.json', 'runs.jsonl', 'headline.json', 'conversation.json', 'conversation_archive.jsonl'))
-                                and f.name not in ref_names
-                                and f.name not in seen_names
-                                and f.suffix.lower() in ('.blend', '.glb', '.gltf', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.mp4', '.webm', '.xml', '.md', '.py', '.json', '.csv', '.html', '.pdf', '.pptx')):
-                            seen_names.add(f.name)
-                            rel = str(f.relative_to(project_dir)).replace("\\", "/")
-                            artifacts_list.append({
-                                "name": f.name,
-                                "path": str(f.resolve()),
-                                "relative_path": rel,
-                                "size": f.stat().st_size,
-                                "ext": f.suffix.lower(),
-                            })
-            # Deliverables a worker put in a sub-folder of artifacts/ (charts/, renders/, ...) are listed too
-            known = {a["relative_path"] for a in artifacts_list}
-            for f in self._nested_deliverables(artifacts_dir):
-                rel = str(f.relative_to(project_dir)).replace("\\", "/")
-                if rel not in known and f.name not in ref_names:
-                    known.add(rel)
-                    artifacts_list.append({"name": f.name, "path": str(f.resolve()), "relative_path": rel,
-                                           "size": f.stat().st_size, "ext": f.suffix.lower()})
+            artifacts_list = self.scan_experiment_artifacts(project_dir, exp_dir, ref_names=ref_names)
 
             runs_summary = []
             if runs_path.is_file():

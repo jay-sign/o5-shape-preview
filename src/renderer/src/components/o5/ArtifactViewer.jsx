@@ -1745,7 +1745,8 @@ export default function ArtifactDetailViewer({
   const name = artifact?.name || ''
   const ext = name.split('.').pop()?.toLowerCase() || ''
   const effectiveBasePath = project?.experiment_path || projectPath || project?.project_path || project?.path
-  const src = resolveMediaSrc ? resolveMediaSrc(artifact?.path, effectiveBasePath) : artifact?.path
+  const mediaVer = artifact?.mtime_ms || artifact?.mtime || undefined
+  const src = resolveMediaSrc ? resolveMediaSrc(artifact?.path, effectiveBasePath, mediaVer) : artifact?.path
 
   const candidatePaths = useMemo(
     () => buildReadableArtifactPaths(artifact, project, projectPath),
@@ -1987,7 +1988,7 @@ export default function ArtifactDetailViewer({
 
   if (comparingWith) {
     const isVideoCompare = cmpGroup === 'v'
-    const compSrc = resolveMediaSrc ? resolveMediaSrc(comparingWith.path, projectPath) : comparingWith.path
+    const compSrc = resolveMediaSrc ? resolveMediaSrc(comparingWith.path, projectPath, comparingWith.mtime_ms || comparingWith.mtime) : comparingWith.path
     return (
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
         <div className="vh">
@@ -2138,8 +2139,8 @@ export default function ArtifactDetailViewer({
         </button>
 
         <div className="vt2">
-          <b>{artifact.name}</b>
-          <span>{typeLabel}, {metaText}</span>
+          <b>{artifact.title || artifact.name}</b>
+          <span>{artifact.title ? artifact.name : typeLabel}, {metaText}</span>
         </div>
 
         {tabs.length > 0 && (
@@ -2184,8 +2185,8 @@ export default function ArtifactDetailViewer({
                     setIsCompareMenuOpen(false)
                   }}
                 >
-                  <b>{c.name}</b>
-                  <span>{formatFileSize(c.size, c.content)}</span>
+                  <b>{c.title || c.name}</b>
+                  <span>{c.title ? c.name : formatFileSize(c.size, c.content)}</span>
                 </button>
               ))}
             </div>

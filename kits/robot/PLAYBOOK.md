@@ -8,6 +8,6 @@
 5. **Look.** Render with `quality='fast'`, open a still, adjust speed or course, render once more.
 6. **Final.** `quality='cinematic'` for the finished film.
 
-**Camera and length.** `references/film.json` (`cam_distance`, `orbit_deg`, `max_frames_fast`, `max_frames_cinematic`); a copy in the project's `references/` overrides the bundled one.
+**Camera and length.** Read `film` and `ruins_parkour` via `read_reference`. A `film.json` copy in the project's `references/` overrides the bundled one.
 
-**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.robot.course` (`load_skill`, `build_arena`, `custom_arena`), `kits.robot.humanoid` (`humanoid_xml`, `custom_body`), `kits.robot.controller` (`Walker`), `kits.robot.check` (`check_course`), `kits.robot.story` (`make_checkpoints`, `load_checkpoints`). Inspect with `inspect_api("kits.robot.course")`.
+**Open reference entrypoints (`run_script` / `run_experiment`):** `kits.robot.course` (`load_skill`, `build_arena`, `custom_arena`), `kits.robot.humanoid` (`humanoid_xml`, `custom_body`), `kits.robot.controller` (`Walker`), `kits.robot.check` (`check_course`), `kits.robot.story` (`make_checkpoints`, `load_checkpoints`), `kits.robot.parkour` (`Track`, `Rig`, `solve_parkour`, `make_parkour_animation`, `check_pose_qa`), `kits.robot.parkour_scene` (`build_ruins_parkour_scene`), and `kits.robot.mjx_parkour` (`OBS_SIZE`, `build_plant_xml`). Inspect with `inspect_api("kits.robot.course")`.

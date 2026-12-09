@@ -1,0 +1,521 @@
+<mujoco model="o5_humanoid">
+  <compiler angle="radian" inertiafromgeom="auto" autolimits="true" />
+  <option timestep="0.002" integrator="implicitfast" cone="pyramidal" iterations="60" ls_iterations="12" />
+  <statistic center="0 0 0.9" extent="2" />
+  <asset>
+    <hfield name="jungle_terrain" file="terrain.bin" size="53.5 34.0 3.6720992174876144 .4" />
+  </asset>
+  <worldbody>
+    <body name="pelvis" pos="0.0 0.0 0.94" quat="1.0 0 0 0.0">
+      <freejoint name="root" />
+      <geom contype="2" conaffinity="3" name="hips" type="capsule" fromto="0 -0.09 0 0 0.09 0" size="0.09" rgba="0.2 0.25 0.35 1" mass="12" />
+      <body name="torso" pos="0 0 0.08">
+        <joint name="abdomen_y" type="hinge" axis="0 1 0" range="-.6 .65" limited="true" armature="0.03" damping="3" />
+        <joint name="abdomen_x" type="hinge" axis="1 0 0" range="-0.4 0.4" limited="true" armature="0.03" damping="3" />
+        <joint name="abdomen_z" type="hinge" axis="0 0 1" range="-0.6 0.6" limited="true" armature="0.03" damping="3" />
+        <geom contype="2" conaffinity="3" name="spine" type="capsule" fromto="0 0 0 0 0 0.26" size="0.075" rgba="0.85 0.35 0.2 1" mass="6" />
+        <geom contype="2" conaffinity="3" name="chest" type="capsule" fromto="0 -.075 .29 0 .075 .29" size=".09" rgba="0.85 0.35 0.2 1" mass="10" />
+        <geom contype="2" conaffinity="3" name="head" type="ellipsoid" pos="0 0 .535" size=".078 .073 .088" rgba="0.8 0.55 0.4 1" mass="2.8" />
+        <site name="head_cam" pos="0.09 0 0.56" size="0.01" />
+        <body name="right_upper_arm" pos="0 -0.21 0.33" quat="0.9987502603949663 -0.04997916927067833 0 0">
+          <joint name="right_shoulder_y" type="hinge" axis="0 -1 0" range="-2.2 1.5" limited="true" armature="0.01" damping="0.8" />
+          <joint name="right_shoulder_x" type="hinge" axis="1 0 0" range="-1.4 1.4" limited="true" armature="0.01" damping="0.8" />
+          <geom contype="2" conaffinity="3" name="right_uarm" type="capsule" fromto="0 0 0 0 0 -0.28" size="0.045" rgba="0.8 0.55 0.4 1" mass="1.5" />
+          <body name="right_lower_arm" pos="0 0 -0.28">
+            <joint name="right_elbow" type="hinge" axis="0 1 0" range="0.0 2.3" limited="true" armature="0.01" damping="0.6" />
+            <geom contype="2" conaffinity="3" name="right_larm" type="capsule" fromto="0 0 0 0 0 -0.25" size="0.037" rgba="0.8 0.55 0.4 1" mass="0.9" />
+            <geom contype="2" conaffinity="3" name="right_hand" type="sphere" pos="0 0 -0.29" size="0.045" rgba="0.8 0.55 0.4 1" mass="0.4" />
+          </body>
+        </body>
+        <body name="left_upper_arm" pos="0 0.21 0.33" quat="0.9987502603949663 0.04997916927067833 0 0">
+          <joint name="left_shoulder_y" type="hinge" axis="0 -1 0" range="-2.2 1.5" limited="true" armature="0.01" damping="0.8" />
+          <joint name="left_shoulder_x" type="hinge" axis="1 0 0" range="-1.4 1.4" limited="true" armature="0.01" damping="0.8" />
+          <geom contype="2" conaffinity="3" name="left_uarm" type="capsule" fromto="0 0 0 0 0 -0.28" size="0.045" rgba="0.8 0.55 0.4 1" mass="1.5" />
+          <body name="left_lower_arm" pos="0 0 -0.28">
+            <joint name="left_elbow" type="hinge" axis="0 1 0" range="0.0 2.3" limited="true" armature="0.01" damping="0.6" />
+            <geom contype="2" conaffinity="3" name="left_larm" type="capsule" fromto="0 0 0 0 0 -0.25" size="0.037" rgba="0.8 0.55 0.4 1" mass="0.9" />
+            <geom contype="2" conaffinity="3" name="left_hand" type="sphere" pos="0 0 -0.29" size="0.045" rgba="0.8 0.55 0.4 1" mass="0.4" />
+          </body>
+        </body>
+      </body>
+      <body name="right_thigh" pos="0 -0.09 -0.04">
+        <joint name="right_hip_x" type="hinge" axis="1 0 0" range="-0.55 0.55" limited="true" armature="0.02" damping="1.5" />
+        <joint name="right_hip_z" type="hinge" axis="0 0 1" range="-0.6 0.6" limited="true" armature="0.02" damping="1.5" />
+        <joint name="right_hip_y" type="hinge" axis="0 -1 0" range="-1.0 2.0" limited="true" armature="0.02" damping="1.5" />
+        <geom contype="2" conaffinity="3" name="right_thigh" type="capsule" fromto="0 0 0 0 0 -0.42" size="0.066" rgba="0.2 0.25 0.35 1" mass="7.5" />
+        <body name="right_shin" pos="0 0 -0.42">
+          <joint name="right_knee" type="hinge" axis="0 1 0" range="0 2.5" limited="true" armature="0.02" damping="1.5" />
+          <geom contype="2" conaffinity="3" name="right_shin" type="capsule" fromto="0 0 0 0 0 -0.40" size="0.052" rgba="0.2 0.25 0.35 1" mass="3.3" />
+          <body name="right_foot" pos="0 0 -0.42">
+            <joint name="right_ankle_y" type="hinge" axis="0 -1 0" range="-1.0 1.12" limited="true" armature="0.02" damping="1.5" />
+            <joint name="right_ankle_x" type="hinge" axis="1 0 0" range="-0.35 0.35" limited="true" armature="0.02" damping="1.5" />
+            <geom contype="2" conaffinity="3" name="right_sole" type="box" pos="0.055 0 -0.035" size="0.135 0.052 0.025" friction="1.2 0.02 0.002" rgba="0.12 0.12 0.14 1" mass="1.0" />
+          </body>
+        </body>
+      </body>
+      <body name="left_thigh" pos="0 0.09 -0.04">
+        <joint name="left_hip_x" type="hinge" axis="1 0 0" range="-0.55 0.55" limited="true" armature="0.02" damping="1.5" />
+        <joint name="left_hip_z" type="hinge" axis="0 0 1" range="-0.6 0.6" limited="true" armature="0.02" damping="1.5" />
+        <joint name="left_hip_y" type="hinge" axis="0 -1 0" range="-1.0 2.0" limited="true" armature="0.02" damping="1.5" />
+        <geom contype="2" conaffinity="3" name="left_thigh" type="capsule" fromto="0 0 0 0 0 -0.42" size="0.066" rgba="0.2 0.25 0.35 1" mass="7.5" />
+        <body name="left_shin" pos="0 0 -0.42">
+          <joint name="left_knee" type="hinge" axis="0 1 0" range="0 2.5" limited="true" armature="0.02" damping="1.5" />
+          <geom contype="2" conaffinity="3" name="left_shin" type="capsule" fromto="0 0 0 0 0 -0.40" size="0.052" rgba="0.2 0.25 0.35 1" mass="3.3" />
+          <body name="left_foot" pos="0 0 -0.42">
+            <joint name="left_ankle_y" type="hinge" axis="0 -1 0" range="-1.0 1.12" limited="true" armature="0.02" damping="1.5" />
+            <joint name="left_ankle_x" type="hinge" axis="1 0 0" range="-0.35 0.35" limited="true" armature="0.02" damping="1.5" />
+            <geom contype="2" conaffinity="3" name="left_sole" type="box" pos="0.055 0 -0.035" size="0.135 0.052 0.025" friction="1.2 0.02 0.002" rgba="0.12 0.12 0.14 1" mass="1.0" />
+          </body>
+        </body>
+      </body>
+    </body>
+    <geom name="terrain" type="hfield" hfield="jungle_terrain" pos="38.5 19.0 -1.2118997394435596" contype="1" conaffinity="2" rgba=".16 .20 .10 1" />
+    <geom name="trail_0_0" type="box" pos="0.17510 -0.00193 -0.11913" size="0.17512 1.25000 0.12000" euler="0 0 -0.015504" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_1_0" type="box" pos="0.52525 -0.00892 -0.11739" size="0.17512 1.25000 0.12000" euler="0 0 -0.028305" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_2_0" type="box" pos="0.87523 -0.02176 -0.11566" size="0.17512 1.25000 0.12000" euler="0 0 -0.043895" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_3_0" type="box" pos="1.22499 -0.03966 -0.11394" size="0.17512 1.25000 0.12000" euler="0 0 -0.057323" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_4_0" type="box" pos="1.57451 -0.06189 -0.11223" size="0.17512 1.25000 0.12000" euler="0 0 -0.068695" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_5_0" type="box" pos="1.92379 -0.08774 -0.11053" size="0.17512 1.25000 0.12000" euler="0 0 -0.078208" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_6_0" type="box" pos="2.27282 -0.11661 -0.10883" size="0.17512 1.25000 0.12000" euler="0 0 -0.085771" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_7_0" type="box" pos="2.62167 -0.14774 -0.10714" size="0.17512 1.25000 0.12000" euler="0 0 -0.091083" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_8_0" type="box" pos="2.97039 -0.18032 -0.10545" size="0.17512 1.25000 0.12000" euler="0 0 -0.094315" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_9_0" type="box" pos="3.31903 -0.21371 -0.10376" size="0.17512 1.25000 0.12000" euler="0 0 -0.095716" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_10_0" type="box" pos="3.66765 -0.24727 -0.10207" size="0.17512 1.25000 0.12000" euler="0 0 -0.095297" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_11_0" type="box" pos="4.01632 -0.28036 -0.10039" size="0.17512 1.25000 0.12000" euler="0 0 -0.092983" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_12_0" type="box" pos="4.36509 -0.31231 -0.09870" size="0.17512 1.25000 0.12000" euler="0 0 -0.088585" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_13_0" type="box" pos="4.71403 -0.34233 -0.09700" size="0.17512 1.25000 0.12000" euler="0 0 -0.082115" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_14_0" type="box" pos="5.06319 -0.36976 -0.09530" size="0.17512 1.25000 0.12000" euler="0 0 -0.073774" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_15_0" type="box" pos="5.41258 -0.39396 -0.09359" size="0.17512 1.25000 0.12000" euler="0 0 -0.063531" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_16_0" type="box" pos="5.76221 -0.41423 -0.09188" size="0.17512 1.25000 0.12000" euler="0 0 -0.051247" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_17_0" type="box" pos="6.11209 -0.42984 -0.09016" size="0.17512 1.25000 0.12000" euler="0 0 -0.036626" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_18_0" type="box" pos="6.46216 -0.43988 -0.08842" size="0.17512 1.25000 0.12000" euler="0 0 -0.019057" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_19_0" type="box" pos="6.81235 -0.44319 -0.08668" size="0.17512 1.25000 0.12000" euler="0 0 0.001276" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_20_0" type="box" pos="7.16252 -0.43898 -0.08492" size="0.17512 1.25000 0.12000" euler="0 0 0.023594" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_21_0" type="box" pos="7.51250 -0.42666 -0.08315" size="0.17512 1.25000 0.12000" euler="0 0 0.048074" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_22_0" type="box" pos="7.86203 -0.40533 -0.08137" size="0.17512 1.25000 0.12000" euler="0 0 0.075779" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_23_0" type="box" pos="8.21076 -0.37365 -0.07957" size="0.17512 1.25000 0.12000" euler="0 0 0.107644" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_24_0" type="box" pos="8.55819 -0.33010 -0.07776" size="0.17512 1.25000 0.12000" euler="0 0 0.142771" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_25_0" type="box" pos="8.90381 -0.27402 -0.07594" size="0.17512 1.25000 0.12000" euler="0 0 0.179733" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_26_0" type="box" pos="9.24705 -0.20494 -0.07411" size="0.17512 1.25000 0.12000" euler="0 0 0.219547" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_27_0" type="box" pos="9.58708 -0.12156 -0.07227" size="0.17512 1.25000 0.12000" euler="0 0 0.263567" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_28_0" type="box" pos="9.92289 -0.02257 -0.07044" size="0.17512 1.25000 0.12000" euler="0 0 0.306517" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_29_0" type="box" pos="10.25457 0.08970 -0.06869" size="0.17512 1.25000 0.12000" euler="0 0 0.340380" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_30_0" type="box" pos="10.58300 0.21122 -0.06710" size="0.17512 1.25000 0.12000" euler="0 0 0.366316" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_31_0" type="box" pos="10.90845 0.34055 -0.06569" size="0.17512 1.25000 0.12000" euler="0 0 0.390459" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_32_0" type="box" pos="11.23064 0.47778 -0.06444" size="0.17512 1.25000 0.12000" euler="0 0 0.414392" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_33_0" type="box" pos="11.54953 0.62254 -0.06331" size="0.17512 1.25000 0.12000" euler="0 0 0.436719" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_34_0" type="box" pos="11.86527 0.77402 -0.06228" size="0.17512 1.25000 0.12000" euler="0 0 0.457659" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_35_0" type="box" pos="12.17782 0.93199 -0.06133" size="0.17512 1.25000 0.12000" euler="0 0 0.478127" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_36_0" type="box" pos="12.48711 1.09627 -0.06043" size="0.17512 1.25000 0.12000" euler="0 0 0.498219" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_37_0" type="box" pos="12.79307 1.26668 -0.05957" size="0.17512 1.25000 0.12000" euler="0 0 0.518498" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_38_0" type="box" pos="13.09544 1.44337 -0.05872" size="0.17512 1.25000 0.12000" euler="0 0 0.539085" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_39_0" type="box" pos="13.39412 1.62623 -0.05788" size="0.17512 1.25000 0.12000" euler="0 0 0.559108" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_40_0" type="box" pos="13.68918 1.81488 -0.05702" size="0.17512 1.25000 0.12000" euler="0 0 0.578568" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_41_0" type="box" pos="13.98052 2.00922 -0.05613" size="0.17512 1.25000 0.12000" euler="0 0 0.598036" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_42_0" type="box" pos="14.26801 2.20921 -0.05518" size="0.17512 1.25000 0.12000" euler="0 0 0.617636" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_43_0" type="box" pos="14.55151 2.41481 -0.05416" size="0.17512 1.25000 0.12000" euler="0 0 0.637442" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_44_0" type="box" pos="14.83085 2.62603 -0.05306" size="0.17512 1.25000 0.12000" euler="0 0 0.657688" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_45_0" type="box" pos="15.10579 2.84295 -0.05186" size="0.17512 1.25000 0.12000" euler="0 0 0.678870" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_46_0" type="box" pos="15.37594 3.06581 -0.05053" size="0.17512 1.25000 0.12000" euler="0 0 0.700795" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_47_0" type="box" pos="15.64111 3.29456 -0.04905" size="0.17512 1.25000 0.12000" euler="0 0 0.722758" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_48_0" type="box" pos="15.90120 3.52906 -0.04740" size="0.17512 1.25000 0.12000" euler="0 0 0.744981" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_49_0" type="box" pos="16.15593 3.76937 -0.04558" size="0.17512 1.25000 0.12000" euler="0 0 0.767944" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_50_0" type="box" pos="16.40498 4.01556 -0.04355" size="0.17512 1.25000 0.12000" euler="0 0 0.791747" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_51_0" type="box" pos="16.64799 4.26771 -0.04130" size="0.17512 1.25000 0.12000" euler="0 0 0.817204" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_52_0" type="box" pos="16.88418 4.52625 -0.03878" size="0.17512 1.25000 0.12000" euler="0 0 0.844731" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_53_0" type="box" pos="17.11293 4.79138 -0.03596" size="0.17512 1.25000 0.12000" euler="0 0 0.873164" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_54_0" type="box" pos="17.33403 5.06291 -0.03283" size="0.17512 1.25000 0.12000" euler="0 0 0.902169" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_55_0" type="box" pos="17.54701 5.34084 -0.02936" size="0.17512 1.25000 0.12000" euler="0 0 0.932590" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_56_0" type="box" pos="17.75119 5.62530 -0.02552" size="0.17512 1.25000 0.12000" euler="0 0 0.967390" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_57_0" type="box" pos="17.94429 5.91730 -0.02123" size="0.17512 1.25000 0.12000" euler="0 0 1.015171" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_58_0" type="box" pos="18.12024 6.21968 -0.01652" size="0.17512 1.25000 0.12000" euler="0 0 1.081524" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_59_0" type="box" pos="18.27284 6.53436 -0.01147" size="0.17512 1.25000 0.12000" euler="0 0 1.157253" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_60_0" type="box" pos="18.40116 6.85982 -0.00615" size="0.17512 1.25000 0.12000" euler="0 0 1.230429" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_61_0" type="box" pos="18.50630 7.19356 -0.00059" size="0.17512 1.25000 0.12000" euler="0 0 1.295944" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_62_0" type="box" pos="18.59103 7.53317 0.00516" size="0.17512 1.25000 0.12000" euler="0 0 1.350304" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_63_0" type="box" pos="18.65936 7.87648 0.01105" size="0.17512 1.25000 0.12000" euler="0 0 1.394525" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_64_0" type="box" pos="18.71378 8.22231 0.01706" size="0.17512 1.25000 0.12000" euler="0 0 1.431705" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_65_0" type="box" pos="18.75643 8.56981 0.02319" size="0.17512 1.25000 0.12000" euler="0 0 1.462727" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_66_0" type="box" pos="18.78930 8.91840 0.02941" size="0.17512 1.25000 0.12000" euler="0 0 1.488213" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_67_0" type="box" pos="18.81419 9.26766 0.03572" size="0.17512 1.25000 0.12000" euler="0 0 1.508698" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_68_0" type="box" pos="18.83275 9.61734 0.04212" size="0.17512 1.25000 0.12000" euler="0 0 1.524681" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_69_0" type="box" pos="18.84647 9.96724 0.04860" size="0.17512 1.25000 0.12000" euler="0 0 1.536492" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_70_0" type="box" pos="18.85677 10.31726 0.05517" size="0.17512 1.25000 0.12000" euler="0 0 1.544198" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_71_0" type="box" pos="18.86510 10.66734 0.06182" size="0.17512 1.25000 0.12000" euler="0 0 1.547934" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_72_0" type="box" pos="18.87278 11.01743 0.06855" size="0.17512 1.25000 0.12000" euler="0 0 1.547936" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_73_0" type="box" pos="18.88111 11.36750 0.07538" size="0.17512 1.25000 0.12000" euler="0 0 1.544256" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_74_0" type="box" pos="18.89137 11.71751 0.08230" size="0.17512 1.25000 0.12000" euler="0 0 1.536787" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_75_0" type="box" pos="18.90492 12.06741 0.08932" size="0.17512 1.25000 0.12000" euler="0 0 1.525333" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_76_0" type="box" pos="18.92320 12.41708 0.09645" size="0.17512 1.25000 0.12000" euler="0 0 1.509610" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_77_0" type="box" pos="18.94774 12.76635 0.10368" size="0.17512 1.25000 0.12000" euler="0 0 1.489238" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_78_0" type="box" pos="18.98024 13.11495 0.11103" size="0.17512 1.25000 0.12000" euler="0 0 1.463737" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_79_0" type="box" pos="19.02255 13.46247 0.11849" size="0.17512 1.25000 0.12000" euler="0 0 1.432366" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_80_0" type="box" pos="19.07684 13.80830 0.12607" size="0.17512 1.25000 0.12000" euler="0 0 1.392806" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_81_0" type="box" pos="19.14647 14.15131 0.13377" size="0.17512 1.25000 0.12000" euler="0 0 1.343942" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_82_0" type="box" pos="19.23421 14.49007 0.14159" size="0.17512 1.25000 0.12000" euler="0 0 1.287470" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_83_0" type="box" pos="19.34200 14.82289 0.14948" size="0.17512 1.25000 0.12000" euler="0 0 1.222953" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_84_0" type="box" pos="19.47254 15.14739 0.15743" size="0.17512 1.25000 0.12000" euler="0 0 1.145528" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_85_0" type="box" pos="19.63025 15.45935 0.16537" size="0.17512 1.25000 0.12000" euler="0 0 1.053451" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_86_0" type="box" pos="19.81784 15.75421 0.17323" size="0.17512 1.25000 0.12000" euler="0 0 0.956271" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_87_0" type="box" pos="20.03283 16.02983 0.18092" size="0.17512 1.25000 0.12000" euler="0 0 0.868324" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_88_0" type="box" pos="20.26935 16.28757 0.18847" size="0.17512 1.25000 0.12000" euler="0 0 0.795919" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_89_0" type="box" pos="20.52214 16.52954 0.19589" size="0.17512 1.25000 0.12000" euler="0 0 0.735929" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_90_0" type="box" pos="20.78794 16.75722 0.20318" size="0.17512 1.25000 0.12000" euler="0 0 0.684534" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_91_0" type="box" pos="21.06428 16.97203 0.21036" size="0.17512 1.25000 0.12000" euler="0 0 0.638912" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_92_0" type="box" pos="21.34977 17.17458 0.21741" size="0.17512 1.25000 0.12000" euler="0 0 0.596213" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_93_0" type="box" pos="21.64348 17.36507 0.22434" size="0.17512 1.25000 0.12000" euler="0 0 0.556110" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_94_0" type="box" pos="21.94432 17.54412 0.23115" size="0.17512 1.25000 0.12000" euler="0 0 0.520168" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_95_0" type="box" pos="22.25098 17.71303 0.23786" size="0.17512 1.25000 0.12000" euler="0 0 0.488460" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_96_0" type="box" pos="22.56258 17.87267 0.24446" size="0.17512 1.25000 0.12000" euler="0 0 0.459661" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_97_0" type="box" pos="22.87847 18.02366 0.25097" size="0.17512 1.25000 0.12000" euler="0 0 0.433229" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_98_0" type="box" pos="23.19809 18.16662 0.25740" size="0.17512 1.25000 0.12000" euler="0 0 0.408949" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_99_0" type="box" pos="23.52096 18.30210 0.26375" size="0.17512 1.25000 0.12000" euler="0 0 0.386625" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_100_0" type="box" pos="23.84666 18.43066 0.27003" size="0.17512 1.25000 0.12000" euler="0 0 0.366080" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_101_0" type="box" pos="24.17484 18.55277 0.27624" size="0.17512 1.25000 0.12000" euler="0 0 0.347153" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_102_0" type="box" pos="24.50518 18.66891 0.28240" size="0.17512 1.25000 0.12000" euler="0 0 0.329698" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_103_0" type="box" pos="24.83743 18.77950 0.28851" size="0.17512 1.25000 0.12000" euler="0 0 0.313586" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_104_0" type="box" pos="25.17135 18.88494 0.29458" size="0.17512 1.25000 0.12000" euler="0 0 0.298654" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_105_0" type="box" pos="25.50676 18.98557 0.30062" size="0.17512 1.25000 0.12000" euler="0 0 0.284797" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_106_0" type="box" pos="25.84348 19.08171 0.30662" size="0.17512 1.25000 0.12000" euler="0 0 0.272042" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_107_0" type="box" pos="26.18135 19.17375 0.31261" size="0.17512 1.25000 0.12000" euler="0 0 0.260321" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_108_0" type="box" pos="26.52024 19.26198 0.31858" size="0.17512 1.25000 0.12000" euler="0 0 0.249492" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_109_0" type="box" pos="26.86003 19.34667 0.32454" size="0.17512 1.25000 0.12000" euler="0 0 0.239478" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_110_0" type="box" pos="27.20061 19.42810 0.33050" size="0.17512 1.25000 0.12000" euler="0 0 0.230231" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_111_0" type="box" pos="27.54191 19.50650 0.33647" size="0.17512 1.25000 0.12000" euler="0 0 0.221711" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_112_0" type="box" pos="27.88383 19.58211 0.34245" size="0.17512 1.25000 0.12000" euler="0 0 0.213888" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_113_0" type="box" pos="28.22631 19.65516 0.34845" size="0.17512 1.25000 0.12000" euler="0 0 0.206734" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_114_0" type="box" pos="28.56928 19.72587 0.35447" size="0.17512 1.25000 0.12000" euler="0 0 0.200234" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_115_0" type="box" pos="28.91268 19.79446 0.36053" size="0.17512 1.25000 0.12000" euler="0 0 0.194376" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_116_0" type="box" pos="29.25646 19.86115 0.36664" size="0.17512 1.25000 0.12000" euler="0 0 0.189156" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_117_0" type="box" pos="29.60056 19.92615 0.37279" size="0.17512 1.25000 0.12000" euler="0 0 0.184331" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_118_0" type="box" pos="29.94496 19.98952 0.37901" size="0.17512 1.25000 0.12000" euler="0 0 0.178835" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_119_0" type="box" pos="30.28974 20.05073 0.38524" size="0.17512 1.25000 0.12000" euler="0 0 0.171552" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_120_0" type="box" pos="30.63503 20.10907 0.39146" size="0.17512 1.25000 0.12000" euler="0 0 0.162897" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_121_0" type="box" pos="30.98082 20.16431 0.39766" size="0.17512 1.25000 0.12000" euler="0 0 0.154002" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_122_0" type="box" pos="31.32709 20.21650 0.40382" size="0.17512 1.25000 0.12000" euler="0 0 0.145264" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_123_0" type="box" pos="31.67379 20.26569 0.40996" size="0.17512 1.25000 0.12000" euler="0 0 0.136637" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_124_0" type="box" pos="32.02091 20.31190 0.41607" size="0.17512 1.25000 0.12000" euler="0 0 0.128078" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_125_0" type="box" pos="32.36841 20.35514 0.42216" size="0.17512 1.25000 0.12000" euler="0 0 0.119548" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_126_0" type="box" pos="32.71626 20.39543 0.42822" size="0.17512 1.25000 0.12000" euler="0 0 0.111010" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_127_0" type="box" pos="33.06445 20.43273 0.43427" size="0.17512 1.25000 0.12000" euler="0 0 0.102430" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_128_0" type="box" pos="33.41295 20.46704 0.44029" size="0.17512 1.25000 0.12000" euler="0 0 0.093774" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_129_0" type="box" pos="33.76173 20.49831 0.44628" size="0.17512 1.25000 0.12000" euler="0 0 0.085009" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_130_0" type="box" pos="34.11078 20.52650 0.45226" size="0.17512 1.25000 0.12000" euler="0 0 0.076101" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_131_0" type="box" pos="34.46006 20.55156 0.45821" size="0.17512 1.25000 0.12000" euler="0 0 0.066914" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_132_0" type="box" pos="34.80957 20.57333 0.46415" size="0.17512 1.25000 0.12000" euler="0 0 0.057313" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_133_0" type="box" pos="35.05964 20.58695 0.46838" size="0.07536 1.25000 0.12000" euler="0 0 0.050273" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_138_1" type="box" pos="37.00932 20.62903 0.50090" size="0.07536 1.25000 0.12000" euler="0 0 -0.009180" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_139_0" type="box" pos="37.25973 20.62550 0.50502" size="0.17512 1.25000 0.12000" euler="0 0 -0.017861" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_140_0" type="box" pos="37.60980 20.61709 0.51076" size="0.17512 1.25000 0.12000" euler="0 0 -0.030490" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_141_0" type="box" pos="37.95974 20.60415 0.51647" size="0.17512 1.25000 0.12000" euler="0 0 -0.043796" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_142_0" type="box" pos="38.30947 20.58643 0.52215" size="0.17512 1.25000 0.12000" euler="0 0 -0.057864" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_143_0" type="box" pos="38.65890 20.56365 0.52779" size="0.17512 1.25000 0.12000" euler="0 0 -0.072788" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_144_0" type="box" pos="39.00794 20.53550 0.53340" size="0.17512 1.25000 0.12000" euler="0 0 -0.088675" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_145_0" type="box" pos="39.35647 20.50163 0.53897" size="0.17512 1.25000 0.12000" euler="0 0 -0.105646" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_146_0" type="box" pos="39.70434 20.46165 0.54450" size="0.17512 1.25000 0.12000" euler="0 0 -0.123839" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_147_0" type="box" pos="40.05140 20.41513 0.54998" size="0.17512 1.25000 0.12000" euler="0 0 -0.143409" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_148_0" type="box" pos="40.39744 20.36157 0.55541" size="0.17512 1.25000 0.12000" euler="0 0 -0.164536" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_149_0" type="box" pos="40.74222 20.30043 0.56078" size="0.17512 1.25000 0.12000" euler="0 0 -0.187421" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_150_0" type="box" pos="41.08543 20.23109 0.56608" size="0.17512 1.25000 0.12000" euler="0 0 -0.212295" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_151_0" type="box" pos="41.42673 20.15288 0.57131" size="0.17512 1.25000 0.12000" euler="0 0 -0.239419" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_152_0" type="box" pos="41.76567 20.06505 0.57646" size="0.17512 1.25000 0.12000" euler="0 0 -0.268529" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_153_0" type="box" pos="42.10183 19.96711 0.58148" size="0.17512 1.25000 0.12000" euler="0 0 -0.298408" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_154_0" type="box" pos="42.43493 19.85918 0.58626" size="0.17512 1.25000 0.12000" euler="0 0 -0.327987" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_155_0" type="box" pos="42.76474 19.74154 0.59076" size="0.17512 1.25000 0.12000" euler="0 0 -0.356670" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_156_0" type="box" pos="43.09112 19.61469 0.59497" size="0.17512 1.25000 0.12000" euler="0 0 -0.384132" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_157_0" type="box" pos="43.41397 19.47911 0.59893" size="0.17512 1.25000 0.12000" euler="0 0 -0.410796" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_158_0" type="box" pos="43.73312 19.33504 0.60266" size="0.17512 1.25000 0.12000" euler="0 0 -0.437057" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_159_0" type="box" pos="44.04842 19.18270 0.60618" size="0.17512 1.25000 0.12000" euler="0 0 -0.463020" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_160_0" type="box" pos="44.35968 19.02226 0.60951" size="0.17512 1.25000 0.12000" euler="0 0 -0.489298" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_161_0" type="box" pos="44.66655 18.85356 0.61265" size="0.17512 1.25000 0.12000" euler="0 0 -0.515587" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_162_0" type="box" pos="44.96895 18.67697 0.61565" size="0.17512 1.25000 0.12000" euler="0 0 -0.540573" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_163_0" type="box" pos="45.26701 18.49315 0.61851" size="0.17512 1.25000 0.12000" euler="0 0 -0.564400" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_164_0" type="box" pos="45.56066 18.30236 0.62128" size="0.17512 1.25000 0.12000" euler="0 0 -0.587717" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_165_0" type="box" pos="45.84983 18.10485 0.62397" size="0.17512 1.25000 0.12000" euler="0 0 -0.610735" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_166_0" type="box" pos="46.13440 17.90074 0.62660" size="0.17512 1.25000 0.12000" euler="0 0 -0.633917" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_167_0" type="box" pos="46.41411 17.69003 0.62920" size="0.17512 1.25000 0.12000" euler="0 0 -0.656810" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_168_0" type="box" pos="46.68904 17.47311 0.63180" size="0.17512 1.25000 0.12000" euler="0 0 -0.678459" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_169_0" type="box" pos="46.95937 17.25049 0.63441" size="0.17512 1.25000 0.12000" euler="0 0 -0.699112" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_170_0" type="box" pos="47.22510 17.02240 0.63706" size="0.17512 1.25000 0.12000" euler="0 0 -0.719271" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_171_0" type="box" pos="47.48624 16.78907 0.63978" size="0.17512 1.25000 0.12000" euler="0 0 -0.739272" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_172_0" type="box" pos="47.74264 16.55053 0.64259" size="0.17512 1.25000 0.12000" euler="0 0 -0.759386" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_173_0" type="box" pos="47.99419 16.30688 0.64552" size="0.17512 1.25000 0.12000" euler="0 0 -0.778943" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_174_0" type="box" pos="48.24107 16.05850 0.64860" size="0.17512 1.25000 0.12000" euler="0 0 -0.797419" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_175_0" type="box" pos="48.48344 15.80572 0.65184" size="0.17512 1.25000 0.12000" euler="0 0 -0.815180" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_176_0" type="box" pos="48.72134 15.54873 0.65528" size="0.17512 1.25000 0.12000" euler="0 0 -0.832523" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_177_0" type="box" pos="48.95480 15.28770 0.65892" size="0.17512 1.25000 0.12000" euler="0 0 -0.849941" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_178_0" type="box" pos="49.18360 15.02259 0.66282" size="0.17512 1.25000 0.12000" euler="0 0 -0.867493" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_179_0" type="box" pos="49.40776 14.75353 0.66701" size="0.17512 1.25000 0.12000" euler="0 0 -0.884224" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_180_0" type="box" pos="49.62756 14.48091 0.67150" size="0.17512 1.25000 0.12000" euler="0 0 -0.900046" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_181_0" type="box" pos="49.84308 14.20490 0.67630" size="0.17512 1.25000 0.12000" euler="0 0 -0.919918" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_182_0" type="box" pos="50.05184 13.92381 0.68144" size="0.17512 1.25000 0.12000" euler="0 0 -0.955872" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_183_0" type="box" pos="50.24685 13.63321 0.68688" size="0.17512 1.25000 0.12000" euler="0 0 -1.010461" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_184_0" type="box" pos="50.42366 13.33118 0.69255" size="0.17512 1.25000 0.12000" euler="0 0 -1.068371" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_185_0" type="box" pos="50.58382 13.01994 0.69840" size="0.17512 1.25000 0.12000" euler="0 0 -1.118227" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_186_0" type="box" pos="50.72972 12.70174 0.70438" size="0.17512 1.25000 0.12000" euler="0 0 -1.160457" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_187_0" type="box" pos="50.86306 12.37805 0.71048" size="0.17512 1.25000 0.12000" euler="0 0 -1.196810" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_188_0" type="box" pos="50.98548 12.05004 0.71668" size="0.17512 1.25000 0.12000" euler="0 0 -1.227875" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_189_0" type="box" pos="51.09848 11.71866 0.72295" size="0.17512 1.25000 0.12000" euler="0 0 -1.254189" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_190_0" type="box" pos="51.20349 11.38463 0.72929" size="0.17512 1.25000 0.12000" euler="0 0 -1.276232" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_191_0" type="box" pos="51.30178 11.04856 0.73568" size="0.17512 1.25000 0.12000" euler="0 0 -1.294411" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_192_0" type="box" pos="51.39458 10.71092 0.74212" size="0.17512 1.25000 0.12000" euler="0 0 -1.309069" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_193_0" type="box" pos="51.48299 10.37209 0.74861" size="0.17512 1.25000 0.12000" euler="0 0 -1.320479" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_194_0" type="box" pos="51.56806 10.03241 0.75513" size="0.17512 1.25000 0.12000" euler="0 0 -1.328850" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_195_0" type="box" pos="51.65079 9.69215 0.76169" size="0.17512 1.25000 0.12000" euler="0 0 -1.334332" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_196_0" type="box" pos="51.73213 9.35155 0.76829" size="0.17512 1.25000 0.12000" euler="0 0 -1.337014" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_197_0" type="box" pos="51.81303 9.01085 0.77491" size="0.17512 1.25000 0.12000" euler="0 0 -1.336931" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_198_0" type="box" pos="51.89443 8.67026 0.78157" size="0.17512 1.25000 0.12000" euler="0 0 -1.334059" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_199_0" type="box" pos="51.97728 8.33003 0.78825" size="0.17512 1.25000 0.12000" euler="0 0 -1.328319" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_200_0" type="box" pos="52.06259 7.99041 0.79496" size="0.17512 1.25000 0.12000" euler="0 0 -1.319568" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_201_0" type="box" pos="52.15138 7.65169 0.80170" size="0.17512 1.25000 0.12000" euler="0 0 -1.307600" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_202_0" type="box" pos="52.24478 7.31422 0.80845" size="0.17512 1.25000 0.12000" euler="0 0 -1.292141" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_203_0" type="box" pos="52.34400 6.97842 0.81523" size="0.17512 1.25000 0.12000" euler="0 0 -1.272838" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_204_0" type="box" pos="52.45036 6.64483 0.82202" size="0.17512 1.25000 0.12000" euler="0 0 -1.248598" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_205_0" type="box" pos="52.56572 6.31426 0.82882" size="0.17512 1.25000 0.12000" euler="0 0 -1.218509" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_206_0" type="box" pos="52.69193 5.98770 0.83561" size="0.17512 1.25000 0.12000" euler="0 0 -1.182817" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_207_0" type="box" pos="52.83055 5.66627 0.84239" size="0.17512 1.25000 0.12000" euler="0 0 -1.141040" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_208_0" type="box" pos="52.98352 5.35148 0.84913" size="0.17512 1.25000 0.12000" euler="0 0 -1.091993" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_209_0" type="box" pos="53.15290 5.04527 0.85580" size="0.17512 1.25000 0.12000" euler="0 0 -1.034835" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_210_0" type="box" pos="53.34073 4.75007 0.86236" size="0.17512 1.25000 0.12000" euler="0 0 -0.965362" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_211_0" type="box" pos="53.55075 4.47045 0.86875" size="0.17512 1.25000 0.12000" euler="0 0 -0.882113" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_212_0" type="box" pos="53.78474 4.21064 0.87489" size="0.17512 1.25000 0.12000" euler="0 0 -0.794440" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_213_0" type="box" pos="54.04030 3.97197 0.88072" size="0.17512 1.25000 0.12000" euler="0 0 -0.715147" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_214_0" type="box" pos="54.31261 3.75220 0.88618" size="0.17512 1.25000 0.12000" euler="0 0 -0.650929" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_215_0" type="box" pos="54.59692 3.54801 0.89125" size="0.17512 1.25000 0.12000" euler="0 0 -0.599050" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_216_0" type="box" pos="54.89065 3.35755 0.89600" size="0.17512 1.25000 0.12000" euler="0 0 -0.554534" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_217_0" type="box" pos="55.19203 3.17942 0.90045" size="0.17512 1.25000 0.12000" euler="0 0 -0.514400" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_218_0" type="box" pos="55.50012 3.01310 0.90465" size="0.17512 1.25000 0.12000" euler="0 0 -0.476588" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_219_0" type="box" pos="55.81414 2.85824 0.90861" size="0.17512 1.25000 0.12000" euler="0 0 -0.440193" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_220_0" type="box" pos="56.13354 2.71475 0.91236" size="0.17512 1.25000 0.12000" euler="0 0 -0.405564" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_221_0" type="box" pos="56.45755 2.58198 0.91591" size="0.17512 1.25000 0.12000" euler="0 0 -0.373726" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_222_0" type="box" pos="56.78543 2.45911 0.91930" size="0.17512 1.25000 0.12000" euler="0 0 -0.344021" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_223_0" type="box" pos="57.11676 2.34581 0.92256" size="0.17512 1.25000 0.12000" euler="0 0 -0.315500" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_224_0" type="box" pos="57.45113 2.24182 0.92568" size="0.17512 1.25000 0.12000" euler="0 0 -0.287977" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_225_0" type="box" pos="57.78819 2.14692 0.92870" size="0.17512 1.25000 0.12000" euler="0 0 -0.261278" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_226_0" type="box" pos="58.12764 2.06093 0.93162" size="0.17512 1.25000 0.12000" euler="0 0 -0.235241" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_227_0" type="box" pos="58.46920 1.98370 0.93446" size="0.17512 1.25000 0.12000" euler="0 0 -0.209715" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_228_0" type="box" pos="58.81261 1.91514 0.93724" size="0.17512 1.25000 0.12000" euler="0 0 -0.184556" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_229_0" type="box" pos="59.15763 1.85518 0.93997" size="0.17512 1.25000 0.12000" euler="0 0 -0.159237" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_230_0" type="box" pos="59.50408 1.80409 0.94265" size="0.17512 1.25000 0.12000" euler="0 0 -0.133607" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_231_0" type="box" pos="59.85172 1.76189 0.94531" size="0.17512 1.25000 0.12000" euler="0 0 -0.108290" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_232_0" type="box" pos="60.20030 1.72840 0.94796" size="0.17512 1.25000 0.12000" euler="0 0 -0.083148" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_233_0" type="box" pos="60.54961 1.70373 0.95061" size="0.17512 1.25000 0.12000" euler="0 0 -0.057656" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_234_0" type="box" pos="60.89944 1.68805 0.95327" size="0.17512 1.25000 0.12000" euler="0 0 -0.031664" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_235_0" type="box" pos="61.24955 1.68156 0.95596" size="0.17512 1.25000 0.12000" euler="0 0 -0.005020" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_236_0" type="box" pos="61.59971 1.68453 0.95869" size="0.17512 1.25000 0.12000" euler="0 0 0.022436" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_237_0" type="box" pos="61.94964 1.69727 0.96147" size="0.17512 1.25000 0.12000" euler="0 0 0.050879" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_238_0" type="box" pos="62.29906 1.72014 0.96432" size="0.17512 1.25000 0.12000" euler="0 0 0.080498" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_239_0" type="box" pos="62.64762 1.75358 0.96726" size="0.17512 1.25000 0.12000" euler="0 0 0.112268" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_240_0" type="box" pos="62.99486 1.79859 0.97030" size="0.17512 1.25000 0.12000" euler="0 0 0.146829" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_241_0" type="box" pos="63.34026 1.85602 0.97348" size="0.17512 1.25000 0.12000" euler="0 0 0.183099" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_242_0" type="box" pos="63.68331 1.92607 0.97680" size="0.17512 1.25000 0.12000" euler="0 0 0.220557" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_243_0" type="box" pos="64.02341 2.00918 0.98024" size="0.17512 1.25000 0.12000" euler="0 0 0.258693" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_244_0" type="box" pos="64.36011 2.10517 0.98365" size="0.17512 1.25000 0.12000" euler="0 0 0.295390" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_245_0" type="box" pos="64.69325 2.21301 0.98689" size="0.17512 1.25000 0.12000" euler="0 0 0.329817" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_246_0" type="box" pos="65.02259 2.33195 0.98996" size="0.17512 1.25000 0.12000" euler="0 0 0.361891" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_247_0" type="box" pos="65.34815 2.46093 0.99287" size="0.17512 1.25000 0.12000" euler="0 0 0.390652" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_248_0" type="box" pos="65.67013 2.59862 0.99566" size="0.17512 1.25000 0.12000" euler="0 0 0.416703" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_249_0" type="box" pos="65.98853 2.74438 0.99836" size="0.17512 1.25000 0.12000" euler="0 0 0.441211" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_250_0" type="box" pos="66.30338 2.89768 1.00097" size="0.17512 1.25000 0.12000" euler="0 0 0.464427" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_251_0" type="box" pos="66.61468 3.05806 1.00352" size="0.17512 1.25000 0.12000" euler="0 0 0.486567" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_252_0" type="box" pos="66.92244 3.22515 1.00602" size="0.17512 1.25000 0.12000" euler="0 0 0.507816" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_253_0" type="box" pos="67.22666 3.39862 1.00847" size="0.17512 1.25000 0.12000" euler="0 0 0.528338" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_254_0" type="box" pos="67.52730 3.57820 1.01090" size="0.17512 1.25000 0.12000" euler="0 0 0.548280" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_255_0" type="box" pos="67.82436 3.76367 1.01331" size="0.17512 1.25000 0.12000" euler="0 0 0.567773" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_256_0" type="box" pos="68.11778 3.95483 1.01572" size="0.17512 1.25000 0.12000" euler="0 0 0.586937" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_257_0" type="box" pos="68.40752 4.15154 1.01813" size="0.17512 1.25000 0.12000" euler="0 0 0.605884" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_258_0" type="box" pos="68.69349 4.35368 1.02055" size="0.17512 1.25000 0.12000" euler="0 0 0.624718" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_259_0" type="box" pos="68.97561 4.56117 1.02300" size="0.17512 1.25000 0.12000" euler="0 0 0.643542" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_260_0" type="box" pos="69.25377 4.77393 1.02548" size="0.17512 1.25000 0.12000" euler="0 0 0.662454" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_261_0" type="box" pos="69.52785 4.99194 1.02800" size="0.17512 1.25000 0.12000" euler="0 0 0.681553" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_262_0" type="box" pos="69.79769 5.21517 1.03058" size="0.17512 1.25000 0.12000" euler="0 0 0.700941" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_263_0" type="box" pos="70.06311 5.44364 1.03321" size="0.17512 1.25000 0.12000" euler="0 0 0.720757" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_264_0" type="box" pos="70.32389 5.67739 1.03592" size="0.17512 1.25000 0.12000" euler="0 0 0.741243" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_265_0" type="box" pos="70.57973 5.91654 1.03872" size="0.17512 1.25000 0.12000" euler="0 0 0.762414" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_266_0" type="box" pos="70.83038 6.16112 1.04161" size="0.17512 1.25000 0.12000" euler="0 0 0.784100" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_267_0" type="box" pos="71.07560 6.41113 1.04461" size="0.17512 1.25000 0.12000" euler="0 0 0.806479" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_268_0" type="box" pos="71.31505 6.66667 1.04772" size="0.17512 1.25000 0.12000" euler="0 0 0.829840" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_269_0" type="box" pos="71.54832 6.92785 1.05097" size="0.17512 1.25000 0.12000" euler="0 0 0.854337" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_270_0" type="box" pos="71.77496 7.19480 1.05437" size="0.17512 1.25000 0.12000" euler="0 0 0.880141" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_271_0" type="box" pos="71.99444 7.46766 1.05793" size="0.17512 1.25000 0.12000" euler="0 0 0.907442" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_272_0" type="box" pos="72.20617 7.74658 1.06167" size="0.17512 1.25000 0.12000" euler="0 0 0.936690" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_273_0" type="box" pos="72.40932 8.03179 1.06561" size="0.17512 1.25000 0.12000" euler="0 0 0.968407" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_274_0" type="box" pos="72.60292 8.32355 1.06978" size="0.17512 1.25000 0.12000" euler="0 0 1.002562" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_275_0" type="box" pos="72.78611 8.62193 1.07420" size="0.17512 1.25000 0.12000" euler="0 0 1.039102" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_276_0" type="box" pos="72.95787 8.92700 1.07888" size="0.17512 1.25000 0.12000" euler="0 0 1.078057" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_277_0" type="box" pos="73.11726 9.23870 1.08378" size="0.17512 1.25000 0.12000" euler="0 0 1.117899" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_278_0" type="box" pos="73.26419 9.55646 1.08884" size="0.17512 1.25000 0.12000" euler="0 0 1.155971" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_279_0" type="box" pos="73.39941 9.87939 1.09400" size="0.17512 1.25000 0.12000" euler="0 0 1.190921" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_280_0" type="box" pos="73.52379 10.20667 1.09925" size="0.17512 1.25000 0.12000" euler="0 0 1.222863" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_281_0" type="box" pos="73.63813 10.53760 1.10458" size="0.17512 1.25000 0.12000" euler="0 0 1.252187" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_282_0" type="box" pos="73.74313 10.87162 1.10999" size="0.17512 1.25000 0.12000" euler="0 0 1.279236" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_283_0" type="box" pos="73.83941 11.20826 1.11545" size="0.17512 1.25000 0.12000" euler="0 0 1.304311" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_284_0" type="box" pos="73.92753 11.54713 1.12096" size="0.17512 1.25000 0.12000" euler="0 0 1.327671" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_285_0" type="box" pos="74.00798 11.88792 1.12652" size="0.17512 1.25000 0.12000" euler="0 0 1.349545" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_286_0" type="box" pos="74.08120 12.23033 1.13213" size="0.17512 1.25000 0.12000" euler="0 0 1.370132" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_287_0" type="box" pos="74.14756 12.57415 1.13777" size="0.17512 1.25000 0.12000" euler="0 0 1.389605" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_288_0" type="box" pos="74.20740 12.91917 1.14344" size="0.17512 1.25000 0.12000" euler="0 0 1.408118" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_289_0" type="box" pos="74.26099 13.26521 1.14914" size="0.17512 1.25000 0.12000" euler="0 0 1.425808" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_290_0" type="box" pos="74.30858 13.61214 1.15487" size="0.17512 1.25000 0.12000" euler="0 0 1.443218" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_291_0" type="box" pos="74.35009 13.95985 1.16063" size="0.17512 1.25000 0.12000" euler="0 0 1.460465" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_292_0" type="box" pos="74.38569 14.30821 1.16641" size="0.17512 1.25000 0.12000" euler="0 0 1.476799" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_293_0" type="box" pos="74.41582 14.65709 1.17221" size="0.17512 1.25000 0.12000" euler="0 0 1.492281" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_294_0" type="box" pos="74.44062 15.00638 1.17803" size="0.17512 1.25000 0.12000" euler="0 0 1.507427" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_295_0" type="box" pos="74.46017 15.35600 1.18386" size="0.17512 1.25000 0.12000" euler="0 0 1.522338" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_296_0" type="box" pos="74.47454 15.70588 1.18971" size="0.17512 1.25000 0.12000" euler="0 0 1.537095" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_297_0" type="box" pos="74.48377 16.05592 1.19558" size="0.17512 1.25000 0.12000" euler="0 0 1.551778" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_298_0" type="box" pos="74.48786 16.40607 1.20146" size="0.17512 1.25000 0.12000" euler="0 0 1.566467" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_299_0" type="box" pos="74.48680 16.75624 1.20735" size="0.17512 1.25000 0.12000" euler="0 0 1.581245" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_300_0" type="box" pos="74.48054 17.10636 1.21326" size="0.17512 1.25000 0.12000" euler="0 0 1.596198" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_301_0" type="box" pos="74.46901 17.45634 1.21917" size="0.17512 1.25000 0.12000" euler="0 0 1.611420" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_302_0" type="box" pos="74.45210 17.80611 1.22510" size="0.17512 1.25000 0.12000" euler="0 0 1.627207" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_303_0" type="box" pos="74.42953 18.15556 1.23103" size="0.17512 1.25000 0.12000" euler="0 0 1.643616" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_304_0" type="box" pos="74.40115 18.50458 1.23697" size="0.17512 1.25000 0.12000" euler="0 0 1.660329" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_305_0" type="box" pos="74.36691 18.85308 1.24292" size="0.17512 1.25000 0.12000" euler="0 0 1.677529" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_306_0" type="box" pos="74.32655 19.20091 1.24887" size="0.17512 1.25000 0.12000" euler="0 0 1.695616" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_307_0" type="box" pos="74.27973 19.54793 1.25483" size="0.17512 1.25000 0.12000" euler="0 0 1.714784" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_308_0" type="box" pos="74.22606 19.89396 1.26079" size="0.17512 1.25000 0.12000" euler="0 0 1.735595" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_309_0" type="box" pos="74.16484 20.23873 1.26675" size="0.17512 1.25000 0.12000" euler="0 0 1.758576" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_310_0" type="box" pos="74.09534 20.58191 1.27271" size="0.17512 1.25000 0.12000" euler="0 0 1.783558" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_311_0" type="box" pos="74.01698 20.92317 1.27866" size="0.17512 1.25000 0.12000" euler="0 0 1.810000" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_312_0" type="box" pos="73.92944 21.26219 1.28458" size="0.17512 1.25000 0.12000" euler="0 0 1.836938" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_313_0" type="box" pos="73.83282 21.59873 1.29045" size="0.17512 1.25000 0.12000" euler="0 0 1.863586" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_314_0" type="box" pos="73.72734 21.93260 1.29627" size="0.17512 1.25000 0.12000" euler="0 0 1.889973" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_315_0" type="box" pos="73.61310 22.26358 1.30203" size="0.17512 1.25000 0.12000" euler="0 0 1.916728" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_316_0" type="box" pos="73.48991 22.59134 1.30773" size="0.17512 1.25000 0.12000" euler="0 0 1.944174" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_317_0" type="box" pos="73.35768 22.91556 1.31337" size="0.17512 1.25000 0.12000" euler="0 0 1.971395" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_318_0" type="box" pos="73.21684 23.23613 1.31895" size="0.17512 1.25000 0.12000" euler="0 0 1.997803" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_319_0" type="box" pos="73.06768 23.55292 1.32448" size="0.17512 1.25000 0.12000" euler="0 0 2.023892" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_320_0" type="box" pos="72.91032 23.86571 1.32995" size="0.17512 1.25000 0.12000" euler="0 0 2.049989" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_321_0" type="box" pos="72.74483 24.17428 1.33537" size="0.17512 1.25000 0.12000" euler="0 0 2.076268" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_322_0" type="box" pos="72.57125 24.47838 1.34073" size="0.17512 1.25000 0.12000" euler="0 0 2.103384" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_323_0" type="box" pos="72.38928 24.77753 1.34603" size="0.17512 1.25000 0.12000" euler="0 0 2.131063" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_324_0" type="box" pos="72.19913 25.07156 1.35128" size="0.17512 1.25000 0.12000" euler="0 0 2.158062" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_325_0" type="box" pos="72.00129 25.36045 1.35647" size="0.17512 1.25000 0.12000" euler="0 0 2.184551" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_326_0" type="box" pos="71.79584 25.64399 1.36161" size="0.17512 1.25000 0.12000" euler="0 0 2.211177" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_327_0" type="box" pos="71.58290 25.92195 1.36669" size="0.17512 1.25000 0.12000" euler="0 0 2.237963" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_328_0" type="box" pos="71.36256 26.19409 1.37171" size="0.17512 1.25000 0.12000" euler="0 0 2.265663" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_329_0" type="box" pos="71.13455 26.45983 1.37668" size="0.17512 1.25000 0.12000" euler="0 0 2.294402" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_330_0" type="box" pos="70.89894 26.71886 1.38159" size="0.17512 1.25000 0.12000" euler="0 0 2.322735" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_331_0" type="box" pos="70.65625 26.97125 1.38645" size="0.17512 1.25000 0.12000" euler="0 0 2.350483" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_332_0" type="box" pos="70.40664 27.21681 1.39125" size="0.17512 1.25000 0.12000" euler="0 0 2.378386" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_333_0" type="box" pos="70.15025 27.45528 1.39599" size="0.17512 1.25000 0.12000" euler="0 0 2.406549" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_334_0" type="box" pos="69.88721 27.68640 1.40068" size="0.17512 1.25000 0.12000" euler="0 0 2.435597" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_335_0" type="box" pos="69.61740 27.90958 1.40530" size="0.17512 1.25000 0.12000" euler="0 0 2.465824" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_336_0" type="box" pos="69.34088 28.12438 1.40987" size="0.17512 1.25000 0.12000" euler="0 0 2.496025" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_337_0" type="box" pos="69.05809 28.33087 1.41437" size="0.17512 1.25000 0.12000" euler="0 0 2.525650" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_338_0" type="box" pos="68.76934 28.52892 1.41882" size="0.17512 1.25000 0.12000" euler="0 0 2.555300" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_339_0" type="box" pos="68.47482 28.71828 1.42320" size="0.17512 1.25000 0.12000" euler="0 0 2.585245" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_340_0" type="box" pos="68.17473 28.89869 1.42753" size="0.17512 1.25000 0.12000" euler="0 0 2.620976" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_341_0" type="box" pos="67.86752 29.06649 1.43175" size="0.17512 1.25000 0.12000" euler="0 0 2.672885" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_342_0" type="box" pos="67.55056 29.21474 1.43580" size="0.17512 1.25000 0.12000" euler="0 0 2.737122" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_343_0" type="box" pos="67.22444 29.34178 1.43965" size="0.17512 1.25000 0.12000" euler="0 0 2.797932" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_344_0" type="box" pos="66.89173 29.45051 1.44331" size="0.17512 1.25000 0.12000" euler="0 0 2.849654" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_345_0" type="box" pos="66.55416 29.54321 1.44681" size="0.17512 1.25000 0.12000" euler="0 0 2.894104" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_346_0" type="box" pos="66.21303 29.62199 1.45014" size="0.17512 1.25000 0.12000" euler="0 0 2.932180" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_347_0" type="box" pos="65.86932 29.68876 1.45334" size="0.17512 1.25000 0.12000" euler="0 0 2.964716" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_348_0" type="box" pos="65.52374 29.74520 1.45641" size="0.17512 1.25000 0.12000" euler="0 0 2.992454" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_349_0" type="box" pos="65.17681 29.79281 1.45937" size="0.17512 1.25000 0.12000" euler="0 0 3.016034" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_350_0" type="box" pos="64.82891 29.83290 1.46224" size="0.17512 1.25000 0.12000" euler="0 0 3.036000" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_351_0" type="box" pos="64.48033 29.86663 1.46502" size="0.17512 1.25000 0.12000" euler="0 0 3.052806" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_352_0" type="box" pos="64.13127 29.89501 1.46772" size="0.17512 1.25000 0.12000" euler="0 0 3.067028" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_353_0" type="box" pos="63.78185 29.91881 1.47036" size="0.17512 1.25000 0.12000" euler="0 0 3.078932" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_354_0" type="box" pos="63.43220 29.93887 1.47295" size="0.17512 1.25000 0.12000" euler="0 0 3.088217" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_355_0" type="box" pos="63.08240 29.95618 1.47548" size="0.17512 1.25000 0.12000" euler="0 0 3.094998" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_356_0" type="box" pos="62.73251 29.97150 1.47798" size="0.17512 1.25000 0.12000" euler="0 0 3.099739" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_357_0" type="box" pos="62.38256 29.98549 1.48045" size="0.17512 1.25000 0.12000" euler="0 0 3.102630" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_358_0" type="box" pos="62.03258 29.99878 1.48289" size="0.17512 1.25000 0.12000" euler="0 0 3.103736" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_359_0" type="box" pos="61.68260 30.01200 1.48532" size="0.17512 1.25000 0.12000" euler="0 0 3.103078" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_360_0" type="box" pos="61.33264 30.02575 1.48774" size="0.17512 1.25000 0.12000" euler="0 0 3.100640" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_361_0" type="box" pos="60.98273 30.04067 1.49015" size="0.17512 1.25000 0.12000" euler="0 0 3.096107" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_362_0" type="box" pos="60.63291 30.05760 1.49256" size="0.17512 1.25000 0.12000" euler="0 0 3.089221" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_363_0" type="box" pos="60.28324 30.07734 1.49499" size="0.17512 1.25000 0.12000" euler="0 0 3.080240" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_364_0" type="box" pos="59.93379 30.10055 1.49743" size="0.17512 1.25000 0.12000" euler="0 0 3.069186" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_365_0" type="box" pos="59.58465 30.12801 1.49989" size="0.17512 1.25000 0.12000" euler="0 0 3.055708" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_366_0" type="box" pos="59.23597 30.16063 1.50239" size="0.17512 1.25000 0.12000" euler="0 0 3.039483" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_367_0" type="box" pos="58.88793 30.19940 1.50493" size="0.17512 1.25000 0.12000" euler="0 0 3.020146" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_368_0" type="box" pos="58.54079 30.24547 1.50752" size="0.17512 1.25000 0.12000" euler="0 0 2.997252" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_369_0" type="box" pos="58.19492 30.30013 1.51017" size="0.17512 1.25000 0.12000" euler="0 0 2.970265" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_370_0" type="box" pos="57.85081 30.36486 1.51290" size="0.17512 1.25000 0.12000" euler="0 0 2.938554" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_371_0" type="box" pos="57.50915 30.44131 1.51570" size="0.17512 1.25000 0.12000" euler="0 0 2.901385" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_372_0" type="box" pos="57.17087 30.53140 1.51860" size="0.17512 1.25000 0.12000" euler="0 0 2.857928" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_373_0" type="box" pos="56.83723 30.63720 1.52160" size="0.17512 1.25000 0.12000" euler="0 0 2.807287" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_374_0" type="box" pos="56.50989 30.76098 1.52473" size="0.17512 1.25000 0.12000" euler="0 0 2.748547" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_375_0" type="box" pos="56.19106 30.90511 1.52798" size="0.17512 1.25000 0.12000" euler="0 0 2.683384" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_376_0" type="box" pos="55.88261 31.07037 1.53134" size="0.17512 1.25000 0.12000" euler="0 0 2.618332" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_377_0" type="box" pos="55.58507 31.25470 1.53478" size="0.17512 1.25000 0.12000" euler="0 0 2.559611" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_378_0" type="box" pos="55.29802 31.45504 1.53826" size="0.17512 1.25000 0.12000" euler="0 0 2.507349" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_379_0" type="box" pos="55.02131 31.66943 1.54177" size="0.17512 1.25000 0.12000" euler="0 0 2.458530" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_380_0" type="box" pos="54.75514 31.89680 1.54530" size="0.17512 1.25000 0.12000" euler="0 0 2.411974" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_381_0" type="box" pos="54.49953 32.13602 1.54883" size="0.17512 1.25000 0.12000" euler="0 0 2.366671" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_382_0" type="box" pos="54.25500 32.38656 1.55237" size="0.17512 1.25000 0.12000" euler="0 0 2.323137" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_383_0" type="box" pos="54.02114 32.64713 1.55590" size="0.17512 1.25000 0.12000" euler="0 0 2.284427" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_384_0" type="box" pos="53.79670 32.91587 1.55942" size="0.17512 1.25000 0.12000" euler="0 0 2.250418" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_385_0" type="box" pos="53.58107 33.19175 1.56293" size="0.17512 1.25000 0.12000" euler="0 0 2.219603" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_386_0" type="box" pos="53.37358 33.47383 1.56643" size="0.17512 1.25000 0.12000" euler="0 0 2.191339" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_387_0" type="box" pos="53.17387 33.76148 1.56991" size="0.17512 1.25000 0.12000" euler="0 0 2.165677" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_388_0" type="box" pos="52.98112 34.05385 1.57338" size="0.17512 1.25000 0.12000" euler="0 0 2.143991" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_389_0" type="box" pos="52.79405 34.34990 1.57683" size="0.17512 1.25000 0.12000" euler="0 0 2.126183" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_390_0" type="box" pos="52.61182 34.64896 1.58027" size="0.17512 1.25000 0.12000" euler="0 0 2.111351" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_391_0" type="box" pos="52.43362 34.95044 1.58369" size="0.17512 1.25000 0.12000" euler="0 0 2.099332" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_392_0" type="box" pos="52.25863 35.25380 1.58711" size="0.17512 1.25000 0.12000" euler="0 0 2.089949" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_393_0" type="box" pos="52.08610 35.55858 1.59052" size="0.17512 1.25000 0.12000" euler="0 0 2.083285" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_394_0" type="box" pos="51.91517 35.86425 1.59392" size="0.17512 1.25000 0.12000" euler="0 0 2.079669" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_395_0" type="box" pos="51.74485 36.17028 1.59732" size="0.17512 1.25000 0.12000" euler="0 0 2.078941" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_396_0" type="box" pos="51.57436 36.47620 1.60073" size="0.17512 1.25000 0.12000" euler="0 0 2.080836" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_397_0" type="box" pos="51.40289 36.78157 1.60413" size="0.17512 1.25000 0.12000" euler="0 0 2.085363" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_398_0" type="box" pos="51.22964 37.08593 1.60754" size="0.17512 1.25000 0.12000" euler="0 0 2.092811" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_399_0" type="box" pos="51.05364 37.38871 1.61096" size="0.17512 1.25000 0.12000" euler="0 0 2.103487" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_400_0" type="box" pos="50.87393 37.68930 1.61440" size="0.17512 1.25000 0.12000" euler="0 0 2.117086" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_401_0" type="box" pos="50.68977 37.98717 1.61784" size="0.17512 1.25000 0.12000" euler="0 0 2.133321" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_402_0" type="box" pos="50.50041 38.28175 1.62130" size="0.17512 1.25000 0.12000" euler="0 0 2.152376" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_403_0" type="box" pos="50.30504 38.57237 1.62477" size="0.17512 1.25000 0.12000" euler="0 0 2.174434" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="trail_404_0" type="box" pos="50.10288 38.85830 1.62825" size="0.17512 1.25000 0.12000" euler="0 0 2.192501" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="fallen_tree" type="capsule" fromto="13.67853 -0.58817 0.36011 11.67484 2.98886 0.36011" size=".30" contype="1" conaffinity="2" rgba=".20 .11 .05 1" />
+    <geom name="trail_root0" type="capsule" fromto="19.54920 5.94112 0.15592 17.12496 7.42217 0.15592" size=".045" contype="1" conaffinity="2" rgba=".20 .11 .05 1" />
+    <geom name="trail_root1" type="capsule" fromto="33.29961 19.05017 0.60519 33.51492 21.88284 0.60519" size=".045" contype="1" conaffinity="2" rgba=".20 .11 .05 1" />
+    <geom name="trail_root2" type="capsule" fromto="52.25603 3.84811 1.03240 54.74950 5.20936 1.03240" size=".045" contype="1" conaffinity="2" rgba=".20 .11 .05 1" />
+    <geom name="trail_root3" type="capsule" fromto="75.45824 20.91425 1.44197 72.62281 20.73893 1.44197" size=".045" contype="1" conaffinity="2" rgba=".20 .11 .05 1" />
+    <geom name="trail_root4" type="capsule" fromto="56.69949 32.20853 1.69766 54.83216 30.06763 1.69766" size=".045" contype="1" conaffinity="2" rgba=".20 .11 .05 1" />
+    <geom name="wall_foothold0" type="box" pos="20.38726 16.46332 0.38940" size="0.22500 1.35000 0.06000" euler="0 0 0.644760" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="wall_foothold1" type="box" pos="20.74692 16.73378 0.45940" size="0.22500 1.35000 0.13000" euler="0 0 0.644760" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="wall_foothold2" type="box" pos="21.14654 17.03428 0.52940" size="0.27500 1.35000 0.20000" euler="0 0 0.644760" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="wall_foothold3" type="box" pos="21.62608 17.39488 0.43940" size="0.22500 1.35000 0.11000" euler="0 0 0.644760" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="low_gate_pier_-1" type="box" pos="58.35658 0.52533 1.85587" size="0.62000 0.25000 0.80000" euler="0 0 -0.197061" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="low_gate_pier_1" type="box" pos="58.92437 3.36920 1.85587" size="0.62000 0.25000 0.80000" euler="0 0 -0.197061" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="low_gate_lintel" type="box" pos="58.64047 1.94726 2.47587" size="0.55000 1.70000 0.17000" euler="0 0 -0.197061" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="root_step0" type="box" pos="68.33506 28.86237 1.61456" size="0.32000 1.20000 0.06000" euler="0 0 2.716367" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="root_step1" type="box" pos="67.65185 29.17176 1.68456" size="0.32000 1.20000 0.13000" euler="0 0 2.716367" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="root_step2" type="box" pos="67.01419 29.46053 1.62456" size="0.32000 1.20000 0.07000" euler="0 0 2.716367" contype="1" conaffinity="2" friction="1.1 .02 .002" rgba=".35 .31 .23 1" />
+    <geom name="choice_G" type="box" pos="18.913063863362407 9.622375249112224 0.637277688955514" size="0.35 0.32 0.475" euler="0 0 1.5260240039323518" contype="1" conaffinity="2" friction="1.0 .02 .002" rgba=".3 .29 .24 1" />
+    <geom name="choice_H" type="box" pos="49.72470059569536 14.840043819447223 0.9986437739111559" size="0.5 0.45 0.21" euler="0 0 -0.8905568229317652" contype="1" conaffinity="2" friction="1.0 .02 .002" rgba=".3 .29 .24 1" />
+    <geom name="choice_I" type="box" pos="73.3177607197654 8.920801819950533 1.3510636143482544" size="0.46 0.42 0.15" euler="0 0 1.0964516710206524" contype="1" conaffinity="2" friction="1.0 .02 .002" rgba=".3 .29 .24 1" />
+  </worldbody>
+  <actuator>
+    <motor name="abdomen_y" joint="abdomen_y" gear="1" ctrllimited="true" ctrlrange="-140 140" forcelimited="true" forcerange="-140 140" />
+    <motor name="abdomen_x" joint="abdomen_x" gear="1" ctrllimited="true" ctrlrange="-140 140" forcelimited="true" forcerange="-140 140" />
+    <motor name="abdomen_z" joint="abdomen_z" gear="1" ctrllimited="true" ctrlrange="-140 140" forcelimited="true" forcerange="-140 140" />
+    <motor name="right_hip_x" joint="right_hip_x" gear="1" ctrllimited="true" ctrlrange="-360 360" forcelimited="true" forcerange="-360 360" />
+    <motor name="right_hip_z" joint="right_hip_z" gear="1" ctrllimited="true" ctrlrange="-360 360" forcelimited="true" forcerange="-360 360" />
+    <motor name="right_hip_y" joint="right_hip_y" gear="1" ctrllimited="true" ctrlrange="-360 360" forcelimited="true" forcerange="-360 360" />
+    <motor name="right_knee" joint="right_knee" gear="1" ctrllimited="true" ctrlrange="-420 420" forcelimited="true" forcerange="-420 420" />
+    <motor name="right_ankle_y" joint="right_ankle_y" gear="1" ctrllimited="true" ctrlrange="-240 240" forcelimited="true" forcerange="-240 240" />
+    <motor name="right_ankle_x" joint="right_ankle_x" gear="1" ctrllimited="true" ctrlrange="-240 240" forcelimited="true" forcerange="-240 240" />
+    <motor name="left_hip_x" joint="left_hip_x" gear="1" ctrllimited="true" ctrlrange="-360 360" forcelimited="true" forcerange="-360 360" />
+    <motor name="left_hip_z" joint="left_hip_z" gear="1" ctrllimited="true" ctrlrange="-360 360" forcelimited="true" forcerange="-360 360" />
+    <motor name="left_hip_y" joint="left_hip_y" gear="1" ctrllimited="true" ctrlrange="-360 360" forcelimited="true" forcerange="-360 360" />
+    <motor name="left_knee" joint="left_knee" gear="1" ctrllimited="true" ctrlrange="-420 420" forcelimited="true" forcerange="-420 420" />
+    <motor name="left_ankle_y" joint="left_ankle_y" gear="1" ctrllimited="true" ctrlrange="-240 240" forcelimited="true" forcerange="-240 240" />
+    <motor name="left_ankle_x" joint="left_ankle_x" gear="1" ctrllimited="true" ctrlrange="-240 240" forcelimited="true" forcerange="-240 240" />
+    <motor name="right_shoulder_y" joint="right_shoulder_y" gear="1" ctrllimited="true" ctrlrange="-45 45" forcelimited="true" forcerange="-45 45" />
+    <motor name="right_shoulder_x" joint="right_shoulder_x" gear="1" ctrllimited="true" ctrlrange="-45 45" forcelimited="true" forcerange="-45 45" />
+    <motor name="right_elbow" joint="right_elbow" gear="1" ctrllimited="true" ctrlrange="-30 30" forcelimited="true" forcerange="-30 30" />
+    <motor name="left_shoulder_y" joint="left_shoulder_y" gear="1" ctrllimited="true" ctrlrange="-45 45" forcelimited="true" forcerange="-45 45" />
+    <motor name="left_shoulder_x" joint="left_shoulder_x" gear="1" ctrllimited="true" ctrlrange="-45 45" forcelimited="true" forcerange="-45 45" />
+    <motor name="left_elbow" joint="left_elbow" gear="1" ctrllimited="true" ctrlrange="-30 30" forcelimited="true" forcerange="-30 30" />
+  </actuator>
+  <sensor>
+    <framequat name="pelvis_quat" objtype="body" objname="pelvis" />
+    <gyro name="pelvis_gyro" site="head_cam" />
+  </sensor>
+</mujoco>

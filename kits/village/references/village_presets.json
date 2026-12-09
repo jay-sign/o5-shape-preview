@@ -1,0 +1,7 @@
+{
+  "presets": {
+    "compact": {"width": 56, "height": 38, "agents": 40, "steps": 450, "generations": 8},
+    "standard": {"width": 72, "height": 48, "agents": 60, "steps": 650, "generations": 15},
+    "large": {"width": 96, "height": 56, "agents": 100, "steps": 900, "generations": 25}
+  }
+}

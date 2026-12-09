@@ -1,0 +1,25 @@
+{
+  "presets": {
+    "baseline_paired": {
+      "candidates": 5,
+      "voters": 1001,
+      "utility": "linear",
+      "tactical_share": 0.25,
+      "description": "Balanced spatial baseline with moderate tactical voting"
+    },
+    "bullet_ballot_stress": {
+      "candidates": 6,
+      "voters": 1501,
+      "utility": "bounded",
+      "tactical_share": 0.5,
+      "description": "High exaggeration / bullet-ballot pressure testing Score/STAR vs Condorcet"
+    },
+    "crowded_spoiler_field": {
+      "candidates": 8,
+      "voters": 1501,
+      "utility": "quadratic",
+      "tactical_share": 0.25,
+      "description": "Crowded multi-candidate field emphasizing clone & spoiler failures"
+    }
+  }
+}

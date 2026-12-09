@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL
+from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL, client_type_for_model
 
 import json
 import os
@@ -173,9 +173,11 @@ class Environment:
             self.agent = agent
         else:
             try:
+                chosen_model = model or self.config.model
                 self.agent = Agent(
-                    model=model or self.config.model,
-                    client_type=self.config.client_type,
+                    model=chosen_model,
+                    client_type=client_type_for_model(chosen_model, self.config.client_type)
+                    if model else self.config.client_type,
                     prompts_dir=self.prompts_dir,
                     primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
                 )

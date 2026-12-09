@@ -7,35 +7,35 @@ import hillsideTownCover from '../assets/starters/hillside_town.jpg'
 
 const STARTER_PROMPTS = [
   {
-    id: 'egg_drop',
-    label: 'Egg drop structure',
-    name: 'Egg drop structure.jpg',
+    id: 'village',
+    label: 'European village',
+    name: 'Quiet European village.jpg',
     filename: 'village.jpg',
-    prompt: "What's the cheapest way to drop an egg from two stories without breaking it? Simulate the impact dynamics and rank candidate designs.",
+    prompt: 'A small European village in early summer, old stone houses, crooked streets, flower boxes, and tall grass growing freely between everything, cozy hand-painted anime style.',
     image: villageCover,
   },
   {
-    id: 'earthquake',
-    label: 'Seismic resistance',
-    name: 'Seismic tower building.jpg',
+    id: 'classroom',
+    label: 'Warm classroom',
+    name: 'Warm school classroom.jpg',
     filename: 'classroom.jpg',
-    prompt: 'Which tower or building design survives this earthquake best? Run structural simulations and recommend the winner.',
+    prompt: 'A warm school classroom on a quiet afternoon, wooden desks, bookshelves, student drawings on the walls, scattered school supplies, and gentle sunlight streaming through the windows.',
     image: classroomCover,
   },
   {
-    id: 'flood_barrier',
-    label: 'Flood mitigation',
-    name: 'Flood barrier defense.jpg',
+    id: 'station',
+    label: 'Countryside station',
+    name: 'Old countryside train station.jpg',
     filename: 'station.jpg',
-    prompt: 'Design and test barrier layouts to protect this settlement from an incoming flood surge.',
+    prompt: 'A tiny countryside train station surrounded by wild grass and flowers, an old wooden platform, rusty signs, bicycles, and distant rolling hills, nostalgic anime style.',
     image: stationCover,
   },
   {
-    id: 'terrain_rl',
-    label: 'Rugged terrain RL',
-    name: 'Terrain locomotion agent.jpg',
+    id: 'hillside_town',
+    label: 'Rainy hillside town',
+    name: 'Rainy hillside town.jpg',
     filename: 'hillside_town.jpg',
-    prompt: 'Train an agent to navigate this rugged terrain with these selection criteria. Optimize locomotion stability.',
+    prompt: 'A little hillside town after rain, narrow stone streets, warm windows, flower-covered balconies, wet rooftops, and misty green hills in the distance, cozy hand-painted anime style.',
     image: hillsideTownCover,
   },
 ]
@@ -805,6 +805,8 @@ export default function ProjectView({
   livePrompt,
   liveFiles = [],
   liveProjectPath,
+  liveExperimentPath,
+  liveArtifacts = [],
   liveGlbPath,
   liveBlendPath,
   backendReady,
@@ -1056,16 +1058,26 @@ export default function ProjectView({
 
   const isViewingActiveGeneratingExp = Boolean(
     isGenerating &&
-    generatingSlug &&
-    currentTargetSlug === generatingSlug &&
     (
-      (!currentChat && (activeChatId === generatingChatId || generatingChatId === null)) ||
-      (currentChat && (
-        !generatingChatId ||
-        currentChat.experiment_id === generatingChatId ||
-        currentChat.chat_id === generatingChatId ||
-        currentChat.id === generatingChatId
-      ))
+      (!currentChat && !generatingSlug && !currentTargetSlug) ||
+      (
+        generatingSlug &&
+        currentTargetSlug === generatingSlug &&
+        (
+          (!currentChat && (
+            activeChatId === generatingChatId ||
+            generatingChatId === null ||
+            (generatingChatId === 'world_setup' && String(activeChatId || '').startsWith('exp_'))
+          )) ||
+          (currentChat && (
+            !generatingChatId ||
+            currentChat.experiment_id === generatingChatId ||
+            currentChat.chat_id === generatingChatId ||
+            currentChat.id === generatingChatId ||
+            (generatingChatId === 'world_setup' && String(currentChat.experiment_id || currentChat.id || '').startsWith('exp_'))
+          ))
+        )
+      )
     )
   )
 
@@ -1122,7 +1134,7 @@ export default function ProjectView({
             </div>
           )}
 
-          <h1 className="empty-title">Where should we start?</h1>
+          <h1 className="empty-title">What should we test?</h1>
 
           {attachments.length > 0 && (
             <div className="attachments-row">
@@ -1426,11 +1438,27 @@ export default function ProjectView({
       )
     )
     const currentProjectName = currentTarget?.slug || currentTargetSlug || currentTarget?.name || activeProject?.slug || activeProject?.name || 'Project'
+    const activeExpId = generatingChatId || activeChatId || currentChat?.experiment_id || currentChat?.id
+    const resolvedProjPath = liveProjectPath || currentChat?.project_path || currentTarget?.path || currentChat?.path || null
+    const resolvedExpPath = (
+      liveExperimentPath ||
+      (isResumedRun ? currentChat?.experiment_path : null) ||
+      (activeExpId && activeExpId !== 'world_setup' && resolvedProjPath
+        ? `${String(resolvedProjPath).replace(/\\/g, '/').replace(/\/$/, '')}/experiments/${activeExpId}`
+        : resolvedProjPath)
+    )
+    const activeArtifactsList = (Array.isArray(liveArtifacts) && liveArtifacts.length > 0)
+      ? liveArtifacts
+      : (isResumedRun && Array.isArray(currentChat?.artifacts_list) ? currentChat.artifacts_list : [])
+    const activeArtifactsNames = activeArtifactsList.length > 0
+      ? activeArtifactsList.map((a) => a.name).filter(Boolean)
+      : (isResumedRun && Array.isArray(currentChat?.artifacts) ? currentChat.artifacts : [])
+
     const activeExpProject = {
       ...(isResumedRun ? currentChat : {}),
-      experiment_id: generatingChatId || activeChatId || currentChat?.experiment_id || currentChat?.id,
-      chat_id: generatingChatId || activeChatId || currentChat?.chat_id || currentChat?.id,
-      id: generatingChatId || activeChatId || currentChat?.id,
+      experiment_id: activeExpId,
+      chat_id: activeExpId,
+      id: activeExpId,
       slug: currentTargetSlug,
       project_slug: currentTargetSlug,
       name: currentChat?.name || currentProjectName,
@@ -1454,8 +1482,11 @@ export default function ProjectView({
       blend_path: liveBlendPath || currentChat?.blend_path || currentTarget?.blend_path || null,
       has_glb: Boolean(liveGlbPath || currentChat?.has_glb || currentTarget?.has_glb || currentTarget?.glb_path || currentTarget?.glb_path),
       glb_path: liveGlbPath || currentChat?.glb_path || currentTarget?.glb_path || null,
-      path: liveProjectPath || currentChat?.project_path || currentChat?.path || currentTarget?.path || null,
-      project_path: liveProjectPath || currentChat?.project_path || currentTarget?.path || currentChat?.path || null,
+      experiment_path: resolvedExpPath,
+      path: resolvedProjPath,
+      project_path: resolvedProjPath,
+      artifacts_list: activeArtifactsList,
+      artifacts: activeArtifactsNames,
     }
     const currentProjectPath = liveProjectPath || activeExpProject?.project_path || currentTarget?.path || activeExpProject?.path
 

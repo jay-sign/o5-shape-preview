@@ -26,7 +26,7 @@ INF = 1e9
 
 class _V:
     __slots__ = ("id", "route", "ri", "pos", "v", "lane", "nl", "L", "vf", "a", "T", "s0", "acc",
-                 "wait", "stuck", "t_dep", "t_in", "free_t", "removed", "kind", "vmax")
+                 "wait", "stuck", "t_dep", "t_in", "free_t", "removed", "kind", "vmax", "t_out")
 
     def __init__(self, vid, route, t_dep, rng, free_t, kind=0):
         self.id, self.route, self.ri = vid, route, 0
@@ -44,6 +44,7 @@ class _V:
         self.wait = 0.0
         self.stuck = 0.0
         self.t_dep, self.t_in, self.free_t, self.removed = t_dep, None, free_t, False
+        self.t_out = None
 
 
 @dataclass
@@ -57,6 +58,7 @@ class MicroResult:
     edge_density: np.ndarray     # veh/km/lane
     frames: dict = field(default_factory=dict)
     params: dict = field(default_factory=dict)
+    vehicles: dict = field(default_factory=dict)   # per vehicle: t_dep, kind, tag, t_in, routes (when recorded)
 
     def edge_values(self, name: str) -> dict[int, float]:
         n = self.net
@@ -169,11 +171,16 @@ def sample_trips(res: AssignmentResult, tend: float, rng, demand_fraction: float
 def simulate(city: City, duration: float = 600.0, warmup: float = 300.0, dt: float = 0.5, seed: int = 1,
              record: bool = True, record_dt: float = 1.0, demand_fraction: float = 1.0,
              assignment: AssignmentResult | None = None, max_vehicles: int = 60000,
-             progress=None, store: bool = True) -> MicroResult:
+             progress=None, store: bool = True, extra_trips=None) -> MicroResult:
     """Run the built-in microscopic simulation.
 
     ``warmup`` seconds fill the network before measurement; frames are recorded only after warmup.
     Demand and routes come from the (cached or freshly computed) user-equilibrium assignment.
+
+    ``extra_trips`` adds individually timed vehicles on top of the sampled demand: a list of
+    ``(depart_s, route_edge_indices, kind, tag)`` with ``depart_s`` counted from the start of the run (warm-up included),
+    ``kind`` 0 car / 1 truck / 2 bus, and ``tag`` any small integer that comes back in ``result.vehicles["tag"]``
+    (0 is the sampled background traffic). Used for a stadium emptying, a shift change, a convoy.
     """
     t_wall = time.time()
     res = assignment or city.results.get("assignment") or assign(city)
@@ -186,7 +193,13 @@ def simulate(city: City, duration: float = 600.0, warmup: float = 300.0, dt: flo
     mix = city.sim_opts.get("vehicle_mix") or {"car": 1.0}
     mw = np.array([mix.get("car", 0), mix.get("truck", 0), mix.get("bus", 0)], float)
     kinds = rng.choice(3, size=len(trips), p=mw / mw.sum()) if mw.sum() > 0 else np.zeros(len(trips), int)
-    vehicles: list[_V] = [_V(i, r, td, rng, float(net.tfree[r].sum()), int(kinds[i])) for i, (td, r) in enumerate(trips)]
+    entries = [(td, r, int(kinds[i]), 0) for i, (td, r) in enumerate(trips)]
+    for td, r, kd, tg in (extra_trips or ()):
+        if len(r):
+            entries.append((float(td), list(r), int(kd), int(tg)))
+    entries.sort(key=lambda x: x[0])
+    vehicles: list[_V] = [_V(i, r, td, rng, float(net.tfree[r].sum()), kd) for i, (td, r, kd, _) in enumerate(entries)]
+    veh_tag = np.array([e[3] for e in entries], np.int16)
 
     # ---- static lookups
     elen = net.length.tolist()
@@ -224,7 +237,7 @@ def simulate(city: City, duration: float = 600.0, warmup: float = 300.0, dt: flo
     removed = arrived_total = 0
     dep_ins = 0
     max_pending = 0
-    fe, fp, fv, fl, fk, fi = array("i"), array("f"), array("f"), array("b"), array("b"), array("i")
+    fe, fp, fv, fl, fk, fi, fr = array("i"), array("f"), array("f"), array("b"), array("b"), array("i"), array("i")
     f_t, f_off = [], [0]
     gi = _geometry_index(net) if record else None
     next_rec = warmup
@@ -372,6 +385,7 @@ def simulate(city: City, duration: float = 600.0, warmup: float = 300.0, dt: flo
                     if pos >= L:
                         if veh.ri + 1 >= len(veh.route):  # leaves the network
                             q.pop(i)
+                            veh.t_out = t
                             last_cross[ev[e]] = t
                             if measuring:
                                 arrived_total += 1
@@ -416,8 +430,12 @@ def simulate(city: City, duration: float = 600.0, warmup: float = 300.0, dt: flo
             for e in occupied:
                 for li, q in enumerate(lanes_q[e]):
                     for veh in q:
-                        fe.append(e); fp.append(veh.pos); fv.append(veh.v * 3.6); fl.append(li); fk.append(veh.kind); fi.append(veh.id)
+                        fe.append(e); fp.append(veh.pos); fv.append(veh.v * 3.6); fl.append(li); fk.append(veh.kind); fi.append(veh.id); fr.append(veh.ri)
                         cnt += 1
+            for e, lst in pending.items():                       # waiting to enter the network: lane -1 at the start of their first road
+                for veh in lst:
+                    fe.append(e); fp.append(0.0); fv.append(0.0); fl.append(-1); fk.append(veh.kind); fi.append(veh.id); fr.append(0)
+                    cnt += 1
             f_t.append(t - warmup)
             f_off.append(f_off[-1] + cnt)
         if progress and step % 200 == 0:
@@ -450,9 +468,14 @@ def simulate(city: City, duration: float = 600.0, warmup: float = 300.0, dt: flo
         x, y = _positions(gi, net, e_arr, p_arr, l_arr)
         frames = dict(t=np.array(f_t, np.float32), offsets=np.array(f_off, np.int64),
                       xy=np.stack([x, y], 1).astype(np.float32), speed=np.frombuffer(fv, np.float32).copy(),
-                      edge=e_arr.copy(), kind=np.frombuffer(fk, np.int8).copy(), id=np.frombuffer(fi, np.int32).copy())
+                      edge=e_arr.copy(), kind=np.frombuffer(fk, np.int8).copy(), id=np.frombuffer(fi, np.int32).copy(),
+                      ri=np.frombuffer(fr, np.int32).copy(), lane=l_arr.copy(), pos=p_arr.copy())
     out = MicroResult(city.scenario, net, metrics, flow, speed, density, frames,
                       dict(duration=duration, warmup=warmup, dt=dt, seed=seed, engine="builtin"))
+    if record:
+        out.vehicles = dict(t_dep=np.array([v.t_dep for v in vehicles], np.float32), kind=np.array([v.kind for v in vehicles], np.int8), tag=veh_tag,
+                            t_in=np.array([(-1.0 if v.t_in is None else v.t_in) for v in vehicles], np.float32),
+                            t_out=np.array([(-1.0 if v.t_out is None else v.t_out) for v in vehicles], np.float32), routes=[np.asarray(v.route, np.int32) for v in vehicles])
     if store:
         city.results["micro"] = out
     return out

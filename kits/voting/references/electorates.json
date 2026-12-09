@@ -1,0 +1,54 @@
+{
+  "axes": {"x": "Economic: left to right", "y": "Social: authoritarian (top) to libertarian (bottom)"},
+  "societies": {
+    "consensus": {
+      "label": "Consensus",
+      "blurb": "One broad middle ground and a thin fringe. Most people could live with most candidates.",
+      "width": 40, "height": 40,
+      "blocs": [
+        {"name": "Moderates", "share": 0.82, "mu": [20, 20], "sigma": [5.5, 5.5], "rho": 0.0},
+        {"name": "Fringe", "share": 0.18, "mu": [20, 20], "sigma": [11, 11], "rho": 0.0}
+      ]
+    },
+    "polarized": {
+      "label": "Polarized",
+      "blurb": "Two big camps on opposite sides and a small unhappy middle.",
+      "width": 40, "height": 40,
+      "blocs": [
+        {"name": "Left camp", "share": 0.46, "mu": [10, 21], "sigma": [4.5, 5.5], "rho": 0.2},
+        {"name": "Right camp", "share": 0.46, "mu": [30, 19], "sigma": [4.5, 5.5], "rho": 0.2},
+        {"name": "Centrists", "share": 0.08, "mu": [20, 20], "sigma": [3.5, 4.5], "rho": 0.0}
+      ]
+    },
+    "majority_minority": {
+      "label": "Majority and minority",
+      "blurb": "A large bloc, a smaller determined one. Does the minority still get heard?",
+      "width": 40, "height": 40,
+      "blocs": [
+        {"name": "Majority", "share": 0.62, "mu": [15, 23], "sigma": [5.5, 5.0], "rho": 0.25},
+        {"name": "Minority", "share": 0.38, "mu": [30, 13], "sigma": [4.0, 4.0], "rho": -0.2}
+      ]
+    },
+    "fragmented": {
+      "label": "Fragmented",
+      "blurb": "Five blocs, none close to a majority. Coalitions of preference, not of parties.",
+      "width": 40, "height": 40,
+      "blocs": [
+        {"name": "North-west", "share": 0.28, "mu": [9, 9], "sigma": [3.5, 3.5], "rho": 0.0},
+        {"name": "North-east", "share": 0.22, "mu": [31, 10], "sigma": [3.5, 3.5], "rho": 0.0},
+        {"name": "Centre", "share": 0.2, "mu": [20, 21], "sigma": [3.2, 3.2], "rho": 0.0},
+        {"name": "South-west", "share": 0.16, "mu": [10, 31], "sigma": [3.5, 3.5], "rho": 0.0},
+        {"name": "South-east", "share": 0.14, "mu": [30, 30], "sigma": [3.5, 3.5], "rho": 0.0}
+      ]
+    },
+    "diffuse": {
+      "label": "Diffuse",
+      "blurb": "Opinions spread almost evenly across the plane. No bloc, no centre of gravity.",
+      "width": 40, "height": 40,
+      "blocs": [
+        {"name": "Everyone", "share": 0.55, "mu": [20, 20], "sigma": [10.5, 10.5], "rho": 0.0},
+        {"name": "Spread", "share": 0.45, "mu": [20, 20], "sigma": [17, 17], "rho": 0.0}
+      ]
+    }
+  }
+}

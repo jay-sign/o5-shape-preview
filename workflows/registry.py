@@ -35,6 +35,12 @@ from .city_outbreak import CityOutbreakWorkflow
 from .impact_damage import ImpactDamageWorkflow
 from .fit_to_data import FitToDataWorkflow
 from .sensitivity import SensitivityWorkflow
+from .stadium_event import StadiumEventWorkflow
+from .voting_systems import VotingSystemsWorkflow
+from .slime_race import SlimeRaceWorkflow
+from .driving_navigation import DrivingNavigationWorkflow
+from .soft_creatures import SoftCreaturesWorkflow
+from .village_life import VillageLifeWorkflow
 
 
 class WorkflowRegistry:
@@ -97,6 +103,12 @@ def default_registry() -> WorkflowRegistry:
         ImpactDamageWorkflow(),
         FitToDataWorkflow(),
         SensitivityWorkflow(),
+        StadiumEventWorkflow(),
+        VotingSystemsWorkflow(),
+        SlimeRaceWorkflow(),
+        DrivingNavigationWorkflow(),
+        SoftCreaturesWorkflow(),
+        VillageLifeWorkflow(),
     ))
 
 

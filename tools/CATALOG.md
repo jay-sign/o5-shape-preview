@@ -22,9 +22,9 @@ This catalog defines what **o5 Shape Preview** can simulate, build, and deliver.
 
 | Library | Import | What it gives |
 | :--- | :--- | :--- |
-| **agentforge** | `import agentforge` | Q-learning, vectorised and multi-agent environments, CMA-ES, genetic and MAP-Elites search, morphology evolution, biped terrain task, MuJoCo auto-setup, visualizer adapters (+ lazy PyTorch `PPOTrainer`/`SACTrainer`/`SB3Trainer` when `torch` is installed). Also reachable as `kernel.sim`. |
-| **cityflow** | `import cityflow` | Cities from OpenStreetMap, templates or blank, editing, user-equilibrium assignment, IDM microsimulation, SUMO bridge, comparison, reports, video and rendering. Also reachable as `kernel.urban`. |
-| **evolab** | `import evolab` | Worlds of evolving neural-network agents: species, brains, statistics, dioramas, gait studies, reports and animations. |
+| **agentforge** | `import agentforge` | Q-learning, vectorised and multi-agent environments, CMA-ES, genetic and MAP-Elites search, morphology evolution, biped terrain task, terrain driving navigation (`agentforge.envs.terrain_driving`), spring-mass slime & articulated MuJoCo spine/leg race evolution (`agentforge.evolve.{slime, creatures}`), visualizer adapters (+ lazy PyTorch `PPOTrainer`/`SACTrainer`/`SB3Trainer` when `torch` is installed). Also reachable as `kernel.sim`. |
+| **cityflow** | `import cityflow` | Cities from OpenStreetMap, templates or blank, editing, user-equilibrium assignment, IDM microsimulation, stadium event dispersal & 3D Stadium Night web viewer (`cityflow.event`, `cityflow.stadium_page`), SUMO bridge, comparison, reports, video and rendering. Also reachable as `kernel.urban`. |
+| **evolab** | `import evolab` | Worlds of evolving neural-network agents: species, brains, statistics, multi-district puzzle villages with 3D/2D live viewers (`evolab.village`), soft-body 6x5 Gait Lab (`evolab.creatures`), dioramas, reports and animations. |
 | **o5_studio** | `import o5_studio` | Design-system charts, diagrams, decks, reports, media and quality checks. |
 
 Anything the engines above do not cover is built in the experiment itself.

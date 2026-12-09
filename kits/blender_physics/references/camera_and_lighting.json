@@ -1,0 +1,25 @@
+{
+  "vehicle_chase_cam": {
+    "recommended_fps": 24,
+    "chase_smoothing_s": 0.25,
+    "max_jerk_rms_m_s3": 2.0,
+    "wheel_sync": "omega = v / wheel_radius"
+  },
+  "presets": {
+    "camper_highway": {
+      "lighting": "golden_hour",
+      "camera_mode": "chase",
+      "default_speed_mps": 10.0
+    },
+    "classroom": {
+      "lighting": "golden_classroom",
+      "camera_mode": "hero",
+      "gravity": -9.81
+    },
+    "orbital_deck": {
+      "lighting": "orbital",
+      "camera_mode": "hero",
+      "gravity": 0.0
+    }
+  }
+}

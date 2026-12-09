@@ -67,13 +67,16 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
     ACTIONS = ("vehicle_drive", "car_run", "drive", "camera_follow", "path_follow", "room_spin", "centrifuge",
                "enclosure_rotation", "room_shake", "seismic_shake", "tower_collapse", "destruction", "rigid_body_drop",
                "classroom_spin", "custom_script")
+    PRESETS = ("auto", "camper_highway", "classroom", "orbital_deck", "none")
 
     @classmethod
-    def _check_inputs(cls, action, frames, fps, speed, revolutions, object_count, gravity, time_scale) -> str:
+    def _check_inputs(cls, action, frames, fps, speed, revolutions, object_count, gravity, time_scale, preset="auto") -> str:
         """Why this request cannot be rendered, or '' when it can. An unknown action must not quietly become a cube drop."""
         problems = []
         if action not in cls.ACTIONS:
             problems.append(f"unknown action '{action}' (use one of: vehicle_drive, room_spin, room_shake, tower_collapse, rigid_body_drop, classroom_spin)")
+        if preset not in cls.PRESETS:
+            problems.append(f"unknown preset '{preset}' (use one of: {', '.join(cls.PRESETS)})")
         if not 0 <= int(frames) <= 2400:
             problems.append("frames must be 0-2400")
         if not 1 <= int(fps) <= 60:
@@ -112,10 +115,11 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         palette: str = "auto",
         quality: str = "preview",
         time_scale: float = 0.0,
+        preset: str = "auto",
         **kwargs,
     ) -> dict[str, Any]:
         """Execute the visual Blender physics simulation and artifact generation."""
-        refusal = self._check_inputs(action, frames, fps, speed, revolutions, object_count, gravity, time_scale)
+        refusal = self._check_inputs(action, frames, fps, speed, revolutions, object_count, gravity, time_scale, preset=preset)
         if refusal:
             return {"success": False, "workflow_id": self.id, "summary": refusal, "artifacts": []}
         import bpy
@@ -136,7 +140,7 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         tool_scope.set_context(project=project, experiment=experiment)
         experiment.artifacts_dir.mkdir(parents=True, exist_ok=True)
 
-        opts: dict[str, Any] = {"quality": quality, "time_scale": time_scale}
+        opts: dict[str, Any] = {"quality": quality, "time_scale": time_scale, "preset": preset}
         if lighting != "auto":
             opts["lighting"] = lighting
         if floor != "auto":
@@ -199,27 +203,29 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
                 return self._run_custom_script(
                     ctx, custom_sim_script, blend_source, render_mode=render_mode, frames=frames, fps=fps
                 )
-            if blend_source is not None:
-                return self._run_enclosure_kinematics(
-                    ctx=ctx,
-                    blend_source=blend_source,
-                    action="room_spin",
-                    pivot=pivot,
-                    axis=axis,
-                    revolutions=revolutions,
-                    frames=frames,
-                    fps=fps,
-                    gravity=gravity,
-                    render_mode=render_mode,
-                    opts=opts,
-                )
-            return {
-                "success": False,
-                "workflow_id": self.id,
-                "experiment_id": experiment.id,
-                "artifacts": [],
-                "summary": "Not rendered: 'classroom_spin' requires a classroom .blend scene or 'simulation.py'.",
-            }
+            if opts.get("preset", "auto") == "none" and (blend_source is None or not blend_source.is_file()):
+                return {
+                    "success": False,
+                    "workflow_id": self.id,
+                    "experiment_id": experiment.id,
+                    "artifacts": [],
+                    "summary": "Not rendered: classroom_spin requires a classroom .blend world or custom simulation.py script when preset='none'.",
+                }
+            if opts.get("preset", "auto") == "auto" and blend_source is None:
+                opts["preset"] = "classroom"
+            return self._run_enclosure_kinematics(
+                ctx=ctx,
+                blend_source=blend_source,
+                action="room_spin",
+                pivot=pivot,
+                axis=axis,
+                revolutions=revolutions,
+                frames=frames,
+                fps=fps,
+                gravity=gravity,
+                render_mode=render_mode,
+                opts=opts,
+            )
 
         # -------------------------------------------------------------
         # 2. Dispatch Action
@@ -304,7 +310,9 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
         if blend_source and blend_source.is_file():
             bpy.ops.wm.open_mainfile(filepath=str(blend_source))
         else:
-            self._build_procedural_room_scene()
+            from kits.blender_physics.presets import build_preset
+            chosen = (opts or {}).get("preset", "auto")
+            build_preset("camper_highway" if chosen == "auto" else chosen)
 
         scene = bpy.context.scene
         scene.frame_start = 1
@@ -492,8 +500,13 @@ class BlenderVisualPhysicsWorkflow(BaseWorkflow):
             own_camera = bpy.context.scene.camera is not None
             self._ensure_lit(bpy.context.scene)
         else:
-            # Build a default modern enclosed room procedurally if no source scene provided
-            self._build_procedural_room_scene()
+            chosen = opts.get("preset", "auto")
+            if chosen in ("camper_highway", "classroom", "orbital_deck"):
+                from kits.blender_physics.presets import build_preset
+                build_preset(chosen)
+            else:
+                # Build a default modern enclosed room procedurally if no source scene provided
+                self._build_procedural_room_scene()
             own_camera = False
 
         scene = bpy.context.scene
@@ -1554,6 +1567,7 @@ The following verification assets were exported to the experiment directory:
             palette: str = "auto",
             quality: str = "preview",
             time_scale: float = 0.0,
+            preset: str = "auto",
         ) -> str:
             """Apply visual 3D motion, vehicle driving with camera tracking, room rotation, or physics in Blender (bpy).
 
@@ -1581,11 +1595,12 @@ The following verification assets were exported to the experiment directory:
                 render_mode: Review rendering level: 'preview_video' (fast MP4 video), 'preview_stills' (5 milestone images), or 'none'.
                 object_count: Number of physics bodies for procedural drop/tower actions (default: 12).
                 shape: Shape geometry for procedural drop: 'cube', 'sphere', 'cylinder' or 'mixed'.
-                lighting: Named lighting for procedural stages ('studio', 'noon', 'golden_hour', 'overcast', 'blue_hour', 'night'). 'auto' picks per action.
+                lighting: Named lighting for procedural stages ('studio', 'noon', 'golden_hour', 'golden_classroom', 'orbital', 'overcast', 'blue_hour', 'night'). 'auto' picks per action.
                 floor: Procedural floor: 'studio', 'concrete', 'wood', 'sand', 'grass', 'snow', 'asphalt', 'stone'. 'auto' picks per action.
                 palette: Body colours for procedural drops: 'warm', 'cool', 'toy', 'mono'. 'auto' uses 'toy'.
                 quality: 'draft' (640x360), 'preview' (1280x720, default) or 'final' (1920x1080). render_mode 'full_video' also means final.
                 time_scale: Physics speed relative to the clock. 0 uses each action's default (the collapse runs at 0.75x); 0.5 is slow motion.
+                preset: Procedural starter scene when no .blend world is open ('auto', 'camper_highway', 'classroom', 'orbital_deck').
             """
             print(f"\033[1;35m[WORKFLOW DISPATCH]\033[0m Invoking BlenderVisualPhysicsWorkflow ({action}, {frames} frames)")
             result = wf_self.run(
@@ -1609,6 +1624,7 @@ The following verification assets were exported to the experiment directory:
                 palette=palette,
                 quality=quality,
                 time_scale=time_scale,
+                preset=preset,
             )
             try:
                 from kits import blender_physics as _kit

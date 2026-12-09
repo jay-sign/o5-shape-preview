@@ -892,6 +892,9 @@ svg .lb {
 .lc .ll { font-weight: 400; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: calc(100% - 70px); }
 .lc .pg { flex-basis: 100%; height: 2px; background: #262523; border-radius: 2px; overflow: hidden; }
 .lc .pg b { display: block; height: 100%; background: var(--soft); transition: width 1s ease; }
+.grp .sr.phase-div { padding: 7px 0 3px; opacity: .78; border-top: 1px dashed rgba(255,255,255,.07); margin-top: 4px; }
+.grp .sr.phase-div:first-child { border-top: 0; margin-top: 0; }
+.grp .sr.phase-div .t { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--soft); }
 #now.wt .lc .ll { font-size: inherit; }
 #now.wt .lc .ll::after { content: none; }
 .m .a.said p:last-child { margin-bottom: 0; }

@@ -121,7 +121,7 @@ def test_context_manager_alternation_fallback_budget_and_in_place_compaction():
     assert len(fb) <= max(4_000, cm.history.max_tokens * 2) + 200
 
     # ToolKit.respond compacts long trace in place & resets GEMINI-WEB state cleanly
-    agent = Agent()
+    agent = Agent(client_type="GEMINI-WEB")
     agent.context.history.max_tokens = 100
     agent.context.history.keep_recent = 2
 
@@ -347,8 +347,11 @@ def test_model_config_and_server_auth_message(monkeypatch):
         monkeypatch.delenv("O5_CLIENT_TYPE", raising=False)
         importlib.reload(model_config)
 
+    assert model_config.DEFAULT_CLIENT_TYPE == "ANTIGRAVITY"
+    assert model_config.DEFAULT_MODEL == "gemini-4-hydrogen-medium"
+
     import server
     msg = server._user_message("No valid credentials found in ...")
-    assert "GEMINI-WEB" in msg and "antigravity_auth.py" not in msg
+    assert "Antigravity" in msg and "Gemini Web" in msg and ".credentials" not in msg
     assert not hasattr(server.Server, "_list_models")
     assert not hasattr(server.Server, "_local_ask")

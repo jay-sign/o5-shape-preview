@@ -1,0 +1,10 @@
+{
+  "grounds": ["flat", "hills", "steps", "rubble", "sand", "ice", "slope", "hurdles", "pits"],
+  "goals": ["run", "back", "jump", "reach"],
+  "brains": {
+    "rhythm": "open-loop oscillating muscle clock",
+    "reactive": "neural controller sensing touch, tilt, velocity, height",
+    "rhythmic": "reactive neural senses + internal clock",
+    "explorer": "full sensory suite + recurrent memory (recommended for flags and hurdles)"
+  }
+}

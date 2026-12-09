@@ -20,13 +20,14 @@ _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 MAX_DRAFTS = 4          # up to 3 drafts plus 1 final run (matches prompts/kit_agent.md)
 
 
-def _make_agent():
+def _make_agent(model: str | None = None):
     """The agent factory; replaced in tests."""
     from ai import Agent
-    from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL
+    from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL, client_type_for_model
+    chosen_model = model or DEFAULT_MODEL
     return Agent(
-        model=DEFAULT_MODEL,
-        client_type=DEFAULT_CLIENT_TYPE,
+        model=chosen_model,
+        client_type=client_type_for_model(chosen_model, DEFAULT_CLIENT_TYPE),
         prompts_dir=_PACKAGE_DIR / "prompts",
         primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
     )
@@ -92,9 +93,16 @@ def kit_agent_tool(wf: BaseWorkflow, ctx: WorkflowContext) -> Callable:
         state.update(runs=0, last_ok=None, last=None)       # each call is its own job: no draft budget or result carried over
         note = ""
         try:
-            base = _make_agent()
-            if getattr(ctx, "model", None):
-                base.model = ctx.model
+            chosen_model = getattr(ctx, "model", None)
+            try:
+                base = _make_agent(chosen_model)
+            except TypeError:
+                base = _make_agent()
+            if chosen_model:
+                if hasattr(base, "set_model"):
+                    base.set_model(chosen_model)
+                else:
+                    base.model = chosen_model
             rep = getattr(ctx, "reporter", None)
             if rep and hasattr(rep, "warning"):
                 base.on_warning = rep.warning
@@ -114,17 +122,24 @@ def kit_agent_tool(wf: BaseWorkflow, ctx: WorkflowContext) -> Callable:
         agent.tools.add(simulate)
         agent.tools.add(read_reference)
         loop = ExperimentSimulationWorkflow()
-        last = loop._execute_agent_loop(agent, _first_message(wf, kit, ctx.project, brief, engine_doc), ctx=ctx)
-        final = (getattr(last, "text", "") or "").strip()
-        last_res = state["last"] if isinstance(state["last"], dict) else None
-        if last_res and last_res.get("hand_over"):
-            res = last_res
-        else:
-            res = state["last_ok"] or last_res or {"success": False, "summary": "The workflow agent finished without running the simulation."}
-        res = dict(res)
-        if final:
-            res["agent_summary"] = final
-        return json.dumps(res, indent=2, default=str)
+        rep = getattr(ctx, "reporter", None)
+        kit_ok = False
+        try:
+            last = loop._execute_agent_loop(agent, _first_message(wf, kit, ctx.project, brief, engine_doc), ctx=ctx)
+            final = (getattr(last, "text", "") or "").strip()
+            last_res = state["last"] if isinstance(state["last"], dict) else None
+            if last_res and last_res.get("hand_over"):
+                res = last_res
+            else:
+                res = state["last_ok"] or last_res or {"success": False, "summary": "The workflow agent finished without running the simulation."}
+            res = dict(res)
+            if final:
+                res["agent_summary"] = final
+            kit_ok = bool(res.get("success", True))
+            return json.dumps(res, indent=2, default=str)
+        finally:
+            if rep and hasattr(rep, "phase_ended"):
+                rep.phase_ended(ok=kit_ok)
 
     runner.__name__ = wf.tool_name
     runner.__doc__ = (f"{wf.title}: runs this workflow's own agent, which reads the kit's playbook and references, drafts, checks "

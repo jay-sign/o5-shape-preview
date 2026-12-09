@@ -1,0 +1,16 @@
+{
+  "default_structural_crush": {
+    "drop_height_m": 8.0,
+    "block_mass_kg": 2600.0,
+    "car_mass_kg": 1380.0,
+    "t_end_s": 0.55,
+    "description": "2600 kg steel block dropped 8 m (~204 kJ) onto roof of voxelized car chassis + FMVSS-216 quasi-static roof test"
+  },
+  "mild_drop": {
+    "drop_height_m": 3.0,
+    "block_mass_kg": 1500.0,
+    "car_mass_kg": 1380.0,
+    "t_end_s": 0.45,
+    "description": "Mild roof impact (~44 kJ) testing elastic pillar recovery and windshield stress"
+  }
+}

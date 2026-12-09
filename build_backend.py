@@ -213,7 +213,20 @@ def bundle_remote_runtime(bundle_dir: Path):
         tmp_zip,
         dirs=dirs,
         files=files,
-        excludes=(*DEFAULT_EXCLUDES, "generators", "remote_runtime.zip", "remote_runtime.tmp.zip"),
+        excludes=(
+            *DEFAULT_EXCLUDES,
+            "generators",
+            "remote_runtime.zip",
+            "remote_runtime.tmp.zip",
+            "*.glb",
+            "*.hdr",
+            "*.blend",
+            "ferrari_scan.npz",
+            "three.min.js",
+            "*.dll",
+            "*.so",
+            "*.dylib",
+        ),
     )
     tmp_zip.replace(out_zip)
     print(f"  Packaged pure-Python Kaggle runtime archive: {out_zip.name} ({out_zip.stat().st_size / 1024:.0f} KB)")

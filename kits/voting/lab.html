@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Election Lab</title>
+<style>
+/*FONT*/
+:root{--canvas:#F2F4F8;--surface:#fff;--surface2:#E8EBF2;--ink:#10131A;--ink2:#3A4152;--muted:#5E6881;--line:#DCE1EB;--accent:#3A67A8;--good:#12805C;--tint:157,170,198}
+@media (prefers-color-scheme:dark){:root{--canvas:#0D1017;--surface:#161A23;--surface2:#1E2330;--ink:#F1F3F8;--ink2:#C3C9D6;--muted:#8E97AB;--line:#272D3B;--accent:#5B8FD6;--good:#3CC79A;--tint:120,140,185}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--canvas);color:var(--ink);font:500 16px/1.45 Figtree,system-ui,sans-serif;padding:max(20px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom))}
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:12px}
+canvas{display:block;width:100%;aspect-ratio:1;border-radius:18px;touch-action:none;cursor:grab}
+canvas.drag{cursor:grabbing}
+.kick{font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:6px 0 4px}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.04;letter-spacing:-.025em;margin:0 0 10px;font-weight:700}
+p.sub{color:var(--muted);margin:0 0 18px;max-width:52ch}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button{font:600 14px Figtree,system-ui,sans-serif;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:9px 15px;cursor:pointer}
+button:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.slider{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 16px;margin-bottom:16px}
+.slider label{font-weight:600;font-size:14px;white-space:nowrap}.slider output{font-weight:700;min-width:3.2ch;text-align:right}
+input[type=range]{flex:1;accent-color:var(--accent);min-width:80px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sys{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;transition:border-color .15s,transform .15s}
+.sys.hot{border-color:var(--accent);transform:translateY(-1px)}
+.sys b{font-size:16px;font-weight:700}.sys small{color:var(--muted);font-weight:500;font-size:12.5px}
+.badge{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:19px;grid-row:1 / span 2;grid-column:2;transition:background .2s}
+.bar{grid-column:1 / span 2;height:7px;border-radius:7px;background:var(--surface2);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:7px;background:var(--accent);transition:width .25s}
+.meta{grid-column:1 / span 2;display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:4px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.chip{background:var(--surface2);border-radius:999px;padding:7px 13px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.chip b{color:var(--ink)}
+.note{color:var(--muted);font-size:13px;margin:14px 2px 0;max-width:60ch}
+</style></head>
+<body><div class="wrap">
+<div class="card"><canvas id="map" aria-label="Political map: drag the lettered candidates"></canvas></div>
+<main>
+<div class="kick">/*KICKER*/</div>
+<h1>Election Lab</h1>
+<p class="sub">One electorate on a 2D political plane. Drag the candidates, add or remove one, and watch eight voting systems decide the same ballots.</p>
+<div class="ctrl"><button id="less">- Candidate</button><button id="more">+ Candidate</button><button id="shuffle">Shuffle</button><button id="reset">Reset</button></div>
+<div class="slider"><label for="tac">Tactical voters</label><input id="tac" type="range" min="0" max="100" value="0" step="5"><output id="tacv">0%</output></div>
+<div class="grid" id="grid"></div>
+<div class="facts" id="facts"></div>
+<p class="note" id="note"></p>
+</main></div>
+<script>
+/*CORE*/
+</script>
+<script>
+const D = /*DATA*/;
+const COL = ["#3A67A8","#eb6834","#1baf7a","#eda100","#e87ba4","#8a63d2","#2a9d8f"], NAMES = {plurality:"Plurality",runoff:"Two-round runoff",irv:"Ranked-choice (IRV)",borda:"Borda count",approval:"Approval",score:"Score",star:"STAR",condorcet:"Condorcet (Schulze)"};
+const FAM = {plurality:"pick one",runoff:"pick one",irv:"rank",borda:"rank",condorcet:"rank",approval:"rate",score:"rate",star:"rate"};
+const cv = document.getElementById("map"), ctx = cv.getContext("2d");
+let cands = D.cands.map(p => p.slice()), share = 0, hover = -1, drag = -1, hot = null, last = null, dpr = 1, size = 600;
+const V = D.voters.length, tint = () => getComputedStyle(document.documentElement).getPropertyValue("--tint").trim();
+// the density map, rendered once at low resolution and scaled up smoothly
+const dens = (() => { const n = 150, c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d"), im = g.createImageData(n, n); let mx = 0; const f = new Float64Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + .5) * D.W / n, y = (j + .5) * D.H / n; let s = 0;
+    for (const b of D.blocs) { const zx = (x - b.mu[0]) / b.sigma[0], zy = (y - b.mu[1]) / b.sigma[1], r = b.rho; s += b.share / (b.sigma[0] * b.sigma[1] * Math.sqrt(1 - r * r)) * Math.exp(-.5 * (zx * zx - 2 * r * zx * zy + zy * zy) / (1 - r * r)); }
+    f[j * n + i] = s; if (s > mx) mx = s; }
+  return { n, c, g, im, f, mx }; })();
+function paintDensity() { const { n, g, im, f, mx } = dens, [r, gg, b] = tint().split(",").map(Number);
+  for (let k = 0; k < n * n; k++) { const d = f[k] / mx, lv = Math.floor(Math.pow(Math.min(d, .999), .6) * 9), a = d > .015 ? (.06 + .78 * lv / 9) : 0; im.data[4 * k] = r; im.data[4 * k + 1] = gg; im.data[4 * k + 2] = b; im.data[4 * k + 3] = Math.round(255 * a * .85); }
+  g.putImageData(im, 0, 0); }
+const toPx = (p) => [p[0] / D.W * size, p[1] / D.H * size], toWorld = (x, y) => [x / size * D.W, y / size * D.H];
+function compute() {
+  const C = cands.length, U = new Float64Array(V * C);
+  for (let v = 0; v < V; v++) for (let c = 0; c < C; c++) U[v * C + c] = -Math.hypot(D.voters[v][0] - cands[c][0], D.voters[v][1] - cands[c][1]);
+  const w = VOTING.winners(U, V, C, D.tb.slice(0, C), D.u, share / 100), s = VOTING.summary(U, V, C);
+  const fav = new Int32Array(V); for (let v = 0; v < V; v++) { let b = 0; for (let c = 1; c < C; c++) if (U[v * C + c] > U[v * C + b]) b = c; fav[v] = b; }
+  last = { C, w, s, fav }; return last;
+}
+function draw() {
+  const { C, w, s, fav } = last, css = getComputedStyle(document.documentElement);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = css.getPropertyValue("--surface2").trim() + "66"; ctx.fillRect(0, 0, size, size);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.drawImage(dens.c, 0, 0, size, size);
+  for (let v = 0; v < V; v++) { const [x, y] = toPx(D.voters[v]); ctx.fillStyle = COL[fav[v]] + "CC"; ctx.beginPath(); ctx.arc(x, y, size / 300, 0, 7); ctx.fill(); }
+  const nwin = new Array(C).fill(0); for (const k of VOTING.SYSTEMS) nwin[w[k]]++;
+  const taken = [], badges = [];
+  for (let c = 0; c < C; c++) { const [x, y] = toPx(cands[c]), r = c === hover || c === drag ? 19 : 16, isHot = hot && w[hot] === c;
+    ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.beginPath(); ctx.arc(x, y, r + 2.5, 0, 7); ctx.fill();
+    ctx.fillStyle = COL[c]; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = "700 19px Figtree,system-ui,sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("ABCDEFG"[c], x, y + 1);
+    if (isHot) { ctx.strokeStyle = css.getPropertyValue("--ink").trim(); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r + 9, 0, 7); ctx.stroke(); }
+    if (nwin[c]) { const t = nwin[c] + (nwin[c] === 1 ? " system" : " systems"); ctx.font = "700 12.5px Figtree,system-ui,sans-serif"; const tw = ctx.measureText(t).width + 16, bx = x - tw / 2; let by = y + r + 8;
+      for (let k = 0; k < 8; k++) { const hit = taken.find(q => bx < q[0] + q[2] + 4 && bx + tw + 4 > q[0] && by < q[1] + 25 && by + 25 > q[1]); if (!hit) break; by = hit[1] + 25; }
+      taken.push([bx, by, tw]); badges.push([t, x, bx, by, tw, c]); } }
+  for (const [t, x, bx, by, tw, c] of badges) { ctx.fillStyle = COL[c]; ctx.beginPath(); ctx.roundRect(bx, by, tw, 21, 11); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = "700 12.5px Figtree,system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillText(t, x, by + 11.5); }
+}
+function panel() {
+  const { C, w, s } = last, g = document.getElementById("grid");
+  if (!g.children.length) for (const k of VOTING.SYSTEMS) { const d = document.createElement("div"); d.className = "sys"; d.dataset.k = k;
+    d.innerHTML = `<b>${NAMES[k]}</b><div class="badge"></div><small>${FAM[k]}</small><div class="bar"><i></i></div><div class="meta"><span class="sat"></span><span class="study"></span></div>`;
+    d.onmouseenter = () => { hot = k; draw(); d.classList.add("hot"); }; d.onmouseleave = () => { hot = null; draw(); d.classList.remove("hot"); }; g.appendChild(d); }
+  const span = s.ubar[s.best] - s.mean;
+  for (const d of g.children) { const k = d.dataset.k, c = w[k], sat = span > 1e-12 ? (s.ubar[c] - s.mean) / span : 1, b = d.querySelector(".badge");
+    b.style.background = COL[c]; b.textContent = "ABCDEFG"[c]; d.querySelector(".bar i").style.width = Math.max(0, Math.min(1, sat)) * 100 + "%";
+    d.querySelector(".sat").textContent = sat < 0 ? "worse than a random pick" : `${Math.round(sat * 100)}% of the best`;
+    const st = D.study && D.study[k]; d.querySelector(".study").textContent = st ? (share === 0 ? `study: ${(st[0] * 100).toFixed(1)}% honest` : `study: ${(st[1] * 100).toFixed(1)}% at ${D.hl}% tactical`) : ""; }
+  const distinct = new Set(VOTING.SYSTEMS.map(k => w[k])).size, L = (i) => i < 0 ? "none" : "ABCDEFG"[i];
+  document.getElementById("facts").innerHTML = `<span class="chip">Different winners <b>${distinct} of 8</b></span><span class="chip">Happiest candidate <b>${L(s.best)}</b></span><span class="chip">Condorcet winner <b>${L(s.cw)}</b></span><span class="chip">Condorcet loser <b>${L(s.cl)}</b></span>`;
+  document.getElementById("note").textContent = `Bars show how close the winner is to the happiest possible result for this electorate (0% = as good as a random candidate). ${D.study ? "The study figure is the average over thousands of elections." : ""}`;
+}
+const update = () => { compute(); draw(); panel(); };
+function fit() { const r = cv.getBoundingClientRect(); dpr = window.devicePixelRatio || 1; size = r.width; cv.width = Math.round(size * dpr); cv.height = Math.round(size * dpr); paintDensity(); if (last) draw(); }
+function pos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * size, (e.clientY - r.top) / r.height * size]; }
+function near(x, y) { let b = -1, bd = 26; cands.forEach((p, c) => { const [px, py] = toPx(p), d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; b = c; } }); return b; }
+cv.addEventListener("pointerdown", e => { const [x, y] = pos(e); drag = near(x, y); if (drag >= 0) { cv.setPointerCapture(e.pointerId); cv.classList.add("drag"); update(); } });
+cv.addEventListener("pointermove", e => { const [x, y] = pos(e); if (drag >= 0) { const w = toWorld(x, y); cands[drag] = [Math.min(D.W, Math.max(0, w[0])), Math.min(D.H, Math.max(0, w[1]))]; requestAnimationFrame(update); } else { const h = near(x, y); if (h !== hover) { hover = h; if (last) draw(); } } });
+const up = () => { drag = -1; cv.classList.remove("drag"); update(); }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+const rnd = () => D.voters[Math.floor(Math.random() * V)].slice();
+document.getElementById("more").onclick = () => { if (cands.length < 7) { cands.push(rnd()); update(); } };
+document.getElementById("less").onclick = () => { if (cands.length > 3) { cands.pop(); update(); } };
+document.getElementById("shuffle").onclick = () => { cands = cands.map(rnd); update(); };
+document.getElementById("reset").onclick = () => { cands = D.cands.map(p => p.slice()); update(); };
+document.getElementById("tac").oninput = e => { share = +e.target.value; document.getElementById("tacv").textContent = share + "%"; update(); };
+addEventListener("resize", fit); matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", fit);
+fit(); update();
+</script></body></html>

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL
+from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL, client_type_for_model
 
 import fnmatch
 import json
@@ -89,7 +89,7 @@ class MainAgent:
 
         self.agent = Agent(
             model=self.model,
-            client_type=DEFAULT_CLIENT_TYPE,
+            client_type=client_type_for_model(self.model, DEFAULT_CLIENT_TYPE),
             prompts_dir=_PACKAGE_DIR / "prompts",
             primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
         )
@@ -318,7 +318,7 @@ class MainAgent:
                 main_self.ctx.experiment = exp
                 if main_self.reporter and hasattr(main_self.reporter, "bind_experiment"):
                     main_self.reporter.bind_experiment(exp)
-                tool_scope.set_context(project=main_self.project, experiment=exp)
+                tool_scope.set_context(project=main_self.project, experiment=exp, compute_ctx=main_self.ctx)
             return FsPolicy.for_experiment(exp, main_self.project)
 
         def _read_policy() -> FsPolicy:
@@ -517,15 +517,15 @@ class MainAgent:
             return (f"Made {info['name']} the project's world: {info['roads']} road segments and {info['buildings']} buildings as a physics model "
                     f"(world.xml) and a 2D map (world.png).")
 
-        # Basic Tool 9b: generate_world_2d (a plane for agents: maze, rooms, terrain or streets)
+        # Basic Tool 9b: generate_world_2d (a plane for agents: maze, rooms, terrain, streets or electorate)
         @tools
         def generate_world_2d(kind: str = "maze", seed: int = 0, width_m: int = 40, height_m: int = 40) -> str:
             """Make a 2D world (a plane to run agents on) as the project's world: a maze, a floor plan of rooms,
-            terrain (water, sand, grass, forest, rock) or a street grid with buildings and parks. 1 cell = 1 m.
-            It has a start and a goal. Asks the user to confirm first when the project already has a world; the old
+            terrain (water, sand, grass, forest, rock), a street grid with buildings and parks, or a political electorate landscape. 1 cell = 1 m.
+            It has a start and a goal (or voting blocs for electorate). Asks the user to confirm first when the project already has a world; the old
             files are kept in history. Use this when the user wants a 2D map or no 3D scene; for a 3D scene use generate_world.
             Args:
-                kind: maze, rooms, terrain or streets.
+                kind: maze, rooms, terrain, streets or electorate.
                 seed: Same seed, same world.
                 width_m: Width in metres (8-120).
                 height_m: Height in metres (8-120).
@@ -597,7 +597,7 @@ class MainAgent:
             return f"Imported {src.name} as the project's {res['form']} world ({res['file']}, {res['dimension']}). World now exists as: {', '.join(res['forms'].values())}.{note}"
 
         # Bind tool scope and direct studio capabilities
-        tool_scope.set_context(project=main_self.project, experiment=main_self.experiment)
+        tool_scope.set_context(project=main_self.project, experiment=main_self.experiment, compute_ctx=main_self.ctx)
 
         # Dynamically register all active workflows from WorkflowRegistry
         for wf in main_self.registry.all():
@@ -696,7 +696,8 @@ class MainAgent:
                 error = None
                 res = None
                 try:
-                    res = self.agent.tools.run(tc)
+                    with tool_scope.bind_call(cid):
+                        res = self.agent.tools.run(tc)
                 except AgentCancelled:
                     # The user stopped this tool: nothing already made is lost. Hand the model what was kept, then stop the turn.
                     kept = self._kept_files()

@@ -699,7 +699,7 @@ ANTIGRAVITY_LOAD_CODE_ASSIST_ENDPOINTS = (
 ANTIGRAVITY_HUB_VERSION = "2.32.0"
 ANTIGRAVITY_CLIENT_VERSION = "1.110.0"
 ANTIGRAVITY_API_CLIENT = "gl-node/18.18.2 fire/0.8.6 grpc/1.10.x"
-ANTIGRAVITY_DEFAULT_MODEL = "gemini-4-hydrogen-high"
+ANTIGRAVITY_DEFAULT_MODEL = "gemini-4-hydrogen-medium"
 ANTIGRAVITY_SYSTEM_INSTRUCTION = (
     "You are Antigravity, a powerful agentic AI coding assistant designed by "
     "the Google Deepmind team working on Advanced Agentic Coding.You are pair "
@@ -717,20 +717,57 @@ def _antigravity_user_agent() -> str:
     return f"antigravity/hub/{ANTIGRAVITY_HUB_VERSION} {os_name}/{arch}"
 
 
-# Backup model mapping for fallback on resource exhaustion
+# Backup model mapping for fallback on resource exhaustion.
+# Hydrogen tiers step medium -> low before failing over to GEMINI-WEB (4 Hydrogen).
 BACKUP_MODELS = {
     "ANTIGRAVITY": {
         "gemini-4-hydrogen-xhigh": "gemini-4-hydrogen-high",
-        "gemini-4-hydrogen-high": "gemini-4-hydrogen-low",
-        "gemini-4-hydrogen-low": "gemini-3-flash",
+        "gemini-4-hydrogen-high": "gemini-4-hydrogen-medium",
+        "gemini-4-hydrogen-medium": "gemini-4-hydrogen-low",
         "gemini-3.8-flash-tiered": "gemini-3-flash",
         "gemini-3.1-pro-high": "gemini-3-flash",
-        # gemini-3-flash has no backup
     }
 }
 
 # HTTP status codes that trigger credential rotation / model fallback
 RETRYABLE_STATUS_CODES = {429, 503}
+
+# Shared cooldown tracker so exhausted Antigravity pools fail fast to GEMINI-WEB across downstream spawns
+_PROVIDER_COOLDOWN_LOCK = threading.Lock()
+_PROVIDER_COOLDOWN_UNTIL: dict[str, float] = {}
+
+
+def clear_provider_cooldowns() -> None:
+    """Clear all in-memory provider exhaustion cooldowns (for re-auth or tests)."""
+    with _PROVIDER_COOLDOWN_LOCK:
+        _PROVIDER_COOLDOWN_UNTIL.clear()
+
+
+def _cooldown_duration_seconds() -> float:
+    raw = os.environ.get("O5_ANTIGRAVITY_COOLDOWN_SEC", "120").strip()
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return 120.0
+
+
+def _resolve_creds_dirs(folder_name: str) -> list[Path]:
+    """Return ordered, deduplicated credential directories (writable userData dir first, then bundled)."""
+    dirs: list[Path] = []
+    seen: set[Path] = set()
+    env_dir = os.environ.get("O5_CREDS_DIR", "").strip()
+    candidates = ([Path(env_dir) / folder_name] if env_dir else []) + [
+        Path(__file__).parent / ".credentials" / folder_name
+    ]
+    for p in candidates:
+        try:
+            key = p.resolve()
+        except OSError:
+            key = p
+        if key not in seen:
+            seen.add(key)
+            dirs.append(p)
+    return dirs
 
 # Codex API constants
 CODEX_API_BASE = "https://chatgpt.com/backend-api/codex"
@@ -1521,9 +1558,6 @@ class ToolKit:
         agent: Agent
     ) -> StreamingResponse:
         """Internal: Create streaming response continuation."""
-        iterator = agent._sync_iterator(agent._iterate_generator(trace))
-
-        # Callback to update trace after streaming completes
         def on_complete(sr: StreamingResponse):
             # Add continuation response to trace for chaining
             agent_ct = getattr(agent, 'client_type', '')
@@ -1548,7 +1582,7 @@ class ToolKit:
                     model_parts = _codex_reasoning_trace_parts(_items) + model_parts
                 trace.append({"role": "model", "parts": model_parts})
 
-        return StreamingResponse(iterator, on_complete=on_complete, agent=agent, trace=trace)
+        return agent._build_streaming_response(trace, on_complete=on_complete, trace=trace)
 
     def _respond_blocking(
         self,
@@ -1850,12 +1884,13 @@ class AgentSession:
                 else:
                     self.history.append({"role": "model", "parts": [part]})
 
-        iterator = self._agent._sync_iterator(
-            self._agent._iterate_generator(self.history, files=None)
+        return self._agent._build_streaming_response(
+            self.history,
+            on_complete=update_history,
+            files=None,
+            trace=self.history,
+            session=self,
         )
-        # Pass agent and trace for tool handling context
-        return StreamingResponse(iterator, on_complete=update_history,
-                                 agent=self._agent, trace=self.history)
 
     def _blocking_chat(self, auto_execute: bool) -> Response:
         """Internal: Handle blocking chat."""
@@ -1893,9 +1928,17 @@ class AgentSession:
             else:
                 self.history.append({"role": "model", "parts": [part]})
 
+        if getattr(result, "_web_state", None) is not None:
+            self._web_state = result._web_state
+            sync_cb = lambda _sr: self._sync_snapshot()
+            result._session_sync = sync_cb
+            self._sync_snapshot()
+
         # Auto-execute tool calls loop
         if auto_execute:
             result = self._auto_execute_loop(result)
+            if self._web_state is not None:
+                self._sync_snapshot()
 
         return result
 
@@ -1976,7 +2019,7 @@ class Agent:
     def __init__(self,
                  model: str | None = None,
                  prompts_dir: str | Path = "prompts",
-                 client_type: str = "GEMINI-WEB",
+                 client_type: str | None = None,
                  primary_account: str | Path | None = None,
                  *,
                  cookies: object = None,
@@ -1987,19 +2030,22 @@ class Agent:
                  image_gen: bool = False,
                  code_exec: bool = False,
                  temp_chat: bool = False,
-                 response_format: Any = None):
+                 response_format: Any = None,
+                 fallback_to_web: bool | None = None):
         """
         Initialize the Agent.
 
-        Defaults to `client_type="GEMINI-WEB"` and `model="auto"` (`4 Hydrogen`
-        anonymously), requiring zero credentials out of the box.
+        Defaults to `client_type="ANTIGRAVITY"` and `model="gemini-4-hydrogen-medium"`,
+        with automatic failover to zero-login `GEMINI-WEB` (`auto` -> `4 Hydrogen`)
+        when Antigravity credentials are missing or all accounts/models exhaust.
 
         Args:
             model (str | None): Model identifier or tier alias. Defaults per provider
-                (`"auto"` for `'GEMINI-WEB'`, `"gemini-4-hydrogen-high"` for `'ANTIGRAVITY'`,
-                `"gpt-6.2-sol"` for `'CODEX'`). Call `agent.show_available_models()` to inspect.
+                (`"gemini-4-hydrogen-medium"` for `'ANTIGRAVITY'`, `"auto"` for
+                `'GEMINI-WEB'`, `"gpt-6.2-sol"` for `'CODEX'`). Call
+                `agent.show_available_models()` to inspect.
             prompts_dir (str | Path): Directory where context/system prompt files are stored.
-            client_type (str): `'GEMINI-WEB'` (default), `'ANTIGRAVITY'`, or `'CODEX'`.
+            client_type (str): `'ANTIGRAVITY'` (default), `'GEMINI-WEB'`, or `'CODEX'`.
             primary_account (str | Path | None): Preferred credential email, filename, or path.
             cookies: Optional cookie dict or raw HTTP `Cookie` header string (`GEMINI-WEB`).
             at_token: Optional `SNlM0e` token (`GEMINI-WEB`).
@@ -2010,6 +2056,9 @@ class Agent:
             code_exec: Enable Gemini Web Python sandbox execution.
             temp_chat: Enable temporary chat routing flag on Gemini Web.
             response_format: Optional default Pydantic model or JSON Schema.
+            fallback_to_web: Automatically fail over from `ANTIGRAVITY` to zero-login
+                `GEMINI-WEB` when no credentials exist or all accounts/models fail
+                (defaults to env `O5_GEMINI_WEB_FALLBACK`, enabled by default).
         """
 
         self.name: str | None = None # Auto-set by with_context() (e.g. "coder.md" / "coder.txt" → "coder"). Used as key in Agent.parallel() results.
@@ -2050,7 +2099,17 @@ class Agent:
         ]
 
         # 1. Setup Client Configuration
-        self.client_type = (client_type or "GEMINI-WEB").upper()
+        if client_type is None and model:
+            norm_req = _gw.normalize_model_key(model)
+            if str(model).strip().lower() in ("auto", "default") or norm_req in MODELS or str(model).strip().lower() in MODEL_TIERS:
+                resolved_ct = "GEMINI-WEB"
+            elif norm_req.startswith(("gpt-", "codex-", "o1-", "o3-", "o4-")):
+                resolved_ct = "CODEX"
+            else:
+                resolved_ct = "ANTIGRAVITY"
+        else:
+            resolved_ct = client_type or "ANTIGRAVITY"
+        self.client_type = resolved_ct.upper()
         if self.client_type == "GEMINI-CLI":
             raise ValueError("client_type 'GEMINI-CLI' is retired and no longer supported. Use 'GEMINI-WEB', 'ANTIGRAVITY', or 'CODEX'.")
         if self.client_type not in CLIENT_CONFIGS:
@@ -2065,6 +2124,18 @@ class Agent:
                 model = ANTIGRAVITY_DEFAULT_MODEL
         self.model = model
 
+        if fallback_to_web is None:
+            env_fb = os.environ.get("O5_GEMINI_WEB_FALLBACK", "1").strip().lower()
+            self._fallback_to_web = env_fb not in ("0", "false", "no", "off")
+        else:
+            self._fallback_to_web = bool(fallback_to_web)
+        self._fallback_origin_client_type: str | None = None
+        self._fallback_origin_model: str | None = None
+        self._warned_web_fallback: bool = False
+        self._web_cookie_opt = cookies
+        self._web_at_token_opt = at_token
+        self._web_email_opt = email
+
         if self.client_type == "GEMINI-WEB":
             norm_m = _gw.normalize_model_key(model)
             if norm_m.startswith(("gpt-", "codex-", "o1-", "o3-", "o4-")):
@@ -2077,62 +2148,35 @@ class Agent:
         self.CLIENT_SECRET = config.get("secret", "")
         self.SCOPES = config.get("scopes", [])
 
-        # 2. Path Setup
-        base_dir = Path(__file__).parent
-        self.creds_dir = base_dir / ".credentials" / config["creds_folder"]
+        # 2. Path Setup (userData writable dir when set + bundled .credentials dir)
+        self._creds_search_dirs = _resolve_creds_dirs(config["creds_folder"])
+        self.creds_dir = self._creds_search_dirs[0]
+        try:
+            self._cooldown_key = f"{self.client_type}:{self.creds_dir.resolve()}"
+        except OSError:
+            self._cooldown_key = f"{self.client_type}:{self.creds_dir}"
 
         if self.client_type == "GEMINI-WEB":
-            self.CODE_ASSIST_ENDPOINT = "https://gemini.google.com"
-            self.CODE_ASSIST_API_VERSION = ""
-            self.BASE_URL = "https://gemini.google.com"
-
-            acct_key = email or (str(primary_account) if primary_account else None)
-            self._primary_creds_path = self._resolve_primary_credential_path(acct_key) if acct_key else None
-
-            if cookies or at_token:
-                web_cred = GeminiWebCredential(
-                    email=email or "cookie_user",
-                    cookies=_parse_web_cookies(cookies),
-                    at_token=at_token or "",
-                )
-                self.credential_pool = [web_cred]
-            else:
-                loaded_web: list[GeminiWebCredential] = []
-                if primary_account is not None:
-                    resolved = self._resolve_primary_credential_path(primary_account)
-                    if resolved is not None and not resolved.exists():
-                        # Fallback to stem match inside creds_dir before failing
-                        loaded_web = _load_web_creds(str(primary_account), creds_dir=self.creds_dir)
-                        if not loaded_web:
-                            raise ValueError(f"Primary credential not found: {resolved}")
-                    else:
-                        loaded_web = _load_web_creds(resolved, creds_dir=self.creds_dir)
-                elif email:
-                    loaded_web = _load_web_creds(email, creds_dir=self.creds_dir)
-
-                if loaded_web:
-                    all_web = _load_web_creds(creds_dir=self.creds_dir)
-                    seen_fp = {getattr(c, "_filepath", None) for c in loaded_web}
-                    self.credential_pool = loaded_web + [c for c in all_web if getattr(c, "_filepath", None) not in seen_fp]
-                else:
-                    saved_pool = _load_web_creds(creds_dir=self.creds_dir)
-                    self.credential_pool = saved_pool if saved_pool else [GeminiWebCredential()]
-
-            self.credentials = self.credential_pool[0]
-            self._base_web_cred = self.credentials
+            self._init_gemini_web_provider(
+                primary_account=primary_account,
+                cookies=cookies,
+                at_token=at_token,
+                email=email,
+            )
 
         elif self.client_type == "CODEX":
             # --- Codex Provider Setup ---
-            # Resolve primary credential path the same way Gemini does
             self._primary_creds_path = self._resolve_primary_credential_path(primary_account)
             self.CODE_ASSIST_ENDPOINT = CODEX_API_BASE
             self.CODE_ASSIST_API_VERSION = ''
             self.BASE_URL = CODEX_API_BASE
 
-            # Load Codex credentials
             self.credential_pool = self._load_codex_credentials()
             if not self.credential_pool:
-                self.creds_dir.mkdir(parents=True, exist_ok=True)
+                try:
+                    self.creds_dir.mkdir(parents=True, exist_ok=True)
+                except OSError:
+                    pass
                 raise ValueError(
                     f"No Codex credentials found in {self.creds_dir}. "
                     f"Run 'python ai/auth/codex_auth.py' to generate them."
@@ -2143,19 +2187,40 @@ class Agent:
         else:
             # --- Antigravity Provider Setup ---
             self._primary_creds_path = self._resolve_primary_credential_path(primary_account)
-
-            # API Endpoints (primary daily -> prod fallback)
             self.CODE_ASSIST_ENDPOINT = ANTIGRAVITY_ENDPOINT_DAILY
             self.CODE_ASSIST_API_VERSION = 'v1internal'
             self.BASE_URL = f"{self.CODE_ASSIST_ENDPOINT}/{self.CODE_ASSIST_API_VERSION}"
 
-            # Load Google Credentials
-            self.credential_pool = self._load_all_credentials()
-            if not self.credential_pool:
-                self.creds_dir.mkdir(parents=True, exist_ok=True)
-                raise ValueError(f"No valid credentials found in {self.creds_dir}")
-            self.credentials = self.credential_pool[0]
-            self.credentials = self._ensure_active_token(self.credentials)
+            if self._fallback_to_web and self._is_in_cooldown():
+                self._activate_gemini_web_fallback(
+                    "Antigravity pool recently exhausted (active cooldown)",
+                    mark_cooldown=False,
+                    notify=False,
+                )
+            else:
+                try:
+                    self.credential_pool = self._load_all_credentials()
+                except ValueError:
+                    if not self._fallback_to_web:
+                        raise
+                    self.credential_pool = []
+
+                if not self.credential_pool:
+                    try:
+                        self.creds_dir.mkdir(parents=True, exist_ok=True)
+                    except OSError:
+                        pass
+                    if self._fallback_to_web:
+                        self._activate_gemini_web_fallback(
+                            "No Antigravity credentials configured",
+                            mark_cooldown=False,
+                            notify=False,
+                        )
+                    else:
+                        raise ValueError(f"No valid credentials found in {self.creds_dir}")
+                else:
+                    self.credentials = self.credential_pool[0]
+                    self.credentials = self._ensure_active_token(self.credentials)
 
         # 5. Retry & Fallback Configuration
         self._current_cred_index = 0
@@ -2174,6 +2239,82 @@ class Agent:
         self.tools = ToolKit(self)
         self.context = ContextManager()
         self._tools_pending_init = False
+
+    def _init_gemini_web_provider(
+        self,
+        *,
+        primary_account: str | Path | None = None,
+        cookies: object = None,
+        at_token: str = "",
+        email: str | None = None,
+    ) -> None:
+        """Configure endpoints and load optional/anonymous credentials for GEMINI-WEB."""
+        self.CODE_ASSIST_ENDPOINT = "https://gemini.google.com"
+        self.CODE_ASSIST_API_VERSION = ""
+        self.BASE_URL = "https://gemini.google.com"
+        web_dirs = _resolve_creds_dirs("gemini_web")
+        self._creds_search_dirs = web_dirs
+        self.creds_dir = web_dirs[0]
+
+        acct_key = email or (str(primary_account) if primary_account else None)
+        self._primary_creds_path = self._resolve_primary_credential_path(acct_key) if acct_key else None
+
+        if cookies or at_token:
+            web_cred = GeminiWebCredential(
+                email=email or "cookie_user",
+                cookies=_parse_web_cookies(cookies),
+                at_token=at_token or "",
+            )
+            self.credential_pool = [web_cred]
+        else:
+            def _scan_all_web(target=None) -> list[GeminiWebCredential]:
+                found: list[GeminiWebCredential] = []
+                seen_fp: set[Any] = set()
+                for cdir in web_dirs:
+                    for c in _load_web_creds(target, creds_dir=cdir):
+                        fp = getattr(c, "_filepath", None)
+                        key = fp.resolve() if isinstance(fp, Path) and fp.exists() else fp
+                        if key is not None and key in seen_fp:
+                            continue
+                        if key is not None:
+                            seen_fp.add(key)
+                        found.append(c)
+                return found
+
+            loaded_web: list[GeminiWebCredential] = []
+            if primary_account is not None:
+                resolved = self._resolve_primary_credential_path(primary_account)
+                if resolved is not None and resolved.exists():
+                    loaded_web = _load_web_creds(resolved, creds_dir=self.creds_dir)
+                else:
+                    loaded_web = _scan_all_web(str(primary_account))
+                    if not loaded_web and resolved is not None:
+                        raise ValueError(f"Primary credential not found: {resolved}")
+            elif email:
+                loaded_web = _scan_all_web(email)
+
+            all_web = _scan_all_web()
+            if loaded_web:
+                seen_fp = {getattr(c, "_filepath", None) for c in loaded_web}
+                self.credential_pool = loaded_web + [c for c in all_web if getattr(c, "_filepath", None) not in seen_fp]
+            else:
+                self.credential_pool = all_web if all_web else [GeminiWebCredential()]
+
+        self.credentials = self.credential_pool[0]
+        self._base_web_cred = self.credentials
+
+    def set_model(self, model: str | None) -> None:
+        """Update the target model and recompute its backup tier cleanly."""
+        if not model:
+            if self.client_type == "GEMINI-WEB":
+                model = "auto"
+            elif self.client_type == "CODEX":
+                model = "gpt-6.2-sol"
+            else:
+                model = ANTIGRAVITY_DEFAULT_MODEL
+        self.model = model
+        self._using_backup_model = False
+        self.backup_model = BACKUP_MODELS.get(self.client_type, {}).get(self.model)
 
     def copy(self, name: str = None) -> "Agent":
         """
@@ -2210,6 +2351,7 @@ class Agent:
         clone.CLIENT_SECRET = self.CLIENT_SECRET
         clone.SCOPES = self.SCOPES # shared list
         clone.creds_dir = self.creds_dir
+        clone._creds_search_dirs = getattr(self, "_creds_search_dirs", [self.creds_dir])
         clone._primary_creds_path = self._primary_creds_path
         clone.CODE_ASSIST_ENDPOINT = self.CODE_ASSIST_ENDPOINT
         clone.CODE_ASSIST_API_VERSION = self.CODE_ASSIST_API_VERSION
@@ -2231,6 +2373,14 @@ class Agent:
         clone.temp_chat = getattr(self, "temp_chat", False)
         clone._base_web_cred = getattr(self, "_base_web_cred", None)
         clone.on_warning = getattr(self, "on_warning", None)
+        clone._fallback_to_web = getattr(self, "_fallback_to_web", False)
+        clone._fallback_origin_client_type = getattr(self, "_fallback_origin_client_type", None)
+        clone._fallback_origin_model = getattr(self, "_fallback_origin_model", None)
+        clone._warned_web_fallback = getattr(self, "_warned_web_fallback", False)
+        clone._cooldown_key = getattr(self, "_cooldown_key", None)
+        clone._web_cookie_opt = getattr(self, "_web_cookie_opt", None)
+        clone._web_at_token_opt = getattr(self, "_web_at_token_opt", "")
+        clone._web_email_opt = getattr(self, "_web_email_opt", None)
         clone.safety_settings = [d.copy() for d in self.safety_settings]
 
         # --- Fresh mutable state (independent from parent) ---
@@ -2333,19 +2483,20 @@ class Agent:
         if "/" in value or "\\" in value:
             return Path(value)
 
-        # If ends with .json → treat as filename
-        if value.endswith(".json"):
-            return self.creds_dir / value
-
-        # Otherwise assume it's an email
-        return self.creds_dir / f"{value}.json"
+        fname = value if value.endswith(".json") else f"{value}.json"
+        for cdir in getattr(self, "_creds_search_dirs", [self.creds_dir]):
+            cand = cdir / fname
+            if cand.exists():
+                return cand
+        return self.creds_dir / fname
 
     def _load_all_credentials(self) -> list[Credentials]:
         """
-        Scans the credentials directory for JSON files and loads them.
+        Scans configured credentials directories for JSON files and loads them.
         Ensures the primary credential (if provided and valid) is at index 0.
         """
         pool = []
+        seen_paths: set[Path] = set()
 
         # Helper to load a single file
         def load_file(path: Path) -> Credentials | None:
@@ -2367,13 +2518,19 @@ class Agent:
             creds = load_file(self._primary_creds_path)
             if creds:
                 pool.append(creds)
+            seen_paths.add(self._primary_creds_path.resolve())
 
-        # 2. Load others
-        if self.creds_dir.exists():
-            for file_path in self.creds_dir.glob("*.json"):
-                # Skip if it's the primary credential already loaded
-                if self._primary_creds_path and file_path.resolve() == self._primary_creds_path.resolve():
+        # 2. Load others across search dirs (deduped by filename if multiple dirs contain same account)
+        seen_names: set[str] = {self._primary_creds_path.name} if self._primary_creds_path else set()
+        for cdir in getattr(self, "_creds_search_dirs", [self.creds_dir]):
+            if not cdir.exists():
+                continue
+            for file_path in sorted(cdir.glob("*.json")):
+                resolved = file_path.resolve()
+                if resolved in seen_paths or file_path.name in seen_names:
                     continue
+                seen_paths.add(resolved)
+                seen_names.add(file_path.name)
                 creds = load_file(file_path)
                 if creds:
                     pool.append(creds)
@@ -2438,7 +2595,15 @@ class Agent:
         if not creds.valid:
             try:
                 creds.refresh(Request())
+                try:
+                    setattr(creds, "_o5_auth_failed", False)
+                except Exception:
+                    pass
             except Exception as e:
+                try:
+                    setattr(creds, "_o5_auth_failed", True)
+                except Exception:
+                    pass
                 print(f"[Agent] Token refresh failed for {getattr(creds, 'account_name', 'unknown')}: {e}", file=sys.stderr)
         return creds
 
@@ -2564,8 +2729,13 @@ class Agent:
                         break
             if idx is None:
                 # Already removed concurrently by another task
-                if target_cred is not None and hasattr(target_cred, "expired"):
-                    target_cred.expired = True
+                if target_cred is not None:
+                    if isinstance(target_cred, (CodexCredential, GeminiWebCredential)):
+                        target_cred.expired = True
+                    try:
+                        setattr(target_cred, "_o5_quarantined", True)
+                    except Exception:
+                        pass
                 return bool(self.credential_pool)
 
             # Extract the verification URL from the JSON error payload
@@ -2589,14 +2759,24 @@ class Agent:
                 pass
 
             dead_cred = self.credential_pool.pop(idx)
-            if hasattr(dead_cred, "expired"):
+            if isinstance(dead_cred, (CodexCredential, GeminiWebCredential)):
                 dead_cred.expired = True
+            try:
+                setattr(dead_cred, "_o5_quarantined", True)
+            except Exception:
+                pass
             account_name = getattr(dead_cred, "account_name", None) or getattr(dead_cred, "email", "unknown")
 
-            print(
-                f"[Agent] {account_name} requires verification (403). Removed from rotation pool for this session. Verify: {validation_url}",
-                file=sys.stderr,
-            )
+            if "verify" in validation_url.lower() or self._is_account_level_403(error_text):
+                print(
+                    f"[Agent] {account_name} requires verification (403). Removed from rotation pool for this session. Verify: {validation_url}",
+                    file=sys.stderr,
+                )
+            else:
+                print(
+                    f"[Agent] {account_name} removed from active rotation pool for this session.",
+                    file=sys.stderr,
+                )
 
             if not self.credential_pool:
                 self.credentials = None
@@ -2643,6 +2823,223 @@ class Agent:
             return self.backup_model
         return self.model
 
+    def _antigravity_models_to_try(self) -> list[str]:
+        """Walk configured Antigravity primary and backup Hydrogen tiers cleanly."""
+        chain: list[str] = []
+        table = BACKUP_MODELS.get(self.client_type, {})
+        cur = self._get_active_model()
+        while cur and cur not in chain:
+            chain.append(cur)
+            if self._using_backup_model:
+                break
+            nxt = table.get(cur)
+            cur = nxt if nxt else None
+        return chain
+
+    def _is_in_cooldown(self) -> bool:
+        key = getattr(self, "_cooldown_key", None)
+        if not key or _cooldown_duration_seconds() <= 0:
+            return False
+        now = time.monotonic()
+        with _PROVIDER_COOLDOWN_LOCK:
+            until = _PROVIDER_COOLDOWN_UNTIL.get(key)
+            if until is None:
+                return False
+            if now >= until:
+                _PROVIDER_COOLDOWN_UNTIL.pop(key, None)
+                return False
+            return True
+
+    def _mark_cooldown(self) -> None:
+        key = getattr(self, "_cooldown_key", None)
+        ttl = _cooldown_duration_seconds()
+        if not key or ttl <= 0:
+            return
+        with _PROVIDER_COOLDOWN_LOCK:
+            _PROVIDER_COOLDOWN_UNTIL[key] = time.monotonic() + ttl
+
+    def _can_fallback_to_gemini_web(self) -> bool:
+        return bool(
+            getattr(self, "_fallback_to_web", False)
+            and getattr(self, "client_type", "") == "ANTIGRAVITY"
+        )
+
+    def _activate_gemini_web_fallback(
+        self,
+        reason: str = "",
+        *,
+        mark_cooldown: bool = True,
+        notify: bool = True,
+    ) -> _gw.WebSessionState:
+        """Promote this Agent from Antigravity to zero-login GEMINI-WEB (`auto` -> 4 Hydrogen)."""
+        if getattr(self, "_fallback_origin_client_type", None) is None:
+            self._fallback_origin_client_type = getattr(self, "client_type", "ANTIGRAVITY")
+        if getattr(self, "_fallback_origin_model", None) is None:
+            self._fallback_origin_model = getattr(self, "model", ANTIGRAVITY_DEFAULT_MODEL)
+
+        if mark_cooldown:
+            self._mark_cooldown()
+
+        web_target_model = "auto"
+        orig_model = getattr(self, "_fallback_origin_model", None)
+        if orig_model:
+            low_orig = str(orig_model).strip().lower()
+            if low_orig in ("auto", "default") or _gw.normalize_model_key(orig_model) in MODELS:
+                web_target_model = orig_model
+
+        self.client_type = "GEMINI-WEB"
+        self.model = web_target_model
+        self.backup_model = None
+        self._using_backup_model = False
+        self._current_cred_index = 0
+        self.CLIENT_ID = ""
+        self.CLIENT_SECRET = ""
+        self.SCOPES = []
+        self._init_gemini_web_provider(
+            cookies=getattr(self, "_web_cookie_opt", None),
+            at_token=getattr(self, "_web_at_token_opt", ""),
+            email=getattr(self, "_web_email_opt", None),
+        )
+        web_state = _gw.new_web_state(self)
+
+        if notify and not getattr(self, "_warned_web_fallback", False):
+            self._warned_web_fallback = True
+            origin_model = self._fallback_origin_model or ANTIGRAVITY_DEFAULT_MODEL
+            detail = f" ({reason})" if reason else ""
+            msg = (
+                f"[Agent] All Antigravity accounts/models exhausted for '{origin_model}'{detail}; "
+                "switched this session to Gemini Web (`auto` -> 4 Hydrogen)."
+            )
+            _gw._emit_runtime_warning(self, msg)
+        elif not notify and not getattr(self, "_warned_web_fallback", False):
+            self._warned_web_fallback = True
+            _gw._emit_runtime_warning(
+                self,
+                f"[Agent] Using Gemini Web (`auto` -> 4 Hydrogen) fallback ({reason or 'Antigravity unavailable'}).",
+            )
+        return web_state
+
+    def _extract_web_failover_payload(
+        self,
+        prompt: str | list[dict[str, Any]],
+        files: list[Any] | None = None,
+    ) -> tuple[str, list[Any] | None, list[dict[str, Any]] | None, bool]:
+        """Translate a raw prompt or Antigravity conversation trace for Gemini Web execution."""
+        extra_files: list[Any] = list(files or ())
+        if isinstance(prompt, str):
+            return prompt, (extra_files or None), None, False
+
+        trace = list(prompt or ())
+        if not trace:
+            return "Continue.", (extra_files or None), None, False
+
+        prior_turns: list[dict[str, Any]] | None = None
+        target_msg: dict[str, Any]
+        if trace[-1].get("role") == "user":
+            prior_turns = trace[:-1] or None
+            target_msg = trace[-1]
+        else:
+            prior_turns = trace
+            target_msg = {"role": "user", "parts": [{"text": "Continue."}]}
+
+        text_blocks: list[str] = []
+        is_tool_followup = False
+        for part in target_msg.get("parts", []):
+            if not isinstance(part, dict):
+                continue
+            if "functionResponse" in part:
+                is_tool_followup = True
+                fr = part["functionResponse"]
+                resp_body = fr.get("response", {})
+                if isinstance(resp_body, dict) and list(resp_body.keys()) == ["result"]:
+                    payload_val = resp_body["result"]
+                else:
+                    payload_val = resp_body
+                if isinstance(payload_val, (dict, list)):
+                    resp_str = json.dumps(payload_val, ensure_ascii=False, default=str)
+                else:
+                    resp_str = str(payload_val)
+                text_blocks.append(f"[TOOL RESPONSE FOR {fr.get('name') or 'tool'}]:\n{resp_str}")
+            elif "text" in part and part["text"]:
+                text_blocks.append(str(part["text"]))
+            elif "inlineData" in part or "inlineFilePath" in part:
+                extra_files.append(part)
+
+        effective_text = "\n\n".join(text_blocks).strip() or "Continue."
+        return effective_text, (extra_files or None), prior_turns, is_tool_followup
+
+    def _run_web_blocking_failover(
+        self,
+        prompt: str | list[dict[str, Any]],
+        files: list[Any] | None = None,
+        *,
+        reason: str = "",
+    ) -> Response:
+        web_state = self._activate_gemini_web_fallback(reason)
+        w_prompt, w_files, prior_turns, is_tool_followup = self._extract_web_failover_payload(prompt, files)
+        trace_ref = prompt if isinstance(prompt, list) else []
+        return _gw.execute_blocking_core(
+            self,
+            prompt=w_prompt,
+            files=w_files,
+            state=web_state,
+            trace=trace_ref,
+            prior_turns=prior_turns,
+            is_tool_followup=is_tool_followup,
+        )
+
+    def _evaluate_antigravity_http_error(
+        self,
+        status_code: int,
+        err_text: str,
+        current_creds: Credentials,
+        *,
+        active_model: str,
+        is_last_ep: bool,
+        cand_idx: int,
+        total_cands: int,
+        capacity_retried: bool,
+        context_label: str = "",
+    ) -> tuple[str, str, float]:
+        """Classify an Antigravity HTTP error uniformly for blocking, stream, and image paths."""
+        last_error = f"HTTP {status_code}: {err_text}"
+        account = getattr(current_creds, 'account_name', 'unknown')
+        prefix = f"{context_label} " if context_label else ""
+
+        if status_code == 401:
+            self._quarantine_credential(current_creds, last_error)
+            print(f"[Agent] {prefix}Unauthorized on {account} ({active_model}); rotating account.", file=sys.stderr)
+            return "quarantine_break", last_error, 0.0
+
+        if status_code == 403:
+            if self._is_account_level_403(err_text) or is_last_ep:
+                self._quarantine_credential(current_creds, err_text)
+                return "quarantine_break", last_error, 0.0
+            return "next_endpoint", last_error, 0.0
+
+        if status_code == 404 and not is_last_ep:
+            return "next_endpoint", last_error, 0.0
+
+        if status_code == 429:
+            delay = self._parse_retry_delay_seconds(err_text)
+            if (
+                delay is not None
+                and 0 < delay <= 5.0
+                and not capacity_retried
+                and cand_idx >= total_cands - 1
+            ):
+                return "sleep_retry", last_error, delay
+            print(f"[Agent] {prefix}Retryable error on {account} ({active_model}): {status_code}", file=sys.stderr)
+            return "rotate", last_error, 0.0
+
+        if self._is_retryable_error(status_code, err_text):
+            if not is_last_ep:
+                return "next_endpoint", last_error, 0.0
+            print(f"[Agent] {prefix}Retryable error on {account} ({active_model}): {status_code}", file=sys.stderr)
+            return "rotate", last_error, 0.0
+
+        return "fatal", last_error, 0.0
+
     def _switch_to_backup_model(self) -> bool:
         """
         Switch to the backup model if available.
@@ -2677,27 +3074,30 @@ class Agent:
 
     def _load_codex_credentials(self) -> list:
         """
-        Load Codex credentials from JSON files in the creds directory.
+        Load Codex credentials from configured creds directories.
         Returns list of CodexCredential objects.
         """
         pool = []
-        if not self.creds_dir.exists():
-            return pool
-
-        # Build full sorted list of all JSON files
-        all_files = sorted(self.creds_dir.glob("*.json"))
-
-        # Honor primary_account: load the pinned credential first
+        seen_paths: set[Path] = set()
+        seen_names: set[str] = set()
+        all_files: list[Path] = []
         primary_path = self._primary_creds_path
-        ordered_files = []
         if primary_path and primary_path.exists():
-            ordered_files.append(primary_path)
-        for fp in all_files:
-            if primary_path and fp.resolve() == primary_path.resolve():
-                continue  # already added first
-            ordered_files.append(fp)
+            all_files.append(primary_path)
+            seen_paths.add(primary_path.resolve())
+            seen_names.add(primary_path.name)
+        for cdir in getattr(self, "_creds_search_dirs", [self.creds_dir]):
+            if not cdir.exists():
+                continue
+            for fp in sorted(cdir.glob("*.json")):
+                resolved = fp.resolve()
+                if resolved in seen_paths or fp.name in seen_names:
+                    continue
+                seen_paths.add(resolved)
+                seen_names.add(fp.name)
+                all_files.append(fp)
 
-        for filepath in ordered_files:
+        for filepath in all_files:
             try:
                 with open(filepath, "r") as f:
                     data = json.load(f)
@@ -3875,11 +4275,18 @@ class Agent:
         return bool(match and int(match.group(1)) >= 3)
 
     def _build_thinking_config(self, active_model: str) -> dict[str, Any] | None:
-        """Build camelCase thinkingConfig tailored to the active model."""
+        """Build camelCase thinkingConfig tailored to the active model and effort tier."""
         if not self._is_antigravity_thinking_model(active_model):
             return None
-        if active_model.startswith("gemini-3") or "-gemini-3" in active_model:
-            return {"thinkingLevel": "HIGH", "includeThoughts": True}
+        lower = (active_model or "").lower()
+        if lower.endswith("-low") or "-low-" in lower:
+            return {"thinkingLevel": "LOW", "includeThoughts": True}
+        if lower.endswith("-medium") or "-medium-" in lower:
+            return {"thinkingLevel": "MEDIUM", "includeThoughts": True}
+        if lower.endswith("-high") or lower.endswith("-xhigh") or lower.startswith("gemini-3") or "-gemini-3" in lower:
+            if lower.startswith("gemini-3") or "-gemini-3" in lower:
+                return {"thinkingLevel": "HIGH", "includeThoughts": True}
+            return {"thinkingBudget": 16000, "includeThoughts": True}
         return {"thinkingBudget": 16000, "includeThoughts": True}
 
     def _build_antigravity_request(
@@ -4119,22 +4526,23 @@ class Agent:
             return await self._generate_codex(session, index, prompt, creds, files)
 
         base_urls = self._get_antigravity_base_urls()
-        models_to_try = [self._get_active_model()]
-        if not self._using_backup_model and self.backup_model and self.backup_model not in models_to_try:
-            models_to_try.append(self.backup_model)
+        models_to_try = self._antigravity_models_to_try()
 
         for model_idx, active_model in enumerate(models_to_try):
             if model_idx > 0:
                 print(f"[Agent] Switching to backup model: {active_model}")
             candidates = self._ordered_credential_candidates(creds if model_idx == 0 else None)
 
-            for current_creds in candidates:
+            for cand_idx, current_creds in enumerate(candidates):
                 project_id = getattr(current_creds, 'project_id', None)
                 if not project_id:
                     continue
 
-                if current_creds.expired:
+                if getattr(current_creds, 'expired', False) or not getattr(current_creds, 'token', None):
                     self._ensure_active_token(current_creds)
+                if not getattr(current_creds, 'token', None):
+                    self._quarantine_credential(current_creds, "Token refresh produced empty access token")
+                    continue
 
                 action, payload, headers = self._build_antigravity_request(
                     current_creds.token, project_id, active_model, prompt, files, stream=False
@@ -4157,8 +4565,9 @@ class Agent:
                                     if response.status == 401 and not auth_retried:
                                         auth_retried = True
                                         self._ensure_active_token(current_creds)
-                                        headers['Authorization'] = f'Bearer {current_creds.token}'
-                                        continue
+                                        if getattr(current_creds, 'token', None):
+                                            headers['Authorization'] = f'Bearer {current_creds.token}'
+                                            continue
 
                                     if response.status == 200:
                                         data = await response.json()
@@ -4166,38 +4575,28 @@ class Agent:
                                         return self._parse_response(data)
 
                                     err_text = await response.text()
-                                    last_error = f"HTTP {response.status}: {err_text}"
-
-                                    if response.status == 403:
-                                        if self._is_account_level_403(err_text) or is_last_ep:
-                                            if not self._quarantine_credential(current_creds, err_text):
-                                                return Response(error=f"All credentials and models exhausted. Last error: {last_error}")
-                                            quarantined = True
-                                            break
-                                        break  # Try next endpoint
-
-                                    if response.status == 404 and not is_last_ep:
-                                        break  # Try next endpoint
-
-                                    if response.status == 429:
-                                        delay = self._parse_retry_delay_seconds(err_text)
-                                        if delay is not None and 0 < delay <= 5.0 and not capacity_retried:
-                                            capacity_retried = True
-                                            await asyncio.sleep(delay)
-                                            continue
-                                        account = getattr(current_creds, 'account_name', 'unknown')
-                                        print(f"[Agent] Retryable error on {account} ({active_model}): {response.status}", file=sys.stderr)
+                                    verdict, last_error, delay = self._evaluate_antigravity_http_error(
+                                        response.status,
+                                        err_text,
+                                        current_creds,
+                                        active_model=active_model,
+                                        is_last_ep=is_last_ep,
+                                        cand_idx=cand_idx,
+                                        total_cands=len(candidates),
+                                        capacity_retried=capacity_retried,
+                                    )
+                                    if verdict == "sleep_retry":
+                                        capacity_retried = True
+                                        await asyncio.sleep(delay)
+                                        continue
+                                    if verdict == "quarantine_break":
+                                        quarantined = True
+                                        break
+                                    if verdict == "next_endpoint":
+                                        break
+                                    if verdict == "rotate":
                                         should_rotate = True
                                         break
-
-                                    if self._is_retryable_error(response.status, err_text):
-                                        if not is_last_ep:
-                                            break  # Try fallback endpoint before rotating credential
-                                        account = getattr(current_creds, 'account_name', 'unknown')
-                                        print(f"[Agent] Retryable error on {account} ({active_model}): {response.status}", file=sys.stderr)
-                                        should_rotate = True
-                                        break
-
                                     return Response(error=last_error)
                                 finally:
                                     self._unregister_active_http_response(response)
@@ -4214,6 +4613,13 @@ class Agent:
                     if quarantined or should_rotate:
                         break
 
+        if self._can_fallback_to_gemini_web():
+            return await asyncio.to_thread(
+                self._run_web_blocking_failover,
+                prompt,
+                files,
+                reason=str(last_error or "no usable Antigravity credentials"),
+            )
         return Response(error=f"All credentials and models exhausted. Last error: {last_error}")
 
     async def _generate_stream(self, session: aiohttp.ClientSession, prompt: str | list[dict],
@@ -4234,22 +4640,23 @@ class Agent:
             return
 
         base_urls = self._get_antigravity_base_urls()
-        models_to_try = [self._get_active_model()]
-        if not self._using_backup_model and self.backup_model and self.backup_model not in models_to_try:
-            models_to_try.append(self.backup_model)
+        models_to_try = self._antigravity_models_to_try()
 
         for model_idx, active_model in enumerate(models_to_try):
             if model_idx > 0:
                 print(f"[Agent] Switching to backup model: {active_model}")
             candidates = self._ordered_credential_candidates(creds if model_idx == 0 else None)
 
-            for current_creds in candidates:
+            for cand_idx, current_creds in enumerate(candidates):
                 project_id = getattr(current_creds, 'project_id', None)
                 if not project_id:
                     continue
 
-                if current_creds.expired:
+                if getattr(current_creds, 'expired', False) or not getattr(current_creds, 'token', None):
                     self._ensure_active_token(current_creds)
+                if not getattr(current_creds, 'token', None):
+                    self._quarantine_credential(current_creds, "Token refresh produced empty access token")
+                    continue
 
                 action, payload, headers = self._build_antigravity_request(
                     current_creds.token, project_id, active_model, prompt, files, stream=True
@@ -4272,44 +4679,35 @@ class Agent:
                                     if response.status == 401 and not auth_retried:
                                         auth_retried = True
                                         self._ensure_active_token(current_creds)
-                                        headers['Authorization'] = f'Bearer {current_creds.token}'
-                                        continue
+                                        if getattr(current_creds, 'token', None):
+                                            headers['Authorization'] = f'Bearer {current_creds.token}'
+                                            continue
 
                                     if response.status != 200:
                                         err_text = await response.text()
-                                        last_error = f"HTTP {response.status}: {err_text}"
-
-                                        if response.status == 403:
-                                            if self._is_account_level_403(err_text) or is_last_ep:
-                                                if not self._quarantine_credential(current_creds, err_text):
-                                                    yield f"[Stream Error: All credentials and models exhausted. Last error: {last_error}]"
-                                                    return
-                                                quarantined = True
-                                                break
-                                            break  # Try next endpoint
-
-                                        if response.status == 404 and not is_last_ep:
-                                            break  # Try next endpoint
-
-                                        if response.status == 429:
-                                            delay = self._parse_retry_delay_seconds(err_text)
-                                            if delay is not None and 0 < delay <= 5.0 and not capacity_retried:
-                                                capacity_retried = True
-                                                await asyncio.sleep(delay)
-                                                continue
-                                            account = getattr(current_creds, 'account_name', 'unknown')
-                                            print(f"[Agent] Stream retryable error on {account} ({active_model}): {response.status}", file=sys.stderr)
+                                        verdict, last_error, delay = self._evaluate_antigravity_http_error(
+                                            response.status,
+                                            err_text,
+                                            current_creds,
+                                            active_model=active_model,
+                                            is_last_ep=is_last_ep,
+                                            cand_idx=cand_idx,
+                                            total_cands=len(candidates),
+                                            capacity_retried=capacity_retried,
+                                            context_label="Stream",
+                                        )
+                                        if verdict == "sleep_retry":
+                                            capacity_retried = True
+                                            await asyncio.sleep(delay)
+                                            continue
+                                        if verdict == "quarantine_break":
+                                            quarantined = True
+                                            break
+                                        if verdict == "next_endpoint":
+                                            break
+                                        if verdict == "rotate":
                                             should_rotate = True
                                             break
-
-                                        if self._is_retryable_error(response.status, err_text):
-                                            if not is_last_ep:
-                                                break
-                                            account = getattr(current_creds, 'account_name', 'unknown')
-                                            print(f"[Agent] Stream retryable error on {account} ({active_model}): {response.status}", file=sys.stderr)
-                                            should_rotate = True
-                                            break
-
                                         yield f"Error {response.status}: {err_text}"
                                         return
 
@@ -4404,6 +4802,9 @@ class Agent:
                     if quarantined or should_rotate:
                         break
 
+        if self._can_fallback_to_gemini_web():
+            yield {"type": "_fallback_web", "content": str(last_error or "no usable Antigravity credentials")}
+            return
         yield f"[Stream Error: All credentials and models exhausted. Last error: {last_error}]"
 
     async def _batch_process(self, prompts: list[str], files: list[str] = None) -> dict[str, Response]:
@@ -4448,13 +4849,16 @@ class Agent:
         base_urls = self._get_antigravity_base_urls()
         timeout = aiohttp.ClientTimeout(total=180)
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            for current_creds in candidates:
+            for cand_idx, current_creds in enumerate(candidates):
                 project_id = getattr(current_creds, 'project_id', None)
                 if not project_id:
                     continue
 
-                if current_creds.expired:
+                if getattr(current_creds, 'expired', False) or not getattr(current_creds, 'token', None):
                     self._ensure_active_token(current_creds)
+                if not getattr(current_creds, 'token', None):
+                    self._quarantine_credential(current_creds, "Token refresh produced empty access token")
+                    continue
 
                 # Build contents with optional input images
                 parts = [{"text": prompt}]
@@ -4514,8 +4918,9 @@ class Agent:
                                     if response.status == 401 and not auth_retried:
                                         auth_retried = True
                                         self._ensure_active_token(current_creds)
-                                        headers['Authorization'] = f'Bearer {current_creds.token}'
-                                        continue
+                                        if getattr(current_creds, 'token', None):
+                                            headers['Authorization'] = f'Bearer {current_creds.token}'
+                                            continue
 
                                     if response.status == 200:
                                         raw_text = await response.text()
@@ -4556,38 +4961,29 @@ class Agent:
                                         }
 
                                     err_text = await response.text()
-                                    last_error = f"HTTP {response.status}: {err_text}"
-
-                                    if response.status == 403:
-                                        if self._is_account_level_403(err_text) or is_last_ep:
-                                            if not self._quarantine_credential(current_creds, err_text):
-                                                return {"error": f"All credentials exhausted. Last error: {last_error}"}
-                                            quarantined = True
-                                            break
+                                    verdict, last_error, delay = self._evaluate_antigravity_http_error(
+                                        response.status,
+                                        err_text,
+                                        current_creds,
+                                        active_model=model,
+                                        is_last_ep=is_last_ep,
+                                        cand_idx=cand_idx,
+                                        total_cands=len(candidates),
+                                        capacity_retried=capacity_retried,
+                                        context_label="Image gen",
+                                    )
+                                    if verdict == "sleep_retry":
+                                        capacity_retried = True
+                                        await asyncio.sleep(delay)
+                                        continue
+                                    if verdict == "quarantine_break":
+                                        quarantined = True
                                         break
-
-                                    if response.status == 404 and not is_last_ep:
+                                    if verdict == "next_endpoint":
                                         break
-
-                                    if response.status == 429:
-                                        delay = self._parse_retry_delay_seconds(err_text)
-                                        if delay is not None and 0 < delay <= 5.0 and not capacity_retried:
-                                            capacity_retried = True
-                                            await asyncio.sleep(delay)
-                                            continue
-                                        account = getattr(current_creds, 'account_name', 'unknown')
-                                        print(f"[Agent] Image gen retryable error on {account}: {response.status}", file=sys.stderr)
+                                    if verdict == "rotate":
                                         should_rotate = True
                                         break
-
-                                    if self._is_retryable_error(response.status, err_text):
-                                        if not is_last_ep:
-                                            break
-                                        account = getattr(current_creds, 'account_name', 'unknown')
-                                        print(f"[Agent] Image gen retryable error on {account}: {response.status}", file=sys.stderr)
-                                        should_rotate = True
-                                        break
-
                                     return {"error": last_error}
                                 finally:
                                     self._unregister_active_http_response(response)
@@ -4610,20 +5006,81 @@ class Agent:
     # SECTION 4: PUBLIC API
     # =========================================================================
 
-    async def _iterate_generator(self, prompt: str | list[dict], files: list[str] = None) -> AsyncGenerator[
-        StreamChunk, None]:
+    async def _iterate_generator(
+        self,
+        prompt: str | list[dict],
+        files: list[str] = None,
+        *,
+        failover_sink: dict[str, Any] | None = None,
+    ) -> AsyncGenerator[StreamChunk, None]:
         """
         Internal async generator that yields StreamChunk objects.
-        This contains the core logic previously in `iterate`.
+        Automatically promotes to Gemini Web streaming if Antigravity exhausts all credentials/models.
         """
-        # Regex to find bold headings like **Heading**
-        # We look for the closing ** to trigger the topic
-
-        # Generator state
         thought_buffer = ""
         heading_pattern = re.compile(r'\*\*(.*?)\*\*')
 
-        # total which is too short for complex tasks. 10800s = 3 hours.
+        async def _stream_web_fallback(reason: str) -> AsyncGenerator[StreamChunk, None]:
+            web_state = self._activate_gemini_web_fallback(reason)
+            w_prompt, w_files, prior_turns, is_tool_followup = self._extract_web_failover_payload(prompt, files)
+            trace_ref = prompt if isinstance(prompt, list) else []
+            if failover_sink is not None:
+                failover_sink["promoted_web"] = True
+                failover_sink["web_state"] = web_state
+                sr_obj = failover_sink.get("sr")
+                if sr_obj is not None:
+                    sr_obj._web_state = web_state
+
+            def _on_meta(meta: dict[str, Any]) -> None:
+                if failover_sink is not None and meta:
+                    failover_sink["meta"] = meta
+                    sr_obj = failover_sink.get("sr")
+                    if sr_obj is not None:
+                        sr_obj._meta = meta
+                        if "authoritative_text" in meta:
+                            sr_obj._authoritative_text = meta["authoritative_text"]
+
+            loop = asyncio.get_running_loop()
+            queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
+            stop_flag = threading.Event()
+
+            def _producer() -> None:
+                try:
+                    for ch in _gw.stream_web_chunks(
+                        self,
+                        prompt=w_prompt,
+                        files=w_files,
+                        state=web_state,
+                        trace=trace_ref,
+                        prior_turns=prior_turns,
+                        is_tool_followup=is_tool_followup,
+                        on_meta=_on_meta,
+                    ):
+                        if stop_flag.is_set():
+                            break
+                        loop.call_soon_threadsafe(queue.put_nowait, ("chunk", ch))
+                except BaseException as exc:
+                    loop.call_soon_threadsafe(queue.put_nowait, ("exc", exc))
+                finally:
+                    loop.call_soon_threadsafe(queue.put_nowait, ("done", None))
+
+            worker = threading.Thread(target=_producer, daemon=True)
+            worker.start()
+            try:
+                while True:
+                    kind_tag, payload = await queue.get()
+                    if kind_tag == "done":
+                        break
+                    if kind_tag == "exc":
+                        if isinstance(payload, AgentCancelled):
+                            raise payload
+                        yield StreamChunk(error=str(payload) or repr(payload))
+                        break
+                    yield payload
+            finally:
+                stop_flag.set()
+
+        # 10800s = 3 hours.
         _timeout = aiohttp.ClientTimeout(total=10800, sock_connect=30, sock_read=300)
         try:
             async with aiohttp.ClientSession(timeout=_timeout) as session:
@@ -4633,35 +5090,31 @@ class Agent:
                             kind = chunk.get("type")
                             content = chunk.get("content", "")
 
-                            if kind == "thought":
-                                # Simplification: Yield content immediately
+                            if kind == "_fallback_web":
+                                async for wchunk in _stream_web_fallback(str(content or "")):
+                                    yield wchunk
+                                return
 
-                                # Buffer logic for topic detection
+                            if kind == "thought":
                                 thought_buffer += content
 
                                 topic = None
-                                # Check for completion
                                 match = heading_pattern.search(thought_buffer)
                                 if match:
                                     topic = match.group(1).strip()
-                                    # Clear buffer up to end of match to avoid re-triggering
                                     thought_buffer = thought_buffer[match.end():]
                                 else:
-                                    # Prune buffer loosely
                                     if len(thought_buffer) > 200:
-                                        # Keep last 50 chars to allow for split **
                                         thought_buffer = thought_buffer[-50:]
 
                                 yield StreamChunk(thought=content, thought_topic=topic)
 
                             elif kind == "function_call":
-                                # Handle tool call from stream
-                                fc_data = content  # content is a dict with name, args, thought_signature
+                                fc_data = content
                                 tc = ToolCall(
                                     name=fc_data.get("name", ""),
                                     args=fc_data.get("args", {}),
                                 )
-                                # Set thought signature internally
                                 tc.thought_signature = fc_data.get("thought_signature")
                                 yield StreamChunk(tool_call=tc)
 
@@ -4669,33 +5122,81 @@ class Agent:
                                 yield StreamChunk(finish_reason=content)
 
                             elif kind == "grounding_metadata":
-                                # Parse grounding metadata from stream using helper
                                 gm = self._parse_grounding_metadata(content)
                                 yield StreamChunk(grounding_metadata=gm)
 
                             elif kind == "thought_signature":
-                                # Yield thought signature for non-FC responses
                                 yield StreamChunk(thought_signature=content)
 
                             elif kind == "codex_reasoning":
-                                # Codex encrypted reasoning item — store for trace replay on next turn
                                 yield StreamChunk(codex_reasoning=content)
 
                             elif kind == "error":
                                 yield StreamChunk(error=str(content))
 
                             else:
-                                # Text
                                 if thought_buffer: thought_buffer = ""
                                 yield StreamChunk(text=content)
 
                         else:
-                            # Raw string/error
                             yield StreamChunk(error=str(chunk))
                 except (GeneratorExit, asyncio.CancelledError):
                     return
         except (GeneratorExit, asyncio.CancelledError):
             return
+
+    def _build_streaming_response(
+        self,
+        prompt_or_trace: str | list[dict],
+        *,
+        on_complete: Callable[[StreamingResponse], None],
+        files: list[str] | None = None,
+        trace: list[dict[str, Any]] | None = None,
+        session: AgentSession | None = None,
+    ) -> StreamingResponse:
+        """Create a StreamingResponse that keeps trace, WebSessionState, and AgentSession synced on failover."""
+        failover_sink: dict[str, Any] = {}
+        iterator = self._sync_iterator(
+            self._iterate_generator(prompt_or_trace, files=files, failover_sink=failover_sink)
+        )
+
+        def _wrapped_complete(sr: StreamingResponse) -> None:
+            promoted = bool(failover_sink.get("promoted_web"))
+            if promoted:
+                ws = failover_sink.get("web_state")
+                meta = failover_sink.get("meta") or {}
+                sr._agent = self
+                sr._web_state = ws
+                sr._meta = meta
+                if "authoritative_text" in meta:
+                    sr._authoritative_text = meta["authoritative_text"]
+                if ws is not None:
+                    _gw._notify_runtime_issues(
+                        self,
+                        ws,
+                        badge=meta.get("badge"),
+                        banner=meta.get("banner"),
+                        ok=sr.ok,
+                        has_tool_calls=sr.has_tool_calls,
+                        text=sr.text,
+                        code_blocks=sr.code_blocks,
+                    )
+            on_complete(sr)
+            if promoted and session is not None:
+                if sr._web_state is not None:
+                    session._web_state = sr._web_state
+                sync_cb = lambda _sr: session._sync_snapshot()
+                sr._session_sync = sync_cb
+                session._sync_snapshot()
+
+        sr = StreamingResponse(
+            iterator,
+            on_complete=_wrapped_complete,
+            agent=self,
+            trace=trace,
+        )
+        failover_sink["sr"] = sr
+        return sr
 
     def _sync_iterator(self, async_gen):
         """
@@ -4797,8 +5298,6 @@ class Agent:
             if stream:
                 if auto_execute:
                     raise ValueError("auto_execute is not supported with stream=True")
-                # Reuse the already-built trace so attachments are read and encoded once, not twice.
-                iterator = self._sync_iterator(self._iterate_generator(list(initial_trace), files=None))
 
                 # Callback to store model response in trace after stream is consumed
                 # This is necessary for tools.respond() to work correctly
@@ -4825,9 +5324,13 @@ class Agent:
                         else:
                             sr._trace.append({"role": "model", "parts": [part]})
 
-                # Inject context for tool handling
-                return StreamingResponse(iterator, on_complete=on_stream_complete,
-                                         agent=self, trace=initial_trace.copy())
+                # Reuse the already-built trace so attachments are read and encoded once, not twice.
+                return self._build_streaming_response(
+                    list(initial_trace),
+                    on_complete=on_stream_complete,
+                    files=None,
+                    trace=initial_trace.copy(),
+                )
 
             results = asyncio.run(self._batch_process([prompt], files=files))
             response = results[prompt]
@@ -5117,8 +5620,22 @@ class Agent:
             person_generation=person_generation,
         ))
 
-        # Handle errors
+        # Handle errors (with final Gemini Web fallback when Antigravity creds exhaust)
         if "error" in result and result["error"]:
+            if (
+                "All credentials exhausted" in str(result["error"])
+                and self._can_fallback_to_gemini_web()
+            ):
+                self._activate_gemini_web_fallback(str(result["error"]))
+                return _gw.generate_image(
+                    self,
+                    prompt=prompt,
+                    system_prompt=system_prompt,
+                    files=files,
+                    model="default",
+                    aspect_ratio=aspect_ratio,
+                    save_path=save_path,
+                )
             return ImageResponse(error=result["error"])
 
         # Decode and save images

@@ -376,11 +376,11 @@ def _extract_images_from_tool(name: str, args: dict, result: Any, project_dir: P
 def _user_message(error: Any) -> str:
     """Translate low-level provider/auth errors into accurate user-facing guidance."""
     text = str(error)
-    if text.startswith("No valid credentials found"):
+    if text.startswith("No valid credentials found") or "All credentials and models exhausted" in text:
         return (
-            "You are not signed in to the configured model provider. "
-            "By default o5 Shape uses zero-login Gemini Web (`client_type='GEMINI-WEB'`, `O5_MODEL=auto`). "
-            "Check your configured `O5_CLIENT_TYPE` / provider credentials and try again."
+            "You are not signed in to the configured model provider or all provider accounts reached quota limits. "
+            "By default o5 Shape uses Antigravity (`gemini-4-hydrogen-medium`) with automatic backup to zero-login Gemini Web. "
+            "Check your network connection or provider credentials and try again."
         )
     if "signed-out sessions cannot run Imagen" in text:
         return (
@@ -389,11 +389,11 @@ def _user_message(error: Any) -> str:
         )
     if "HTTP 401:" in text or "HTTP 403:" in text:
         return (
-            f"Gemini Web rejected the session ({text}). Retry in a moment to refresh the anonymous session, "
-            "or update saved cookies via `python ai/auth/gemini_web_auth.py`."
+            f"The model provider rejected the session ({text}). Retry in a moment to refresh or rotate sessions, "
+            "or check your configured provider credentials."
         )
     if "HTTP 429:" in text:
-        return "Gemini Web rate-limited the request (HTTP 429). Pause briefly and try again."
+        return "The model provider rate-limited the request (HTTP 429). Pause briefly and try again."
     return text
 
 
@@ -433,6 +433,8 @@ class JsonReporter(Reporter):
         self._pending = 0
         self._last_flush = time.time()
         self._blend_emitted = False
+        self._last_artifacts_sig: tuple | None = None
+        self._artifacts_lock = threading.Lock()
         self.project_slug: str | None = None
         self.experiment_id: str | None = None
         self.experiment_dir: Path | None = None
@@ -534,9 +536,11 @@ class JsonReporter(Reporter):
                     'old_experiment_id': prev_experiment_id or 'world_setup',
                     'experiment_id': new_experiment_id,
                     'chat_id': new_experiment_id,
+                    'experiment_path': str(self.experiment_dir),
                     'title': exp_title,
                     'is_world': False,
                 })
+            self.emit_artifacts_snapshot(force=True)
 
     # -- Model output -------------------------------------------------------
 
@@ -564,6 +568,98 @@ class JsonReporter(Reporter):
     def get_accumulated_text(self) -> str:
         with self._lock:
             return ''.join(self._accumulated_text)
+
+    def get_clean_summary_text(self) -> str:
+        """Return final summary prose, excluding leaked transient error banners and intermediate dumps."""
+        _noise = {
+            "I encountered an error doing what you asked. Could you try again?",
+            "Sorry, something went wrong. Please try your request again.",
+            "I seem to be encountering an error. Can I try something else for you?",
+        }
+        with self._lock:
+            entries = list(self._experiment_entries if self._experiment_entries is not None else self._entries)
+            raw_acc = ''.join(self._accumulated_text)
+
+        if entries:
+            last_tool_idx = -1
+            for idx, e in enumerate(entries):
+                if isinstance(e, dict) and e.get('type') == 'tool':
+                    last_tool_idx = idx
+            tail_segments = [
+                str(e.get('text') or '').strip()
+                for e in entries[last_tool_idx + 1:]
+                if isinstance(e, dict) and e.get('type') == 'assistant_text'
+                and str(e.get('text') or '').strip() not in _noise
+            ]
+            if tail_segments:
+                return "\n\n".join(s for s in tail_segments if s)
+            all_segments = [
+                str(e.get('text') or '').strip()
+                for e in entries
+                if isinstance(e, dict) and e.get('type') == 'assistant_text'
+                and str(e.get('text') or '').strip() not in _noise
+            ]
+            if all_segments:
+                return all_segments[-1]
+
+        cleaned = raw_acc.strip()
+        for msg in _noise:
+            cleaned = cleaned.replace(msg, "").strip()
+        return cleaned
+
+    def emit_artifacts_snapshot(self, *, force: bool = False) -> list[dict]:
+        """Scan active experiment or project deliverables and emit ``artifacts_updated`` on disk changes."""
+        store = getattr(self, 'store', None)
+        project_dir = getattr(self, 'project_dir', None)
+        if not store or not project_dir:
+            return []
+        project_path = Path(project_dir)
+        if not project_path.is_dir():
+            return []
+        exp_dir_val = getattr(self, 'experiment_dir', None)
+        exp_path = Path(exp_dir_val) if exp_dir_val else None
+        is_exp = exp_path is not None and exp_path.is_dir() and exp_path != project_path
+
+        try:
+            artifacts_list = (
+                store.scan_experiment_artifacts(project_path, exp_path)
+                if is_exp else store.scan_world_artifacts(project_path)
+            )
+        except Exception:
+            return []
+
+        sig = tuple((a.get('relative_path'), a.get('size', 0), a.get('mtime_ms', 0)) for a in artifacts_list)
+        lock = getattr(self, '_artifacts_lock', None) or getattr(self, '_lock', None)
+        if lock is not None:
+            with lock:
+                if not force and sig == getattr(self, '_last_artifacts_sig', None):
+                    return artifacts_list
+                self._last_artifacts_sig = sig
+        else:
+            if not force and sig == getattr(self, '_last_artifacts_sig', None):
+                return artifacts_list
+            self._last_artifacts_sig = sig
+
+        scan_dir = exp_path if is_exp else project_path
+        blend_file = store.blend_for(scan_dir) or (store.blend_for(project_path) if is_exp else None)
+        glb_file = store.glb_for(scan_dir) or (store.glb_for(project_path) if is_exp else None)
+        primary_world = store.primary_world_path(project_path)
+        exp_id = getattr(self, 'experiment_id', None) or ('world_setup' if not is_exp else exp_path.name)
+        self._emit('artifacts_updated', {
+            'slug': getattr(self, 'project_slug', None) or project_path.name,
+            'experiment_id': exp_id,
+            'chat_id': exp_id,
+            'experiment_path': str(scan_dir),
+            'project_dir': str(project_path),
+            'artifacts_list': artifacts_list,
+            'artifacts': [a['name'] for a in artifacts_list],
+            'has_blend': blend_file is not None,
+            'blend_path': str(blend_file) if blend_file else None,
+            'has_glb': glb_file is not None,
+            'glb_path': str(glb_file) if glb_file else None,
+            'has_scene': bool(blend_file or glb_file or primary_world),
+        })
+        return artifacts_list
 
     def text_done(self):
         self.flush_text()
@@ -608,6 +704,7 @@ class JsonReporter(Reporter):
 
         self._add(entry)
         self._emit('design_step', emit_data)
+        self.emit_artifacts_snapshot()
 
     # -- Tools --------------------------------------------------------------
 
@@ -676,6 +773,7 @@ class JsonReporter(Reporter):
             emit_data['produced'] = produced
 
         self._emit('tool_result', emit_data)
+        self.emit_artifacts_snapshot()
 
         # Notify frontend early if .blend file is available on disk
         if self.project_dir and not getattr(self, '_blend_emitted', False):
@@ -692,8 +790,11 @@ class JsonReporter(Reporter):
 
     def phase_started(self, phase, note=""):
         log(f"Phase: {phase}" + (f" ({note})" if note else ""))
-        self._add({'type': 'phase', 'phase': phase, 'note': note, 'time': time.time()})
-        self._emit('phase_started', {'phase': phase, 'note': note})
+        self._add({'type': 'phase', 'phase': phase, 'note': note, 'active': True, 'time': time.time()})
+        self._emit('phase_started', {'phase': phase, 'note': note, 'active': True})
+
+    def phase_ended(self, phase=None, ok=True):
+        self._emit('phase_ended', {'phase': phase, 'ok': bool(ok), 'time': time.time()})
 
     def phase_progress(self, phase, note="", detail="", progress=None):
         payload = {'phase': phase, 'note': note, 'detail': detail, 'progress': progress, 'time': time.time()}
@@ -865,6 +966,8 @@ class JsonReporter(Reporter):
         if self._experiment_log_path and experiment_activity_snapshot is not None:
             self._persist_experiment_activity(experiment_activity_snapshot)
 
+        self.emit_artifacts_snapshot(force=bool(force))
+
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Server
@@ -892,6 +995,15 @@ class Server:
         self._early_guidance_lock = threading.Lock()
         self.service_enabled = True
         self.explorer_mgr = ExplorerManager()
+
+    def _watch_artifacts(self, stop_event: threading.Event, reporter: Any) -> None:
+        """Poll active run outputs on disk so the Artifacts panel updates within ~1s."""
+        while not stop_event.wait(1.0):
+            try:
+                if reporter and hasattr(reporter, 'emit_artifacts_snapshot'):
+                    reporter.emit_artifacts_snapshot()
+            except Exception:
+                pass
 
     def _start_build_thread(self, target, run_id: str, workflow_id: str | None, req_id: int, fail_fn):
         """Atomically verify no build is active, clear cancel state, and launch the worker thread."""
@@ -1049,6 +1161,7 @@ class Server:
             self.store.base_dir = Path(path)
             self.store.base_dir.mkdir(parents=True, exist_ok=True)
             self.store.projects_dir.mkdir(parents=True, exist_ok=True)
+            os.environ.setdefault("O5_CREDS_DIR", str(self.store.base_dir / ".credentials"))
             def _bg_migrate():
                 try:
                     self.store.migrate_all(active_slug=self.active_slug)
@@ -1281,7 +1394,18 @@ class Server:
                     f"[Requested workflow tool `{workflow.tool_name}` (id={workflow.id})]\n\n{prompt}"
                     if workflow is not None else prompt
                 )
-                reply = world.chat(effective_prompt, files=files, experiment_id=experiment_id)
+                stop_watch = threading.Event()
+                watcher = threading.Thread(
+                    target=self._watch_artifacts,
+                    args=(stop_watch, reporter),
+                    daemon=True,
+                )
+                watcher.start()
+                try:
+                    reply = world.chat(effective_prompt, files=files, experiment_id=experiment_id)
+                finally:
+                    stop_watch.set()
+                    watcher.join(timeout=1.5)
                 active_exp = getattr(world, '_active_experiment', None) or experiment
 
                 final_status = (
@@ -1456,19 +1580,30 @@ class Server:
                         or (target_exp_dir / "design.md").is_file()
                     )
                 )
-                if target_exp and not has_contract:
-                    world.chat(
-                        instruction or "Continue cleanly from where we left off.",
-                        files=files,
-                        experiment_id=target_exp,
-                    )
-                    experiment = getattr(world, "_active_experiment", None) or world.project.experiment(target_exp)
-                else:
-                    experiment = world.resume(
-                        target_exp,
-                        instruction=instruction if instruction else None,
-                        files=files,
-                    )
+                stop_watch = threading.Event()
+                watcher = threading.Thread(
+                    target=self._watch_artifacts,
+                    args=(stop_watch, reporter),
+                    daemon=True,
+                )
+                watcher.start()
+                try:
+                    if target_exp and not has_contract:
+                        world.chat(
+                            instruction or "Continue cleanly from where we left off.",
+                            files=files,
+                            experiment_id=target_exp,
+                        )
+                        experiment = getattr(world, "_active_experiment", None) or world.project.experiment(target_exp)
+                    else:
+                        experiment = world.resume(
+                            target_exp,
+                            instruction=instruction if instruction else None,
+                            files=files,
+                        )
+                finally:
+                    stop_watch.set()
+                    watcher.join(timeout=1.5)
 
                 final_status = (
                     'complete'
@@ -1532,9 +1667,14 @@ class Server:
                     experiment = None
 
             exp_id = experiment.id if experiment else (getattr(reporter, 'experiment_id', None) or 'world_setup')
-            artifacts = []
-            if experiment and experiment.artifacts_dir.is_dir():
-                artifacts = [f.name for f in experiment.artifacts_dir.iterdir() if f.is_file()]
+            if reporter and hasattr(reporter, 'phase_ended'):
+                reporter.phase_ended(ok=(status == 'complete'))
+            exp_dir_path = Path(experiment.dir) if (experiment and hasattr(experiment, 'dir')) else None
+            if exp_dir_path and exp_dir_path.is_dir():
+                artifacts_list = self.store.scan_experiment_artifacts(project_dir, exp_dir_path)
+            else:
+                artifacts_list = self.store.scan_world_artifacts(project_dir)
+            artifacts = [a['name'] for a in artifacts_list]
 
             session_duration = max(0.0, time.time() - getattr(env, '_start_time', time.time()))
             base_duration = float(getattr(env, '_base_duration', 0.0) or 0.0)
@@ -1545,6 +1685,7 @@ class Server:
                 'slug': slug,
                 'chat_id': exp_id,
                 'experiment_id': exp_id,
+                'experiment_path': str(exp_dir_path) if exp_dir_path else str(project_dir),
                 'is_world': not bool(experiment),
                 'project_dir': str(project_dir),
                 'has_scene': has_scene,
@@ -1552,6 +1693,7 @@ class Server:
                 'blend_path': str(blend_file) if blend_file else None,
                 'glb_path': str(glb_file) if glb_file else None,
                 'artifacts': artifacts,
+                'artifacts_list': artifacts_list,
                 'duration': total_duration,
                 'fallback': bool(getattr(env, 'used_fallback', False)),
             }
@@ -1568,11 +1710,15 @@ class Server:
             if getattr(reporter, 'run_id', None):
                 fields['run_id'] = reporter.run_id
             reporter = getattr(env, 'reporter', None)
-            if reporter and hasattr(reporter, 'get_accumulated_text'):
+            if reporter and hasattr(reporter, 'get_clean_summary_text'):
+                acc_text = reporter.get_clean_summary_text()
+            elif reporter and hasattr(reporter, 'get_accumulated_text'):
                 acc_text = reporter.get_accumulated_text()
-                if acc_text:
-                    fields['text'] = acc_text
-                    fields['answer'] = {'summary': acc_text}
+            else:
+                acc_text = ""
+            if acc_text:
+                fields['text'] = acc_text
+                fields['answer'] = {'summary': acc_text}
             if scene_path:
                 fields['scene_path'] = scene_path
             if blend_file:

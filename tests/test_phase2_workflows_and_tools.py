@@ -144,7 +144,7 @@ def test_blender_visual_physics_defaults_classroom_guard_and_custom_failure(tmp_
     res_custom = wf.run(ctx, action="custom_script")
     assert res_custom["success"] is False and "simulation.py" in res_custom["summary"]
 
-    res_class = wf.run(ctx, action="classroom_spin")
+    res_class = wf.run(ctx, action="classroom_spin", preset="none")
     assert res_class["success"] is False and "classroom" in res_class["summary"].lower()
 
     exp = proj.experiment(prompt="fail_script")

@@ -21,8 +21,8 @@ from pathlib import Path
 
 from . import registry
 
-MODEL = "auto"
-CLIENT = "GEMINI-WEB"
+MODEL: str | None = None
+CLIENT: str | None = None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,18 +32,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-i", "--iterations", type=int, default=3)
     parser.add_argument("-v", "--variants", type=int, default=1)
     parser.add_argument("-o", "--out", default="", help="output directory for renders")
-    parser.add_argument("--model", default=MODEL)
+    parser.add_argument("--model", default=None)
     args = parser.parse_args(argv)
 
     if str(registry.REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(registry.REPO_ROOT))
     from ai import Agent
-    from model_config import DEFAULT_CLIENT_TYPE
+    from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL, client_type_for_model
 
     from . import design
 
     out = Path(args.out) if args.out else registry.EXP_ROOT / "projects" / "_gate"
-    agent = Agent(model=args.model, client_type=DEFAULT_CLIENT_TYPE if CLIENT == "GEMINI-WEB" else CLIENT)
+    chosen_model = args.model or MODEL or DEFAULT_MODEL
+    chosen_client = CLIENT or client_type_for_model(chosen_model, DEFAULT_CLIENT_TYPE)
+    agent = Agent(model=chosen_model, client_type=chosen_client)
     design.bind(agent, project_dir=out, out_dir=out / "design", iterations=args.iterations)
 
     if args.kind == "material":

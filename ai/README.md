@@ -1,6 +1,6 @@
 # AI Agent
 
-A pragmatic Python agent client that defaults to **zero-credential Gemini Web (`GEMINI-WEB`)** out of the box (serving `4 Hydrogen` anonymously via `Auto`), alongside optional `CODEX` and `ANTIGRAVITY` backends. It offers single-turn and conversational calls, streaming, Python tool calling, structured output, file inputs, image generation, parallel work, and automatic context compression.
+A pragmatic Python agent client that defaults to **Antigravity (`ANTIGRAVITY`, `gemini-4-hydrogen-medium`)** with automatic rotation across accounts and backup tiers (`medium -> low`), plus seamless failover to **zero-credential Gemini Web (`GEMINI-WEB`, `auto` -> `4 Hydrogen`)** when credentials are missing or all Antigravity accounts exhaust, alongside optional `CODEX` support. It offers single-turn and conversational calls, streaming, Python tool calling, structured output, file inputs, image generation, parallel work, and automatic context compression.
 
 
 ## What you can build
@@ -19,12 +19,12 @@ The package lives in the `ai/` directory. From its parent directory, install its
 pip install aiohttp requests pydantic google-auth
 ```
 
-By default, `Agent()` uses `client_type="GEMINI-WEB"` and `model="auto"` with **zero credentials required**:
+By default, `Agent()` uses `client_type="ANTIGRAVITY"` and `model="gemini-4-hydrogen-medium"` (failing over automatically to zero-login `GEMINI-WEB` `auto` if Antigravity credentials are missing or exhausted):
 
 ```python
 from ai import Agent
 
-# Zero credentials required (defaults to GEMINI-WEB Auto -> 4 Hydrogen)
+# Defaults to ANTIGRAVITY (gemini-4-hydrogen-medium) with GEMINI-WEB backup
 agent = Agent()
 response = agent.ask("Explain event sourcing in three bullets.")
 if response.ok:

@@ -1,0 +1,310 @@
+<title>Village Generalisation Study</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: a research note. Sticky contents rail on the left, one reading column on the right, figures set to the column's full width. */
+:root {
+  --bg: #f4f5f7; --surface: #fbfbfc; --ink: #141922; --muted: #596273; --line: #dde0e7; --line2: #c3c8d3;
+  --accent: #2641b5; --grey: #7f8aa0; --pale: #c4c9d4; --water: #dfe6f3; --good: #1f7a5c; --bad: #a8402f;
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1016; --surface: #12161e; --ink: #e8ebf1; --muted: #8e98a9; --line: #232a36; --line2: #384154;
+  --accent: #8ea5ff; --grey: #6f7a8e; --pale: #3b4456; --water: #1a2536; --good: #62c7a0; --bad: #ee8a78; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d1016; --surface: #12161e; --ink: #e8ebf1; --muted: #8e98a9; --line: #232a36; --line2: #384154;
+  --accent: #8ea5ff; --grey: #6f7a8e; --pale: #3b4456; --water: #1a2536; --good: #62c7a0; --bad: #ee8a78; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 16px/1.65 var(--sans); padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); -webkit-font-smoothing: antialiased }
+.frame { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 0 64px; align-items: start }
+nav { position: sticky; top: 28px; display: flex; flex-direction: column; gap: 3px; font-size: .84rem; padding-top: 6px }
+nav .k { font: 500 .66rem/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px }
+nav a { color: var(--muted); text-decoration: none; padding: 4px 0 4px 14px; border-left: 1px solid var(--line); transition: color .15s, border-color .15s }
+nav a:hover { color: var(--ink) } nav a.on { color: var(--ink); border-color: var(--accent) }
+main { min-width: 0; display: flex; flex-direction: column; gap: 88px }
+h1, h2, h3 { font-family: var(--serif); font-weight: 400; margin: 0; text-wrap: balance; letter-spacing: -.012em }
+h1 { font-size: clamp(2.5rem, 6.4vw, 4.4rem); line-height: 1; font-weight: 400 }
+h2 { font-size: clamp(1.7rem, 3.4vw, 2.25rem); line-height: 1.12 }
+h3 { font-size: 1.15rem; font-weight: 500 }
+p { margin: 0; max-width: 68ch; text-wrap: pretty }
+section { display: flex; flex-direction: column; gap: 22px; scroll-margin-top: 28px }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.eyebrow { font: 500 .68rem/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted) }
+.lede { font: 400 clamp(1.15rem, 2vw, 1.35rem)/1.5 var(--serif); color: var(--ink); max-width: 46ch }
+.muted { color: var(--muted) }
+.prose { display: flex; flex-direction: column; gap: 16px; color: color-mix(in srgb, var(--ink) 88%, var(--bg)) }
+.prose em { font-family: var(--serif); font-size: 1.04em }
+a { color: var(--accent) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+.title { display: flex; flex-direction: column; gap: 22px }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0; border-top: 1px solid var(--ink); }
+.facts div { padding: 14px 16px 14px 0; display: flex; flex-direction: column; gap: 3px; border-bottom: 1px solid var(--line) }
+.facts b { font: 500 1.35rem/1 var(--mono); letter-spacing: -.02em } .facts span { font-size: .76rem; color: var(--muted); line-height: 1.35 }
+figure { margin: 0; display: flex; flex-direction: column; gap: 12px }
+.fig { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 18px; min-width: 0 }
+figcaption { font-size: .86rem; color: var(--muted); display: flex; gap: 14px; max-width: 80ch; line-height: 1.5 }
+figcaption b { font: 500 .7rem/1.9 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); flex: none }
+canvas { display: block; width: 100%; height: auto }
+svg { display: block; width: 100%; height: auto; overflow: visible }
+svg text { font: 400 11px var(--mono); fill: var(--muted) }
+svg .strong { fill: var(--ink); font-weight: 500 }
+.row-ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px }
+.btn { border: 1px solid var(--line2); background: transparent; color: var(--ink); border-radius: 4px; padding: 7px 13px; font: 500 .8rem/1 var(--sans); cursor: pointer }
+.btn:hover { border-color: var(--ink) } .btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent) }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: .78rem; color: var(--muted); margin-top: 12px }
+.legend span { display: inline-flex; gap: 7px; align-items: center } .legend svg { width: 14px; height: 14px; display: inline-block }
+.seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 4px; overflow: hidden } .seg .btn { border: 0; border-radius: 0 }
+table { border-collapse: collapse; width: 100%; font-size: .86rem }
+th, td { padding: 10px 14px 10px 0; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font: 500 .66rem/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border-bottom-color: var(--ink) }
+td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap }
+.scroll { overflow-x: auto }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px }
+.callout { border-left: 2px solid var(--accent); padding: 2px 0 2px 18px; display: flex; flex-direction: column; gap: 6px; max-width: 68ch }
+.callout b { font-weight: 600 }
+.threats { display: flex; flex-direction: column; border-top: 1px solid var(--ink) }
+.threats div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 18px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: .92rem }
+.threats b { font-weight: 600 } .threats span { color: var(--muted) }
+pre { margin: 0; font: 400 .8rem/1.65 var(--mono); overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px }
+.fn { font-size: .8rem; color: var(--muted) }
+@media (max-width: 1000px) {
+  .frame { grid-template-columns: minmax(0, 1fr) } nav { display: none } main { gap: 68px }
+  .two { grid-template-columns: minmax(0, 1fr) } .threats div { grid-template-columns: minmax(0, 1fr); gap: 4px }
+}
+</style>
+
+<div class="frame">
+<nav aria-label="Contents"><span class="k">Contents</span>
+  <a href="#abstract">Summary</a><a href="#setup">Setup</a><a href="#results">Held-out results</a><a href="#ablation">How much variety</a><a href="#failure">Where it fails</a><a href="#larger">Larger villages</a><a href="#limits">Limits</a><a href="#repro">Reproduce</a></nav>
+<main>
+  <header class="title" id="abstract">
+    <span class="eyebrow">Petrilab · experiment note</span>
+    <h1>Does training on many tasks produce an agent that transfers?</h1>
+    <p class="lede" id="lede"></p>
+    <div class="facts" id="facts"></div>
+  </header>
+
+  <section aria-labelledby="h-fig1">
+    <figure>
+      <div class="fig">
+        <canvas id="plan" aria-label="Plan view of a held-out village with the route of one traveller drawn on it"></canvas>
+        <div class="row-ctl"><button class="btn" id="replay" type="button">Replay</button><input id="scrubp" type="range" min="0" max="1000" value="1000" aria-label="Scrub the route"><span class="mono muted" id="pt" style="font-size:.78rem"></span></div>
+        <div class="legend" id="plan-leg"></div>
+      </div>
+      <figcaption><b id="h-fig1">Figure 1</b><span id="cap1"></span></figcaption>
+    </figure>
+  </section>
+
+  <section id="setup"><span class="eyebrow">Setup</span><h2>One generator, one brain, four splits</h2>
+    <div class="prose">
+      <p>Each village is generated from an integer seed: three to six districts separated by rivers and fences, streets, houses, forests and patrolling carts. A village carries a chain of puzzles that must be solved in order. Parts are found in a district, a bridge is built at its workshop, the bridge is crossed, and the next district opens. Bridges and gates are solid until the stage that earns them is complete, so the order is enforced by the world.</p>
+      <p>The agent is a feed-forward network with one hidden layer of <span id="hid"></span> units. It senses eight feelers each for walls, water, carts and closed barriers, plus a direction and a nearness signal for its next objective. It is evolved by truncation selection and has no per-village tuning and no memory across steps.</p>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Split</th><th>Seeds</th><th>Size</th><th class="n">Villages</th><th>Used for</th></tr></thead>
+      <tbody id="splits"></tbody></table></div>
+    <div class="callout"><b>What the agent is given</b><p class="muted">The quest signal points toward the next objective along the shortest open route at that moment. It says where to go, not how to get there, and the agent still has to avoid water, time cart lanes and keep out of closed gates. This makes the task a navigation-and-timing problem, not a search problem, and it is the main design choice behind every number below.</p></div>
+  </section>
+
+  <section id="results"><span class="eyebrow">Result 1</span><h2>Many villages beat one, on villages neither has seen</h2>
+    <p class="prose" id="r1"></p>
+    <figure>
+      <div class="fig">
+        <div class="row-ctl" style="margin:0 0 14px"><div class="seg" role="group" aria-label="Village set"><button class="btn" id="set-test" aria-pressed="true" type="button">Held-out</button><button class="btn" id="set-stress" aria-pressed="false" type="button">Larger</button></div></div>
+        <svg id="dots" role="img" aria-label="Finish rate per village for three training conditions"></svg>
+      </div>
+      <figcaption><b>Figure 2</b><span id="cap2"></span></figcaption>
+    </figure>
+    <div class="scroll"><table><thead><tr><th>Condition</th><th class="n">Mean finish</th><th class="n">95% CI</th><th class="n">Mean progress</th><th class="n">Villages ≥1 finisher</th></tr></thead><tbody id="tbl"></tbody></table></div>
+  </section>
+
+  <section id="ablation"><span class="eyebrow">Result 2</span><h2>How much variety does training need?</h2>
+    <p class="prose" id="r2"></p>
+    <figure>
+      <div class="fig"><svg id="abl" role="img" aria-label="Held-out finish rate against number of distinct training villages"></svg></div>
+      <figcaption><b>Figure 3</b><span id="cap3"></span></figcaption>
+    </figure>
+  </section>
+
+  <section id="failure"><span class="eyebrow">Result 3</span><h2>Where it fails: small losses that compound</h2>
+    <p class="prose" id="r3"></p>
+    <div class="two">
+      <figure><div class="fig"><svg id="pass" role="img" aria-label="Pass rate by stage type"></svg></div><figcaption><b>Figure 4</b><span id="cap4"></span></figcaption></figure>
+      <figure><div class="fig"><svg id="sc" role="img" aria-label="Finish rate against number of stages"></svg></div><figcaption><b>Figure 5</b><span id="cap5"></span></figcaption></figure>
+    </div>
+  </section>
+
+  <section id="larger"><span class="eyebrow">Result 4</span><h2>A result I cannot fully explain</h2>
+    <p class="prose" id="r4"></p>
+  </section>
+
+  <section id="limits"><span class="eyebrow">Limits</span><h2>Threats to validity</h2>
+    <div class="threats" id="threats"></div>
+  </section>
+
+  <section id="repro"><span class="eyebrow">Reproduce</span><h2>Commands</h2>
+<pre>python examples/10_village_train.py many 220     # fresh villages every generation
+python examples/10_village_train.py one 320      # a single village
+python examples/11_pool_ablation.py 8 150        # fixed pool of K villages
+python examples/12_failure_analysis.py village_many.pkl</pre>
+    <p class="fn">Everything on this page, including the intervals, is computed in the page from the saved per-village results.</p>
+  </section>
+</main></div>
+
+<script>
+const D = /*__DATA__*/null;
+const $ = (s) => document.querySelector(s), css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const NS = "http://www.w3.org/2000/svg", pc = (x, d = 0) => (x * 100).toFixed(d) + "%";
+const S = D.setup, R = D.results, F = D.failure, AB = D.ablation;
+
+/* ---------- statistics: percentile bootstrap over villages, seeded so the page always shows the same interval */
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function ci(v) { const r = rng(7), n = v.length, m = []; for (let b = 0; b < 4000; b++) { let s = 0; for (let i = 0; i < n; i++) s += v[(r() * n) | 0]; m.push(s / n); } m.sort((a, b) => a - b); return [m[(0.025 * m.length) | 0], m[(0.975 * m.length) | 0]]; }
+const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+const col = { random: "var(--pale)", one: "var(--grey)", many: "var(--accent)" };
+const name = { random: "Untrained", one: "Trained on one village", many: "Trained on many villages" };
+
+/* ---------- header and facts */
+const T = R.test, X = R.stress, tm = T.many.per.map((p) => p.done), to = T.one.per.map((p) => p.done);
+const [lo, hi] = ci(tm);
+$("#lede").textContent = `An evolved controller trained on a new set of villages every generation finishes ${pc(mean(tm), 0)} of ${S.test} held-out villages (95% interval ${pc(lo, 0)}–${pc(hi, 0)}). The same method trained on a single village finishes ${pc(mean(to), 0)}. Most of the loss comes from small per-stage mistakes compounding along long puzzle chains.`;
+$("#facts").innerHTML = [[S.maps_seen.toLocaleString(), "distinct villages seen in training"], [S.genes, "network weights"], [S.test + " + " + S.stress, "held-out and larger test villages"], [S.agents, "travellers per village"], [pc(mean(tm), 0), "held-out finish rate"], [pc(mean(R.test.random.per.map((p) => p.done)), 0), "untrained baseline"]]
+  .map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+$("#hid").textContent = S.hidden.join("×");
+$("#splits").innerHTML = [
+  ["Train", "random 30-bit seeds", "72×48", S.maps_seen.toLocaleString() + " drawn", "Selection pressure; four fresh villages per generation"],
+  ["Validation", "9,000,000 + i", "72×48", S.val, "Choosing which checkpoint to keep"],
+  ["Test", "8,000,000 + i", "72×48", S.test, "Headline numbers; never consulted for any choice"],
+  ["Larger", "7,000,000 + i", "96×56, 5 districts", S.stress, "Bigger than any training village"]].map((r) => `<tr><td>${r[0]}</td><td class="mono">${r[1]}</td><td class="mono">${r[2]}</td><td class="n">${r[3]}</td><td class="muted">${r[4]}</td></tr>`).join("");
+
+/* ---------- figure 1: a plan, drawn like a survey sheet */
+const V = D.village, RP = V.replay, cvp = $("#plan"), cx = cvp.getContext("2d");
+let tp = RP.steps - 1, anim = false, tick = 0;
+function bits(b64, n) { const s = atob(b64), a = new Uint8Array(n); for (let i = 0; i < n; i++) a[i] = (s.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1; return a; }
+const water = bits(V.water, V.W * V.H);
+let fi = 0, bestS = -1; for (let a = 0; a < RP.x.length; a++) { const s = RP.stage[a][RP.stage[a].length - 1] * 1e4 - (RP.done[a] ? RP.done_t[a] : 0) + (RP.done[a] ? 1e6 : 0); if (s > bestS) { bestS = s; fi = a; } }
+const stageT = V.stages.map((_, i) => { const a = RP.stage[fi]; for (let k = 0; k < a.length; k++) if (a[k] >= i + 1) return k; return Infinity; });
+function cartAt(c, t) { const L = c.path.length, M = Math.max(1, 2 * (L - 1)), q = Math.floor(t / c.period), f = t / c.period - q; const at = (k) => { k = ((k % M) + M) % M; return c.path[k < L ? k : M - k]; }; const a = at(q + c.phase), b = at(q + 1 + c.phase); return [a[0] + (b[0] - a[0]) * f + .5, a[1] + (b[1] - a[1]) * f + .5]; }
+function sizePlan() { const w = cvp.parentElement.clientWidth - 36, d = Math.min(2, devicePixelRatio || 1); cvp.style.width = w + "px"; cvp.width = w * d; cvp.height = w * d * V.H / V.W; cvp.style.height = w * V.H / V.W + "px"; }
+function drawPlan() {
+  const s = cvp.width / V.W, k = Math.min(RP.steps - 1, Math.floor(tp));
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cvp.width, cvp.height); cx.setTransform(s, 0, 0, s, 0, 0);
+  cx.fillStyle = css("--surface"); cx.fillRect(0, 0, V.W, V.H);
+  // survey grid every 8 cells
+  cx.strokeStyle = css("--line"); cx.lineWidth = .04; cx.beginPath(); for (let x = 0; x <= V.W; x += 8) { cx.moveTo(x, 0); cx.lineTo(x, V.H); } for (let y = 0; y <= V.H; y += 8) { cx.moveTo(0, y); cx.lineTo(V.W, y); } cx.stroke();
+  cx.fillStyle = css("--water"); for (let i = 0; i < water.length; i++) if (water[i]) cx.fillRect(i % V.W, (i / V.W) | 0, 1.02, 1.02);
+  cx.strokeStyle = css("--grey"); cx.lineWidth = .07; cx.fillStyle = css("--bg");
+  V.houses.forEach((h) => { cx.beginPath(); cx.rect(h.x + .1, h.y + .1, h.w - .2, h.h - .2); cx.fill(); cx.stroke(); cx.beginPath(); cx.moveTo(h.x + .1, h.y + h.h / 2); cx.lineTo(h.x + h.w - .1, h.y + h.h / 2); cx.stroke(); });
+  cx.setLineDash([.5, .4]); cx.strokeStyle = css("--line2"); cx.lineWidth = .07;
+  V.districts.forEach((d) => { cx.strokeRect(d.rect[0] - .5, d.rect[1] - .5, d.rect[2] - d.rect[0] + 2, d.rect[3] - d.rect[1] + 2); }); cx.setLineDash([]);
+  cx.font = `500 .72px "Geist Mono", monospace`; cx.fillStyle = css("--muted"); cx.textBaseline = "alphabetic";
+  V.districts.forEach((d, i) => cx.fillText(("D" + (i + 1) + " " + d.name).toUpperCase(), d.rect[0] - .3, d.rect[1] - .9));
+  // barriers
+  V.barriers.forEach((b) => { const xs = b.cells.map((c) => c[0]), ys = b.cells.map((c) => c[1]), x0 = Math.min(...xs), x1 = Math.max(...xs) + 1, y0 = Math.min(...ys), y1 = Math.max(...ys) + 1;
+    cx.strokeStyle = css("--ink"); cx.lineWidth = .12; if (b.kind === "bridge") { cx.strokeRect(x0, y0, x1 - x0, y1 - y0); cx.beginPath(); if (b.axis === "v") { for (let x = x0 + .5; x < x1; x += .5) { cx.moveTo(x, y0); cx.lineTo(x, y1); } } else { for (let y = y0 + .5; y < y1; y += .5) { cx.moveTo(x0, y); cx.lineTo(x1, y); } } cx.lineWidth = .05; cx.stroke(); }
+    else { cx.beginPath(); if (b.axis === "v") { cx.moveTo((x0 + x1) / 2, y0 - .6); cx.lineTo((x0 + x1) / 2, y0); cx.moveTo((x0 + x1) / 2, y1); cx.lineTo((x0 + x1) / 2, y1 + .6); } else { cx.moveTo(x0 - .6, (y0 + y1) / 2); cx.lineTo(x0, (y0 + y1) / 2); cx.moveTo(x1, (y0 + y1) / 2); cx.lineTo(x1 + .6, (y0 + y1) / 2); } cx.stroke(); } });
+  // carts
+  cx.fillStyle = css("--bad"); V.carts.forEach((c) => { const [x, y] = cartAt(c, tp); cx.fillRect(x - .35, y - .35, .7, .7); });
+  // route
+  cx.lineJoin = "round"; cx.lineCap = "round"; cx.strokeStyle = css("--accent"); cx.lineWidth = .24; cx.beginPath();
+  for (let i = 0; i <= k; i++) { const x = RP.x[fi][i] / 10, y = RP.y[fi][i] / 10; if (i === 0) cx.moveTo(x, y); else cx.lineTo(x, y); } cx.stroke();
+  // stages
+  cx.font = `500 .62px "Geist Mono", monospace`; cx.textAlign = "center";
+  V.stages.forEach((st, i) => { const [x, y] = [st.cell[0] + .5, st.cell[1] + .5], hit = tp >= stageT[i]; cx.lineWidth = .12; cx.strokeStyle = css("--accent"); cx.fillStyle = hit ? css("--accent") : css("--surface");
+    cx.beginPath(); if (st.kind === "workshop") cx.rect(x - .55, y - .55, 1.1, 1.1); else if (st.kind === "cross") { cx.moveTo(x, y - .65); cx.lineTo(x + .65, y); cx.lineTo(x, y + .65); cx.lineTo(x - .65, y); cx.closePath(); } else cx.arc(x, y, st.kind === "final" ? .8 : .55, 0, 7); cx.fill(); cx.stroke();
+    cx.fillStyle = hit ? css("--surface") : css("--accent"); cx.fillText(i + 1, x, y + .22); });
+  const [hx, hy] = [RP.x[fi][k] / 10, RP.y[fi][k] / 10]; cx.fillStyle = css("--ink"); cx.beginPath(); cx.arc(hx, hy, .42, 0, 7); cx.fill(); cx.strokeStyle = css("--surface"); cx.lineWidth = .12; cx.stroke();
+  cx.textAlign = "left"; $("#pt").textContent = `step ${k} / ${RP.steps - 1}`; $("#scrubp").value = Math.round(tp / (RP.steps - 1) * 1000);
+}
+function loop() { if (!anim) return; tp += 2.2; if (tp >= RP.steps - 1) { tp = RP.steps - 1; anim = false; $("#replay").textContent = "Replay"; } drawPlan(); if (anim) requestAnimationFrame(loop); }
+$("#replay").onclick = () => { if (anim) { anim = false; $("#replay").textContent = "Replay"; return; } if (tp >= RP.steps - 1) tp = 0; anim = true; $("#replay").textContent = "Pause"; requestAnimationFrame(loop); };
+$("#scrubp").oninput = (e) => { anim = false; $("#replay").textContent = "Replay"; tp = (+e.target.value / 1000) * (RP.steps - 1); drawPlan(); };
+$("#plan-leg").innerHTML = `<span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="none" stroke="var(--accent)" stroke-width="1.5"/></svg>find a part or key</span><span><svg viewBox="0 0 14 14"><rect x="2.5" y="2.5" width="9" height="9" fill="none" stroke="var(--accent)" stroke-width="1.5"/></svg>workshop</span><span><svg viewBox="0 0 14 14"><path d="M7 1.5L12.5 7L7 12.5L1.5 7Z" fill="none" stroke="var(--accent)" stroke-width="1.5"/></svg>cross</span><span><svg viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" fill="var(--bad)"/></svg>cart</span><span><svg viewBox="0 0 14 14"><rect x="1" y="1" width="12" height="12" fill="var(--water)"/></svg>water</span>`;
+const fin = RP.done.filter(Boolean).length;
+$("#cap1").textContent = `Route of one traveller through held-out village ${V.seed} (${V.W}×${V.H} cells, ${V.districts.length} districts, ${V.stages.length} stages, ${V.carts.length} carts). The traveller was chosen from ${RP.x.length} that ran this village, and the village was chosen for a high finish rate (${fin} of ${RP.x.length} finished), so this figure illustrates the task and is not a measurement. Grid lines are 8 cells apart.`;
+
+/* ---------- figure 2: every village as a point, with the mean and interval */
+function dots(which) {
+  const r = R[which], w = 760, rowH = 74, m = { l: 190, r: 30, t: 14, b: 34 }, keys = ["many", "one", "random"], h = m.t + keys.length * rowH + m.b, pw = w - m.l - m.r;
+  const X_ = (v) => m.l + v * pw; let s = "";
+  for (let v = 0; v <= 1.001; v += .25) s += `<line x1="${X_(v)}" x2="${X_(v)}" y1="${m.t}" y2="${h - m.b}" stroke="var(--line)"/><text x="${X_(v)}" y="${h - 12}" text-anchor="middle">${Math.round(v * 100)}%</text>`;
+  s += `<text x="${w - m.r}" y="${h - 12}" text-anchor="end" style="display:none"></text>`;
+  keys.forEach((k, ri) => {
+    const vals = r[k].per.map((p) => p.done), y0 = m.t + ri * rowH + rowH / 2, [a, b] = ci(vals), mu = mean(vals);
+    s += `<text x="${m.l - 18}" y="${y0 + 4}" text-anchor="end" class="strong">${name[k]}</text>`;
+    r[k].per.forEach((p, i) => { const j = ((((p.seed * 2654435761) >>> 0) % 1000) / 1000 - .5) * (rowH - 28); s += `<circle cx="${X_(p.done)}" cy="${y0 + j}" r="3.2" fill="${col[k]}" fill-opacity="${k === "random" ? .9 : .42}"/>`; });
+    s += `<line x1="${X_(a)}" x2="${X_(b)}" y1="${y0}" y2="${y0}" stroke="var(--ink)" stroke-width="2"/><line x1="${X_(a)}" x2="${X_(a)}" y1="${y0 - 6}" y2="${y0 + 6}" stroke="var(--ink)" stroke-width="2"/><line x1="${X_(b)}" x2="${X_(b)}" y1="${y0 - 6}" y2="${y0 + 6}" stroke="var(--ink)" stroke-width="2"/>`;
+    s += `<path d="M${X_(mu)} ${y0 - 7}L${X_(mu) + 7} ${y0}L${X_(mu)} ${y0 + 7}L${X_(mu) - 7} ${y0}Z" fill="var(--ink)" stroke="var(--surface)" stroke-width="1.5"/>`;
+  });
+  const g = $("#dots"); g.setAttribute("viewBox", `0 0 ${w} ${h}`); g.innerHTML = s;
+  const n = r.many.per.length; $("#cap2").textContent = `Share of 40 travellers that reach the festival, one point per village (${n} villages per row). Diamonds are means; bars are 95% percentile-bootstrap intervals over villages. The untrained row sits at zero for every village.`;
+}
+function table(which) {
+  const r = R[which]; $("#tbl").innerHTML = ["many", "one", "random"].map((k) => { const v = r[k].per.map((p) => p.done), [a, b] = ci(v); return `<tr><td>${name[k]}</td><td class="n">${pc(mean(v), 1)}</td><td class="n">${pc(a, 0)}–${pc(b, 0)}</td><td class="n">${r[k].progress.toFixed(2)}</td><td class="n">${pc(r[k].solved, 0)}</td></tr>`; }).join("");
+}
+function setWhich(w) { $("#set-test").setAttribute("aria-pressed", w === "test"); $("#set-stress").setAttribute("aria-pressed", w === "stress"); dots(w); table(w); }
+$("#set-test").onclick = () => setWhich("test"); $("#set-stress").onclick = () => setWhich("stress");
+$("#r1").textContent = `Both groups were trained with the same network, population, generations budget and selection rule. They differ only in the villages they were exposed to. On the ${S.test} held-out villages the many-village group finishes ${pc(mean(tm), 1)} and the one-village group ${pc(mean(to), 1)}. The intervals do not overlap. Progress (how far along its chain a traveller gets) tells the same story, ${R.test.many.progress.toFixed(2)} against ${R.test.one.progress.toFixed(2)}.`;
+
+/* ---------- figure 3: pool size */
+function ablation() {
+  const pts = AB.points, w = 760, h = 300, m = { l: 52, r: 24, t: 16, b: 52 }, pw = w - m.l - m.r, ph = h - m.t - m.b;
+  const xs = pts.map((p) => Math.log2(p.k)), x0 = Math.min(...xs), x1 = Math.max(...xs), X_ = (k) => m.l + (Math.log2(k) - x0) / (x1 - x0) * pw, Y_ = (v) => m.t + ph - v * ph;
+  let s = ""; for (let v = 0; v <= 1.001; v += .25) s += `<line x1="${m.l}" x2="${w - m.r}" y1="${Y_(v)}" y2="${Y_(v)}" stroke="var(--line)"/><text x="${m.l - 10}" y="${Y_(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`;
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${X_(p.k)} ${Y_(p.mean)}`).join("");
+  s += `<path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  pts.forEach((p) => { s += `<line x1="${X_(p.k)}" x2="${X_(p.k)}" y1="${Y_(p.lo)}" y2="${Y_(p.hi)}" stroke="var(--accent)" stroke-width="1.5"/><circle cx="${X_(p.k)}" cy="${Y_(p.mean)}" r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/><text x="${X_(p.k)}" y="${h - 26}" text-anchor="middle" class="strong">${p.label}</text><text x="${X_(p.k)}" y="${Y_(p.mean) - 12}" text-anchor="middle" class="strong">${pc(p.mean, 0)}</text>`; });
+  s += `<text x="${m.l + pw / 2}" y="${h - 6}" text-anchor="middle">distinct villages in the training pool</text>`;
+  $("#abl").setAttribute("viewBox", `0 0 ${w} ${h}`); $("#abl").innerHTML = s;
+  const a = pts[0], z = pts[pts.length - 1];
+  $("#r2").textContent = `The same method was trained for ${AB.gens} generations on a fixed pool of K villages, with four villages drawn from the pool each generation, then scored on the ${S.test} test villages. Going from one village to ${z.label.toLowerCase()} moves held-out finish from ${pc(a.mean, 0)} to ${pc(z.mean, 0)}. Where the curve flattens is where more variety stops buying anything at this training budget.`;
+  $("#cap3").textContent = `Held-out finish rate against the number of distinct villages in the pool (log scale). Each point is one training run (seed 1) evaluated on ${S.test} villages; bars are 95% bootstrap intervals over villages, so they describe test-set noise and do not include run-to-run variation.`;
+}
+
+/* ---------- figures 4 and 5: failure analysis */
+function failure() {
+  const kinds = [["fetch", "Find a part"], ["workshop", "Build at workshop"], ["cross", "Cross"], ["final", "Reach festival"]], w = 420, rowH = 44, h = 20 + kinds.length * rowH + 22;
+  let s = ""; kinds.forEach(([k, l], i) => { const y = 20 + i * rowH, v = F.pass_rate[k]; s += `<text x="0" y="${y + 4}" class="strong">${l}</text><rect x="140" y="${y - 8}" width="240" height="14" fill="var(--line)" rx="2"/><rect x="140" y="${y - 8}" width="${240 * v}" height="14" fill="var(--accent)" rx="2"/><text x="${140 + 240 * v + 8}" y="${y + 4}" class="strong">${pc(v, 0)}</text><text x="140" y="${y + 20}">${F.reached[k].toLocaleString()} attempts</text>`; });
+  $("#pass").setAttribute("viewBox", `0 0 ${w} ${h}`); $("#pass").innerHTML = s;
+  const stages = R.test.many.per.map((p) => p.stages), vals = R.test.many.per.map((p) => p.done), n = vals.length;
+  const mx = mean(stages), my = mean(vals); let sxy = 0, sxx = 0, syy = 0; stages.forEach((x, i) => { sxy += (x - mx) * (vals[i] - my); sxx += (x - mx) ** 2; syy += (vals[i] - my) ** 2; });
+  const slope = sxy / sxx, icp = my - slope * mx, r = sxy / Math.sqrt(sxx * syy);
+  const sw = 420, sh = 250, m = { l: 40, r: 12, t: 10, b: 38 }, pw = sw - m.l - m.r, ph = sh - m.t - m.b, lo = Math.min(...stages) - 1, hi = Math.max(...stages) + 1;
+  const X_ = (v) => m.l + (v - lo) / (hi - lo) * pw, Y_ = (v) => m.t + ph - v * ph; let t = "";
+  for (let v = 0; v <= 1.001; v += .5) t += `<line x1="${m.l}" x2="${sw - m.r}" y1="${Y_(v)}" y2="${Y_(v)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${Y_(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`;
+  for (let v = Math.ceil(lo); v <= hi; v += 2) t += `<text x="${X_(v)}" y="${sh - 20}" text-anchor="middle">${v}</text>`;
+  t += `<text x="${m.l + pw / 2}" y="${sh - 4}" text-anchor="middle">stages in the village</text>`;
+  vals.forEach((v, i) => { t += `<circle cx="${X_(stages[i]) + (((i * 37) % 7) - 3) * .9}" cy="${Y_(v)}" r="3.4" fill="var(--accent)" fill-opacity=".5"/>`; });
+  t += `<line x1="${X_(lo + 1)}" x2="${X_(hi - 1)}" y1="${Y_(Math.max(0, icp + slope * (lo + 1)))}" y2="${Y_(Math.max(0, icp + slope * (hi - 1)))}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  $("#sc").setAttribute("viewBox", `0 0 ${sw} ${sh}`); $("#sc").innerHTML = t;
+  const p = F.pass_rate, avg = Math.pow(p.fetch * p.workshop * p.cross, 1 / 3), ns = Math.round(mean(stages));
+  $("#r3").textContent = `Of ${F.travellers.toLocaleString()} travellers on the test villages, ${pc(F.outcome.finished, 0)} finished, ${pc(F.outcome.died, 0)} died (carts or water) and ${pc(F.outcome.timed_out, 0)} ran out of time. No single puzzle type is the bottleneck: each stage, given that the traveller reached it, is passed about ${pc(avg, 0)} of the time. A village with ${ns} stages at that rate is completed ${pc(Math.pow(avg, ns), 0)} of the time, close to the measured ${pc(F.outcome.finished, 0)}. The loss is spread evenly along the chain, so longer chains are harder.`;
+  $("#cap4").textContent = `Pass rate for each stage type, conditional on reaching it, pooled over test villages and travellers. The final stage is lower because the festival green is the farthest from the last crossing.`;
+  $("#cap5").textContent = `Finish rate against stage count for the ${n} test villages (many-village brain). Correlation r = ${r.toFixed(2)}. The line is a least-squares fit and is descriptive only.`;
+}
+
+/* ---------- result 4 and limits */
+$("#r4").textContent = `On the ${S.stress} larger villages (96×56, five districts) the many-village group finishes ${pc(R.stress.many.done, 0)}, which is higher than on the held-out villages even though these maps are bigger than anything in training and carry more stages. I did not expect that and I have not isolated the cause. Candidate explanations are that larger maps leave more room between carts and water, that the generator places the stages farther from hazards when it has space, or that the test sample is small (${S.stress} villages). The one-village group goes the other way on neither set, finishing ${pc(R.stress.one.done, 0)}. I would treat the larger-village number as a robustness check and not as a claim that scale helps.`;
+$("#threats").innerHTML = [
+  ["One training run per condition", "Run-to-run variance is not measured. The intervals above cover which villages were drawn, not which seed was trained."],
+  ["Hints in the observation", "The quest signal gives a bearing and a nearness reading. Without it the same agents would face a harder, mostly exploratory task and the numbers would not carry over."],
+  ["Unequal training budgets", `The one-village run used ${Math.max(...D.log_one.gen)} generations and the many-village run ${S.gens}, because the second run was interrupted. This favours the one-village group.`],
+  ["Checkpoint choice", `Checkpoints were chosen on ${S.val} validation villages. This is a small set and the choice is noisy, though the test villages were not used.`],
+  ["Selected replays", "Figure 1 shows a village chosen for a high finish rate. It illustrates the task and carries no weight as evidence."],
+  ["Synthetic world", "Villages come from a single generator. Held-out here means held-out seeds, not a different distribution of maps."]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join("");
+
+/* ---------- navigation highlight */
+const links = [...document.querySelectorAll("nav a")], secs = links.map((a) => document.querySelector(a.getAttribute("href")));
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id)); }), { rootMargin: "-20% 0px -70% 0px" });
+secs.forEach((s) => s && io.observe(s));
+
+function redraw() { sizePlan(); drawPlan(); }
+addEventListener("resize", redraw);
+new MutationObserver(() => { redraw(); ["#set-test"].forEach(() => setWhich($("#set-stress").getAttribute("aria-pressed") === "true" ? "stress" : "test")); ablation(); failure(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { redraw(); });
+setWhich("test"); ablation(); failure();
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(redraw); redraw();
+</script>

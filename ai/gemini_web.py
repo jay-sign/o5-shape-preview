@@ -655,6 +655,8 @@ def serialize_history_preamble(turns: list[dict[str, Any]]) -> str:
             elif "functionResponse" in part:
                 fr = part["functionResponse"]
                 lines.append(f"TOOL RESULT ({fr.get('name')}): {json.dumps(fr.get('response', {}), default=str)}")
+            elif "inlineData" in part or "inlineFilePath" in part:
+                lines.append(f"{role}: [Attached file/media]")
     lines.append("\n[CURRENT MESSAGE]:")
     return "\n".join(lines) + "\n"
 
@@ -1187,6 +1189,124 @@ def record_model_turn(trace: list[dict[str, Any]], resp_or_sr: "Response | Strea
         trace.append({"role": "model", "parts": [{"text": resp_or_sr.text}]})
 
 
+def stream_web_chunks(
+    agent: "Agent",
+    prompt: str,
+    files: list[Any] | None,
+    state: WebSessionState,
+    trace: list[dict[str, Any]],
+    prior_turns: list[dict[str, Any]] | None = None,
+    is_tool_followup: bool = False,
+    on_meta: Any = None,
+):
+    """Yield raw StreamChunk objects for Gemini Web with retry & error-prefix gating."""
+    from . import AgentCancelled, StreamChunk
+
+    is_new = not state.conv_id
+    effective = format_effective_prompt(
+        agent,
+        prompt=prompt,
+        is_new_conv=is_new,
+        prior_turns=prior_turns,
+        is_tool_followup=is_tool_followup,
+    )
+
+    def _emit(chunk: StreamChunk, meta: dict[str, Any]) -> StreamChunk:
+        if on_meta is not None and meta:
+            on_meta(meta)
+        return chunk
+
+    try:
+        eff = effective
+        for attempt in range(2):
+            pending: list[tuple[StreamChunk, dict[str, Any]]] = []
+            prefix_resolved = False
+            acc_text = ""
+            retry_requested = False
+
+            for chunk, meta in _stream_raw(agent, eff, state, files=files):
+                if not prefix_resolved:
+                    if attempt == 0 and chunk.error and not is_new and "timed out" not in chunk.error.lower():
+                        retry_requested = True
+                        break
+                    if chunk.thought or chunk.thought_topic:
+                        yield _emit(chunk, meta)
+                        continue
+                    if chunk.text:
+                        acc_text += chunk.text
+                    stripped = " ".join(acc_text.split())
+                    auth_text = " ".join(str((meta or {}).get("authoritative_text") or "").split())
+                    candidate_err = auth_text if auth_text in _TRANSIENT_ERROR_MESSAGES else stripped
+                    is_exact_transient = candidate_err in _TRANSIENT_ERROR_MESSAGES
+                    is_prefix_transient = bool(stripped) and any(
+                        m.startswith(stripped) for m in _TRANSIENT_ERROR_MESSAGES
+                    )
+
+                    if chunk.finish_reason and is_exact_transient:
+                        pending.clear()
+                        if attempt == 0:
+                            retry_requested = True
+                            break
+                        yield _emit(
+                            StreamChunk(error=candidate_err, finish_reason=chunk.finish_reason),
+                            meta,
+                        )
+                        return
+
+                    if (
+                        not chunk.finish_reason
+                        and not chunk.tool_call
+                        and not chunk.error
+                        and (not stripped or is_prefix_transient)
+                    ):
+                        pending.append((chunk, meta))
+                        continue
+
+                    for p_chunk, p_meta in pending:
+                        yield _emit(p_chunk, p_meta)
+                    pending.clear()
+                    prefix_resolved = True
+
+                yield _emit(chunk, meta)
+
+            if pending and not retry_requested:
+                final_stripped = " ".join(acc_text.split())
+                if final_stripped in _TRANSIENT_ERROR_MESSAGES:
+                    pending.clear()
+                    if attempt == 0:
+                        retry_requested = True
+                    else:
+                        yield _emit(StreamChunk(error=final_stripped), {})
+                        return
+                else:
+                    for p_chunk, p_meta in pending:
+                        yield _emit(p_chunk, p_meta)
+                    pending.clear()
+
+            if not retry_requested:
+                return
+
+            state.reset_conversation()
+            if is_new:
+                with state.lock:
+                    state.http.close()
+                    state.bootstrapped = False
+                time.sleep(1.5)
+            else:
+                prior = list(trace[:-1]) if len(trace) > 1 else []
+                eff = format_effective_prompt(
+                    agent,
+                    prompt=prompt,
+                    is_new_conv=True,
+                    prior_turns=prior or None,
+                    is_tool_followup=is_tool_followup,
+                )
+    except AgentCancelled:
+        raise
+    except Exception as exc:
+        yield StreamChunk(error=str(exc) or repr(exc))
+
+
 def execute_stream(
     agent: "Agent",
     prompt: str,
@@ -1197,81 +1317,15 @@ def execute_stream(
     is_tool_followup: bool = False,
     on_done: Any = None,
 ) -> "StreamingResponse":
-    from . import AgentCancelled, StreamChunk, StreamingResponse
+    from . import StreamingResponse
 
-    is_new = not state.conv_id
-    effective = format_effective_prompt(
-        agent,
-        prompt=prompt,
-        is_new_conv=is_new,
-        prior_turns=prior_turns,
-        is_tool_followup=is_tool_followup,
-    )
     holder: dict[str, StreamingResponse] = {}
 
-    def _emit(chunk: StreamChunk, meta: dict[str, Any]) -> StreamChunk:
+    def _on_meta(meta: dict[str, Any]) -> None:
         if "sr" in holder:
             holder["sr"]._meta = meta
             if "authoritative_text" in meta:
                 holder["sr"]._authoritative_text = meta["authoritative_text"]
-        return chunk
-
-    def _gen() -> Generator[StreamChunk, None, None]:
-        try:
-            eff = effective
-            for attempt in range(2):
-                pending: list[tuple[StreamChunk, dict[str, Any]]] = []
-                prefix_resolved = False
-                acc_text = ""
-                retry_requested = False
-
-                for chunk, meta in _stream_raw(agent, eff, state, files=files):
-                    if attempt == 0 and not prefix_resolved:
-                        if chunk.error and not is_new and "timed out" not in chunk.error.lower():
-                            retry_requested = True
-                            break
-                        if chunk.thought or chunk.thought_topic:
-                            yield _emit(chunk, meta)
-                            continue
-                        if chunk.text:
-                            acc_text += chunk.text
-                            stripped = acc_text.lstrip()
-                            if not stripped or any(m.startswith(stripped) for m in _TRANSIENT_ERROR_MESSAGES):
-                                pending.append((chunk, meta))
-                                continue
-                        elif chunk.finish_reason and acc_text.strip() in _TRANSIENT_ERROR_MESSAGES:
-                            retry_requested = True
-                            break
-
-                        for p_chunk, p_meta in pending:
-                            yield _emit(p_chunk, p_meta)
-                        pending.clear()
-                        prefix_resolved = True
-
-                    yield _emit(chunk, meta)
-
-                if not retry_requested:
-                    return
-
-                state.reset_conversation()
-                if is_new:
-                    with state.lock:
-                        state.http.close()
-                        state.bootstrapped = False
-                    time.sleep(1.5)
-                else:
-                    prior = list(trace[:-1]) if len(trace) > 1 else []
-                    eff = format_effective_prompt(
-                        agent,
-                        prompt=prompt,
-                        is_new_conv=True,
-                        prior_turns=prior or None,
-                        is_tool_followup=is_tool_followup,
-                    )
-        except AgentCancelled:
-            raise
-        except Exception as exc:
-            yield StreamChunk(error=str(exc) or repr(exc))
 
     def _complete(sr: StreamingResponse) -> None:
         record_model_turn(trace, sr)
@@ -1289,7 +1343,16 @@ def execute_stream(
             on_done(sr)
 
     sr = StreamingResponse(
-        _gen(),
+        stream_web_chunks(
+            agent,
+            prompt=prompt,
+            files=files,
+            state=state,
+            trace=trace,
+            prior_turns=prior_turns,
+            is_tool_followup=is_tool_followup,
+            on_meta=_on_meta,
+        ),
         on_complete=_complete,
         agent=agent,
         trace=trace,
@@ -1442,7 +1505,7 @@ def _notify_runtime_issues(
         )
 
 
-def execute_blocking(
+def execute_blocking_core(
     agent: "Agent",
     prompt: str,
     files: list[Any] | None,
@@ -1451,6 +1514,7 @@ def execute_blocking(
     prior_turns: list[dict[str, Any]] | None = None,
     is_tool_followup: bool = False,
 ) -> "Response":
+    """Execute one blocking Gemini Web request (with retry/refusal handling) without mutating ``trace``."""
     is_new = not state.conv_id
     effective = format_effective_prompt(
         agent,
@@ -1514,7 +1578,6 @@ def execute_blocking(
         elif clarified.ok and not _looks_like_tool_refusal(agent, clarified.text):
             resp = clarified
 
-    record_model_turn(trace, resp)
     _notify_runtime_issues(
         agent,
         state,
@@ -1525,6 +1588,28 @@ def execute_blocking(
         text=resp.text,
         code_blocks=resp.code_blocks,
     )
+    return resp
+
+
+def execute_blocking(
+    agent: "Agent",
+    prompt: str,
+    files: list[Any] | None,
+    state: WebSessionState,
+    trace: list[dict[str, Any]],
+    prior_turns: list[dict[str, Any]] | None = None,
+    is_tool_followup: bool = False,
+) -> "Response":
+    resp = execute_blocking_core(
+        agent,
+        prompt=prompt,
+        files=files,
+        state=state,
+        trace=trace,
+        prior_turns=prior_turns,
+        is_tool_followup=is_tool_followup,
+    )
+    record_model_turn(trace, resp)
     return resp
 
 

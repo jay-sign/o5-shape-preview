@@ -96,6 +96,22 @@ class Reporter:
     def phase_started(self, phase: str, note: str = ""):
         """A new workflow phase is beginning (Design / Build / Review)."""
 
+    def phase_progress(self, phase: str, note: str = "", detail: str = "", progress: float | None = None):
+        """Update progress within the currently active workflow phase."""
+
+    def phase_ended(self, phase: str | None = None, ok: bool = True):
+        """Close the current workflow phase so UI state returns cleanly to its caller."""
+
+    def step_progress(
+        self,
+        call_id: str | None = None,
+        name: str = "",
+        detail: str = "",
+        progress: float | None = None,
+        eta_s: float | None = None,
+    ):
+        """Report progress or a live heartbeat for a running tool call."""
+
     # -- Model output --
     def thought(self, topic: str):
         """The model published a reasoning topic."""

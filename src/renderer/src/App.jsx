@@ -57,6 +57,8 @@ export default function App() {
   const [livePrompt, setLivePrompt] = useState('')    // prompt text for current generation
   const [liveFiles, setLiveFiles] = useState([])      // attached reference files for current generation
   const [liveProjectPath, setLiveProjectPath] = useState(null) // absolute directory of active generation
+  const [liveExperimentPath, setLiveExperimentPath] = useState(null) // active experiment directory (updated on chat_rebound)
+  const [liveArtifacts, setLiveArtifacts] = useState([]) // live on-disk deliverables pushed by backend
   const [liveGlbPath, setLiveGlbPath] = useState(null)
   const [liveBlendPath, setLiveBlendPath] = useState(null)
   const [isCancelling, setIsCancelling] = useState(false)
@@ -71,6 +73,8 @@ export default function App() {
   // sidebar entry would have a blank title until the next list_projects.
   const livePromptRef = useRef('')
   const liveFilesRef = useRef([])
+  const liveArtifactsRef = useRef([])
+  const liveExperimentPathRef = useRef(null)
   const appMountTimeRef = useRef(Date.now())
 
   // Transition away from splash loading screen once backend is ready AND projects are loaded
@@ -273,7 +277,7 @@ export default function App() {
           window.api?.send?.('get_compute_config', {})
           if (!initialProjectSelectedRef.current) {
             initialProjectSelectedRef.current = true
-            // Land on clean home screen ("Where should we start?") on app startup; do not auto-open a past chat
+            // Land on clean home screen ("What should we test?") on app startup; do not auto-open a past chat
             setActiveChatId(null)
             activeChatIdRef.current = null
             setOpenChat(null)
@@ -415,6 +419,10 @@ export default function App() {
           const isResumed = !!msg.data?.resumed
           const promptText = msg.data?.prompt || livePromptRef.current || ''
           const nowTs = Date.now() / 1000
+          if (promptText && !livePromptRef.current) {
+            livePromptRef.current = promptText
+            setLivePrompt(promptText)
+          }
 
           if (msg.id != null) {
             activeBuildReqIdRef.current = msg.id
@@ -438,7 +446,21 @@ export default function App() {
               return prev || Date.now()
             })
           }
+          const initialExpPath = msg.data?.experiment_path || (
+            experimentId && experimentId !== 'world_setup' && projectDir
+              ? `${String(projectDir).replace(/\\/g, '/').replace(/\/$/, '')}/experiments/${experimentId}`
+              : projectDir
+          )
           setLiveProjectPath(projectDir)
+          setLiveExperimentPath(initialExpPath)
+          liveExperimentPathRef.current = initialExpPath
+          if (Array.isArray(msg.data?.artifacts_list)) {
+            setLiveArtifacts(msg.data.artifacts_list)
+            liveArtifactsRef.current = msg.data.artifacts_list
+          } else if (!isResumed) {
+            setLiveArtifacts([])
+            liveArtifactsRef.current = []
+          }
           if (msg.data?.glb_path) setLiveGlbPath(msg.data.glb_path)
           if (msg.data?.blend_path) setLiveBlendPath(msg.data.blend_path)
           if (slug) {
@@ -518,6 +540,7 @@ export default function App() {
           const reboundSlug = msg.data?.slug || null
           const oldExpId = msg.data?.old_experiment_id || 'world_setup'
           const newExpId = msg.data?.experiment_id || msg.data?.chat_id || null
+          const newExpPath = msg.data?.experiment_path || null
           if (!reboundSlug || !newExpId) break
 
           if (
@@ -534,6 +557,10 @@ export default function App() {
             setActiveChatId(newExpId)
             activeChatIdRef.current = newExpId
           }
+          if (newExpPath && (generatingSlugRef.current === reboundSlug || targetProjectSlugRef.current === reboundSlug)) {
+            setLiveExperimentPath(newExpPath)
+            liveExperimentPathRef.current = newExpPath
+          }
           setOpenChat((prev) => {
             if (!prev) return prev
             const sameProj = prev.slug === reboundSlug || prev.project_slug === reboundSlug
@@ -544,6 +571,7 @@ export default function App() {
               id: newExpId,
               experiment_id: newExpId,
               chat_id: newExpId,
+              ...(newExpPath ? { experiment_path: newExpPath } : {}),
               is_world: Boolean(msg.data?.is_world),
               ...(msg.data?.title ? { title: msg.data.title } : {}),
             }
@@ -566,6 +594,7 @@ export default function App() {
                   id: newExpId,
                   experiment_id: newExpId,
                   chat_id: newExpId,
+                  ...(newExpPath ? { experiment_path: newExpPath } : {}),
                   is_world: Boolean(msg.data?.is_world),
                   ...(msg.data?.title ? { title: msg.data.title } : {}),
                 }
@@ -579,6 +608,62 @@ export default function App() {
               }
             })
           )
+          break
+        }
+
+        case 'artifacts_updated': {
+          const updSlug = msg.data?.slug || null
+          const updExpId = msg.data?.experiment_id || msg.data?.chat_id || null
+          const nextList = Array.isArray(msg.data?.artifacts_list) ? msg.data.artifacts_list : []
+          const nextNames = Array.isArray(msg.data?.artifacts) ? msg.data.artifacts : nextList.map((a) => a.name).filter(Boolean)
+          const matchesViewing = Boolean(updSlug && (updSlug === targetProjectSlugRef.current || updSlug === generatingSlugRef.current))
+
+          if (matchesViewing && (
+            !updExpId ||
+            updExpId === generatingChatIdRef.current ||
+            updExpId === activeChatIdRef.current
+          )) {
+            setLiveArtifacts(nextList)
+            liveArtifactsRef.current = nextList
+            if (msg.data?.experiment_path) {
+              setLiveExperimentPath(msg.data.experiment_path)
+              liveExperimentPathRef.current = msg.data.experiment_path
+            }
+            if (msg.data?.blend_path) setLiveBlendPath(msg.data.blend_path)
+            if (msg.data?.glb_path) setLiveGlbPath(msg.data.glb_path)
+          }
+
+          setOpenChat((prev) => {
+            if (!prev) return prev
+            const sameProj = prev.slug === updSlug || prev.project_slug === updSlug
+            const prevId = prev.experiment_id || prev.chat_id || prev.id
+            if (!sameProj || (updExpId && prevId && prevId !== updExpId)) return prev
+            const updated = {
+              ...prev,
+              artifacts_list: nextList,
+              artifacts: nextNames,
+              ...(msg.data?.experiment_path ? { experiment_path: msg.data.experiment_path } : {}),
+              ...(msg.data?.blend_path ? { blend_path: msg.data.blend_path, has_blend: true } : {}),
+              ...(msg.data?.glb_path ? { glb_path: msg.data.glb_path, has_glb: true } : {}),
+            }
+            openChatRef.current = updated
+            return updated
+          })
+
+          if (updSlug && updExpId) {
+            setProjects((prev) =>
+              prev.map((p) => {
+                if (p.slug !== updSlug) return p
+                const exps = p.experiments || p.chats || []
+                const nextExps = exps.map((e) => {
+                  const eid = e.experiment_id || e.chat_id || e.id
+                  if (eid !== updExpId) return e
+                  return { ...e, artifacts: nextNames }
+                })
+                return { ...p, experiments: nextExps, chats: nextExps }
+              })
+            )
+          }
           break
         }
 
@@ -681,18 +766,30 @@ export default function App() {
 
         case 'phase_started':
           setLiveLog((prev) => [
-            ...prev,
+            ...prev.map((e) => (e.type === 'phase' && e.active !== false ? { ...e, active: false } : e)),
             {
               id: nextLogId(),
               type: 'phase',
               phase: msg.data?.phase,
               text: msg.data?.note ? `${msg.data.phase}: ${msg.data.note}` : msg.data?.phase,
-              progress: 0,
+              progress: null,
+              active: true,
               detail: msg.data?.note || '',
               time: Date.now() / 1000,
               ...(msg.data?.turn != null ? { turn: msg.data.turn } : {}),
             },
           ])
+          break
+
+        case 'phase_ended':
+          setLiveLog((prev) => {
+            const targetPhase = msg.data?.phase || null
+            return prev.map((e) => {
+              if (e.type !== 'phase' || e.active === false) return e
+              if (targetPhase && e.phase !== targetPhase) return e
+              return { ...e, active: false }
+            })
+          })
           break
 
         case 'phase_progress':
@@ -701,9 +798,11 @@ export default function App() {
             const idx = list.slice().reverse().findIndex((e) => e.type === 'phase')
             if (idx !== -1) {
               const actual = list.length - 1 - idx
+              const nextProg = typeof msg.data?.progress === 'number' ? msg.data.progress : list[actual].progress
               list[actual] = {
                 ...list[actual],
-                progress: msg.data?.progress != null ? msg.data.progress : list[actual].progress,
+                progress: nextProg,
+                active: nextProg === 100 ? false : true,
                 detail: msg.data?.detail || list[actual].detail,
                 text: msg.data?.note || list[actual].text,
               }
@@ -716,7 +815,8 @@ export default function App() {
                 type: 'phase',
                 phase: msg.data?.phase || 'Setup',
                 text: msg.data?.note || msg.data?.phase,
-                progress: msg.data?.progress != null ? msg.data.progress : 0,
+                progress: typeof msg.data?.progress === 'number' ? msg.data.progress : null,
+                active: msg.data?.progress === 100 ? false : true,
                 detail: msg.data?.detail || '',
                 time: Date.now() / 1000,
               },
@@ -921,8 +1021,14 @@ export default function App() {
           if (msg.data?.blend_path) {
             setLiveBlendPath(msg.data.blend_path)
           }
-          // Resolve any remaining running log entries to done
-          const updatedLiveLog = (liveLogRef.current || []).map((e) => e.status === 'running' ? { ...e, status: 'done' } : e)
+          // Resolve any remaining running log entries to done and close active phases
+          const updatedLiveLog = (liveLogRef.current || []).map((e) => (
+            e.status === 'running'
+              ? { ...e, status: 'done' }
+              : e.type === 'phase' && e.active !== false
+                ? { ...e, active: false }
+                : e
+          ))
           setLiveLog(updatedLiveLog)
           liveLogRef.current = updatedLiveLog
           // Refresh projects list and load the completed experiment
@@ -995,7 +1101,13 @@ export default function App() {
                 duration: msg.data?.duration || base.duration,
                 artifacts: (Array.isArray(msg.data?.artifacts) && msg.data.artifacts.length > 0)
                   ? msg.data.artifacts
-                  : (base.artifacts || []),
+                  : (liveArtifactsRef.current.length > 0 ? liveArtifactsRef.current.map((a) => a.name) : (base.artifacts || [])),
+                artifacts_list: (Array.isArray(msg.data?.artifacts_list) && msg.data.artifacts_list.length > 0)
+                  ? msg.data.artifacts_list
+                  : (liveArtifactsRef.current.length > 0 ? liveArtifactsRef.current : (base.artifacts_list || [])),
+                ...(msg.data?.experiment_path || liveExperimentPathRef.current
+                  ? { experiment_path: msg.data?.experiment_path || liveExperimentPathRef.current }
+                  : {}),
                 blend_path: msg.data?.blend_path || base.blend_path || null,
                 glb_path: msg.data?.glb_path || base.glb_path || null,
                 has_blend: Boolean(msg.data?.blend_path || base.blend_path),
@@ -1192,7 +1304,7 @@ export default function App() {
     const files = (attachments || [])
       .map((attachment) => (typeof attachment === 'string' ? attachment : attachment?.path))
       .filter(Boolean)
-    if ((!requestedPrompt && files.length === 0) || isGenerating || !backendReady || !window.api) return
+    if ((!requestedPrompt && files.length === 0) || isGenerating || isGeneratingRef.current || !backendReady || !window.api) return
     const trimmed = requestedPrompt || 'Use the attached files as references to guide this generation.'
 
     const effectiveSlug = explicitProjectSlug || targetProjectSlug || openChatRef.current?.slug || openChatRef.current?.project_slug || undefined
@@ -1207,6 +1319,23 @@ export default function App() {
     if (!isContinuingOpenChat) {
       setOpenChat(null)
       openChatRef.current = null
+      setActiveChatId(experimentId || null)
+      activeChatIdRef.current = experimentId || null
+      if (!effectiveSlug) {
+        setTargetProjectSlug(null)
+        targetProjectSlugRef.current = null
+      }
+      setLiveArtifacts([])
+      liveArtifactsRef.current = []
+      setLiveExperimentPath(null)
+      liveExperimentPathRef.current = null
+    } else {
+      const keptArtifacts = Array.isArray(openChatRef.current?.artifacts_list) ? openChatRef.current.artifacts_list : []
+      setLiveArtifacts(keptArtifacts)
+      liveArtifactsRef.current = keptArtifacts
+      const keptExpPath = openChatRef.current?.experiment_path || null
+      setLiveExperimentPath(keptExpPath)
+      liveExperimentPathRef.current = keptExpPath
     }
     setLoadingChatId(null)
     setLiveLog([])
@@ -1280,12 +1409,18 @@ export default function App() {
       activeChatIdRef.current = expId
     }
 
-    // Check if user is clicking the currently generating experiment
+    // Check if user is clicking the currently generating experiment (including world_setup -> exp_01 rebind)
+    const activeGen = isGenerating || isGeneratingRef.current
+    const activeGenSlug = generatingSlug || generatingSlugRef.current
+    const activeGenExpId = generatingChatId || generatingChatIdRef.current
     const isThisActiveGeneratingExp = Boolean(
-      isGenerating &&
-      generatingSlug &&
-      projectSlug === generatingSlug &&
-      (expId === generatingChatId || expId === generatingChatIdRef.current)
+      activeGen &&
+      activeGenSlug &&
+      projectSlug === activeGenSlug &&
+      (
+        expId === activeGenExpId ||
+        (activeGenExpId === 'world_setup' && String(expId || '').startsWith('exp_'))
+      )
     )
 
     if (isThisActiveGeneratingExp) {
@@ -1783,6 +1918,8 @@ export default function App() {
           livePrompt={livePrompt}
           liveFiles={liveFiles}
           liveProjectPath={liveProjectPath}
+          liveExperimentPath={liveExperimentPath}
+          liveArtifacts={liveArtifacts}
           liveGlbPath={liveGlbPath}
           liveBlendPath={liveBlendPath}
           backendReady={backendReady}

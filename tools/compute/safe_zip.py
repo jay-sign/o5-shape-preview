@@ -1,6 +1,7 @@
 """Path-traversal-safe zip packaging and extraction helpers for remote compute jobs."""
 from __future__ import annotations
 
+import fnmatch
 from pathlib import Path, PurePosixPath
 import stat
 import zipfile
@@ -17,7 +18,12 @@ DEFAULT_EXCLUDES = (
 
 
 def _should_skip(rel_parts: tuple[str, ...], excludes: tuple[str, ...]) -> bool:
-    return any(part in excludes or part.endswith(".pyc") for part in rel_parts)
+    for part in rel_parts:
+        if part.endswith(".pyc"):
+            return True
+        if any(part == pat or fnmatch.fnmatchcase(part, pat) for pat in excludes):
+            return True
+    return False
 
 
 def pack_job_bundle(

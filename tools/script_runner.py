@@ -13,8 +13,10 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Callable
 
 from .fs_policy import FsPolicy, PolicyError
+from .tool_scope import tool_scope
 
 LEDGER_NAME = "script_runs.jsonl"
 GUARD = Path(__file__).with_name("script_guard.py")
@@ -22,6 +24,100 @@ _ENV_DROP = ("KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "COOKIE")
 _ACTIVE_LOCK = threading.Lock()
 _ACTIVE_SCRIPTS: set[subprocess.Popen] = set()
 _CANCELLED_SCRIPTS: set[int] = set()
+
+
+def _emit_step_progress(tool_name: str, detail: str, call_id: str | None = None) -> None:
+    """Best-effort live progress heartbeat to the active reporter."""
+    reporter = tool_scope.active_reporter
+    if reporter is None or not hasattr(reporter, "step_progress"):
+        return
+    try:
+        reporter.step_progress(
+            call_id=call_id if call_id is not None else tool_scope.active_call_id,
+            name=tool_name,
+            detail=detail[:160],
+        )
+    except Exception:
+        pass
+
+
+def communicate_with_progress(
+    proc: subprocess.Popen,
+    timeout_s: float,
+    *,
+    tool_name: str,
+    label: str = "",
+    cancel_check: Callable[[], bool] | None = None,
+) -> tuple[str, str]:
+    """Drain stdout/stderr while emitting throttled live status heartbeats to the UI.
+
+    Raises ``subprocess.TimeoutExpired`` when ``timeout_s`` elapses before exit, matching
+    ``subprocess.Popen.communicate(timeout=...)`` semantics for callers.
+    """
+    stdout_chunks: list[str] = []
+    stderr_chunks: list[str] = []
+    state_lock = threading.Lock()
+    state = {"last_line": ""}
+
+    def _read_stream(pipe, sink: list[str], track_lines: bool) -> None:
+        if pipe is None:
+            return
+        try:
+            for line in iter(pipe.readline, ""):
+                sink.append(line)
+                if track_lines:
+                    clean = " ".join(line.strip().split())
+                    if clean:
+                        with state_lock:
+                            state["last_line"] = clean[:140]
+        except Exception:
+            pass
+        finally:
+            try:
+                pipe.close()
+            except Exception:
+                pass
+
+    t_out = threading.Thread(target=_read_stream, args=(proc.stdout, stdout_chunks, True), daemon=True)
+    t_err = threading.Thread(target=_read_stream, args=(proc.stderr, stderr_chunks, False), daemon=True)
+    t_out.start()
+    t_err.start()
+
+    started = time.monotonic()
+    last_emit_at = started - 0.5
+    last_emitted_line = ""
+    short_label = label or tool_name
+    call_id = tool_scope.active_call_id
+
+    while proc.poll() is None:
+        now = time.monotonic()
+        elapsed = now - started
+        if cancel_check and cancel_check():
+            proc.kill()
+            break
+        if elapsed >= timeout_s:
+            raise subprocess.TimeoutExpired(proc.args, timeout_s)
+
+        with state_lock:
+            latest = state["last_line"]
+
+        if latest and latest != last_emitted_line and (now - last_emit_at) >= 0.8:
+            last_emitted_line = latest
+            last_emit_at = now
+            _emit_step_progress(tool_name, f"{short_label}: {latest}", call_id=call_id)
+        elif (now - last_emit_at) >= 3.0:
+            last_emit_at = now
+            tail = f" — {latest}" if latest else ""
+            _emit_step_progress(tool_name, f"Running {short_label} ({int(elapsed)}s){tail}", call_id=call_id)
+
+        try:
+            proc.wait(timeout=min(0.4, max(0.05, timeout_s - elapsed)))
+        except subprocess.TimeoutExpired:
+            pass
+
+    t_out.join(timeout=2.0)
+    t_err.join(timeout=2.0)
+    return "".join(stdout_chunks), "".join(stderr_chunks)
 
 
 def kill_active_scripts() -> int:
@@ -134,7 +230,13 @@ def run_script(policy: FsPolicy | None, path: str, args: list[str] | None = None
         )
         with _ACTIVE_LOCK:
             _ACTIVE_SCRIPTS.add(proc)
-        out, err = proc.communicate(timeout=timeout_s)
+        _emit_step_progress("run_script", f"Running {script.name}...")
+        out, err = communicate_with_progress(
+            proc,
+            timeout_s,
+            tool_name="run_script",
+            label=script.name,
+        )
         code = proc.returncode
         with _ACTIVE_LOCK:
             was_cancelled = proc.pid in _CANCELLED_SCRIPTS

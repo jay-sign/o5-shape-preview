@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stadium Night · cityflow</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<div id="stage"><canvas id="gl"></canvas><div id="labels"></div></div>
+<div class="top"><div class="label">cityflow · event dispersal</div><h1 id="title">Stadium Night</h1><div class="sub" id="sub"></div></div>
+<div id="busy">loading plan…</div>
+<div class="ctl">
+  <div class="seg"><button data-mode="2d">2D</button><button data-mode="3d" class="on">3D</button></div>
+  <div class="seg"><button data-theme-btn="day">Day</button><button data-theme-btn="night" class="on">Night</button></div>
+  <div class="seg"><button id="focus">Re-centre</button><button id="panelBtn">Hide panel</button></div>
+</div>
+<div class="panel">
+  <div class="tabs"><button class="on"><i>1</i>Plans</button><button><i>2</i>Compare</button><button><i>3</i>Stress</button><button><i>4</i>Method</button></div>
+  <div class="body"><div class="tab on" id="tab0"></div><div class="tab" id="tab1"></div><div class="tab" id="tab2"></div><div class="tab" id="tab3"></div></div>
+</div>
+<div class="kpis">
+  <div class="kpi"><div class="n" id="k1">0</div><div class="l">cars waiting</div><div class="g" id="g1"></div></div>
+  <div class="kpi"><div class="n" id="k2">0</div><div class="l">cars on the road</div></div>
+  <div class="kpi"><div class="n" id="k3">0</div><div class="l">people home</div><div class="g" id="g3"></div></div>
+  <div class="kpi"><div class="n" id="k4">0</div><div class="l">speed near arena</div></div>
+</div>
+<div class="hint">Drag to rotate · scroll to zoom · space to play · 2 / 3 / N</div>
+<div class="bottom">
+  <button class="play" id="play"><svg viewBox="0 0 16 16"><path d="M3.5 1.8v12.4L14 8z" fill="currentColor"/></svg></button>
+  <div class="clock" id="clock"></div>
+  <div class="scrub"><canvas id="tl"></canvas></div>
+  <div class="seg speed"><button data-speed="10">10×</button><button data-speed="30" class="on">30×</button><button data-speed="90">90×</button><button data-speed="240">240×</button></div>
+  <div class="label" id="planName" style="min-width:150px;text-align:right"></div>
+</div>
+<div id="loading"><div><b>Stadium Night</b>Preparing the city…</div></div>
+<script type="application/json" id="payload">/*PAYLOAD*/</script>
+<script>/*THREE*/</script>
+<script>/*APP*/</script>
+</body></html>

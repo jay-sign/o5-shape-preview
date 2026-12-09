@@ -1,0 +1,6 @@
+{
+  "slime_zones": ["Meadow", "Ripples", "Stairs", "Trench", "Rubble", "Climb", "Ridges", "Cliff", "Finish"],
+  "species": ["Amoeba", "Worm", "Sheet", "Tower", "Starfish"],
+  "recommended_scales": {"easy": 0.5, "standard": 1.0, "extreme": 1.4},
+  "spine_creature_difficulties": {"easy": 0.4, "standard": 1.0, "hard": 1.3}
+}

@@ -99,8 +99,16 @@ def _run_in_child(experiment, plan, evaluations):
     )
     register_active_process(proc)
     try:
+        from .script_runner import _emit_step_progress, communicate_with_progress
+
+        _emit_step_progress("run_evaluations", f"Evaluating {len(evaluations)} run(s)...")
         try:
-            _, err = proc.communicate(timeout=limit_s)
+            _, err = communicate_with_progress(
+                proc,
+                limit_s,
+                tool_name="run_evaluations",
+                label=f"{len(evaluations)} evaluation(s)",
+            )
         except subprocess.TimeoutExpired:
             proc.kill()
             _, err = proc.communicate()

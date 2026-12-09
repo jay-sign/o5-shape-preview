@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>/*TITLE*/</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud">
+  <div class="gen"><div class="lab">Generation</div><div class="num"><span id="genN">0</span><small id="genT"></small></div>
+    <div class="legend" id="legend"></div></div>
+  <div class="map" id="map"><div class="bar" id="mapBar"></div><div class="read"><b id="dist">0.0</b> m</div></div>
+  <div class="ctl">
+    <button id="bView" title="Follow / overview"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="bTheme" title="Day / night"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg></button>
+  </div>
+  <div class="dock">
+    <div class="transport">
+      <button id="bPrev" title="Previous generation"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5L9 12l10 7z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button id="bPlay" class="big" title="Play / pause"></button>
+      <button id="bNext" title="Next generation"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button id="bSpeed" class="speed" title="Timelapse / real time">fast</button>
+    </div>
+    <div class="strip" id="strip"><canvas id="cs"></canvas><div class="tip" id="tip"></div></div>
+  </div>
+</div>
+<div id="loading"><div><b>Slime</b>growing the first slimes…</div></div>
+<script type="application/json" id="payload">/*PAYLOAD*/</script>
+<script>/*THREE*/</script>
+<script>/*SIM*/</script>
+<script>/*APP*/</script>
+</body></html>

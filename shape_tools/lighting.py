@@ -144,6 +144,22 @@ LIGHTING: dict[str, LightingSpec] = {
         sky_color=(0.50, 0.50, 0.50), sky_strength=0.51,   # ~4:1
         fill_energy=1.0, fill_color=(1.0, 1.0, 1.0),
     ),
+    "golden_classroom": LightingSpec(
+        key="golden_classroom",
+        summary="Warm low-angle late-afternoon sun streaming through classroom windows with cool sky fill.",
+        sun_energy=4.2, sun_color=(1.0, 0.76, 0.48), sun_angle=1.5,
+        elevation=11.0, azimuth=-78.0,
+        sky_color=(0.55, 0.65, 0.80), sky_strength=0.22,
+        fill_energy=0.45, fill_color=(0.55, 0.70, 0.95),
+    ),
+    "orbital": LightingSpec(
+        key="orbital",
+        summary="Harsh unfiltered orbital sunlight on a black space sky with cool Earthshine fill.",
+        sun_energy=5.5, sun_color=(1.0, 0.99, 0.97), sun_angle=0.53,
+        elevation=14.0, azimuth=-60.0,
+        sky_color=(0.008, 0.012, 0.025), sky_strength=0.12,
+        fill_energy=0.45, fill_color=(0.35, 0.62, 1.0),
+    ),
 }
 
 #: Fields a caller may override, in the order they are worth thinking about.

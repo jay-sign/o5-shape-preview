@@ -57,9 +57,11 @@ publish_results(
 ```
 Then call `build_results_report(deck=True, images_json='["progress.png"]', videos_json='["final.mp4"]')` (leave `finding=""` so the headline & summary written by `publish_results` are kept automatically).
 
-## 4. Domain Map Across All 11 Kits, `libs/`, & Standalone Workflows
-- **11 domain kits (`kits/<name>/PLAYBOOK.md`):** `alien`, `blender_physics`, `chain_reaction`, `creature_morphology`, `crowd`, `ecosystem`, `impact`, `origin`, `outbreak`, `robot`, `society`. Read `<kit>/PLAYBOOK.md` for copyable module helpers.
-- **`agentforge`:** `GridNavigation`, `GridEvacuation`, `PointNavigation`, `BipedTerrain`, `RLTask`, `PPOTrainer`, `SACTrainer`, `QLearningTrainer`, `Simulation`, `record_rollout_replay`, `CMAES`, `GeneticAlgorithm`, `MAPElites`.
-- **`cityflow`:** `City`, `compare`, `Comparison`, `assign`, `AssignmentResult`, `simulate`, `MicroResult`, `render_png`, `render_video`, `render_comparison_video`, `animate`.
-- **`kernel.lab` & `shape.parts`:** `kernel.lab.{policy, creature, evolution, society, traffic, flood, epidemic, planets, trajectory}` and `shape.parts.{payload_container, shear_building, ground_shaker, domino_chain, hinged_bell, ramp, box, ball}`.
+## 4. Domain Map Across All 17 Kits, `libs/`, & Standalone Workflows
+- **17 domain kits (`kits/<name>/PLAYBOOK.md`):** `alien`, `blender_physics`, `chain_reaction`, `city`, `creature_morphology`, `crowd`, `driving`, `ecosystem`, `impact`, `origin`, `outbreak`, `robot`, `slime`, `society`, `soft_creatures`, `village`, `voting`. Read `<kit>/PLAYBOOK.md` for copyable module helpers.
+- **`agentforge`:** `GridNavigation`, `GridEvacuation`, `PointNavigation`, `BipedTerrain`, `RLTask`, `PPOTrainer`, `SACTrainer`, `QLearningTrainer`, `Simulation`, `record_rollout_replay`, `CMAES`, `GeneticAlgorithm`, `MAPElites`, plus `agentforge.evolve.{slime, creatures}` and `agentforge.envs.terrain_driving`.
+- **`cityflow`:** `City`, `compare`, `Comparison`, `assign`, `AssignmentResult`, `simulate`, `MicroResult`, `render_png`, `render_video`, `render_comparison_video`, `animate`, plus `cityflow.{event, site, micro, stadium_night, stadium_page}`.
+- **`evolab`:** `World`, `Species`, `Brain`, `Body`, `Experiment`, `Study`, plus `evolab.creatures` (soft-body Gait Lab) and `evolab.village` (puzzle villages + 3D/2D live viewers).
+- **`kernel.lab` & `kernel.world_*` & `shape.parts`:** `kernel.lab.{policy, creature, evolution, society, traffic, flood, epidemic, planets, trajectory}`, `kernel.world_2d` (incl. `electorate` / `kernel.world_electorate`), and `shape.parts.{payload_container, shear_building, ground_shaker, domino_chain, hinged_bell, ramp, box, ball}`.
+- **Kit helpers (`kits.*`):** `kits.impact.{car_model, crush, crush_render, crush_film}`, `kits.robot.{parkour, parkour_scene, mjx_parkour}`, `kits.blender_physics.presets` (`camper_highway`, `classroom`, `orbital_deck`).
 - **`o5_studio`:** `build_toolkit`, `publish_results`, `Workspace`, `resolve`, `THEMES`, `fonts.pil`.

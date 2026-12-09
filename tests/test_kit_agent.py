@@ -48,10 +48,26 @@ def _patch(monkeypatch, script):
     return seen
 
 
-def test_all_ten_domain_workflows_declare_their_kit():
+def test_all_domain_workflows_declare_their_kit():
     kits = {w.id: w.kit for w in default_registry().all() if w.kit}
-    assert set(kits) == {"alien_life", "chain_reaction", "creature_morphology", "crowd_evacuation", "ecosystem_pond",
-                         "impact_damage", "origin_complexity", "city_outbreak", "society_rules", "robot_course"}
+    assert set(kits) == {
+        "alien_life",
+        "chain_reaction",
+        "creature_morphology",
+        "crowd_evacuation",
+        "driving_navigation",
+        "ecosystem_pond",
+        "impact_damage",
+        "origin_complexity",
+        "city_outbreak",
+        "society_rules",
+        "robot_course",
+        "slime_race",
+        "soft_creatures",
+        "stadium_event",
+        "village_life",
+        "voting_systems",
+    }
 
 
 def test_the_agent_gets_the_playbook_the_references_and_the_engine_as_its_tool(tmp_path, monkeypatch):

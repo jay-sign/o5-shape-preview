@@ -298,7 +298,7 @@ def test_main_agent_default_timeout_and_kit_handover():
     assert Path("workflows/_kit_agent.py").read_text(encoding="utf-8").count("hand_over") >= 1
     assert "fontfile='{font_esc}'" in Path("workflows/robot_course.py").read_text(encoding="utf-8")
     playbooks = sorted(Path("kits").glob("*/PLAYBOOK.md"))
-    assert len(playbooks) == 11
+    assert len(playbooks) == 17
     for pb in playbooks:
         assert "Open reference" in pb.read_text(encoding="utf-8"), pb
 
