@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 
-export default function ProjectMenu({ project, onRename, onDelete }) {
+export default function ProjectMenu({ project, onRename, onDelete, disableDelete = false }) {
   const [open, setOpen] = useState(false)
   const [coords, setCoords] = useState(null)
   const btnRef = useRef(null)
@@ -109,13 +109,15 @@ export default function ProjectMenu({ project, onRename, onDelete }) {
             </svg>
             <span>Rename</span>
           </button>
-          <button className="project-menu-item danger" onClick={handleDelete}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 6h18" />
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-            </svg>
-            <span>Delete</span>
-          </button>
+          {!disableDelete && (
+            <button className="project-menu-item danger" onClick={handleDelete}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 6h18" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+              </svg>
+              <span>Delete</span>
+            </button>
+          )}
         </div>,
         document.body
       )}

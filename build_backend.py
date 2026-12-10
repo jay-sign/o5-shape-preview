@@ -18,6 +18,8 @@ import re
 import zlib
 import base64
 import compileall
+import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent.resolve()
@@ -284,6 +286,13 @@ def assemble_sources(bundle: Path) -> None:
         skip_names=["_inspect", "reports", "out"],
         skip_extensions=[".md", ".txt"],
     )
+    # Preserve unpacked runtime textures needed by Building Generator / materials.facade()
+    bld_tex_src = ROOT / "shape_tools" / "generators" / "Building Generator" / "python_api" / "out" / "textures"
+    if bld_tex_src.is_dir():
+        copy_tree_no_cache(
+            bld_tex_src,
+            bundle / "shape_tools" / "generators" / "Building Generator" / "python_api" / "out" / "textures",
+        )
 
     # 5. Copy reasoning_tools/
     print("  Copying reasoning_tools/...")
@@ -328,6 +337,154 @@ def assemble_sources(bundle: Path) -> None:
     # libs/ holds the engines (agentforge, cityflow, evolab, o5_studio); libs_path.py finds them next to the code.
     print("  Copying libs/...")
     copy_tree_no_cache(ROOT / "libs", bundle / "libs", skip_names=LIB_DEV_DIRS)
+
+
+def _copy_posix_python_runtime(
+    python_dst: Path,
+    py_ver: str,
+    *,
+    sys_python: Path = SYS_PYTHON,
+    venv: Path = VENV,
+) -> Path:
+    """Copy a relocatable POSIX Python binary, shared libs (libpython*), and stdlib."""
+    bin_src = sys_python / "bin" if (sys_python / "bin").exists() else venv / "bin"
+    bin_dst = python_dst / "bin"
+    bin_dst.mkdir(parents=True, exist_ok=True)
+
+    candidates = [
+        bin_src / py_ver,
+        bin_src / "python3",
+        bin_src / "python",
+        venv / "bin" / py_ver,
+        venv / "bin" / "python3",
+    ]
+    if sys_python == SYS_PYTHON:
+        candidates.append(getattr(sys, "_base_executable", None))
+    real_py = None
+    for cand in candidates:
+        if not cand:
+            continue
+        p = Path(cand)
+        if p.exists():
+            resolved = p.resolve()
+            if resolved.is_file():
+                real_py = resolved
+                break
+    if real_py is None:
+        raise FileNotFoundError(f"Could not locate POSIX Python binary under {sys_python} or {venv}")
+
+    primary_bin = bin_dst / py_ver
+    shutil.copy2(real_py, primary_bin)
+    os.chmod(primary_bin, 0o755)
+    for alias in ("python3", "python"):
+        alias_path = bin_dst / alias
+        if alias_path.exists() or alias_path.is_symlink():
+            alias_path.unlink()
+        try:
+            alias_path.symlink_to(py_ver)
+        except OSError:
+            shutil.copy2(primary_bin, alias_path)
+            os.chmod(alias_path, 0o755)
+
+    # Copy shared libraries (libpython3.11.so* / libpython3.11.dylib / OpenSSL / etc.)
+    # that live alongside lib/python3.11 in sys_python/lib.
+    sys_lib_dir = sys_python / "lib"
+    dst_lib_dir = python_dst / "lib"
+    dst_lib_dir.mkdir(parents=True, exist_ok=True)
+    if sys_lib_dir.is_dir():
+        shared_items = [
+            item for item in sorted(sys_lib_dir.iterdir())
+            if (not item.is_dir() or item.is_symlink())
+            and (".dylib" in item.name or item.name.endswith(".so") or ".so." in item.name)
+        ]
+        # Copy real shared library files first, then relative sibling symlinks.
+        for item in shared_items:
+            if item.is_symlink():
+                link_target = Path(os.readlink(item))
+                if not link_target.is_absolute() and link_target.parent == Path("."):
+                    continue
+            dst_file = dst_lib_dir / item.name
+            shutil.copy2(item, dst_file)
+            try:
+                os.chmod(dst_file, 0o755)
+            except OSError:
+                pass
+        for item in shared_items:
+            if not item.is_symlink():
+                continue
+            link_target = Path(os.readlink(item))
+            if not link_target.is_absolute() and link_target.parent == Path("."):
+                dst_link = dst_lib_dir / item.name
+                if dst_link.exists() or dst_link.is_symlink():
+                    dst_link.unlink()
+                try:
+                    dst_link.symlink_to(link_target.name)
+                except OSError:
+                    shutil.copy2(item, dst_link)
+
+    if IS_MAC and (sys_python / "Python").is_file() and not list(dst_lib_dir.glob("libpython*")):
+        print(
+            "  WARNING: Detected macOS Framework Python without libpython*.dylib; "
+            "for redistributable builds use uv / python-build-standalone (python 3.11)."
+        )
+
+    lib_src = sys_lib_dir / py_ver if (sys_lib_dir / py_ver).exists() else sys_lib_dir
+    lib_dst = dst_lib_dir / py_ver
+    if lib_src.exists():
+        copy_tree_no_cache(lib_src, lib_dst, skip_names=STDLIB_SKIP)
+
+    return lib_dst / "site-packages"
+
+
+def verify_bundle_runtime(bundle_dir: Path, python_dst: Path, sp_dst: Path) -> None:
+    """Smoke-test the assembled bundled interpreter in isolation before packaging."""
+    exe = python_dst / "python.exe" if IS_WIN else python_dst / "bin" / "python3"
+    if not exe.exists():
+        raise RuntimeError(f"Bundled Python executable missing: {exe}")
+
+    sys_prefix_low = str(SYS_PYTHON.resolve()).lower()
+    venv_low = str(VENV.resolve()).lower()
+    path_parts = [
+        p for p in os.environ.get("PATH", "").split(os.pathsep)
+        if p and sys_prefix_low not in p.lower() and venv_low not in p.lower()
+    ]
+    clean_env = {
+        "PYTHONHOME": str(python_dst),
+        "PYTHONPATH": f"{bundle_dir}{os.pathsep}{sp_dst}",
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "MPLBACKEND": "Agg",
+        "MPLCONFIGDIR": str(Path(tempfile.gettempdir()) / "o5_bundle_verify_mpl"),
+        "PATH": os.pathsep.join([str(exe.parent), *path_parts]),
+    }
+    for key in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "HOME", "TMPDIR", "USERPROFILE", "HOMEDRIVE", "HOMEPATH"):
+        if os.environ.get(key):
+            clean_env[key] = os.environ[key]
+    if IS_LINUX:
+        lib_dir = str(python_dst / "lib")
+        existing = os.environ.get("LD_LIBRARY_PATH", "")
+        clean_env["LD_LIBRARY_PATH"] = f"{lib_dir}{os.pathsep}{existing}" if existing else lib_dir
+    elif IS_MAC:
+        lib_dir = str(python_dst / "lib")
+        existing = os.environ.get("DYLD_FALLBACK_LIBRARY_PATH", "")
+        clean_env["DYLD_FALLBACK_LIBRARY_PATH"] = f"{lib_dir}{os.pathsep}{existing}" if existing else lib_dir
+
+    probe = (
+        "import sys, ssl, sqlite3, ctypes, json; "
+        "from pathlib import Path; "
+        f"assert Path(sys.prefix).resolve() == Path({str(python_dst)!r}).resolve(), sys.prefix; "
+        "import numpy, scipy, pandas, sklearn, mujoco, bpy, server; "
+        "sys.stderr.write(json.dumps({'ok': True, 'prefix': sys.prefix, 'bpy': bpy.app.version_string}) + '\\n')"
+    )
+    print("  Verifying bundled runtime imports (isolated env)...")
+    res = subprocess.run([str(exe), "-c", probe], cwd=str(bundle_dir), env=clean_env, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(
+            f"Bundled runtime verification failed (exit {res.returncode}):\n"
+            f"STDOUT:\n{res.stdout[-1500:]}\nSTDERR:\n{res.stderr[-2500:]}"
+        )
+    print(f"  [OK] {res.stderr.strip().splitlines()[-1]}")
 
 
 def main():
@@ -383,25 +540,7 @@ def main():
 
         sp_dst = python_dst / "Lib" / "site-packages"
     else:
-        # macOS / Linux Runtime Copy
-        bin_src = VENV / "bin" if (VENV / "bin").exists() else SYS_PYTHON / "bin"
-        bin_dst = python_dst / "bin"
-        bin_dst.mkdir(parents=True, exist_ok=True)
-        if bin_src.exists():
-            for item in bin_src.iterdir():
-                if item.name.startswith("python") or item.name in ("python", "python3", f"python{sys.version_info.major}.{sys.version_info.minor}"):
-                    shutil.copy2(item, bin_dst / item.name)
-                    try:
-                        os.chmod(bin_dst / item.name, 0o755)
-                    except Exception:
-                        pass
-
-        lib_src = SYS_PYTHON / "lib" / py_ver if (SYS_PYTHON / "lib" / py_ver).exists() else SYS_PYTHON / "lib"
-        lib_dst = python_dst / "lib" / py_ver
-        if lib_src.exists():
-            copy_tree_no_cache(lib_src, lib_dst, skip_names=STDLIB_SKIP)
-
-        sp_dst = python_dst / "lib" / py_ver / "site-packages"
+        sp_dst = _copy_posix_python_runtime(python_dst, py_ver)
 
     # Filtered site-packages with bpy
     print("  Copying site-packages (bpy + dependencies)...")
@@ -435,15 +574,8 @@ def main():
                 print(f"  Copying {np_name}...")
                 copy_tree_no_cache(src_np, dst_np)
 
-    # Standalone pyvenv.cfg
-    cfg_content = f"""home = .
-include-system-site-packages = false
-version = {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}
-executable = {"python.exe" if IS_WIN else "python3"}
-command = python
-"""
-    with open(python_dst / "pyvenv.cfg", "w", encoding="utf-8") as f:
-        f.write(cfg_content)
+    # Do not write pyvenv.cfg: python_dst already carries full stdlib + site-packages
+    # as a standalone PYTHONHOME, whereas pyvenv.cfg forces sys.prefix up to parent dirs.
 
     # 10. Audit project source files
     py_files_left = [
@@ -482,9 +614,14 @@ command = python
         if creds_files_left:
             print(f"  WARNING: Leaked credentials files: {creds_files_left[:5]}")
         if server_dir_left:
-            print(f"  WARNING: server/ directory leaked into bundle!")
+            print("  WARNING: server/ directory leaked into bundle!")
+        if creds_files_left or server_dir_left:
+            raise RuntimeError("Security audit failed — credentials or server directory present in bundle.")
     else:
         print("  [OK] 100% hardened: All source code compiled and ZERO credentials shipped!")
+
+    if not os.environ.get("O5_SKIP_BUNDLE_VERIFY"):
+        verify_bundle_runtime(BUNDLE, python_dst, sp_dst)
 
     # 11. Final Report
     total_size = 0

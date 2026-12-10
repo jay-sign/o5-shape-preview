@@ -148,6 +148,7 @@ export default function SceneViewer({ glbPath, onBack }) {
     function onResize() {
       if (!container) return
       const w = container.clientWidth, h = container.clientHeight
+      if (w <= 0 || h <= 0) return
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)

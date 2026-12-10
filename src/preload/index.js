@@ -23,6 +23,12 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke('send-to-backend', 'send_guidance', { message, files }),
 
   /**
+   * Cancel a queued steering guidance message for the active generation.
+   */
+  cancelGuidance: (message) =>
+    ipcRenderer.invoke('send-to-backend', 'cancel_guidance', { message }),
+
+  /**
    * Resume/continue generation on an existing project.
    */
   resumeBuild: (slug, instruction = '', files = []) =>

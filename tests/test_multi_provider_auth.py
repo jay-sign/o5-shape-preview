@@ -517,3 +517,34 @@ def test_backfill_antigravity_avatar_and_metadata_safety(monkeypatch, tmp_path):
     other = next(a for a in accts2 if a["email"] == "other@example.com")
     assert other["avatar_url"] == ""
 
+
+def test_provider_override_defaults_and_delete_project_guard(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import server as srv
+    from model_config import resolve_runtime_ai_choice
+
+    # Overriding provider without an explicit model should use that provider's own default model
+    codex_choice = resolve_runtime_ai_choice(client_type_override="CODEX", base_dir=tmp_path)
+    assert codex_choice["client_type"] == "CODEX"
+    assert codex_choice["model"] == "gpt-6.2-sol"
+
+    web_choice = resolve_runtime_ai_choice(client_type_override="GEMINI-WEB", base_dir=tmp_path)
+    assert web_choice["client_type"] == "GEMINI-WEB"
+    assert web_choice["model"] == "auto"
+
+    # Server refuses deleting a project while a build is active on it
+    emitted: list[dict] = []
+    monkeypatch.setattr(srv, "emit", lambda payload: emitted.append(payload))
+    bridge = srv.Server()
+    bridge.store.base_dir = tmp_path
+    proj = bridge.store.create_project("Active sim", prompt="Active sim")
+    slug = proj["slug"]
+    bridge._bind_active_env("run_active", SimpleNamespace(project_slug=slug))
+    try:
+        bridge._delete_project(77, {"slug": slug})
+        reply = next(m for m in emitted if m.get("id") == 77)
+        assert "active" in reply.get("error", "").lower()
+        assert bridge.store.dir_for(slug).is_dir()
+    finally:
+        bridge._clear_active_env("run_active")
+

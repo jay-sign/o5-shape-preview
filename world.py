@@ -410,8 +410,8 @@ class World:
             ask_user=self.ask_user,
             compute_policy=self.compute_policy,
             compute_config_dir=self.compute_config_dir,
-            model=model or self.model,
-            client_type=self.client_type,
+            model=model or getattr(self, "model", None),
+            client_type=getattr(self, "client_type", None),
         )
         self._active_main_agent = agent
         try:

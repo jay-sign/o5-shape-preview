@@ -1755,12 +1755,20 @@ export default function App() {
   const handleOpenDelete = useCallback((project) => {
     if (!project) return
     const p = typeof project === 'string' ? { slug: project, prompt: project } : project
+    if ((isGenerating || isGeneratingRef.current) && p.slug && p.slug === (generatingSlug || generatingSlugRef.current)) {
+      console.warn('[handleOpenDelete] Cannot delete a project while a generation is active.')
+      return
+    }
     setDeleteTarget(p)
-  }, [])
+  }, [isGenerating, generatingSlug])
 
   const handleConfirmDelete = useCallback(async () => {
     if (!deleteTarget) return
     const slug = deleteTarget.slug
+    if ((isGenerating || isGeneratingRef.current) && slug === (generatingSlug || generatingSlugRef.current)) {
+      setDeleteTarget(null)
+      return
+    }
     setDeleteTarget(null)
 
     if (targetProjectSlug === slug) {
@@ -1776,7 +1784,7 @@ export default function App() {
     setProjects((prev) => prev.filter((p) => p.slug !== slug))
     await window.api?.send('delete_project', { slug })
     window.api?.send('list_projects', {})
-  }, [deleteTarget, targetProjectSlug])
+  }, [deleteTarget, targetProjectSlug, isGenerating, generatingSlug])
 
   // ── Live Steering & Resumption Handlers ──────────────────────────────
 

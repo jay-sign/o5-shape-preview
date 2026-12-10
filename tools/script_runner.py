@@ -19,7 +19,14 @@ from .fs_policy import FsPolicy, PolicyError
 from .tool_scope import tool_scope
 
 LEDGER_NAME = "script_runs.jsonl"
-GUARD = Path(__file__).with_name("script_guard.py")
+
+
+def resolve_runtime_module_path(path: Path) -> Path:
+    """Return ``path`` (.py) when present, falling back to sibling ``.pyc`` in compiled builds."""
+    return path if path.is_file() else path.with_suffix(".pyc")
+
+
+GUARD = resolve_runtime_module_path(Path(__file__).with_name("script_guard.py"))
 _ENV_DROP = ("KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "COOKIE")
 _ACTIVE_LOCK = threading.Lock()
 _ACTIVE_SCRIPTS: set[subprocess.Popen] = set()

@@ -115,15 +115,20 @@ def resolve_runtime_ai_choice(
 
     sec_cfg = cfg.get(sec_map.get(client_type, "antigravity")) if isinstance(cfg, dict) else {}
     sec_cfg = sec_cfg if isinstance(sec_cfg, dict) else {}
+    provider_defaults = {
+        "ANTIGRAVITY": DEFAULT_MODEL,
+        "CODEX": "gpt-6.2-sol",
+        "GEMINI-WEB": "auto",
+    }
 
     if req_model:
         model = req_model
-    elif req_ct and sec_cfg.get("model"):
-        model = str(sec_cfg["model"]).strip()
+    elif req_ct:
+        model = str(sec_cfg.get("model") or "").strip() or provider_defaults.get(client_type, DEFAULT_MODEL)
     elif client_type == defaults["client_type"]:
         model = defaults["model"]
     else:
-        model = str(sec_cfg.get("model") or defaults["model"]).strip()
+        model = str(sec_cfg.get("model") or "").strip() or provider_defaults.get(client_type, DEFAULT_MODEL)
 
     primary_account = (
         os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT", "").strip()

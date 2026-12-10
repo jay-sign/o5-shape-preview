@@ -215,8 +215,12 @@ function createWindow() {
   })
 
   mainWindow.once('ready-to-show', () => {
-    mainWindow.show()
-    mainWindow.focus()
+    mainWindow?.show()
+    mainWindow?.focus()
+  })
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -687,13 +691,21 @@ app.whenReady().then(() => {
   createWindow()
 
   app.on('activate', () => {
+    if (!bridge?.process) {
+      isBackendReady = false
+      cachedProjects = null
+      backendRestarts = 0
+      bridge?.start()
+    }
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
 
 app.on('window-all-closed', () => {
-  bridge?.stop()
-  if (process.platform !== 'darwin') app.quit()
+  if (process.platform !== 'darwin') {
+    bridge?.stop()
+    app.quit()
+  }
 })
 
 app.on('before-quit', () => {

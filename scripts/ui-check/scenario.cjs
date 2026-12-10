@@ -1,10 +1,15 @@
 // A tour of the real UI over the real backend: create a project, seed results, open each screen, screenshot it.
-const cp = require('child_process'), path = require('path');
+const cp = require('child_process'), fs = require('fs'), path = require('path');
 module.exports = async ({ page, send, PROJ }) => {
-  const shots = process.env.UI_SHOTS || '/tmp/uitest';
+  const shots = process.env.UI_SHOTS || path.join(require('os').tmpdir(), 'uitest');
+  const repoRoot = path.resolve(__dirname, '..', '..');
+  const venvPy = process.platform === 'win32'
+    ? path.join(repoRoot, '.venv', 'Scripts', 'python.exe')
+    : path.join(repoRoot, '.venv', 'bin', 'python');
+  const pyExe = fs.existsSync(venvPy) ? venvPy : (process.platform === 'win32' ? 'python' : 'python3');
   send('create_project', { name: 'x', path: PROJ });
   await page.waitForTimeout(3000);
-  console.log(cp.execSync(`python3 ${path.join(__dirname, 'seed.py')} ${PROJ}`, { timeout: 120000 }).toString());
+  console.log(cp.execFileSync(pyExe, [path.join(__dirname, 'seed.py'), PROJ], { timeout: 120000 }).toString());
   send('open_project', { path: PROJ, name: 'x' });
   await page.waitForTimeout(2500);
   await page.getByText(path.basename(PROJ)).first().click();

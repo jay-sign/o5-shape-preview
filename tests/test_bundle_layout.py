@@ -55,9 +55,13 @@ def test_bundle_has_the_folders_and_data_the_app_needs(bundle):
         "ai/auth/antigravity_auth.pyc",
         "ai/auth/codex_auth.pyc",
         "ai/auth/gemini_web_auth.pyc",
+        "shape_tools/generators/Building Generator/python_api/out/textures",
+        "tools/script_guard.pyc",
+        "kernel/execute_cli.pyc",
     ):
         assert (bundle / rel).exists(), rel
     assert not (bundle / "workflows" / "registry.py").exists()                     # source is stripped, as in a release
+    assert not (bundle / "shape_tools" / "generators" / "Stylized Tree Generator" / "out").exists()
     assert not (bundle / "ai" / ".credentials").exists()                           # zero user credentials shipped
     assert not list((bundle / "libs").rglob("tests"))                              # dev folders stay out
 
@@ -137,3 +141,72 @@ def test_tools_keep_their_descriptions_in_compiled_form(bundle, tmp_path):
         print(json.dumps({"empty": empty, "has_title": "title:" in api_out and "subtitle:" in api_out}))
     """)
     assert out["empty"] == [] and out["has_title"]
+
+
+def test_bundled_pyc_script_runner_and_execution_cli_resolve(bundle, tmp_path):
+    """Compiled .pyc bundle resolves script_guard.pyc and execute_cli.pyc and executes guarded scripts."""
+    out = _run(bundle, tmp_path, """
+        import tempfile, pathlib
+        from project import Project
+        from tools.fs_policy import FsPolicy
+        from tools.script_runner import GUARD, run_script
+        from tools.execution_tools import _CLI
+
+        assert GUARD.suffix == ".pyc" and GUARD.is_file(), str(GUARD)
+        assert _CLI.suffix == ".pyc" and _CLI.is_file(), str(_CLI)
+
+        proj = Project(pathlib.Path(tempfile.mkdtemp()) / "p")
+        exp = proj.experiment("exp_pyc", prompt="test")
+        policy = FsPolicy.for_experiment(exp, proj)
+        (exp.dir / "hello.py").write_text("print('BUNDLED_GUARD_OK')\\n", encoding="utf-8")
+        res = run_script(policy, "hello.py", timeout_s=30)
+        assert "exit 0" in res and "BUNDLED_GUARD_OK" in res, res
+        print(json.dumps({"guard": GUARD.name, "cli": _CLI.name, "ok": True}))
+    """)
+    assert out["ok"] is True and out["guard"] == "script_guard.pyc" and out["cli"] == "execute_cli.pyc"
+
+
+def test_copy_posix_python_runtime_includes_shared_libraries(tmp_path):
+    """POSIX bundle runtime copy keeps python binary aliases and libpython shared libraries."""
+    import build_backend
+
+    sys_py = tmp_path / "sys_python"
+    venv = tmp_path / "venv"
+    (sys_py / "bin").mkdir(parents=True)
+    (sys_py / "lib" / "python3.11").mkdir(parents=True)
+    (sys_py / "lib" / "python3.11" / "test").mkdir(parents=True)
+    (sys_py / "lib" / "pkgconfig").mkdir(parents=True)
+    (venv / "bin").mkdir(parents=True)
+
+    real_bin = sys_py / "bin" / "python3.11"
+    real_bin.write_bytes(b"\x7fELFpython311")
+    (sys_py / "lib" / "libpython3.11.so.1.0").write_bytes(b"\x7fELFlibpython")
+    (sys_py / "lib" / "libpython3.11.dylib").write_bytes(b"\xcf\xfa\xed\xfemacho")
+    (sys_py / "lib" / "libpython3.11.a").write_bytes(b"!<arch>\n")
+    (sys_py / "lib" / "python3.11" / "os.py").write_text("# os", encoding="utf-8")
+    (sys_py / "lib" / "python3.11" / "test" / "skip.py").write_text("# skip", encoding="utf-8")
+
+    # Test relative sibling symlink preservation when host OS supports symlinks
+    symlink_made = False
+    try:
+        (sys_py / "lib" / "libpython3.11.so").symlink_to("libpython3.11.so.1.0")
+        symlink_made = True
+    except OSError:
+        pass
+
+    py_dst = tmp_path / "out_python"
+    sp_dst = build_backend._copy_posix_python_runtime(py_dst, "python3.11", sys_python=sys_py, venv=venv)
+
+    assert sp_dst == py_dst / "lib" / "python3.11" / "site-packages"
+    assert (py_dst / "bin" / "python3.11").is_file()
+    assert (py_dst / "bin" / "python3").is_file()
+    assert (py_dst / "bin" / "python").is_file()
+    assert (py_dst / "lib" / "libpython3.11.so.1.0").is_file()
+    assert (py_dst / "lib" / "libpython3.11.dylib").is_file()
+    assert not (py_dst / "lib" / "libpython3.11.a").exists()
+    assert not (py_dst / "lib" / "pkgconfig").exists()
+    assert (py_dst / "lib" / "python3.11" / "os.py").is_file()
+    assert not (py_dst / "lib" / "python3.11" / "test").exists()
+    if symlink_made:
+        assert (py_dst / "lib" / "libpython3.11.so").is_symlink()
+

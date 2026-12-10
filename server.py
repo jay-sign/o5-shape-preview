@@ -2181,6 +2181,9 @@ class Server:
         if not slug:
             emit({'id': req_id, 'error': 'No slug provided'})
             return
+        if self.active_slug == slug:
+            emit({'id': req_id, 'error': 'Cannot delete a project while a generation is active. Stop the run first.'})
+            return
 
         action = self.store.delete(slug, delete_files=bool(params.get('delete_files')))
         if action:

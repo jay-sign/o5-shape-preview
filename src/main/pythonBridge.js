@@ -57,18 +57,15 @@ export class PythonBridge extends EventEmitter {
         sitePackages = join(pythonDir, 'lib', 'site-packages')
       }
       
-      command =
+      const pythonCandidates =
         process.platform === 'win32'
-          ? join(pythonDir, 'python.exe')
-          : join(pythonDir, 'bin', 'python3')
-      
-      if (!existsSync(command)) {
-        if (process.platform === 'win32') {
-          command = join(pythonDir, 'Scripts', 'python.exe')
-        } else {
-          command = join(pythonDir, 'bin', 'python')
-        }
-      }
+          ? [join(pythonDir, 'python.exe'), join(pythonDir, 'Scripts', 'python.exe')]
+          : [
+              join(pythonDir, 'bin', 'python3'),
+              join(pythonDir, 'bin', 'python3.11'),
+              join(pythonDir, 'bin', 'python'),
+            ]
+      command = pythonCandidates.find((p) => existsSync(p)) || pythonCandidates[0]
 
       const serverScript = existsSync(join(backendDir, 'server.py'))
         ? join(backendDir, 'server.py')
@@ -78,6 +75,16 @@ export class PythonBridge extends EventEmitter {
       customEnv = {
         PYTHONHOME: pythonDir,
         PYTHONPATH: `${backendDir}${delimiter}${sitePackages}`,
+      }
+      const pythonLibDir = join(pythonDir, 'lib')
+      if (process.platform === 'linux') {
+        customEnv.LD_LIBRARY_PATH = process.env.LD_LIBRARY_PATH
+          ? `${pythonLibDir}${delimiter}${process.env.LD_LIBRARY_PATH}`
+          : pythonLibDir
+      } else if (process.platform === 'darwin') {
+        customEnv.DYLD_FALLBACK_LIBRARY_PATH = process.env.DYLD_FALLBACK_LIBRARY_PATH
+          ? `${pythonLibDir}${delimiter}${process.env.DYLD_FALLBACK_LIBRARY_PATH}`
+          : pythonLibDir
       }
     }
 

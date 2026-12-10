@@ -624,6 +624,29 @@
   overflow-x: auto;
 }
 
+.st-help {
+  margin-top: 2px;
+}
+
+.st-help summary {
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-muted, #848076);
+  transition: color 140ms ease;
+}
+
+.st-help summary::-webkit-details-marker {
+  display: none;
+}
+
+.st-help summary:hover,
+.st-help[open] summary {
+  color: var(--text-secondary, #b9b4aa);
+}
+
 /* ── Sidebar Navigation & Footer for Settings Mode ─────────────────────── */
 .sidebar-settings-back {
   display: flex;

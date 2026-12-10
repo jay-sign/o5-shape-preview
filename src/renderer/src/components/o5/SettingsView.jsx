@@ -1174,8 +1174,8 @@ function ComputeSection({ computeConfig, pendingPolicy, onComputeUpdated }) {
                   </div>
                 )}
 
-                <details className="cs-help">
-                  <summary style={{ fontSize: 12.5, color: '#98948b', cursor: 'pointer' }}>
+                <details className="st-help">
+                  <summary>
                     How to start a worker on any GPU machine
                   </summary>
                   <div className="st-cmd-list" style={{ marginTop: 8 }}>

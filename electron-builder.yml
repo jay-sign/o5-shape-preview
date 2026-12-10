@@ -2,6 +2,7 @@ appId: com.o5shape.app
 productName: o5 Shape
 directories:
   output: dist
+afterPack: scripts/afterPack.cjs
 files:
   - out/**/*
   - "!node_modules"

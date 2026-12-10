@@ -32,7 +32,11 @@ REPO_ROOT = EXP_ROOT                   # shape_tools/ lives in the project root
 if sys.executable and Path(sys.executable).is_file() and "python" in Path(sys.executable).name.lower():
     VENV_PYTHON = Path(sys.executable).resolve()
 else:
-    _bundled_python = EXP_ROOT / "python" / ("python.exe" if sys.platform == "win32" else "python")
+    _bundled_python = (
+        EXP_ROOT / "python" / "python.exe"
+        if sys.platform == "win32"
+        else EXP_ROOT / "python" / "bin" / "python3"
+    )
     if _bundled_python.exists():
         VENV_PYTHON = _bundled_python
     elif sys.platform == "win32":

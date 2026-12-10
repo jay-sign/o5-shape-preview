@@ -14,10 +14,10 @@ from kernel.run import RunLedger
 
 from .fs_policy import FsPolicy
 from .scratch import make_scratch
-from .script_runner import GUARD, _clean_env
+from .script_runner import GUARD, _clean_env, resolve_runtime_module_path
 from .tool_scope import tool_scope
 
-_CLI = Path(__file__).resolve().parent.parent / "kernel" / "execute_cli.py"
+_CLI = resolve_runtime_module_path(Path(__file__).resolve().parent.parent / "kernel" / "execute_cli.py")
 _ROOT = _CLI.parent.parent
 _GRACE_S = 120          # extra time beyond the contract's wall-clock budget before the child is killed
 _DEFAULT_LIMIT_S = 3600

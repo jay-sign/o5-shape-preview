@@ -207,7 +207,8 @@ const ProjectGroup = memo(function ProjectGroup({
         <ProjectMenu
           project={project}
           onRename={onRenameProject}
-          onDelete={onDeleteProject}
+          onDelete={hasGeneratingChat ? undefined : onDeleteProject}
+          disableDelete={hasGeneratingChat}
         />
       </div>
 

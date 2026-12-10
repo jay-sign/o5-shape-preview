@@ -56,6 +56,13 @@ jobs:
         with:
           lfs: true
 
+      - name: Free Disk Space (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+          df -h
+
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -67,6 +74,11 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: false
+
       # Linux dependencies for AppImage & OpenGL/Headless support
       - name: Install Linux Build Dependencies
         if: runner.os == 'Linux'
@@ -77,15 +89,33 @@ jobs:
       - name: Create Python Virtual Environment & Install Requirements
         shell: bash
         run: |
-          python -m venv .venv
+          TORCH_ARGS=()
           if [ "$RUNNER_OS" = "Windows" ]; then
-            ./.venv/Scripts/python -m pip install --upgrade pip
-            ./.venv/Scripts/python -m pip install -r requirements.txt
-            ./.venv/Scripts/python -m pip install bpy --extra-index-url https://download.blender.org/pypi/
+            python -m venv .venv
+            VENV_PY="./.venv/Scripts/python.exe"
           else
-            ./.venv/bin/python -m pip install --upgrade pip
-            ./.venv/bin/python -m pip install -r requirements.txt
-            ./.venv/bin/python -m pip install bpy --extra-index-url https://download.blender.org/pypi/
+            uv python install 3.11 --managed-python
+            uv venv .venv --python 3.11 --managed-python
+            VENV_PY="./.venv/bin/python"
+            if [ "$RUNNER_OS" = "Linux" ]; then
+              TORCH_ARGS+=(--torch-backend=cpu)
+            fi
+          fi
+          uv pip install --python "$VENV_PY" --no-cache "${TORCH_ARGS[@]}" -r requirements.txt
+          uv pip install --python "$VENV_PY" --no-cache --index-strategy unsafe-best-match "bpy>=5.0,<5.1" --extra-index-url https://download.blender.org/pypi/
+
+      - name: Unpack Building Generator Textures
+        shell: bash
+        run: |
+          TEX_DIR="shape_tools/generators/Building Generator/python_api/out/textures"
+          BLEND_FILE="shape_tools/generators/Building Generator/buildings_generator/assets/Buildings Generator.blend"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            VENV_PY="./.venv/Scripts/python.exe"
+          else
+            VENV_PY="./.venv/bin/python"
+          fi
+          if [ ! -d "$TEX_DIR" ] && [ -f "$BLEND_FILE" ]; then
+            PYTHONPATH="shape_tools/generators/Building Generator/python_api" "$VENV_PY" -m blendkit unpack "$BLEND_FILE" -o "$TEX_DIR"
           fi
 
       - name: Assemble Standalone Python Backend
@@ -104,7 +134,9 @@ jobs:
         run: npm run build
 
       - name: Package Standalone App with Electron Builder
-        run: npx electron-builder ${{ matrix.target_flag }} --${{ matrix.arch }} --publish never
+        run: |
+          npx electron-builder ${{ matrix.target_flag }} --${{ matrix.arch }} --publish never
+          ls -lh dist/
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -118,7 +150,7 @@ jobs:
             dist/*.AppImage
             dist/*.zip
             dist/*.deb
-          if-no-files-found: warn
+          if-no-files-found: error
 
   release:
     name: Publish GitHub Release

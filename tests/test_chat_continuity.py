@@ -25,7 +25,16 @@ def _install_world_stub(monkeypatch, *, init_hook=None, chat_fn=None):
     """Replace world.World with a deterministic, fast stub for server._build tests."""
 
     class FakeWorld:
-        def __init__(self, project_dir, reporter=None, compute_policy=None, compute_config_dir=None, model=None):
+        def __init__(
+            self,
+            project_dir,
+            reporter=None,
+            compute_policy=None,
+            compute_config_dir=None,
+            model=None,
+            client_type=None,
+            **_kwargs,
+        ):
             self.project_dir = Path(project_dir)
             self.project_slug = self.project_dir.name
             self.project = _StubProject(self.project_dir)
@@ -33,6 +42,7 @@ def _install_world_stub(monkeypatch, *, init_hook=None, chat_fn=None):
             self.compute_policy = compute_policy
             self.compute_config_dir = compute_config_dir
             self.model = model
+            self.client_type = client_type
             self.has_world = False
             self.is_resumed = False
             self._base_duration = 0.0
