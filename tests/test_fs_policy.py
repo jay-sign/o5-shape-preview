@@ -162,6 +162,11 @@ def test_guard_blocks_reading_credentials(env):
     assert "failed" in out and "credentials" in out and "refresh_token" not in out
     out = _run(pol, "envfile", f"open(r'{proj / '.env'}').read()")
     assert "failed" in out
+    ai_cfg = proj / "ai_config.json"
+    ai_cfg.write_text('{"client_type": "CODEX"}')
+    assert "credentials" in read_text(pol, str(ai_cfg)).lower()
+    out = _run(pol, "aicfg", f"open(r'{ai_cfg}').read()")
+    assert "failed" in out and "CODEX" not in out
 
 
 def test_worker_commands_may_start_helpers_but_not_shells(env):

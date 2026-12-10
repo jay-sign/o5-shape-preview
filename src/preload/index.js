@@ -62,6 +62,16 @@ contextBridge.exposeInMainWorld('api', {
   openUrl: (url) => ipcRenderer.invoke('open-url', url),
 
   /**
+   * Open an isolated Google sign-in window for optional Gemini Web cookie capture.
+   */
+  captureGeminiWebLogin: () => ipcRenderer.invoke('capture-gemini-web-login'),
+
+  /**
+   * Clear isolated Gemini Web login session cookies.
+   */
+  clearGeminiWebLoginSession: () => ipcRenderer.invoke('clear-gemini-web-login-session'),
+
+  /**
    * Resolve the absolute disk path of a File from an <input type="file"> or a
    * drag-and-drop. `File.path` was removed in Electron 33 — this is the
    * documented replacement. Returns '' if the path can't be resolved.

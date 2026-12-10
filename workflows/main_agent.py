@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL, client_type_for_model
+from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL, client_type_for_model, resolve_runtime_ai_choice
 
 import fnmatch
 import json
@@ -64,6 +64,7 @@ class MainAgent:
         compute_policy: str | None = None,
         compute_config_dir: Path | None = None,
         model: str | None = None,
+        client_type: str | None = None,
     ):
         self.project = project
         self._experiment = experiment
@@ -73,7 +74,13 @@ class MainAgent:
         self.guidance_drainer = guidance_drainer
         self.ask_user = ask_user
         self.registry = registry or default_registry()
-        self.model = (str(model).strip() if model else "") or DEFAULT_MODEL
+        ai_choice = resolve_runtime_ai_choice(
+            model_override=model,
+            client_type_override=client_type,
+            base_dir=compute_config_dir,
+        )
+        self.model = ai_choice["model"]
+        self.client_type = ai_choice["client_type"]
 
         self.ctx = WorkflowContext(
             project=self.project,
@@ -85,13 +92,18 @@ class MainAgent:
             compute_policy=compute_policy,
             compute_config_dir=compute_config_dir,
             model=self.model,
+            client_type=self.client_type,
+            codex_reasoning_effort=ai_choice["codex_reasoning_effort"],
+            ai_config_dir=compute_config_dir,
         )
 
         self.agent = Agent(
             model=self.model,
-            client_type=client_type_for_model(self.model, DEFAULT_CLIENT_TYPE),
+            client_type=self.client_type,
             prompts_dir=_PACKAGE_DIR / "prompts",
-            primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
+            primary_account=ai_choice["primary_account"],
+            codex_reasoning_effort=ai_choice["codex_reasoning_effort"],
+            fallback_to_web=ai_choice["fallback_to_web"],
         )
         if reporter and hasattr(reporter, "warning"):
             self.agent.on_warning = reporter.warning

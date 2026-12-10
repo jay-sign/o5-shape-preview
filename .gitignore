@@ -141,6 +141,7 @@ server/node_modules/
 /sandbox
 /ai/.credentials
 /checkpoints
+ai_config.json
 compute_config.json
 projects_registry.json
 out.txt

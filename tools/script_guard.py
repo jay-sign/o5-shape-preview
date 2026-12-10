@@ -26,7 +26,7 @@ def _canonical(path) -> str:
 _roots = [_canonical(p) for p in os.environ.get("O5_WRITE_ROOTS", "").split(os.pathsep) if p]
 _deny = [_canonical(p) for p in os.environ.get("O5_DENY_ROOTS", "").split(os.pathsep) if p]
 _SECRET_PARTS = {".credentials", "credentials", ".ssh", ".aws", ".gnupg"}
-_SECRET_FILES = {"compute_config.json", "projects_registry.json", "credentials_data.json"}
+_SECRET_FILES = {"ai_config.json", "compute_config.json", "projects_registry.json", "credentials_data.json"}
 _NO_SPAWN = {"sh", "bash", "zsh", "dash", "fish", "ksh", "csh", "tcsh", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh",
              "rm", "rmdir", "del", "mv", "cp", "chmod", "chown", "curl", "wget", "ssh", "scp", "nc", "ncat", "sudo"}
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC

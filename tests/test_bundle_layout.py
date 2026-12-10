@@ -50,10 +50,41 @@ def test_bundle_has_the_folders_and_data_the_app_needs(bundle):
         "tools/api_inspect.pyc",
         "workflows/registry.pyc",
         "kits/base.pyc",
+        "ai/config_store.pyc",
+        "ai/auth/_oauth_loopback.pyc",
+        "ai/auth/antigravity_auth.pyc",
+        "ai/auth/codex_auth.pyc",
+        "ai/auth/gemini_web_auth.pyc",
     ):
         assert (bundle / rel).exists(), rel
     assert not (bundle / "workflows" / "registry.py").exists()                     # source is stripped, as in a release
+    assert not (bundle / "ai" / ".credentials").exists()                           # zero user credentials shipped
     assert not list((bundle / "libs").rglob("tests"))                              # dev folders stay out
+
+
+def test_bundled_ai_config_and_oauth_modules_run(bundle, tmp_path):
+    """Compiled .pyc bundle supports desktop AI config persistence and loopback OAuth."""
+    out = _run(bundle, tmp_path, """
+        import tempfile, pathlib
+        from ai.config_store import load_ai_config, save_ai_config, masked_ai_config
+        from ai.auth.antigravity_auth import start_antigravity_oauth
+        from ai.auth.codex_auth import start_codex_oauth
+        d = pathlib.Path(tempfile.mkdtemp()) / "appdata"
+        save_ai_config({"client_type": "CODEX", "codex": {"reasoning_effort": "high"}}, base_dir=d)
+        snap = masked_ai_config(base_dir=d)
+        h1 = start_antigravity_oauth(base_dir=d, port=0)
+        p1 = h1.port
+        h1.cancel()
+        h2 = start_codex_oauth(base_dir=d, port=0)
+        p2 = h2.port
+        h2.cancel()
+        print(json.dumps({
+            "ct": snap["client_type"],
+            "eff": snap["codex"]["reasoning_effort"],
+            "ports": [p1 > 0, p2 > 0],
+        }))
+    """)
+    assert out["ct"] == "CODEX" and out["eff"] == "high" and out["ports"] == [True, True]
 
 
 def test_remote_runtime_zip_excludes_heavy_binaries(tmp_path):

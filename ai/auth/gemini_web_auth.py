@@ -53,6 +53,7 @@ class GeminiWebCredential:
     client_pctx: str = _DEFAULT_CLIENT_PCTX
     upload_url: str = _DEFAULT_UPLOAD_URL
     authenticated: bool = False
+    avatar_url: str = ""
     _filepath: Path | None = None
 
     def __post_init__(self) -> None:
@@ -82,6 +83,7 @@ class GeminiWebCredential:
             client_pctx=self.client_pctx,
             upload_url=self.upload_url,
             authenticated=self.authenticated,
+            avatar_url=self.avatar_url,
             _filepath=self._filepath,
         )
 
@@ -114,6 +116,8 @@ def _cred_path(email: str, creds_dir: Path | None = None) -> Path:
 
 def save(cred: GeminiWebCredential, creds_dir: Path | None = None) -> Path:
     """Save Gemini Web cookie credentials to `ai/.credentials/gemini_web/<email>.json`."""
+    from atomic_io import write_text_atomic
+
     base = creds_dir or CREDS_DIR
     base.mkdir(parents=True, exist_ok=True)
     target = _cred_path(cred.email, base)
@@ -122,8 +126,9 @@ def save(cred: GeminiWebCredential, creds_dir: Path | None = None) -> Path:
         "cookies": cred.cookies,
         "at_token": cred.at_token,
         "build_label": cred.build_label,
+        "avatar_url": cred.avatar_url,
     }
-    target.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    write_text_atomic(target, json.dumps(data, indent=2) + "\n")
     cred._filepath = target
     return target
 
@@ -163,6 +168,7 @@ def load(
                     cookies=parse_cookies(raw.get("cookies", {})),
                     at_token=raw.get("at_token", "") or "",
                     build_label=raw.get("build_label") or _DEFAULT_BUILD,
+                    avatar_url=str(raw.get("avatar_url") or ""),
                     _filepath=p,
                 )
             )
@@ -242,6 +248,51 @@ def bootstrap_session(
     return wiz
 
 
+def verify_and_save_cookies(
+    raw_cookies: Union[str, Dict[str, str], None],
+    *,
+    creds_dir: Path | None = None,
+    base_dir: Path | None = None,
+    email_hint: str = "",
+    avatar_url: str = "",
+    verify: bool = True,
+) -> GeminiWebCredential:
+    """Validate Google session cookies for Gemini Web, bootstrap ``SNlM0e``, and save."""
+    parsed = parse_cookies(raw_cookies)
+    if not parsed or not any(bool(parsed.get(k)) for k in _AUTH_COOKIE_KEYS):
+        raise ValueError(
+            "Missing required Google session cookies (__Secure-1PSID, __Secure-3PSID, SID, or SAPISID)."
+        )
+
+    from ..config_store import sanitize_account_stem, writable_provider_creds_dir
+    from ._oauth_loopback import fetch_avatar_data_uri
+
+    target_dir = Path(creds_dir) if creds_dir is not None else writable_provider_creds_dir(
+        "GEMINI-WEB", base_dir=base_dir
+    )
+    email = sanitize_account_stem(email_hint) if str(email_hint or "").strip() else "google_account"
+    cached_avatar = fetch_avatar_data_uri(avatar_url) if avatar_url else ""
+    cred = GeminiWebCredential(
+        email=email,
+        cookies=parsed,
+        authenticated=True,
+        avatar_url=cached_avatar,
+    )
+    if verify:
+        sess = make_http_session(cred)
+        wiz = bootstrap_session(sess, cred)
+        detected_email = str(wiz.get("oPEP7c") or "").strip()
+        if detected_email and "@" in detected_email and not str(email_hint or "").strip():
+            cred.email = sanitize_account_stem(detected_email)
+        if not cred.at_token:
+            raise ValueError(
+                "Signed-in Gemini Web session could not verify an active `SNlM0e` token. "
+                "Please sign in again inside https://gemini.google.com/app and copy fresh cookies."
+            )
+    save(cred, creds_dir=target_dir)
+    return cred
+
+
 def login() -> None:
     """Optional interactive cookie setup (not needed for default anonymous usage)."""
     print("=" * 60)
@@ -251,18 +302,11 @@ def login() -> None:
     print("=" * 60)
     email = input("\nLabel / email (e.g. user@gmail.com): ").strip() or "user"
     raw_cookies = input("Paste Cookie header from gemini.google.com (DevTools -> Network): ").strip()
-    parsed = parse_cookies(raw_cookies)
-    if not parsed:
-        print("\nNo valid cookies parsed; nothing saved.")
-        return
-    cred = GeminiWebCredential(email=email, cookies=parsed)
-    sess = make_http_session(cred)
     try:
-        bootstrap_session(sess, cred)
+        cred = verify_and_save_cookies(raw_cookies, email_hint=email, verify=True)
+        print(f"\nSaved Gemini Web credentials to: {cred._filepath} (authenticated={cred.authenticated})")
     except Exception as exc:
-        print(f"Warning: live bootstrap verification failed ({exc}); saving cookies anyway.")
-    out = save(cred)
-    print(f"\nSaved Gemini Web credentials to: {out} (authenticated={cred.authenticated})")
+        print(f"\nCould not save Gemini Web credentials: {exc}")
 
 
 if __name__ == "__main__":

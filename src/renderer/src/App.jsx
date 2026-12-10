@@ -4,6 +4,8 @@ import ProjectView from './components/ProjectView'
 import SceneViewer from './components/SceneViewer'
 import ExplorerViewer from './components/ExplorerViewer'
 import { RenameModal, DeleteConfirmModal } from './components/Modals'
+import SettingsView from './components/o5/SettingsView'
+import { DEFAULT_AI_CONFIG } from './utils/aiConfig'
 
 function extractProjectDuration(project) {
   if (!project) return 0
@@ -62,6 +64,43 @@ export default function App() {
   const [liveGlbPath, setLiveGlbPath] = useState(null)
   const [liveBlendPath, setLiveBlendPath] = useState(null)
   const [isCancelling, setIsCancelling] = useState(false)
+  const [aiConfig, setAiConfig] = useState(() => window.__o5AiConfig || DEFAULT_AI_CONFIG)
+  const [computeConfig, setComputeConfig] = useState(() => window.__o5ComputeConfig || null)
+  const [appInfo, setAppInfo] = useState(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsSection, setSettingsSection] = useState('models')
+  const [pendingComputePolicy, setPendingComputePolicy] = useState(null)
+
+  const applyAiConfigSnapshot = useCallback((snap) => {
+    if (!snap || typeof snap !== 'object') return
+    window.__o5AiConfig = snap
+    setAiConfig(snap)
+    window.dispatchEvent(new CustomEvent('o5:ai-updated', { detail: snap }))
+  }, [])
+
+  const applyComputeConfigSnapshot = useCallback((cfg) => {
+    if (!cfg || typeof cfg !== 'object') return
+    const effectivePolicy = cfg.configured ? (cfg.policy || 'device') : 'device'
+    const detail = { ...cfg, policy: effectivePolicy }
+    try {
+      localStorage.setItem('o5_compute_policy', effectivePolicy)
+    } catch {}
+    window.__o5ComputeConfig = detail
+    setComputeConfig(detail)
+    window.dispatchEvent(new CustomEvent('o5:compute-updated', { detail }))
+  }, [])
+
+  const openSettings = useCallback((section = 'models', pendingPolicy = null) => {
+    setSettingsSection(section || 'models')
+    setPendingComputePolicy(pendingPolicy || null)
+    setSettingsOpen(true)
+    window.api?.send?.('get_app_info', {})
+  }, [])
+
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false)
+    setPendingComputePolicy(null)
+  }, [])
 
   // Derived target project object
   const targetProject = useMemo(() => {
@@ -134,6 +173,30 @@ export default function App() {
   const [renameTarget, setRenameTarget] = useState(null) // { slug, prompt }
   const [deleteTarget, setDeleteTarget] = useState(null) // { slug, prompt }
 
+  useEffect(() => {
+    const onOpenSettings = (e) => {
+      openSettings(e?.detail?.section || 'models', e?.detail?.pendingPolicy || null)
+    }
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault()
+        setSettingsOpen((prev) => {
+          if (!prev) window.api?.send?.('get_app_info', {})
+          else setPendingComputePolicy(null)
+          return !prev
+        })
+      } else if (e.key === 'Escape' && settingsOpen && !renameTarget && !deleteTarget) {
+        closeSettings()
+      }
+    }
+    window.addEventListener('o5:open-settings', onOpenSettings)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('o5:open-settings', onOpenSettings)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [openSettings, closeSettings, settingsOpen, renameTarget, deleteTarget])
+
   // Service status (Kill Switch / Maintenance)
   const [serviceStatus, setServiceStatus] = useState(null) // { enabled: boolean, message: string }
 
@@ -178,6 +241,8 @@ export default function App() {
       if (!computeRequested) {
         computeRequested = true
         window.api.send('get_compute_config', {})
+        window.api.send('get_ai_config', {})
+        window.api.send('get_app_info', {})
       }
     }
 
@@ -275,6 +340,8 @@ export default function App() {
           setBackendReady(true)
           clearInterval(startupInterval)
           window.api?.send?.('get_compute_config', {})
+          window.api?.send?.('get_ai_config', {})
+          window.api?.send?.('get_app_info', {})
           if (!initialProjectSelectedRef.current) {
             initialProjectSelectedRef.current = true
             // Land on clean home screen ("What should we test?") on app startup; do not auto-open a past chat
@@ -285,13 +352,11 @@ export default function App() {
             setLoadingChatId(null)
           }
         } else if (msg.result && typeof msg.result.configured === 'boolean' && 'active_provider' in msg.result) {
-          const effectivePolicy = msg.result.configured ? (msg.result.policy || 'device') : 'device'
-          const detail = { ...msg.result, policy: effectivePolicy }
-          try {
-            localStorage.setItem('o5_compute_policy', effectivePolicy)
-          } catch {}
-          window.__o5ComputeConfig = detail
-          window.dispatchEvent(new CustomEvent('o5:compute-updated', { detail }))
+          applyComputeConfigSnapshot(msg.result)
+        } else if (msg.result && typeof msg.result.projects_dir === 'string' && 'data_dir' in msg.result) {
+          setAppInfo(msg.result)
+        } else if (msg.result && typeof msg.result.client_type === 'string' && msg.result.accounts) {
+          applyAiConfigSnapshot(msg.result)
         } else if (msg.result?.type === 'open_project') {
           const proj = msg.result.project || msg.result.data || msg.result
           const slug = msg.result.slug || proj?.slug
@@ -1205,6 +1270,17 @@ export default function App() {
           setServiceStatus(msg.data)
           break
 
+        case 'ai_config_updated':
+          if (msg.data) applyAiConfigSnapshot(msg.data)
+          break
+
+        case 'provider_auth_result':
+          if (msg.data?.ok && msg.data?.config) {
+            applyAiConfigSnapshot(msg.data.config)
+          }
+          window.dispatchEvent(new CustomEvent('o5:provider-auth-result', { detail: msg.data }))
+          break
+
         case 'error': {
           const finishedSlug = msg.data?.slug || generatingSlugRef.current || targetProjectSlug
           const finishedChatId = msg.data?.experiment_id || msg.data?.chat_id || generatingChatIdRef.current
@@ -1896,53 +1972,82 @@ export default function App() {
         onRenameProject={handleOpenRename}
         onDeleteProject={handleOpenDelete}
         onDeleteChat={handleDeleteChat}
+        aiConfig={aiConfig}
+        isSettingsOpen={settingsOpen}
+        settingsSection={settingsSection}
+        onOpenSettings={(sec) => openSettings(typeof sec === 'string' ? sec : 'models')}
+        onCloseSettings={closeSettings}
+        onSelectSettingsSection={(sec) => {
+          setSettingsSection(sec)
+          if (sec !== 'compute') setPendingComputePolicy(null)
+        }}
       />
       <main className="main">
-        <ProjectView
-          projects={projects}
-          openChat={openChat}
-          selectedProject={openChat}
-          targetProject={targetProject}
-          activeProject={targetProject}
-          targetProjectSlug={targetProjectSlug}
-          activeProjectSlug={targetProjectSlug}
-          activeChatId={activeChatId}
-          loadingChatId={loadingChatId}
-          generatingSlug={generatingSlug}
-          generatingChatId={generatingChatId}
-          generatingStartTime={generatingStartTime}
-          isGenerating={isGenerating}
-          isCancelling={isCancelling}
-          liveLog={liveLog}
-          liveText={liveText}
-          livePrompt={livePrompt}
-          liveFiles={liveFiles}
-          liveProjectPath={liveProjectPath}
-          liveExperimentPath={liveExperimentPath}
-          liveArtifacts={liveArtifacts}
-          liveGlbPath={liveGlbPath}
-          liveBlendPath={liveBlendPath}
-          backendReady={backendReady}
-          serviceStatus={serviceStatus}
-          onGenerate={handleGenerate}
-          onCancel={handleCancel}
-          onExplore={handleExplore}
-          onRenameProject={handleOpenRename}
-          onDeleteProject={handleOpenDelete}
-          onOpenProject={handleOpenProject}
-          onSelectProject={handleOpenProject}
-          onSetTargetProject={handleSetTargetProject}
-          onSelectProjectContext={handleSetTargetProject}
-          onCloseChat={handleCloseChat}
-          onBack={handleCloseChat}
-          onStartNewProject={handleStartNewProject}
-          onNewProject={handleStartNewProject}
-          onSelectFolder={handleStartNewProject}
-          onSendGuidance={handleSendGuidance}
-          onCancelGuidance={handleCancelGuidance}
-          onResumeBuild={handleResumeBuild}
-          onOpenBackgroundRun={handleOpenBackgroundRun}
-        />
+        {settingsOpen && (
+          <SettingsView
+            section={settingsSection}
+            aiConfig={aiConfig}
+            computeConfig={computeConfig}
+            pendingComputePolicy={pendingComputePolicy}
+            appInfo={appInfo}
+            onSelectSection={(sec) => {
+              setSettingsSection(sec)
+              if (sec !== 'compute') setPendingComputePolicy(null)
+            }}
+            onAiUpdated={applyAiConfigSnapshot}
+            onComputeUpdated={(saved) => {
+              applyComputeConfigSnapshot(saved)
+              setPendingComputePolicy(null)
+            }}
+          />
+        )}
+        <div style={settingsOpen ? { display: 'none' } : { display: 'contents' }}>
+          <ProjectView
+            projects={projects}
+            openChat={openChat}
+            selectedProject={openChat}
+            targetProject={targetProject}
+            activeProject={targetProject}
+            targetProjectSlug={targetProjectSlug}
+            activeProjectSlug={targetProjectSlug}
+            activeChatId={activeChatId}
+            loadingChatId={loadingChatId}
+            generatingSlug={generatingSlug}
+            generatingChatId={generatingChatId}
+            generatingStartTime={generatingStartTime}
+            isGenerating={isGenerating}
+            isCancelling={isCancelling}
+            liveLog={liveLog}
+            liveText={liveText}
+            livePrompt={livePrompt}
+            liveFiles={liveFiles}
+            liveProjectPath={liveProjectPath}
+            liveExperimentPath={liveExperimentPath}
+            liveArtifacts={liveArtifacts}
+            liveGlbPath={liveGlbPath}
+            liveBlendPath={liveBlendPath}
+            backendReady={backendReady}
+            serviceStatus={serviceStatus}
+            onGenerate={handleGenerate}
+            onCancel={handleCancel}
+            onExplore={handleExplore}
+            onRenameProject={handleOpenRename}
+            onDeleteProject={handleOpenDelete}
+            onOpenProject={handleOpenProject}
+            onSelectProject={handleOpenProject}
+            onSetTargetProject={handleSetTargetProject}
+            onSelectProjectContext={handleSetTargetProject}
+            onCloseChat={handleCloseChat}
+            onBack={handleCloseChat}
+            onStartNewProject={handleStartNewProject}
+            onNewProject={handleStartNewProject}
+            onSelectFolder={handleStartNewProject}
+            onSendGuidance={handleSendGuidance}
+            onCancelGuidance={handleCancelGuidance}
+            onResumeBuild={handleResumeBuild}
+            onOpenBackgroundRun={handleOpenBackgroundRun}
+          />
+        </div>
       </main>
 
       <RenameModal

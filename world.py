@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL
+from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL, resolve_runtime_ai_choice
 
 from typing import Any
 import os
@@ -103,13 +103,21 @@ class World:
         compute_policy: str | None = None,
         compute_config_dir: str | Path | None = None,
         model: str | None = None,
+        client_type: str | None = None,
     ):
         self.project = project_dir if isinstance(project_dir, Project) else Project(project_dir)
         tool_scope.set_context(project=self.project, world=self)
         self.reporter = reporter
         self.compute_policy = compute_policy
         self.compute_config_dir = Path(compute_config_dir).resolve() if compute_config_dir else None
-        self.model = (str(model).strip() if model else "") or DEFAULT_MODEL
+        ai_choice = resolve_runtime_ai_choice(
+            model_override=model,
+            client_type_override=client_type,
+            base_dir=self.compute_config_dir,
+        )
+        self.model = ai_choice["model"]
+        self.client_type = ai_choice["client_type"]
+        self.codex_reasoning_effort = ai_choice["codex_reasoning_effort"]
         self._cancelled = False
         self.used_fallback = False
         self._pending_question = None
@@ -123,9 +131,11 @@ class World:
 
         self.agent = Agent(
             model=self.model,
-            client_type=DEFAULT_CLIENT_TYPE,
+            client_type=self.client_type,
             prompts_dir=_PACKAGE_DIR / "prompts",
-            primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None
+            primary_account=ai_choice["primary_account"],
+            codex_reasoning_effort=self.codex_reasoning_effort,
+            fallback_to_web=ai_choice["fallback_to_web"],
         )
         if reporter and hasattr(reporter, "warning"):
             self.agent.on_warning = reporter.warning
@@ -401,6 +411,7 @@ class World:
             compute_policy=self.compute_policy,
             compute_config_dir=self.compute_config_dir,
             model=model or self.model,
+            client_type=self.client_type,
         )
         self._active_main_agent = agent
         try:
@@ -448,7 +459,14 @@ class World:
             from shape_tools.runner import reset_cancelled
             reset_cancelled()
             self._cancelled = False
-            env = Environment(self.project, reporter=self.reporter, model=self.model)
+            env = Environment(
+                self.project,
+                reporter=self.reporter,
+                model=self.model,
+                client_type=self.client_type,
+                ai_config_dir=self.compute_config_dir,
+                codex_reasoning_effort=self.codex_reasoning_effort,
+            )
             self._active_env = env
             result = env.generate(world_prompt)
             self.used_fallback = bool(getattr(env, "used_fallback", False))
@@ -484,6 +502,9 @@ class World:
             compute_policy=self.compute_policy,
             compute_config_dir=self.compute_config_dir,
             model=self.model,
+            client_type=self.client_type,
+            codex_reasoning_effort=self.codex_reasoning_effort,
+            ai_config_dir=self.compute_config_dir,
         )
 
     def experiment(

@@ -20,16 +20,22 @@ _PACKAGE_DIR = Path(__file__).resolve().parent.parent
 MAX_DRAFTS = 4          # up to 3 drafts plus 1 final run (matches prompts/kit_agent.md)
 
 
-def _make_agent(model: str | None = None):
+def _make_agent(model: str | None = None, *, base_dir: Path | None = None, client_type: str | None = None):
     """The agent factory; replaced in tests."""
     from ai import Agent
-    from model_config import DEFAULT_CLIENT_TYPE, DEFAULT_MODEL, client_type_for_model
-    chosen_model = model or DEFAULT_MODEL
+    from model_config import resolve_runtime_ai_choice
+    ai_choice = resolve_runtime_ai_choice(
+        model_override=model,
+        client_type_override=client_type,
+        base_dir=base_dir,
+    )
     return Agent(
-        model=chosen_model,
-        client_type=client_type_for_model(chosen_model, DEFAULT_CLIENT_TYPE),
+        model=ai_choice["model"],
+        client_type=ai_choice["client_type"],
         prompts_dir=_PACKAGE_DIR / "prompts",
-        primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
+        primary_account=ai_choice["primary_account"],
+        codex_reasoning_effort=ai_choice["codex_reasoning_effort"],
+        fallback_to_web=ai_choice["fallback_to_web"],
     )
 
 
@@ -94,10 +100,18 @@ def kit_agent_tool(wf: BaseWorkflow, ctx: WorkflowContext) -> Callable:
         note = ""
         try:
             chosen_model = getattr(ctx, "model", None)
+            chosen_ct = getattr(ctx, "client_type", None)
+            cfg_dir = getattr(ctx, "ai_config_dir", None) or getattr(ctx, "compute_config_dir", None)
             try:
-                base = _make_agent(chosen_model)
+                base = _make_agent(chosen_model, base_dir=cfg_dir, client_type=chosen_ct)
             except TypeError:
-                base = _make_agent()
+                try:
+                    base = _make_agent(chosen_model)
+                except TypeError:
+                    base = _make_agent()
+            effort = getattr(ctx, "codex_reasoning_effort", None)
+            if effort and hasattr(base, "codex_reasoning_effort"):
+                base.codex_reasoning_effort = effort
             if chosen_model:
                 if hasattr(base, "set_model"):
                     base.set_model(chosen_model)

@@ -522,6 +522,136 @@ app.whenReady().then(() => {
     if (typeof url === 'string' && /^https?:\/\//i.test(url)) shell.openExternal(url)
   })
 
+  // Isolated Google login capture for optional Gemini Web cookies (4 Neon / 4 Carbon)
+  let activeGeminiWebWin = null
+  ipcMain.handle('capture-gemini-web-login', async () => {
+    if (activeGeminiWebWin && !activeGeminiWebWin.isDestroyed()) {
+      activeGeminiWebWin.focus()
+      return { ok: false, error: 'A Google sign-in window is already open.' }
+    }
+
+    const partition = 'persist:gemini-web-auth'
+    const authSes = session.fromPartition(partition)
+    const REQUIRED_KEYS = ['__Secure-1PSID', '__Secure-3PSID', 'SID', 'SAPISID']
+
+    const collectAuthCookies = async () => {
+      const [googleCookies, geminiCookies] = await Promise.all([
+        authSes.cookies.get({ domain: '.google.com' }),
+        authSes.cookies.get({ url: 'https://gemini.google.com' }),
+      ])
+      const map = {}
+      for (const c of [...googleCookies, ...geminiCookies]) {
+        if (c?.name && c?.value) map[c.name] = c.value
+      }
+      const hasPrimary = Boolean(map['__Secure-1PSID'])
+      const hasCompanion = REQUIRED_KEYS.slice(1).some((k) => Boolean(map[k]))
+      return hasPrimary && hasCompanion ? map : null
+    }
+
+    const isSettledGeminiApp = (rawUrl) => {
+      try {
+        const parsed = new URL(String(rawUrl || ''))
+        return parsed.hostname === 'gemini.google.com' && (parsed.pathname === '/app' || parsed.pathname.startsWith('/app/') || parsed.pathname === '/')
+      } catch {
+        return false
+      }
+    }
+
+    return await new Promise((resolve) => {
+      let settled = false
+      let pollTimer = null
+      const win = new BrowserWindow({
+        width: 520,
+        height: 680,
+        minWidth: 420,
+        minHeight: 540,
+        parent: mainWindow || undefined,
+        modal: Boolean(mainWindow),
+        autoHideMenuBar: true,
+        backgroundColor: '#121212',
+        title: 'Connect Google Account — Gemini Web',
+        webPreferences: {
+          partition,
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+          webSecurity: true,
+        },
+      })
+      activeGeminiWebWin = win
+
+      const finish = (payload) => {
+        if (settled) return
+        settled = true
+        if (pollTimer) clearInterval(pollTimer)
+        if (activeGeminiWebWin === win) activeGeminiWebWin = null
+        if (!win.isDestroyed()) {
+          win.removeAllListeners('closed')
+          win.close()
+        }
+        resolve(payload)
+      }
+
+      const tryComplete = async () => {
+        if (settled || win.isDestroyed()) return
+        const currentUrl = win.webContents.getURL()
+        if (!isSettledGeminiApp(currentUrl)) return
+        try {
+          const cookies = await collectAuthCookies()
+          if (cookies) {
+            let avatarUrl = ''
+            try {
+              avatarUrl = await win.webContents.executeJavaScript(`(() => {
+                try {
+                  const imgs = Array.from(document.querySelectorAll('img'));
+                  for (const img of imgs) {
+                    const src = (img && img.src) || '';
+                    if (/^https:\\/\\/lh\\d*\\.googleusercontent\\.com\\//i.test(src) && !src.includes('default-user')) {
+                      return src;
+                    }
+                  }
+                } catch {}
+                return '';
+              })()`, true)
+            } catch {}
+            finish({ ok: true, cookies, avatarUrl: typeof avatarUrl === 'string' ? avatarUrl : '' })
+          }
+        } catch {}
+      }
+
+      win.webContents.on('did-navigate', () => {
+        setTimeout(tryComplete, 450)
+      })
+      win.webContents.on('did-finish-load', () => {
+        setTimeout(tryComplete, 550)
+      })
+      pollTimer = setInterval(tryComplete, 900)
+
+      win.on('closed', () => {
+        if (!settled) {
+          settled = true
+          if (pollTimer) clearInterval(pollTimer)
+          if (activeGeminiWebWin === win) activeGeminiWebWin = null
+          resolve({ ok: false, cancelled: true })
+        }
+      })
+
+      win.loadURL('https://gemini.google.com/app').catch((err) => {
+        finish({ ok: false, error: err?.message || 'Failed to open Gemini login page.' })
+      })
+    })
+  })
+
+  ipcMain.handle('clear-gemini-web-login-session', async () => {
+    try {
+      const authSes = session.fromPartition('persist:gemini-web-auth')
+      await authSes.clearStorageData({ storages: ['cookies'] })
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Failed to clear login session' }
+    }
+  })
+
   // Select a directory from system file picker
   ipcMain.handle('select-directory', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {

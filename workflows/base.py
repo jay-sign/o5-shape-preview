@@ -21,6 +21,9 @@ class WorkflowContext:
     compute_policy: str | None = None  # 'device' | 'ask' | 'cloud'
     compute_config_dir: Path | None = None  # AppData dir holding compute_config.json
     model: str | None = None  # Optional model override from server/caller
+    client_type: str | None = None  # Optional provider override ('ANTIGRAVITY' | 'CODEX' | 'GEMINI-WEB')
+    codex_reasoning_effort: str | None = None  # Optional Codex effort ('low' | 'medium' | 'high' | 'xhigh')
+    ai_config_dir: Path | None = None  # AppData dir holding ai_config.json (defaults to compute_config_dir)
     extra: dict[str, Any] = field(default_factory=dict)
 
     def is_cancelled(self) -> bool:

@@ -5,7 +5,6 @@ import './experiment-page.css'
 import ToolIcon, { Icon } from './ToolIcon'
 import ArtifactDetailViewer, { smart, formatFilename, formatFileSize, COMPUTE_POLICIES, CloudPolicyIcon } from './ArtifactViewer'
 import ReferenceCard, { PaperSvg, isImageFile, isPdfOrDoc } from './ReferenceCard'
-import ComputeSettingsModal from './ComputeSettingsModal'
 
 export function formatDigitalTimer(totalSeconds) {
   const s = Math.max(0, Math.floor(totalSeconds || 0))
@@ -890,8 +889,6 @@ export default function ExperimentPage({
     }
   })
   const [computeConfig, setComputeConfig] = useState(() => window.__o5ComputeConfig || null)
-  const [isComputeModalOpen, setIsComputeModalOpen] = useState(false)
-  const [pendingComputePolicy, setPendingComputePolicy] = useState(null)
   const [isComputeMenuOpen, setIsComputeMenuOpen] = useState(false)
 
   useEffect(() => {
@@ -1290,9 +1287,8 @@ export default function ExperimentPage({
   // Select and persist Cloud Compute policy
   const handleSelectComputePolicy = useCallback((k) => {
     if ((k === 'ask' || k === 'cloud') && !computeConfig?.configured) {
-      setPendingComputePolicy(k)
       setIsComputeMenuOpen(false)
-      setIsComputeModalOpen(true)
+      window.dispatchEvent(new CustomEvent('o5:open-settings', { detail: { section: 'compute', pendingPolicy: k } }))
       return
     }
     setComputePolicy(k)
@@ -3536,9 +3532,8 @@ export default function ExperimentPage({
                           className="cpo-edit"
                           onClick={(e) => {
                             e.stopPropagation()
-                            setPendingComputePolicy(null)
                             setIsComputeMenuOpen(false)
-                            setIsComputeModalOpen(true)
+                            window.dispatchEvent(new CustomEvent('o5:open-settings', { detail: { section: 'compute' } }))
                           }}
                         >
                           Configure
@@ -3851,21 +3846,6 @@ export default function ExperimentPage({
       <div className={`dz ${isDragOver ? 'on' : ''}`} id="dz">
         <div>Drop to attach</div>
       </div>
-
-      <ComputeSettingsModal
-        open={isComputeModalOpen}
-        initialConfig={computeConfig}
-        pendingPolicy={pendingComputePolicy}
-        onClose={() => {
-          setIsComputeModalOpen(false)
-          setPendingComputePolicy(null)
-        }}
-        onSaved={(saved) => {
-          setComputeConfig(saved)
-          setComputePolicy(saved?.configured ? saved.policy || 'device' : 'device')
-          setPendingComputePolicy(null)
-        }}
-      />
     </div>
   )
 }

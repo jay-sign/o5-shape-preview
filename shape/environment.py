@@ -129,6 +129,9 @@ class Environment:
         config: BuildConfig | None = None,
         files: list[str | Path] | None = None,
         model: str | None = None,
+        client_type: str | None = None,
+        ai_config_dir: str | Path | None = None,
+        codex_reasoning_effort: str | None = None,
         agent: Agent | None = None,
         prompts_dir: str | Path | None = None,
     ):
@@ -173,13 +176,20 @@ class Environment:
             self.agent = agent
         else:
             try:
-                chosen_model = model or self.config.model
+                from model_config import resolve_runtime_ai_choice
+
+                ai_choice = resolve_runtime_ai_choice(
+                    model_override=model,
+                    client_type_override=client_type,
+                    base_dir=ai_config_dir,
+                )
                 self.agent = Agent(
-                    model=chosen_model,
-                    client_type=client_type_for_model(chosen_model, self.config.client_type)
-                    if model else self.config.client_type,
+                    model=ai_choice["model"],
+                    client_type=ai_choice["client_type"],
                     prompts_dir=self.prompts_dir,
-                    primary_account=os.environ.get("O5_SHAPE_PRIMARY_ACCOUNT") or None,
+                    primary_account=ai_choice["primary_account"],
+                    codex_reasoning_effort=codex_reasoning_effort or ai_choice["codex_reasoning_effort"],
+                    fallback_to_web=ai_choice["fallback_to_web"],
                 )
                 if self.reporter and hasattr(self.reporter, "warning"):
                     self.agent.on_warning = self.reporter.warning

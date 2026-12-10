@@ -15,7 +15,12 @@ const srv = http.createServer((q, r) => {
     ? path.join(REPO, '.venv', 'Scripts', 'python.exe')
     : path.join(REPO, '.venv', 'bin', 'python');
   const pyExe = fs.existsSync(venvPy) ? venvPy : (process.platform === 'win32' ? 'python' : 'python3');
-  const pyEnv = { ...process.env, PYTHONUNBUFFERED: '1' };
+  const pyEnv = {
+    ...process.env,
+    PYTHONUNBUFFERED: '1',
+    O5_CREDS_DIR: path.join(DATA, '.credentials'),
+    O5_ISOLATE_CREDS: '1',
+  };
   if (process.platform === 'linux') pyEnv.MUJOCO_GL = 'egl';
   const py = cp.spawn(pyExe, ['server.py'], { cwd: REPO, env: pyEnv });
   let id = 0, ready = false, projects = [], page, buf = '';
@@ -42,8 +47,13 @@ const srv = http.createServer((q, r) => {
   await page.exposeFunction('__status', () => ({ ready, projects }));
   await page.exposeFunction('__readFile', f => { try { return Array.from(fs.readFileSync(f)); } catch { return null; } });
   await page.addInitScript(({ PROJ }) => {
-    let cb = null;
-    window.__push = m => cb && cb(m);
+    const listeners = new Set();
+    window.__openedUrls = [];
+    window.__push = m => {
+      for (const fn of Array.from(listeners)) {
+        try { fn(m); } catch {}
+      }
+    };
     window.api = new Proxy({
       getBackendStatus: () => window.__status(),
       send: (m, p) => window.__send(m, p),
@@ -56,11 +66,14 @@ const srv = http.createServer((q, r) => {
       getChat: (project, chatId) => window.__send('get_chat', { project, chat_id: chatId }),
       deleteChat: (project, chatId) => window.__send('delete_chat', { project, chat_id: chatId }),
       readFile: async f => { const a = await window.__readFile(f); return a ? new Uint8Array(a).buffer : null; },
+      openUrl: async u => { window.__openedUrls.push(u); },
+      captureGeminiWebLogin: async () => window.__mockGeminiWebCapture || { ok: false, cancelled: true },
+      clearGeminiWebLoginSession: async () => ({ ok: true }),
       selectDirectory: async () => PROJ,
       getPathForFile: () => '',
       getStarterAssetPath: async f => f,
-      onBackendMessage: c => { cb = c; return () => { cb = null; }; },
-      removeAllBackendListeners: () => { cb = null; },
+      onBackendMessage: c => { listeners.add(c); return () => listeners.delete(c); },
+      removeAllBackendListeners: () => { listeners.clear(); },
     }, { get: (t, k) => k in t ? t[k] : (() => Promise.resolve(null)) });
   }, { PROJ });
   await page.goto('http://localhost:8765/');

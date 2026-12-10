@@ -1,5 +1,48 @@
 import { useState, useEffect, useMemo, memo } from 'react'
 import ProjectMenu from './ProjectMenu'
+import AccountAvatar from './o5/AccountAvatar'
+import { getSidebarAccountSummary } from '../utils/aiConfig'
+import './o5/settings-view.css'
+
+const SETTINGS_ITEMS = [
+  { id: 'general', label: 'General' },
+  { id: 'models', label: 'Models' },
+  { id: 'accounts', label: 'Accounts' },
+  { id: 'compute', label: 'Compute' },
+]
+
+function SettingsNavIcon({ id }) {
+  if (id === 'general') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      </svg>
+    )
+  }
+  if (id === 'models') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="5" y="5" width="14" height="14" rx="2" />
+        <rect x="9.5" y="9.5" width="5" height="5" rx="0.75" />
+        <path d="M9 2.5v2.5M15 2.5v2.5M9 19v2.5M15 19v2.5M2.5 9H5M2.5 15H5M19 9h2.5M19 15h2.5" />
+      </svg>
+    )
+  }
+  if (id === 'accounts') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+        <circle cx="12" cy="7" r="4" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+    </svg>
+  )
+}
 
 function formatRelativeTime(timestamp) {
   if (!timestamp) return ''
@@ -235,7 +278,14 @@ export default function Sidebar({
   onRenameProject,
   onDeleteProject,
   onDeleteChat,
+  aiConfig = null,
+  isSettingsOpen = false,
+  settingsSection = 'models',
+  onOpenSettings,
+  onCloseSettings,
+  onSelectSettingsSection,
 }) {
+  const accountSummary = useMemo(() => getSidebarAccountSummary(aiConfig), [aiConfig])
   const currentTargetSlug = targetProjectSlug || activeProjectSlug || null
   const hasProjects = Array.isArray(projects) && projects.length > 0
   const isLoading = !projectsLoaded && !hasProjects
@@ -314,6 +364,42 @@ export default function Sidebar({
   }, [filteredProjects])
   const showGroupHeaders = !(showSearch && searchQuery.trim()) && groupedSections.length > 1
 
+  // ── Settings Left Navigation Mode ───────────────────────────────────
+  if (isSettingsOpen) {
+    return (
+      <aside className="sidebar is-expanded" aria-label="Settings Navigation">
+        <div className="sidebar-header">
+          <button
+            type="button"
+            className="sidebar-settings-back"
+            onClick={() => onCloseSettings?.()}
+            title="Return to workspace (Esc)"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            <span>Back to app</span>
+          </button>
+        </div>
+
+        <nav className="sidebar-settings-nav" aria-label="Settings sections">
+          {SETTINGS_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`sidebar-settings-item${settingsSection === item.id ? ' active' : ''}`}
+              aria-current={settingsSection === item.id ? 'page' : undefined}
+              onClick={() => onSelectSettingsSection?.(item.id)}
+            >
+              <SettingsNavIcon id={item.id} />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+      </aside>
+    )
+  }
+
   // ── Collapsed Rail ──────────────────────────────────────────────────
   if (isCollapsed) {
     return (
@@ -366,6 +452,35 @@ export default function Sidebar({
                 <path d="M19.5 21a2.5 2.5 0 0 0 2.5-2.5V8.5A2.5 2.5 0 0 0 19.5 6h-7.086a1 1 0 0 1-.707-.293L10.293 4.293A1 1 0 0 0 9.586 4H4.5A2.5 2.5 0 0 0 2 6.5v12A2.5 2.5 0 0 0 4.5 21h15z" />
               </svg>
             )}
+          </button>
+        </div>
+
+        <div className="sidebar-rail-bottom">
+          <div className="sidebar-rail-divider" />
+          <button
+            type="button"
+            className="sidebar-rail-btn sidebar-rail-account-btn"
+            onClick={() => onOpenSettings?.('accounts')}
+            title={accountSummary.tooltip}
+            aria-label={accountSummary.signedIn ? `Account: ${accountSummary.title}` : 'Sign in'}
+          >
+            <AccountAvatar
+              src={accountSummary.avatarUrl}
+              email={accountSummary.title}
+              name={accountSummary.name}
+              signedIn={accountSummary.signedIn}
+              size={22}
+              className="sidebar-rail-avatar"
+            />
+          </button>
+          <button
+            type="button"
+            className="sidebar-rail-btn"
+            onClick={() => onOpenSettings?.('models')}
+            title="Settings (Ctrl+,)"
+            aria-label="Open settings"
+          >
+            <SettingsNavIcon id="general" />
           </button>
         </div>
       </aside>
@@ -568,6 +683,41 @@ export default function Sidebar({
             />
           ))
         )}
+      </div>
+
+      <div className="sidebar-footer">
+        <div className="sidebar-account-bar">
+          <button
+            type="button"
+            className="sidebar-account-btn"
+            onClick={() => onOpenSettings?.('accounts')}
+            title={accountSummary.tooltip}
+            aria-label={accountSummary.signedIn ? `Manage account ${accountSummary.title}` : 'Sign in'}
+          >
+            <AccountAvatar
+              src={accountSummary.avatarUrl}
+              email={accountSummary.title}
+              name={accountSummary.name}
+              signedIn={accountSummary.signedIn}
+              size={28}
+              className="sidebar-account-avatar"
+            />
+            <span className="sidebar-account-copy">
+              <span className="sidebar-account-title">{accountSummary.title}</span>
+              <span className="sidebar-account-sub">{accountSummary.subtitle}</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="sidebar-gear-btn"
+            onClick={() => onOpenSettings?.('models')}
+            title="Settings (Ctrl+,)"
+            aria-label="Open settings"
+          >
+            <SettingsNavIcon id="general" />
+          </button>
+        </div>
       </div>
     </aside>
   )

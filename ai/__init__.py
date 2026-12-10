@@ -45,7 +45,7 @@ from .gemini_web import MODELS, MODEL_TIERS
 # Helpers
 # -----------------------------------------------------------------------------
 
-_CRED_WRITE_LOCK = threading.Lock()
+_CRED_WRITE_LOCK = threading.RLock()
 
 
 def _write_json_atomic(path: Path, data: Any, *, indent: int = 2) -> None:
@@ -756,9 +756,10 @@ def _resolve_creds_dirs(folder_name: str) -> list[Path]:
     dirs: list[Path] = []
     seen: set[Path] = set()
     env_dir = os.environ.get("O5_CREDS_DIR", "").strip()
-    candidates = ([Path(env_dir) / folder_name] if env_dir else []) + [
-        Path(__file__).parent / ".credentials" / folder_name
-    ]
+    isolate = os.environ.get("O5_ISOLATE_CREDS", "").strip().lower() in ("1", "true", "yes")
+    candidates = ([Path(env_dir) / folder_name] if env_dir else []) + (
+        [] if isolate else [Path(__file__).parent / ".credentials" / folder_name]
+    )
     for p in candidates:
         try:
             key = p.resolve()
@@ -2031,7 +2032,8 @@ class Agent:
                  code_exec: bool = False,
                  temp_chat: bool = False,
                  response_format: Any = None,
-                 fallback_to_web: bool | None = None):
+                 fallback_to_web: bool | None = None,
+                 codex_reasoning_effort: str | None = None):
         """
         Initialize the Agent.
 
@@ -2069,7 +2071,8 @@ class Agent:
         # Default Configuration
         self.system_prompt: str = "You are a helpful assistant."
         self.response_format: Any | None = response_format
-        self.codex_reasoning_effort: str = "medium"  # Codex only: low/medium/high/xhigh
+        norm_effort = str(codex_reasoning_effort or "medium").strip().lower()
+        self.codex_reasoning_effort: str = norm_effort if norm_effort in ("low", "medium", "high", "xhigh") else "medium"  # Codex only: low/medium/high/xhigh
         self.on_warning: Callable[[str], None] | None = None
 
         # Gemini Web options

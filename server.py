@@ -995,6 +995,8 @@ class Server:
         self._early_guidance_lock = threading.Lock()
         self.service_enabled = True
         self.explorer_mgr = ExplorerManager()
+        self._auth_flows_lock = threading.Lock()
+        self._auth_flows: dict[str, Any] = {}
 
     def _watch_artifacts(self, stop_event: threading.Event, reporter: Any) -> None:
         """Poll active run outputs on disk so the Artifacts panel updates within ~1s."""
@@ -1098,6 +1100,14 @@ class Server:
             'get_compute_config': self._get_compute_config,
             'set_compute_config': self._set_compute_config,
             'test_compute_connection': self._test_compute_connection,
+            'get_ai_config': self._get_ai_config,
+            'set_ai_config': self._set_ai_config,
+            'start_provider_auth': self._start_provider_auth,
+            'cancel_provider_auth': self._cancel_provider_auth,
+            'submit_gemini_web_cookies': self._submit_gemini_web_cookies,
+            'set_active_provider_account': self._set_active_provider_account,
+            'remove_provider_account': self._remove_provider_account,
+            'get_app_info':    self._get_app_info,
         }.get(method)
 
         if handler is None:
@@ -1174,7 +1184,251 @@ class Server:
 
         # The renderer expects the project list to arrive without asking.
         self._list_projects(0, {})
+        self._emit_ai_config_updated()
         self._check_service_status()
+        threading.Thread(target=self._backfill_account_avatars, daemon=True).start()
+
+    def _backfill_account_avatars(self):
+        if os.environ.get("O5_ISOLATE_CREDS", "").strip().lower() in ("1", "true", "yes"):
+            return
+        try:
+            from ai.auth.antigravity_auth import backfill_antigravity_avatar
+            from ai.config_store import resolve_provider_creds_dirs
+            updated = False
+            for d in resolve_provider_creds_dirs("ANTIGRAVITY", base_dir=self.store.base_dir):
+                if not d.is_dir():
+                    continue
+                for path in sorted(d.glob("*.json")):
+                    try:
+                        if backfill_antigravity_avatar(path):
+                            updated = True
+                    except Exception:
+                        pass
+            if updated:
+                self._emit_ai_config_updated()
+        except Exception:
+            pass
+
+    def _get_app_info(self, req_id, _params):
+        emit({
+            'id': req_id,
+            'result': {
+                'data_dir': str(self.store.base_dir),
+                'projects_dir': str(self.store.projects_dir),
+                'creds_dir': str(Path(os.environ.get('O5_CREDS_DIR') or (self.store.base_dir / '.credentials'))),
+            },
+        })
+
+    def _emit_ai_config_updated(self, cfg: dict[str, Any] | None = None):
+        try:
+            from ai.config_store import masked_ai_config
+            snap = masked_ai_config(cfg, base_dir=self.store.base_dir)
+            emit({'event': 'ai_config_updated', 'data': snap})
+            return snap
+        except Exception as exc:
+            log(f"Failed to build AI config snapshot: {exc}")
+            return None
+
+    def _get_ai_config(self, req_id, _params):
+        from ai.config_store import masked_ai_config
+        snap = masked_ai_config(base_dir=self.store.base_dir)
+        emit({'id': req_id, 'result': snap})
+
+    def _set_ai_config(self, req_id, params):
+        from ai import clear_provider_cooldowns
+        from ai.config_store import masked_ai_config, save_ai_config
+        try:
+            cfg = save_ai_config(params or {}, base_dir=self.store.base_dir)
+            clear_provider_cooldowns()
+            snap = masked_ai_config(cfg, base_dir=self.store.base_dir)
+            emit({'id': req_id, 'result': snap})
+            emit({'event': 'ai_config_updated', 'data': snap})
+        except Exception as exc:
+            emit({'id': req_id, 'error': str(exc)})
+
+    def _set_active_provider_account(self, req_id, params):
+        from ai import clear_provider_cooldowns
+        from ai.config_store import set_active_provider_account
+        p = params or {}
+        try:
+            snap = set_active_provider_account(
+                p.get('provider'),
+                p.get('email') or p.get('filename') or '',
+                base_dir=self.store.base_dir,
+            )
+            clear_provider_cooldowns()
+            emit({'id': req_id, 'result': snap})
+            emit({'event': 'ai_config_updated', 'data': snap})
+        except Exception as exc:
+            emit({'id': req_id, 'error': str(exc)})
+
+    def _remove_provider_account(self, req_id, params):
+        from ai import clear_provider_cooldowns
+        from ai.config_store import remove_provider_account
+        p = params or {}
+        try:
+            removed, snap = remove_provider_account(
+                p.get('provider'),
+                p.get('email') or p.get('filename') or '',
+                base_dir=self.store.base_dir,
+            )
+            clear_provider_cooldowns()
+            emit({'id': req_id, 'result': {'removed': removed, 'config': snap}})
+            emit({'event': 'ai_config_updated', 'data': snap})
+        except Exception as exc:
+            emit({'id': req_id, 'error': str(exc)})
+
+    def _submit_gemini_web_cookies(self, req_id, params):
+        p = params or {}
+        def _worker():
+            try:
+                from ai import clear_provider_cooldowns
+                from ai.auth.gemini_web_auth import verify_and_save_cookies
+                from ai.config_store import masked_ai_config, save_ai_config
+                raw_cookies = p.get('cookies')
+                email_hint = str(p.get('email') or '').strip()
+                avatar_url = str(p.get('avatar_url') or '').strip()
+                verify = bool(p.get('verify', True))
+                cred = verify_and_save_cookies(
+                    raw_cookies,
+                    base_dir=self.store.base_dir,
+                    email_hint=email_hint,
+                    avatar_url=avatar_url,
+                    verify=verify,
+                )
+                updates: dict[str, Any] = {'gemini_web': {'primary_account': cred.email}}
+                if p.get('activate'):
+                    updates['client_type'] = 'GEMINI-WEB'
+                cfg = save_ai_config(updates, base_dir=self.store.base_dir)
+                clear_provider_cooldowns()
+                snap = masked_ai_config(cfg, base_dir=self.store.base_dir)
+                emit({'id': req_id, 'result': {'ok': True, 'email': cred.email, 'config': snap}})
+                emit({'event': 'ai_config_updated', 'data': snap})
+            except Exception as exc:
+                emit({'id': req_id, 'error': str(exc)})
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _start_provider_auth(self, req_id, params):
+        from ai.config_store import normalize_provider
+        p = params or {}
+        provider = normalize_provider(p.get('provider'))
+        if provider not in ('ANTIGRAVITY', 'CODEX'):
+            emit({'id': req_id, 'error': f'Browser OAuth is only used for Antigravity or Codex (got {provider}).'})
+            return
+
+        timeout_sec = float(p.get('timeout_sec') or 180.0)
+        port_override = p.get('port')
+
+        # Cancel any prior pending OAuth flow for this provider so the callback port is free
+        with self._auth_flows_lock:
+            stale = [fid for fid, entry in self._auth_flows.items() if entry.get('provider') == provider]
+            stale_handles = [self._auth_flows.pop(fid)['handle'] for fid in stale]
+        for old in stale_handles:
+            try:
+                old.cancel()
+            except Exception:
+                pass
+
+        try:
+            if provider == 'ANTIGRAVITY':
+                from ai.auth.antigravity_auth import REDIRECT_PORT, start_antigravity_oauth
+                handle = start_antigravity_oauth(
+                    base_dir=self.store.base_dir,
+                    timeout_sec=timeout_sec,
+                    port=int(port_override) if port_override is not None else REDIRECT_PORT,
+                )
+            else:
+                from ai.auth.codex_auth import REDIRECT_PORT, start_codex_oauth
+                handle = start_codex_oauth(
+                    base_dir=self.store.base_dir,
+                    timeout_sec=timeout_sec,
+                    port=int(port_override) if port_override is not None else REDIRECT_PORT,
+                )
+        except Exception as exc:
+            emit({'id': req_id, 'error': str(exc)})
+            return
+
+        flow_id = f"auth_{uuid4().hex[:12]}"
+        with self._auth_flows_lock:
+            self._auth_flows[flow_id] = {'provider': provider, 'handle': handle}
+
+        def _await_worker():
+            from ai import clear_provider_cooldowns
+            from ai.auth._oauth_loopback import OAuthCancelledError
+            from ai.config_store import masked_ai_config, save_ai_config
+            try:
+                res = handle.await_result()
+                sec_key = 'antigravity' if provider == 'ANTIGRAVITY' else 'codex'
+                updates: dict[str, Any] = {sec_key: {'primary_account': res['email']}}
+                if p.get('activate'):
+                    updates['client_type'] = provider
+                cfg = save_ai_config(updates, base_dir=self.store.base_dir)
+                clear_provider_cooldowns()
+                snap = masked_ai_config(cfg, base_dir=self.store.base_dir)
+                emit({
+                    'event': 'provider_auth_result',
+                    'data': {
+                        'flow_id': flow_id,
+                        'provider': provider,
+                        'ok': True,
+                        'email': res['email'],
+                        'plan_type': res.get('plan_type', ''),
+                        'config': snap,
+                    },
+                })
+                emit({'event': 'ai_config_updated', 'data': snap})
+            except Exception as exc:
+                emit({
+                    'event': 'provider_auth_result',
+                    'data': {
+                        'flow_id': flow_id,
+                        'provider': provider,
+                        'ok': False,
+                        'cancelled': isinstance(exc, OAuthCancelledError),
+                        'error': str(exc),
+                    },
+                })
+            finally:
+                with self._auth_flows_lock:
+                    self._auth_flows.pop(flow_id, None)
+
+        threading.Thread(target=_await_worker, daemon=True).start()
+        emit({
+            'id': req_id,
+            'result': {
+                'flow_id': flow_id,
+                'provider': provider,
+                'auth_url': handle.auth_url,
+                'port': handle.port,
+            },
+        })
+
+    def _cancel_provider_auth(self, req_id, params):
+        p = params or {}
+        flow_id = str(p.get('flow_id') or '').strip()
+        provider = str(p.get('provider') or '').strip().upper()
+        cancelled_count = 0
+        handles = []
+        with self._auth_flows_lock:
+            if flow_id:
+                entry = self._auth_flows.pop(flow_id, None)
+                if entry:
+                    handles.append(entry['handle'])
+            elif provider:
+                fids = [fid for fid, entry in self._auth_flows.items() if entry.get('provider') == provider]
+                for fid in fids:
+                    handles.append(self._auth_flows.pop(fid)['handle'])
+            else:
+                for entry in self._auth_flows.values():
+                    handles.append(entry['handle'])
+                self._auth_flows.clear()
+        for h in handles:
+            try:
+                h.cancel()
+                cancelled_count += 1
+            except Exception:
+                pass
+        emit({'id': req_id, 'result': {'cancelled': cancelled_count > 0, 'count': cancelled_count}})
 
     def _get_compute_config(self, req_id, _params):
         from tools.compute import load_config, masked_config
@@ -1232,6 +1486,7 @@ class Server:
     def _build(self, req_id, params):
         prompt = params.get('prompt', '').strip()
         model = params.get('model')
+        client_type = params.get('client_type')
         mode = str(params.get('mode') or '').strip().lower()   # optional 'world' | 'experiment' from the UI
         project_param = params.get('project', '').strip()
         files = self._resolve_files(params.get('files'))
@@ -1375,6 +1630,7 @@ class Server:
                     compute_policy=compute_policy,
                     compute_config_dir=self.store.base_dir,
                     model=model,
+                    client_type=client_type,
                 )
                 if continuing_world_chat:
                     world.is_resumed = True
@@ -1503,6 +1759,7 @@ class Server:
         experiment_id = str(params.get('experiment_id') or params.get('chat_id') or '').strip()
         instruction = str(params.get('instruction') or '').strip()
         model = params.get('model')
+        client_type = params.get('client_type')
         files = self._resolve_files(params.get('files'))
         workflow_id = str(params.get('workflow_id') or '').strip() or None
         from_experiment_chat = bool(params.get('from_experiment_chat'))
@@ -1559,6 +1816,7 @@ class Server:
                     compute_policy=compute_policy,
                     compute_config_dir=self.store.base_dir,
                     model=model,
+                    client_type=client_type,
                 )
                 world.is_resumed = True
                 world._start_time = time.time()

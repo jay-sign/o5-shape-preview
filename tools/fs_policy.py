@@ -30,7 +30,7 @@ APP_DIR = Path(__file__).resolve().parent.parent
 APP_READ_DIRS = ("kits", "workflows", "libs", "kernel", "shape", "shape_tools", "docs")
 APP_READ_FILES = ("tools/CATALOG.md", "README.md", "design.md")
 _SECRET_PARTS = {".credentials", "credentials", ".ssh", ".aws", ".gnupg"}
-_SECRET_FILES = {"compute_config.json", "projects_registry.json", "credentials_data.json"}
+_SECRET_FILES = {"ai_config.json", "compute_config.json", "projects_registry.json", "credentials_data.json"}
 from kernel.world_manifest import FORM_FILES as _FORMS
 
 PROJECT_LEVEL_HINTS = ("project/", "assets/", *_FORMS.values(), "world.json", "project.json")
