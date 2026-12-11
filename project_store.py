@@ -1609,8 +1609,7 @@ class ProjectStore:
                 title = (json.loads((exp_dir / "headline.json").read_text(encoding="utf-8")).get("title") or "").strip()
             except (OSError, ValueError):
                 title = ""
-        if not title:
-            title = experiment_id.replace("_", " ").title()
+        explicit_title = title or ""
 
         review_path = exp_dir / "review.md"
         answer_path = exp_dir / "answer.json"
@@ -1697,7 +1696,9 @@ class ProjectStore:
             except Exception:
                 pass
         if not prompt:
-            prompt = title or experiment_id.replace("_", " ").title()
+            prompt = explicit_title or experiment_id.replace("_", " ").title()
+        if not title:
+            title = prompt or experiment_id.replace("_", " ").title()
 
         # 2. Recover user reference files attached to the prompt
         ref_files = []
@@ -2484,9 +2485,10 @@ class ProjectStore:
         # 2. Check chats/
         chat_dir = self.chat_dir_for(project_slug, chat_id)
         if not chat_dir.exists():
-            w_data = self.load_world(project_slug, is_active=is_active)
-            if w_data:
-                return w_data
+            if not chat_id or chat_id in ("world_setup", "base_world", "world", "001"):
+                w_data = self.load_world(project_slug, is_active=is_active)
+                if w_data:
+                    return w_data
             return None
 
         scene = self.scene_for(chat_dir)

@@ -330,7 +330,7 @@ export default function SceneViewer({ glbPath, onBack }) {
 
       {!loading && !error && (
         <div className="viewer-top-bar">
-          <button className="viewer-btn-sm" onClick={onBack}>← Back</button>
+          <button className="viewer-btn-sm" onClick={onBack} aria-label="Back to Project">← Back</button>
           <div className="viewer-top-spacer" />
           <button className="viewer-btn-sm" onClick={() => setShowSettings(!showSettings)}>
             ⚙ Settings

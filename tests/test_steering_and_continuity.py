@@ -469,3 +469,35 @@ def test_project_store_recovers_orphaned_turn1_from_root_and_activity(tmp_path):
         ("user", "check issue?"),
         ("assistant", "Turn 3 reply"),
     ]
+
+
+def test_project_store_load_experiment_does_not_fallback_to_world_setup_and_uses_prompt_title(tmp_path):
+    """Missing exp_* must return None instead of world_setup, and summary title must not mask user prompt."""
+    store = ProjectStore(tmp_path)
+    store.ensure_dirs()
+    proj = store.create_project("Truss Study", prompt="Build 3D truss")
+    slug = proj["slug"]
+    pdir = Path(proj["path"])
+    (pdir / "project.json").write_text(json.dumps({
+        "slug": slug,
+        "name": slug,
+        "prompt": "Build 3D truss",
+        "status": "complete",
+        "log": [{"type": "user_turn", "text": "Build 3D truss", "time": 10.0}],
+    }), encoding="utf-8")
+
+    exp = Project(pdir).experiment("exp_01_stress", prompt="Run 10g drop stress test")
+    (exp.dir / "experiment.json").write_text(json.dumps({
+        "id": "exp_01_stress",
+        "experiment_id": "exp_01_stress",
+        "prompt": "Run 10g drop stress test",
+        "status": "complete",
+    }), encoding="utf-8")
+
+    summaries = store.list_chat_summaries(slug)
+    exp_sum = next(c for c in summaries if c["chat_id"] == "exp_01_stress")
+    assert exp_sum["title"] == "Run 10g drop stress test"
+
+    # Missing experiment must NOT silently return world_setup
+    assert store.load_experiment(slug, "exp_99_missing") is None
+    assert store.load_experiment(slug, "world_setup") is not None

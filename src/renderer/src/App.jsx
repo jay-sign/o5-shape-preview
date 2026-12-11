@@ -511,6 +511,7 @@ export default function App() {
           generatingChatIdRef.current = experimentId
           setIsCancelling(false)
           setLoadingChatId(null)
+          setViewMode('project')
           if (!isResumed) {
             setGeneratingStartTime((prev) => prev || Date.now())
           } else {
@@ -555,6 +556,13 @@ export default function App() {
           if (!isResumed && !isSameExperiment) {
             setOpenChat(null)
             openChatRef.current = null
+          } else if (isSameExperiment) {
+            setOpenChat((prev) => {
+              if (!prev) return prev
+              const next = { ...prev, status: 'generating', error: null }
+              openChatRef.current = next
+              return next
+            })
           }
 
           // Add to sidebar immediately with valid created timestamp and true user prompt
@@ -1181,6 +1189,7 @@ export default function App() {
                 answer: base.answer || msg.data?.answer || currentText,
                 review: base.review || msg.data?.review || null,
                 status: 'complete',
+                error: null,
                 duration: msg.data?.duration || base.duration,
                 artifacts: (Array.isArray(msg.data?.artifacts) && msg.data.artifacts.length > 0)
                   ? msg.data.artifacts
@@ -1274,6 +1283,7 @@ export default function App() {
                 files: (liveFilesRef.current && liveFilesRef.current.length > 0) ? liveFilesRef.current : (base.files || []),
                 conversation_messages: nextMsgs,
                 status: 'cancelled',
+                error: null,
                 log: baseLog.length > 0 ? [...baseLog, ...extraLog] : updatedLiveLog,
               }
             })
@@ -2084,14 +2094,14 @@ export default function App() {
 
       <RenameModal
         isOpen={!!renameTarget}
-        initialValue={renameTarget?.prompt || renameTarget?.slug || ''}
+        initialValue={renameTarget?.name || renameTarget?.slug || renameTarget?.prompt || ''}
         onSave={handleConfirmRename}
         onClose={() => setRenameTarget(null)}
       />
 
       <DeleteConfirmModal
         isOpen={!!deleteTarget}
-        projectName={deleteTarget?.prompt || deleteTarget?.slug || ''}
+        projectName={deleteTarget?.name || deleteTarget?.slug || deleteTarget?.prompt || ''}
         onConfirm={handleConfirmDelete}
         onClose={() => setDeleteTarget(null)}
       />

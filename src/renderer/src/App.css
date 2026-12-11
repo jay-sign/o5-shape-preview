@@ -3398,6 +3398,7 @@ body {
   cursor: pointer;
   color: var(--text-secondary);
   font-size: 12.5px;
+  text-align: left;
   transition: background-color 50ms ease-out, color 50ms ease-out;
   user-select: none;
 }
@@ -3414,6 +3415,7 @@ body {
 
 .dropdown-item-title {
   flex: 1;
+  text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

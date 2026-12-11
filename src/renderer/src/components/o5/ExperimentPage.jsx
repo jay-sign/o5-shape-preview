@@ -1122,8 +1122,15 @@ export default function ExperimentPage({
     setOpenGroups({})
     setInstruction('')
     setAttachedFiles([])
+    setAttachmentError('')
     setIsLocallyStopped(false)
   }, [expKey, isRunning])
+
+  useEffect(() => {
+    if (isRunning) {
+      setAttachmentError('')
+    }
+  }, [isRunning])
 
   // Auto-dequeue queued messages once they appear in the log (consumed by agent, or when generation finishes)
   useEffect(() => {
@@ -2591,7 +2598,10 @@ export default function ExperimentPage({
     return () => window.removeEventListener('keydown', handleGlobalKeyDown)
   }, [selectedArtifact, activeQuestion, answeredQuestions, submitQuestionChoice])
 
-  const isNarrowScreen = () => typeof window !== 'undefined' && window.innerWidth <= 700
+  const isNarrowScreen = () => (
+    typeof window !== 'undefined' &&
+    (window.matchMedia ? window.matchMedia('(max-width: 900px)').matches : window.innerWidth <= 900)
+  )
 
   const [highlightedArtifactName, setHighlightedArtifactName] = useState(null)
 
