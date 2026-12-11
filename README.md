@@ -1,249 +1,172 @@
-# o5 Shape 🪐
+# o5 Shape (Preview)
 
-> **A world-based simulation and experiment studio**
-> *Create or import a reusable world, design experiments for it, run the work, and deliver the results as models, videos, data, visualizations, and reports.*
+`o5 Shape` is an experimental world-generation and simulation desktop platform aimed at turning prompts, ideas, and references into interactive worlds where people can explore, run experiments, test designs, and see how different choices change outcomes.
 
----
-
-## 🌟 Overview
-
-**o5 Shape** is built around experiments conducted inside reusable worlds. A project owns one world; an experiment describes a goal, its conditions, candidate solutions, and the outputs needed to answer the question. The system designs the experiment in `experiment.md`, carries out the work while producing its artifacts, and asks a reviewer to check those results against the experiment contract. Findings can drive another iteration before delivery.
-
-The desktop app provides a conversational interface inside each experiment. It can discuss the project, inspect experiment context, ask for missing details, and start an existing workflow when the request needs actual work. World creation is one part of the system; experiments and their results are the broader purpose.
-
-```
-                  ┌─────────────────────────────────────────────────┐
-                  │       User's experiment request                 │
-                  │   "Which design survives this flood best?"      │
-                  └───────────────────────┬─────────────────────────┘
-                                          │
-                                          ▼
-                      ┌───────────────────────────────────────┐
-                      │   Project / reusable world            │
-                      │   created, imported, or reused         │
-                      └───────────────────┬───────────────────┘
-                                       │
-                                       ▼
-                      ┌───────────────────────────────────────┐
-                      │ Experiment Designer                   │
-                      │ writes experiment.md as the contract   │
-                      └───────────────────┬───────────────────┘
-                                          │
-                                          ▼
-                      ┌───────────────────────────────────────┐
-                      │ Worker runs the experiment            │
-                      │ artifacts are created along the way    │
-                      └───────────────────┬───────────────────┘
-                                          │
-                                          ▼
-                      ┌───────────────────────────────────────┐
-                      │ Reviewer checks work against contract  │
-                      └───────────────────┬───────────────────┘
-                                          │
-                           revise ────────┴──────── deliver
-```
+The long-term goal is a world model capable of building rich, living environments that you can step inside and use to simulate real-world scenarios, predict the consequences of actions, and study complex behavior. This repository (`v0.9.0-preview`) is an active prototype exploring that vision through agentic AI workflows, procedural Blender generation, physics and multi-agent simulation engines, PyTorch surrogate modeling, and visual inspection loops.
 
 ---
 
-## ✨ Key Features
+## Vision and Core Idea
 
-### 1. 🌍 Reusable Worlds and Experiments
-- **One project, one world**: A project provides the persistent environment that experiments can reuse.
-- **Separate world and experiment intent**: The world describes the setting; the experiment describes its goal, conditions, candidates, and requested outputs.
-- **World creation and import**: Worlds can be generated or imported from Blender scenes and represented as MuJoCo MJCF.
+Most good engineering and design questions start with *"what would happen if...?"*, and the honest way to answer them is to simulate. Normally that requires choosing an engine, modeling an environment, setting up boundary conditions or controllers, running trials, plotting telemetry, and assembling something legible to inspect. That cycle takes days, so many questions go untested.
 
-### 2. 🧪 Design, Run, Review, Iterate
-- **Experiment contract**: `experiment.md` records what the experiment must do and how its results will be judged.
-- **Work and artifacts together**: Simulation work and user-facing artifacts are produced as part of the same experiment.
-- **Review against the contract**: The reviewer reports gaps for another iteration; accepted results can be delivered with their supporting artifacts.
+`o5 Shape` connects world creation directly to experiment execution in one workspace built with Python, Electron, and React:
 
-### 3. 💬 Conversational Experiments
-- **Talk in context**: Each experiment retains its own messages and attachments alongside its world, activity, artifacts, and review.
-- **Conversation first**: Questions, explanations, planning, and project inspection are answered without launching a generation workflow.
-- **Work when asked**: World generation, simulation, and experiment continuation remain available as independent workflows selected from the user's intent.
-- **Honest outcomes**: Unresolved reviews are marked **Needs attention** with a resumable path instead of being reported as successful.
-
-### 4. 📦 Multi-Modal Results
-- **Simulation media**: Videos and visualizations that help explain an outcome.
-- **Inspectable data**: Raw telemetry and tables for further analysis.
-- **Designed outputs**: Candidate 3D models, analytical charts, natural-language summaries, and structured reports.
-
-### 5. 🖥️ Interactive Explorer & Desktop Experience
-- **Three.js WebGL Viewport**: Orbit, pan, measure, and inspect live 3D models directly within the Electron desktop interface.
-- **Cross-Platform Installers**: Native standalone installers for Windows (`.exe`), macOS (`.dmg`), and Linux (`.AppImage`).
-- **Bundled Backend Runtime**: The standalone backend bundle can include Python, `bpy`, and their runtime dependencies.
-
-### Design Direction
-The current design assumes one world at a time and centers on reusable 3D worlds, Blender-based world work, and MuJoCo experiments. The design document calls out expansion into additional experiment methods such as reinforcement learning, agentic simulations, and traffic, along with remote compute and optional Blender rendering. Those are expansion areas; this README does not imply every one is already available as a finished workflow. Multi-world parameter optimization is deferred.
+- **One project, one persistent world.** A project owns a reusable stage (`scene.blend`, `world.glb`, `world.xml`, `world.json`, or a 2D layout) so different experiments can reuse the exact same geometry, physics, and rules without rebuilding from scratch.
+- **Experiments ask concrete questions.** Inside a project, each experiment tests a hypothesis, compares design candidates, trains a controller, or explores an emergence rule while writing its artifacts (`MP4` simulations, stills, charts, telemetry `CSV`s, interactive WebGL labs, reports, and presentation decks) inside its own isolated directory.
+- **Environment-driven capability.** Rather than forcing language models to write brittle raw scripting from nothing every run, `o5 Shape` focuses on giving agents a well-structured environment: higher-level Python abstractions over Blender's `bpy` API (`shape` and `shape_tools`), automatic Blender-to-MuJoCo conversion, visual self-inspection, and domain-specific kits.
 
 ---
 
-## 🧰 Workflows
+## Key Capabilities in This Preview
 
-The chat agent (`workflows/main_agent.py`, prompt in `prompts/main_agent.md`) picks from independent, pluggable workflows registered in `workflows/registry.py`. Adding one is a `BaseWorkflow` subclass plus one registry line; the agent's prompt is built from the registry automatically.
+### World Creation, Conversion, and Exploration
+- **Procedural 3D Worlds:** Build environments using Blender (`bpy 5.0`) backed by seven geometry-node and procedural asset generators (`shape_tools/generators/` for terrain, rocks, stylized and realistic trees, buildings, clouds, and city layouts), visual look-checks, and calibrated lighting.
+- **2D and Real-World Maps:** Generate 2D mazes, rooms, terrains, and thermal/fluid cutaways (`kernel/world_2d.py`), or pull real road networks and buildings from OpenStreetMap via `cityflow`.
+- **Import and Cross-Form Compilation:** Bring existing `.blend`, `.glb`, MuJoCo `.xml`, or 2D `.png`/`.svg` layouts (`kernel/world_forms.py`). Blender-based worlds compile automatically to MuJoCo MJCF with convex collision decomposition (`coacd`) and terrain heightfields when physics simulation is needed.
+- **Interactive 3D Viewing:** Inspect scenes natively in the Electron UI with the Three.js `SceneViewer` or launch the persistent Blender Explorer (`explorer/`) that preserves lighting and materials during exploration.
 
-| Tool | What it does | Engine |
+### Two Execution Paths: Domain Kits and Open Experiments
+- **Fast Path (Domain Kits and Workflows):** `workflows/registry.py` exposes 37 workflows backed by 17 domain kits (`kits/`), each pairing curated reference assets, constants, typed tools, playbooks, and visual frame audits. Domains include:
+  - Rigid-body & destruction studies (`blender_physics`, `impact`, `chain_reaction`)
+  - Robotics & locomotion (`robot`, `creature_morphology`, `slime`, `soft_creatures`)
+  - Autonomous driving (`driving`, evaluated across 3,500 unseen simulated worlds, reaching 90.6% success on a 500-world matched-difficulty test set)
+  - Urban systems, crowds & epidemics (`city`, `crowd`, `outbreak`, `voting`)
+  - Evolution & emergence (`ecosystem`, `alien`, `origin`, `society`, `village`)
+- **Heavy Path (Open Experiment Pipeline):** For open-ended questions not covered by a preset kit, `run_experiment` coordinates a **Designer** (writes an explicit `experiment.md` contract), a **Worker** (executes guarded Python scripts or compiled solvers and renders artifacts), and a **Reviewer** (audits results against the contract before delivery).
+
+### Simulation, Learning, and Surrogate Libraries
+Real numerical work is performed by four internal libraries in `libs/` alongside fast kernels in `kernel/`:
+
+| Component | Role | Capabilities |
 |---|---|---|
-| `generate_world` | Build or import a 3D world | Blender + MuJoCo compile |
-| `generate_world_2d` | Make a 2D world (maze, rooms, terrain, streets) with a start and goal; PNG + SVG + manifest | Pillow/numpy |
-| `export_world` | A shareable `.glb` of the world, from its Blender scene or straight from the physics model | Blender or trimesh |
-| `generate_world_from_place` | A real place (OpenStreetMap), a template or the demo city as the world: roads and buildings as a physics model plus a 2D map | cityflow |
-| `import_world` | Use a world you already have: MuJoCo `.xml`, `.blend`, `.glb`, or a 2D map as `.png`/`.svg` | Copy, validate, keep history |
-| `run_experiment` / `resume_experiment` | Reviewed Designer → Worker → Reviewer study | agents + any engine |
-| `run_seismic_analysis`, `run_ballistics_trajectory` | Fast rigid-body studies (seconds) | MuJoCo |
-| `run_visual_physics` | Cinematic Blender physics (room spin/shake, vehicle, brick-wall collapse, drops). Lights and colours bare scenes, keeps the action framed with a directed camera, checks exposure and framing before rendering, and writes motion telemetry | Blender (`shape_tools/stage.py`) |
-| `render_cinematic_replay` | Re-render any recorded MuJoCo rollout as a Blender video + stills + `.glb` | MuJoCo → Blender |
-| `run_city_whatif` | Traffic on a real, template or demo layout: bottlenecks, a change (close/widen/roundabout/signals/incident), IDM microsimulation, comparison report | cityflow |
-| `run_agent_evolution` | Evolve neural-network agents under a selection rule (predator/prey, key and door, lava, side) | evolab |
-| `run_rl_training` | Train Q-learning (maze) or PPO (point navigation) and compare with a random baseline | agentforge |
-| `run_ecosystem_pond` | Open-ended pond of evolving cells, food and hunters; evolving bodies (traits or morphology); no-mutation control | evolab |
-| `run_crowd_evacuation` | People leaving a room: greedy vs shortest-path strategies on pillar, partition or corridor layouts | agentforge |
-| `design_layout` | Build a district, campus, car park, interchange or radial town from scratch and test traffic (plain vs arterial streets) | cityflow |
-| `build_results_report` | Designed self-contained HTML report from an experiment's charts, tables and videos | o5_studio  (`deck=True` adds a .pptx) |
-| Domain workflows below (`run_robot_course` to `run_city_outbreak`, plus crowd and ecosystem) | Each runs **its own agent**: the main agent passes a `brief`; the agent reads the kit's playbook and references, drafts, looks at the result and runs the final with the workflow's simulation tool | kit + agent |
-| `run_robot_course` | A 21-joint humanoid crosses straight, turning, slalom, ruins (broken walls, rubble) or falling-debris arenas (CMA-ES-trained walk skill); `story=True` films first attempts, learning and the trained walker | MuJoCo + agentforge → Blender |
-| `run_chain_reaction` | Domino chain on a straight, curved, ramp or stair path to a bell; spacing search; Blender film | MuJoCo → Blender |
-| `run_impact_damage` | Vehicle into a wall with no absorber, foam or crumple zone; peak g, stopping distance; slow-motion film | MuJoCo → Blender |
-| `run_creature_morphology` | Evolve a legged body and gait over rough terrain (CMA-ES or random search), filmed | MuJoCo + agentforge → Blender |
-| `run_society_rules` | Agents under two rule sets (sharing, raiding, ...) compared across seeds, with replay | agentforge |
-| `run_alien_life` | Evolve life on a planet with chosen gravity, light, temperature, ocean and hazards | evolab |
-| `run_origin_complexity` | Open-ended chemistry-like world: how complexity starts, with a no-mutation control | evolab |
-| `run_city_outbreak` | Agent-based epidemic on a city (households, places) with response policies compared | cityflow |
-| `run_flood_mitigation` | Compare levees / drainage | 2D shallow water (proxy) |
-| `run_traffic_comparison` | Compare road layouts | Static user equilibrium (proxy) |
-| `run_policy_training` | Train a locomotion controller | Evolution-strategies RL |
-| `run_route_navigation` | Train a rover to follow a route, race a track, run laps or steer around obstacles | Evolution-strategies RL |
-| `run_planet_survival` | Screen human survivability across worlds | Threshold model (proxy) |
-| `run_surrogate_optimization`, `generate_executive_deck` | Surrogate search (needs PyTorch) and slide deck | — |
+| `agentforge` | Reinforcement learning & search | PPO, SAC, CMA-ES, genetic algorithms, MAP-Elites, morphology co-evolution, vectorized environments |
+| `cityflow` | Urban & network dynamics | OpenStreetMap ingestion, IDM traffic microsimulation, SUMO bridge, crowd evacuation, epidemic modeling |
+| `evolab` | Artificial life & emergence | Neural-network agent grids, ecological competition, planetary evolution, societal rule tests |
+| `o5_studio` | Reporting & presentation | Publication-styled Matplotlib charts, interactive WebGL/HTML explorers, multi-section reports, `.pptx` decks |
+| `kernel/models/surrogate.py` | PyTorch surrogate modeling | Residual MLP ensembles with uncertainty estimation, active sampling, inverse design, and multi-objective search |
+| `cloud_worker/` | Remote GPU offloading | Packages and dispatches heavier simulation, RL training, and Blender rendering to self-hosted HTTP workers or Kaggle GPUs |
 
-Quick draft engines live in `kernel/lab/` (numpy/scipy/MuJoCo). The full libraries live in `libs/` (`agentforge`, `cityflow`, `evolab`, `o5_studio`), are put on the Python path by `libs_path.py`, and need the packages in `requirements.txt` (including PyTorch).
+### Safe Experiment Isolation & Provenance
+- **Pinned World Copies:** When an experiment runs physics or scripts against the project world, it pins a hash-verified copy inside its own `world/` subdirectory (`kernel/world_bundle.py`). Modifications happen via non-destructive JSON overlays (`kernel/world_overlay.py`), and `promote_world` asks explicitly before changing the shared project stage.
+- **Guarded Script Execution:** Experiment code runs through `tools/script_guard.py` and `tools/fs_policy.py`, confining file writes cleanly to the active experiment and protecting the pinned world.
 
-> On machines without a GPU, set `O5_SHAPE_BLENDER_ENGINE=BLENDER_WORKBENCH` to make `run_visual_physics` render quickly (EEVEE falls back to very slow software rendering there: roughly 20 s per 480x270 frame on a 2-core CPU). `O5_SHAPE_PREVIEW_WIDTH` / `O5_SHAPE_PREVIEW_HEIGHT` override the preview resolution.
-
-> `design.md` is the design of the app: the ideas behind it and where it is heading.
-
-## 🏗️ Architecture & Tech Stack
-
-| Layer | Technologies | Description |
-| :--- | :--- | :--- |
-| **Desktop Shell** | Electron 43, Node.js 22 | Native window management, lifecycle control, and IPC bridge |
-| **Frontend UI** | React 19, Vite 6, CSS | Desktop interface, event streaming, and asset management |
-| **3D Viewport** | Three.js, GLTFLoader | Interactive client-side 3D model rendering and measurement tools |
-| **Backend Core** | Python 3.11, JSON-lines RPC, Werkzeug | Project and experiment storage, workflow orchestration, live IPC, and Explorer server |
-| **World & Simulation** | Blender `bpy`, MuJoCo MJCF, Python kernels | World creation/import, physics-based experiments, and computation |
-| **AI Layer** | LLM-backed agents and tools | Experiment design, execution support, project inspection, and review |
+### Multi-Provider AI and Desktop Experience
+- Supports configurable AI clients (`ANTIGRAVITY`, `CODEX`, and `GEMINI-WEB`) with OAuth/browser authentication, isolated credential storage in AppData (`ai/config_store.py`, `ai/auth/`), and automatic provider failover.
+- Includes 15 bundled showcase projects under `demos/` spanning fluid/thermal CFD (`Kinetic Thermal Blade`), soft-tissue locomotion (`Proteus Hunger Test`), RL parkour (`Ruins Runner`), multi-agent urban traffic (`Stadium Traffic Sim`), social choice simulation (`Voting System Lab`), rigid-vs-Verlet swarm spatial hashing (`Hotel Corridor Swarm`), and Blender physics scenes (`Sunlit Afternoon Classroom`, `Orbital Observation Deck`, `Car Crush`).
 
 ---
 
-## 📁 Repository Structure
+## Repository Layout
 
-```
-o5-shape/
-├── ai/                     # LLM Agent orchestration, tools, and context management
-├── explorer/               # In-app WebGL explorer and local HTTP server
-├── prompts/                # System prompts for coder, designers, and scene reviewer
-│   └── generators/         # Domain-specific prompts (tree_albero, building, rock, etc.)
-├── shape_tools/            # Procedural generator adapters, scene measurement, and preview tools
-│   └── generators/         # Geometry node systems (Albero, Stylized Trees, Buildings, Rocks, etc.)
+```text
+o5-shape-preview/
+├── ai/                 # AI config store, multi-provider auth (Antigravity, Codex, Gemini Web), context & client adapters
+├── cloud_worker/       # Remote worker server & Dockerfile for Kaggle / GPU simulation & rendering offload
+├── demos/              # 15 pre-built showcase worlds and multi-stage experiments
+├── docs/               # Setup guides (BPY_SETUP_GUIDE.md, API_CHEATSHEET.md) and UI references
+├── explorer/           # Persistent headless Blender renderer and Three.js explorer bridge
+├── kernel/             # World form manifests/conversion, MuJoCo runner, 2D kernels, and PyTorch surrogate models
+├── kits/               # 17 domain kits (playbooks, curated assets, tools, and visual quality checks)
+├── libs/               # Simulation & design libraries (agentforge, cityflow, evolab, o5_studio)
+├── prompts/            # System prompts for the main agent, experiment designers, workers, and reviewers
+├── scripts/            # Packaging hooks (afterPack.cjs) and backend bundling helpers
+├── shape/              # High-level Scene/Shape modeling API sitting above bpy
+├── shape_tools/        # 7 procedural geometry-node generators, materials, lighting, film staging, and replay tools
 ├── src/
-│   ├── main/               # Electron main process & Python bridge
-│   ├── preload/            # Electron secure IPC preload scripts
-│   └── renderer/           # React 19 frontend UI & Three.js SceneViewer
-├── workflows/              # Experiment conversation service, per-experiment storage, and workflow adapters
-├── docs/                   # Setup guides and architecture documentation
-├── build_backend.py        # Automated standalone Python + bpy packager
-├── electron-builder.yml    # Multi-platform distribution configuration
-└── requirements.txt        # Python dependencies
+│   ├── main/           # Electron main process & Python JSON-lines RPC bridge
+│   ├── preload/        # IPC preload script
+│   └── renderer/       # React 19 UI, live event stream, Artifact drawer, Settings window, and SceneViewer
+├── tests/              # Pytest suite covering contracts, bundling, discovery, auth failover, and workflows
+├── tools/              # File/search/compute/execution tools and sandbox guards for agents
+├── workflows/          # 37 registered domain and core workflows plus Designer/Worker/Reviewer orchestration
+├── build_backend.py    # Assembles standalone compiled Python + bpy runtime bundle for distribution
+├── design.md           # Architectural product & interaction specification
+├── electron-builder.yml# Cross-platform packaging config (Windows .exe, macOS .dmg, Linux .AppImage)
+├── package.json        # Node dependencies, Electron scripts, and version metadata
+└── requirements.txt    # Python runtime dependencies
 ```
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
-- **Node.js** `>= 20.x` (Node 22 recommended)
-- **Python** `3.11.x`
-- **Blender `bpy` Wheel** (refer to [`docs/BPY_SETUP_GUIDE.md`](docs/BPY_SETUP_GUIDE.md))
+- **Node.js:** `20.x` or `22.x` (`22` recommended)
+- **Python:** `3.11.x`
+- **Blender (`bpy`) Python wheel:** Required for 3D scene building and rendering (see [`docs/BPY_SETUP_GUIDE.md`](docs/BPY_SETUP_GUIDE.md))
 
-### Installation
+### Local Setup
 
-1. **Clone the repository**:
+1. Clone the repository:
    ```bash
    git clone https://github.com/jay-sign/o5-shape-preview.git
    cd o5-shape-preview
    ```
 
-2. **Install Node dependencies**:
+2. Install Node dependencies:
    ```bash
    npm install
    ```
 
-3. **Set up Python Virtual Environment**:
+3. Create a Python `3.11` virtual environment and install dependencies:
    ```bash
    python -m venv .venv
-   
-   # Windows:
-   .\.venv\Scripts\activate
+
+   # Windows (PowerShell):
+   .\.venv\Scripts\Activate.ps1
    # macOS / Linux:
    source .venv/bin/activate
 
    pip install -r requirements.txt
    ```
 
-4. **Install `bpy`**:
-   Download the matching `bpy` wheel from [Blender Builder](https://builder.blender.org/download/bpy/) and install:
+4. Install `bpy` (`5.0.x`) inside the same virtual environment:
    ```bash
-   pip install path/to/bpy-*.whl
+   pip install "bpy>=5.0,<5.1" --extra-index-url https://download.blender.org/pypi/
    ```
+   On machines without a hardware GPU, set `O5_SHAPE_BLENDER_ENGINE=BLENDER_WORKBENCH` for fast software previews.
 
 ---
 
-## 💻 Development & Packaging
+## Development, Testing, and Packaging
 
-### Run in Development Mode
+Run the desktop app in development mode:
 ```bash
 npm run dev
 ```
 
-### Build Frontend
+Build the Electron and React production bundle:
 ```bash
 npm run build
 ```
 
-### Assemble Backend Standalone Bundle
+Assemble the standalone compiled Python backend bundle (`backend-bundle/`):
 ```bash
 npm run bundle
 ```
 
-### Create Release Installers
+Build standalone platform installers:
 ```bash
-# Windows (.exe)
+# Windows NSIS installer (.exe)
 npm run dist:win
 
-# macOS (.dmg)
+# macOS Apple Silicon disk image (.dmg)
 npm run dist:mac
 
-# Linux (.AppImage)
+# Linux AppImage (.AppImage)
 npm run dist:linux
+```
+
+Run the test suite:
+```bash
+pytest
 ```
 
 ---
 
-## 📄 License & Credits
+## License
 
-- **Author**: Jay
-- **Project**: o5 Shape
-- **License**: MIT License
+This preview codebase (`o5 Shape Preview`, version `0.9.0-preview`) is licensed under the [MIT License](LICENSE).
 
-
-## Kits
-
-A kit (`kits/<name>/`) is a domain in a box: a one-page `PLAYBOOK.md`, bundled references, typed tools, a cheap quality check and a fast loop. Users add their own assets to the project's `references/` folder and kits offer them alongside the bundled ones. Current kits: `robot`, `blender_physics`, `ecosystem`, `crowd`, `chain_reaction`, `impact`, `creature_morphology`, `society`, `alien`, `origin`, `outbreak`. A project's `world.json` (`{"form": "mujoco|blender|gltf|2d|mixed", "primary": "<file>"}`) says what form its world takes; projects without one are MuJoCo worlds.
-
-
-## Core behaviour
-
-- **World forms.** A world can exist as `world.xml` (physics), `scene.blend`, `scene.glb` or a 2D file. A workflow asks for the form it needs (`experiment.world_file("mjcf")`); a Blender-only world is compiled to physics the first time a simulation needs it, and a form that cannot be made says what exists and what to do (`kernel/world_forms.py`).
-- **Waiting well.** `Session.plan({...})` declares the phases, `Session.progress(text, fraction)` / `Session.tracker()` report real progress, and the live line shows the current step with time left. Cinematic films render a fast draft first (`Session.draft_ready`) that shows at once; the final replaces it. Stopping a run keeps everything already made.
-- **Look before delivering.** Every Blender film is checked on its rendered stills (too dark, blown out, empty); problems are written into the workflow result and the agent is told to fix them before presenting.
-- **Hand-over.** A workflow that cannot cover a request returns `hand_over` pointing at `run_experiment` and the kit to start from.
+The MIT License in [LICENSE](LICENSE) applies strictly to this `v0.9.0-preview` preview release and the files contained in this repository. Subsequent versions, hosted services, or commercial distributions of `o5 Shape` are separate and are not covered by this preview license.

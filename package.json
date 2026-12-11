@@ -1,8 +1,9 @@
 {
   "name": "o5-shape-preview",
   "version": "0.9.0-preview",
-  "description": "o5 Shape — AI-Powered 3D Procedural Generation (Preview Prototype)",
-  "author": "Jay",
+  "description": "o5 Shape — World Generation and Simulation Studio (Preview Prototype)",
+  "author": "Jay Singh",
+  "license": "MIT",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
