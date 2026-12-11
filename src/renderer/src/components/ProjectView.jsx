@@ -1067,14 +1067,16 @@ export default function ProjectView({
           (!currentChat && (
             activeChatId === generatingChatId ||
             generatingChatId === null ||
-            (generatingChatId === 'world_setup' && String(activeChatId || '').startsWith('exp_'))
+            (generatingChatId === 'world_setup' && String(activeChatId || '').startsWith('exp_')) ||
+            (activeChatId === 'world_setup' && String(generatingChatId || '').startsWith('exp_'))
           )) ||
           (currentChat && (
             !generatingChatId ||
             currentChat.experiment_id === generatingChatId ||
             currentChat.chat_id === generatingChatId ||
             currentChat.id === generatingChatId ||
-            (generatingChatId === 'world_setup' && String(currentChat.experiment_id || currentChat.id || '').startsWith('exp_'))
+            (generatingChatId === 'world_setup' && String(currentChat.experiment_id || currentChat.id || '').startsWith('exp_')) ||
+            (String(currentChat.experiment_id || currentChat.id || '') === 'world_setup' && String(generatingChatId || '').startsWith('exp_'))
           ))
         )
       )

@@ -141,7 +141,7 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
         seen = {}
         results = []
 
-        for tc in calls:
+        for idx, tc in enumerate(calls):
             if ctx.is_cancelled():
                 raise AgentCancelled("Execution cancelled by user.")
 
@@ -156,6 +156,16 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
                 print(f"  \033[33m(deduped) {tc.name}\033[0m")
                 if reporter and hasattr(reporter, "tool_finished"):
                     reporter.tool_finished(cid, tc.name, elapsed=0.0, skipped=True)
+                if idx + 1 < len(calls) and ctx.has_guidance():
+                    for rem_tc in calls[idx + 1:]:
+                        rem_cid = tool_call_ids.get(id(rem_tc), f"c_{uuid4().hex[:8]}")
+                        results.append(ToolResponse(
+                            output={"skipped": True, "reason": "Skipped so the user's live steering instruction can take effect immediately."},
+                            files=[],
+                        )._with_name(rem_tc.name))
+                        if reporter and hasattr(reporter, "tool_finished"):
+                            reporter.tool_finished(rem_cid, rem_tc.name, elapsed=0.0, skipped=True)
+                    break
                 continue
 
             t0 = time.time()
@@ -179,6 +189,17 @@ class ExperimentSimulationWorkflow(BaseWorkflow):
                     print(f"  \033[32m[OK] {tc.name}  ({elapsed:.2f}s)  ->\033[0m {result_preview}")
                 if reporter and hasattr(reporter, "tool_finished"):
                     reporter.tool_finished(cid, tc.name, elapsed=elapsed, result=result, error=error)
+
+            if idx + 1 < len(calls) and ctx.has_guidance():
+                for rem_tc in calls[idx + 1:]:
+                    rem_cid = tool_call_ids.get(id(rem_tc), f"c_{uuid4().hex[:8]}")
+                    results.append(ToolResponse(
+                        output={"skipped": True, "reason": "Skipped so the user's live steering instruction can take effect immediately."},
+                        files=[],
+                    )._with_name(rem_tc.name))
+                    if reporter and hasattr(reporter, "tool_finished"):
+                        reporter.tool_finished(rem_cid, rem_tc.name, elapsed=0.0, skipped=True)
+                break
 
         return results
 

@@ -433,6 +433,14 @@ export default function App() {
               has_glb: Boolean(chatData?.glb_path || prev.glb_path || chatData?.has_glb || prev.has_glb),
             }
           })
+          if (!isGeneratingRef.current) {
+            setLiveLog([])
+            liveLogRef.current = []
+            setLivePrompt('')
+            livePromptRef.current = ''
+            setLiveText('')
+            liveTextRef.current = ''
+          }
           setLoadingChatId(null)
         } else if (msg.result?.type === 'chats' || msg.result?.type === 'experiments') {
           const expList = msg.result.data || msg.result.experiments || msg.result.chats || []
@@ -484,7 +492,10 @@ export default function App() {
           const isResumed = !!msg.data?.resumed
           const promptText = msg.data?.prompt || livePromptRef.current || ''
           const nowTs = Date.now() / 1000
-          if (promptText && !livePromptRef.current) {
+          if (msg.data?.prompt) {
+            livePromptRef.current = msg.data.prompt
+            setLivePrompt(msg.data.prompt)
+          } else if (promptText && !livePromptRef.current) {
             livePromptRef.current = promptText
             setLivePrompt(promptText)
           }
@@ -519,10 +530,15 @@ export default function App() {
           setLiveProjectPath(projectDir)
           setLiveExperimentPath(initialExpPath)
           liveExperimentPathRef.current = initialExpPath
+          const isSameExperiment = Boolean(
+            experimentId &&
+            openChatRef.current &&
+            (openChatRef.current.experiment_id || openChatRef.current.chat_id || openChatRef.current.id) === experimentId
+          )
           if (Array.isArray(msg.data?.artifacts_list)) {
             setLiveArtifacts(msg.data.artifacts_list)
             liveArtifactsRef.current = msg.data.artifacts_list
-          } else if (!isResumed) {
+          } else if (!isResumed && !isSameExperiment) {
             setLiveArtifacts([])
             liveArtifactsRef.current = []
           }
@@ -536,11 +552,6 @@ export default function App() {
             setActiveChatId(experimentId)
             activeChatIdRef.current = experimentId
           }
-          const isSameExperiment = Boolean(
-            experimentId &&
-            openChatRef.current &&
-            (openChatRef.current.experiment_id || openChatRef.current.chat_id || openChatRef.current.id) === experimentId
-          )
           if (!isResumed && !isSameExperiment) {
             setOpenChat(null)
             openChatRef.current = null
@@ -549,12 +560,12 @@ export default function App() {
           // Add to sidebar immediately with valid created timestamp and true user prompt
           if (slug) {
             setProjects((prev) => {
-              const expEntry = experimentId ? {
+              const baseExpEntry = experimentId ? {
                 id: experimentId,
                 experiment_id: experimentId,
                 chat_id: experimentId,
                 is_world: Boolean(msg.data?.is_world),
-                prompt: promptText,
+                prompt: msg.data?.experiment_prompt || promptText,
                 created: nowTs,
                 status: 'generating'
               } : null
@@ -563,10 +574,13 @@ export default function App() {
               if (exists) {
                 const currentExps = exists.experiments || exists.chats || []
                 const existingExp = currentExps.find((e) => (e.experiment_id || e.chat_id || e.id) === experimentId)
-                if (existingExp && expEntry) {
-                  expEntry.prompt = existingExp?.prompt || existingExp?.title || promptText
-                  expEntry.created = existingExp?.created || nowTs
-                }
+                const expEntry = baseExpEntry ? {
+                  ...existingExp,
+                  ...baseExpEntry,
+                  prompt: existingExp?.prompt || existingExp?.title || msg.data?.experiment_prompt || promptText,
+                  created: existingExp?.created || nowTs,
+                  status: 'generating',
+                } : null
 
                 const filtered = currentExps.filter((e) => (e.experiment_id || e.chat_id || e.id) !== experimentId)
                 const updatedExps = expEntry ? [expEntry, ...filtered] : currentExps
@@ -580,7 +594,7 @@ export default function App() {
                   created: p.created || nowTs
                 } : p))
               }
-              const newExps = expEntry ? [expEntry] : []
+              const newExps = baseExpEntry ? [baseExpEntry] : []
               return [{
                 slug,
                 name: msg.data?.name || promptText,
@@ -786,6 +800,10 @@ export default function App() {
               ...(msg.data?.turn != null ? { turn: msg.data.turn } : {}),
             },
           ])
+          break
+
+        case 'guidance_unconsumed':
+          window.dispatchEvent(new CustomEvent('o5:guidance-unconsumed', { detail: msg.data || {} }))
           break
 
         case 'continuation':
@@ -1155,7 +1173,7 @@ export default function App() {
                 chat_id: finishedChatId,
                 slug: finishedSlug,
                 project_slug: finishedSlug,
-                prompt: currentPrompt,
+                prompt: (isSameChat && base.prompt) ? base.prompt : currentPrompt,
                 text: currentText,
                 files: currentFiles,
                 conversation_messages: mergedConversation,
@@ -1251,7 +1269,7 @@ export default function App() {
                 chat_id: finishedChatId,
                 slug: finishedSlug,
                 project_slug: finishedSlug,
-                prompt: currentPrompt,
+                prompt: (isSameChat && base.prompt) ? base.prompt : currentPrompt,
                 text: liveTextRef.current || base.text || '',
                 files: (liveFilesRef.current && liveFilesRef.current.length > 0) ? liveFilesRef.current : (base.files || []),
                 conversation_messages: nextMsgs,
@@ -1512,6 +1530,12 @@ export default function App() {
     }
 
     setLoadingChatId(expId)
+    setLiveLog([])
+    liveLogRef.current = []
+    setLivePrompt('')
+    livePromptRef.current = ''
+    setLiveText('')
+    liveTextRef.current = ''
     // If chat already has the full loaded log in memory, use it directly.
     // Otherwise clear openChat so the main view displays the centered loader until get_chat returns.
     if (typeof chat === 'object' && Array.isArray(chat.log) && chat.log.length > 0) {

@@ -208,7 +208,17 @@ def create_world(ctx: WorkflowContext, prompt: str | None = None, references: li
     used_fallback = False
     failure: str | None = None
     try:
-        env = Environment(project, reporter=reporter, files=references, model=getattr(ctx, "model", None))
+        env = Environment(
+            project,
+            reporter=reporter,
+            files=references,
+            model=getattr(ctx, "model", None),
+            client_type=getattr(ctx, "client_type", None),
+            ai_config_dir=getattr(ctx, "ai_config_dir", None) or getattr(ctx, "compute_config_dir", None),
+            codex_reasoning_effort=getattr(ctx, "codex_reasoning_effort", None),
+            guidance_drainer=getattr(ctx, "drain_guidance", None),
+            guidance_peek=getattr(ctx, "has_guidance", None),
+        )
         if hasattr(ctx, "extra") and ctx.extra.get("world"):
             ctx.extra["world"]._active_env = env
         env.generate(effective_prompt)

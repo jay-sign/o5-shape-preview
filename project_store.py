@@ -1650,6 +1650,30 @@ class ProjectStore:
                     prompt = c_data["prompt"]
             except Exception:
                 pass
+        if not prompt and (exp_dir / "activity.json").is_file():
+            try:
+                act_data = json.loads((exp_dir / "activity.json").read_text(encoding="utf-8", errors="replace"))
+                if isinstance(act_data, list):
+                    for item in act_data:
+                        if isinstance(item, dict) and item.get("type") == "user_turn":
+                            p_txt = str(item.get("text") or item.get("prompt") or "").strip()
+                            if p_txt:
+                                prompt = p_txt
+                                break
+            except Exception:
+                pass
+        if not prompt and (exp_dir / "conversation.json").is_file():
+            try:
+                conv_data = safe_json_loads((exp_dir / "conversation.json").read_text(encoding="utf-8", errors="replace"))
+                if isinstance(conv_data, dict) and isinstance(conv_data.get("messages"), list):
+                    for msg in conv_data["messages"]:
+                        if isinstance(msg, dict) and msg.get("role") == "user":
+                            m_txt = str(msg.get("content") or msg.get("text") or "").strip()
+                            if m_txt:
+                                prompt = m_txt
+                                break
+            except Exception:
+                pass
         if not prompt and experiment_id.startswith("exp_legacy_"):
             legacy_sub = experiment_id[len("exp_legacy_"):]
             cand_c = project_dir / "chats" / legacy_sub / "chat.json"
@@ -2396,7 +2420,61 @@ class ProjectStore:
                 try:
                     conversation = safe_json_loads(conversation_path.read_text(encoding="utf-8", errors="replace"))
                     if isinstance(conversation, dict):
-                        summary["conversation_messages"] = conversation.get("messages", [])
+                        conv_msgs = list(conversation.get("messages") or [])
+                        # Recover leading Turn-1 user message(s) if an aborted Turn-1 promotion left them only in
+                        # activity.json or root conversation.json (e.g. experiment started at world root before promotion).
+                        act_turns = [
+                            e for e in log_entries
+                            if isinstance(e, dict) and e.get("type") == "user_turn"
+                            and str(e.get("text") or e.get("prompt") or "").strip()
+                        ]
+                        conv_users = [m for m in conv_msgs if isinstance(m, dict) and m.get("role") == "user"]
+                        if act_turns and conv_users:
+                            def _norm_txt(val: Any) -> str:
+                                return " ".join(str(val or "").strip().lower().split())
+                            first_conv_txt = _norm_txt(conv_users[0].get("content") or conv_users[0].get("text"))
+                            first_act_txt = _norm_txt(act_turns[0].get("text") or act_turns[0].get("prompt"))
+                            if first_conv_txt and first_act_txt and first_conv_txt != first_act_txt:
+                                match_idx = next(
+                                    (i for i, at in enumerate(act_turns[1:], start=1)
+                                     if _norm_txt(at.get("text") or at.get("prompt")) == first_conv_txt),
+                                    None,
+                                )
+                                if match_idx is not None:
+                                    prefix_msgs: list[dict[str, Any]] = []
+                                    root_conv_path = project_dir / "conversation.json"
+                                    if root_conv_path.is_file():
+                                        try:
+                                            root_conv = safe_json_loads(root_conv_path.read_text(encoding="utf-8", errors="replace"))
+                                            if isinstance(root_conv, dict) and isinstance(root_conv.get("messages"), list):
+                                                root_msgs = [m for m in root_conv["messages"] if isinstance(m, dict)]
+                                                want_texts = {_norm_txt(at.get("text") or at.get("prompt")) for at in act_turns[:match_idx]}
+                                                if any(
+                                                    m.get("role") == "user"
+                                                    and _norm_txt(m.get("content") or m.get("text")) in want_texts
+                                                    for m in root_msgs
+                                                ):
+                                                    for rm in root_msgs:
+                                                        if rm.get("role") == "user" and _norm_txt(rm.get("content") or rm.get("text")) == first_conv_txt:
+                                                            break
+                                                        prefix_msgs.append(rm)
+                                        except Exception:
+                                            prefix_msgs = []
+                                    if not prefix_msgs:
+                                        for i, at in enumerate(act_turns[:match_idx]):
+                                            at_txt = str(at.get("text") or at.get("prompt") or "").strip()
+                                            if at_txt:
+                                                prefix_msgs.append({
+                                                    "id": at.get("id") or f"recovered_turn_{i}",
+                                                    "role": "user",
+                                                    "content": at_txt,
+                                                    "text": at_txt,
+                                                    "files": at.get("files") or [],
+                                                    "created": at.get("time") or summary.get("created") or 0,
+                                                })
+                                    if prefix_msgs:
+                                        conv_msgs = prefix_msgs + conv_msgs
+                        summary["conversation_messages"] = conv_msgs
                         summary["conversation_memory"] = conversation.get("memory", "")
                         summary["history_truncated"] = bool(conversation.get("history_truncated"))
                 except Exception as exc:

@@ -1141,6 +1141,43 @@ export default function ExperimentPage({
     )
   }, [logEntries, queuedMessages.length])
 
+  const queuedMessagesRef = useRef([])
+  useEffect(() => {
+    queuedMessagesRef.current = queuedMessages
+  }, [queuedMessages])
+
+  const restoreGuidanceToComposer = useCallback((items) => {
+    if (!Array.isArray(items) || !items.length) return
+    const restoredTexts = items
+      .map((it) => String(it?.text || it?.message || it?.guidanceText || '').trim())
+      .filter(Boolean)
+    const restoredFiles = items
+      .flatMap((it) => (Array.isArray(it?.files) ? it.files : []))
+      .filter(Boolean)
+    if (restoredTexts.length > 0) {
+      setInstruction((prev) => {
+        const cur = String(prev || '').trim()
+        const combined = restoredTexts.join('\n')
+        if (!cur) return combined
+        return cur.includes(combined) ? cur : `${cur}\n${combined}`
+      })
+    }
+    if (restoredFiles.length > 0) {
+      setAttachedFiles((prev) => {
+        const seen = new Set(prev.map((f) => (typeof f === 'string' ? f : f?.path || f?.name)))
+        const next = [...prev]
+        restoredFiles.forEach((f) => {
+          const key = typeof f === 'string' ? f : f?.path || f?.name
+          if (key && !seen.has(key)) {
+            seen.add(key)
+            next.push(f)
+          }
+        })
+        return next
+      })
+    }
+  }, [])
+
   useEffect(() => {
     const onGuidanceRejected = (e) => {
       const detail = e?.detail || {}
@@ -1154,15 +1191,46 @@ export default function ExperimentPage({
         setAttachmentError(detail.error)
       }
     }
-    window.addEventListener('o5:guidance-rejected', onGuidanceRejected)
-    return () => window.removeEventListener('o5:guidance-rejected', onGuidanceRejected)
-  }, [])
-
-  useEffect(() => {
-    if (!isRunning) {
+    const onGuidanceUnconsumed = (e) => {
+      const items = Array.isArray(e?.detail?.items) ? e.detail.items : []
+      if (!items.length) return
+      restoreGuidanceToComposer(items)
       setQueuedMessages([])
     }
-  }, [isRunning])
+    window.addEventListener('o5:guidance-rejected', onGuidanceRejected)
+    window.addEventListener('o5:guidance-unconsumed', onGuidanceUnconsumed)
+    return () => {
+      window.removeEventListener('o5:guidance-rejected', onGuidanceRejected)
+      window.removeEventListener('o5:guidance-unconsumed', onGuidanceUnconsumed)
+    }
+  }, [restoreGuidanceToComposer])
+
+  const prevRunningQueueRef = useRef(isRunning)
+  useEffect(() => {
+    const wasRunning = prevRunningQueueRef.current
+    prevRunningQueueRef.current = isRunning
+    if (wasRunning && !isRunning) {
+      const currentQueue = queuedMessagesRef.current || []
+      if (currentQueue.length > 0) {
+        const loggedTexts = new Set(
+          (logEntries || [])
+            .filter((e) => e.type === 'user_guidance' || e.type === 'continuation' || e.type === 'user_turn')
+            .map((e) => (e.text || e.message || e.prompt || '').trim().toLowerCase())
+            .filter(Boolean)
+        )
+        const unconsumed = currentQueue.filter((q) => {
+          const mt = (q.guidanceText || q.text || '').trim().toLowerCase()
+          return !mt || !loggedTexts.has(mt)
+        })
+        if (unconsumed.length > 0) {
+          restoreGuidanceToComposer(unconsumed)
+        }
+        setQueuedMessages([])
+      }
+    } else if (!isRunning) {
+      setQueuedMessages([])
+    }
+  }, [isRunning, logEntries, restoreGuidanceToComposer])
 
   const inputRef = useRef(null)
   const fileInputRef = useRef(null)
@@ -1842,20 +1910,20 @@ export default function ExperimentPage({
 
     const convMsgs = Array.isArray(project?.conversation_messages) ? project.conversation_messages : []
 
-    // 1. Identify all conversation turns
-    // Each turn holds: userMessage, assistantMessage, entries: [], isLive
-    const turns = []
+    // 1. Identify all conversation turns, reconciling conversation.json against logged user_turn markers
+    // so aborted Turn-1 promotions or active multi-turn sessions never orphan earlier turns or shift indices.
+    const convTurns = []
     let curTurn = null
 
     for (let i = 0; i < convMsgs.length; i++) {
       const m = convMsgs[i]
       if (m.role === 'user') {
-        if (curTurn) turns.push(curTurn)
+        if (curTurn) convTurns.push(curTurn)
         curTurn = {
-          index: turns.length,
+          index: convTurns.length,
           userMessage: {
             id: m.id || `conv-user-${i}`,
-            text: m.content || '',
+            text: m.content || m.text || '',
             files: m.attachments || m.files || [],
             created: m.created || 0,
           },
@@ -1866,14 +1934,73 @@ export default function ExperimentPage({
       } else if (m.role === 'assistant' && curTurn) {
         curTurn.assistantMessage = {
           id: m.id || `conv-assistant-${i}`,
-          text: m.content || '',
+          text: m.content || m.text || '',
           created: m.created || 0,
         }
       }
     }
-    if (curTurn) turns.push(curTurn)
+    if (curTurn) convTurns.push(curTurn)
 
-    // Fallback: If no structured convMsgs, seed Turn 0 from initial prompt or active log entries
+    const logUserTurns = (logEntries || []).filter(
+      (e) => e && e.type === 'user_turn' && String(e.text || e.prompt || '').trim()
+    )
+    const turns = [...convTurns]
+    const makeTurnFromLog = (ut, idx) => ({
+      index: idx,
+      userMessage: {
+        id: ut.id || `log-user-${idx}`,
+        text: ut.text || ut.prompt || '',
+        files: Array.isArray(ut.files) && ut.files.length > 0 ? ut.files : (idx === 0 && Array.isArray(files) ? files : []),
+        created: ut.time || 0,
+      },
+      assistantMessage: null,
+      entries: [],
+      isLive: false,
+    })
+
+    if (turns.length > 0 && logUserTurns.length > 0) {
+      const firstConvNorm = normTxt(turns[0]?.userMessage?.text)
+      const firstLogNorm = normTxt(logUserTurns[0]?.text || logUserTurns[0]?.prompt)
+      let logScanStart = 0
+      if (firstConvNorm && firstLogNorm && firstConvNorm !== firstLogNorm) {
+        const matchIdx = logUserTurns.findIndex(
+          (ut, idx) => idx > 0 && normTxt(ut.text || ut.prompt) === firstConvNorm
+        )
+        if (matchIdx > 0) {
+          const leading = logUserTurns.slice(0, matchIdx).map((ut, idx) => makeTurnFromLog(ut, idx))
+          turns.unshift(...leading)
+          logScanStart = matchIdx
+        }
+      }
+      // Walk forward to append any logged user_turn not yet persisted in conversation_messages
+      let convMatchCursor = 0
+      for (let li = logScanStart; li < logUserTurns.length; li++) {
+        const ut = logUserTurns[li]
+        const uNorm = normTxt(ut.text || ut.prompt)
+        if (!uNorm) continue
+        let foundAt = -1
+        for (let ci = convMatchCursor; ci < turns.length; ci++) {
+          const cNorm = normTxt(turns[ci]?.userMessage?.text)
+          if (cNorm && (cNorm === uNorm || cNorm.includes(uNorm) || uNorm.includes(cNorm))) {
+            foundAt = ci
+            break
+          }
+        }
+        if (foundAt >= 0) {
+          if (!turns[foundAt].userMessage.created && ut.time) {
+            turns[foundAt].userMessage.created = ut.time
+          }
+          convMatchCursor = foundAt + 1
+        } else if (li >= logScanStart && convMatchCursor >= turns.length) {
+          turns.push(makeTurnFromLog(ut, turns.length))
+          convMatchCursor = turns.length
+        }
+      }
+    } else if (turns.length === 0 && logUserTurns.length > 0) {
+      logUserTurns.forEach((ut, idx) => turns.push(makeTurnFromLog(ut, idx)))
+    }
+
+    // Fallback: If no structured convMsgs and no user_turn markers, seed Turn 0 from initial prompt or active log entries
     if (turns.length === 0 && (prompt || livePrompt || (Array.isArray(logEntries) && logEntries.length > 0))) {
       turns.push({
         index: 0,
@@ -1892,8 +2019,8 @@ export default function ExperimentPage({
     // Active live prompt turn
     if (isRunning && livePrompt) {
       const lastTurn = turns.length > 0 ? turns[turns.length - 1] : null
-      const lastUserText = (lastTurn?.userMessage?.text || '').trim().toLowerCase()
-      const liveTextClean = livePrompt.trim().toLowerCase()
+      const lastUserText = normTxt(lastTurn?.userMessage?.text)
+      const liveTextClean = normTxt(livePrompt)
       if (!lastTurn || (lastUserText !== liveTextClean && !lastTurn.isLive)) {
         turns.push({
           index: turns.length,
@@ -1910,7 +2037,11 @@ export default function ExperimentPage({
       } else if (lastTurn) {
         lastTurn.isLive = true
       }
+    } else if (isRunning && turns.length > 0) {
+      turns[turns.length - 1].isLive = true
     }
+
+    turns.forEach((t, idx) => { t.index = idx })
 
     // Exclude the currently executing leaf tool from completed entries so it renders in #now
     const lastStepEntry = (isRunning && !isLocallyStopped && activeStep && !activeStep.isPhase && !activeStep.isThoughtOnly)
@@ -1919,7 +2050,6 @@ export default function ExperimentPage({
     const entriesToProcess = lastStepEntry ? (logEntries || []).filter((e) => e !== lastStepEntry) : (logEntries || [])
 
     // 2. Partition entriesToProcess strictly monotonically into chronological turns.
-    // Live entries from the running turn always route to the active turn unless explicitly stamped further ahead.
     if (turns.length <= 1) {
       if (turns.length === 1) turns[0].entries = entriesToProcess.filter((e) => e.type !== 'user_turn')
     } else {
@@ -1949,18 +2079,15 @@ export default function ExperimentPage({
           return
         }
 
-        if (entry._live && isRunning && turns[lastTurnIdx]?.isLive) {
-          if (hasReliableStamps && entry.turn != null) {
-            turnIdx = Math.min(lastTurnIdx, Math.max(turnIdx, Number(entry.turn) - offset))
-          } else {
-            turnIdx = lastTurnIdx
-          }
-          turns[turnIdx].entries.push(entry)
-          return
-        }
-
         if (hasReliableStamps && entry.turn != null) {
           turnIdx = Math.min(lastTurnIdx, Math.max(turnIdx, Number(entry.turn) - offset))
+        } else if (
+          entry._live &&
+          isRunning &&
+          turns[lastTurnIdx]?.isLive &&
+          (!entry.time || !turns[lastTurnIdx]?.userMessage?.created || entry.time >= turns[lastTurnIdx].userMessage.created - 0.5)
+        ) {
+          turnIdx = lastTurnIdx
         } else {
           while (
             turnIdx < lastTurnIdx &&
@@ -2073,15 +2200,20 @@ export default function ExperimentPage({
         const entry = turn.entries[i]
         const t = entry.name || entry.tool || entry.type
 
-        // Resumed-run user follow-up ('continuation') starts a chat bubble; mid-run 'user_guidance' stays inside tool turns
-        if (entry.type === 'continuation') {
+        // Resumed follow-ups ('continuation') and consumed live steering ('user_guidance') render visibly in chat
+        if (entry.type === 'continuation' || entry.type === 'user_guidance') {
           flushTurnGroup()
-          blocks.push({
-            type: 'user_bubble',
-            id: entry.id || `user-guidance-${tIdx}-${i}`,
-            text: entry.text || entry.message || '',
-            files: entry.files || [],
-          })
+          const rawMsg = entry.text || entry.message || ''
+          const gFiles = entry.files || []
+          if (rawMsg || gFiles.length > 0) {
+            blocks.push({
+              type: 'user_bubble',
+              id: entry.id || `user-guidance-${tIdx}-${i}`,
+              text: rawMsg || 'Attached files',
+              files: gFiles,
+              isSteering: entry.type === 'user_guidance',
+            })
+          }
           continue
         }
 

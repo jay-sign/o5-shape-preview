@@ -512,14 +512,29 @@ class JsonReporter(Reporter):
         # happened before the experiment folder was created.
         self._persist_experiment_activity()
 
+        on_bound = getattr(self.env, "_on_experiment_bound", None)
+        if callable(on_bound):
+            try:
+                on_bound(experiment)
+            except Exception as exc:
+                log(f"Warning: experiment conversation migration hook failed: {exc}")
+
         if (
             prev_experiment_id in (None, 'world_setup')
             and new_experiment_id
             and new_experiment_id != 'world_setup'
         ):
-            if not bool(getattr(self.env, "is_resumed", False)) and self.project_dir and self._entries:
+            if not bool(getattr(self.env, "is_resumed", False)) and self.project_dir:
                 try:
-                    self.store.update(self.project_dir, filename="project.json", log=[])
+                    existing_proj = self.store.read(self.project_dir, filename="project.json") or {}
+                    proj_updates = {}
+                    if self._entries:
+                        proj_updates["log"] = []
+                    if existing_proj.get("status") == "generating":
+                        has_world = self.store.primary_world_path(self.project_dir) is not None
+                        proj_updates["status"] = "complete" if has_world else "ready"
+                    if proj_updates:
+                        self.store.update(self.project_dir, filename="project.json", **proj_updates)
                 except Exception:
                     pass
             if self.project_slug:
@@ -1043,14 +1058,29 @@ class Server:
                 env.inject_guidance(item['message'], files=item.get('files') or [])
 
     def _clear_active_env(self, run_id: str) -> None:
-        """Clear active build references and any unconsumed early steering for run_id."""
+        """Clear active build references and report any unconsumed steering for run_id."""
+        unconsumed: list[dict[str, Any]] = []
         with self._early_guidance_lock:
-            self.current_env = None
-            if self.current_run_id == run_id:
+            is_owner = (self.current_run_id == run_id)
+            env = self.current_env if is_owner else None
+            if is_owner:
+                self.current_env = None
                 self.current_run_id = None
             if self._early_guidance_run_id == run_id:
+                unconsumed.extend(self._early_guidance)
                 self._early_guidance.clear()
                 self._early_guidance_run_id = None
+        if env is not None and hasattr(env, '_drain_pending_guidance'):
+            try:
+                unconsumed.extend(env._drain_pending_guidance() or [])
+            except Exception:
+                pass
+        if unconsumed:
+            emit({
+                'id': 0,
+                'event': 'guidance_unconsumed',
+                'data': {'run_id': run_id, 'items': unconsumed},
+            })
 
         # Warm up heavy simulation modules in background so user builds start immediately
         def _warmup():
@@ -1562,9 +1592,29 @@ class Server:
                         from project import _new_experiment_id
                         experiment_id = _new_experiment_id(prompt, existing_ids)
                         self.store.create_experiment(project_slug, prompt=prompt, experiment_id=experiment_id)
-                elif experiment_id:
+
+                continuing_exp_chat = False
+                prior_exp_duration = 0.0
+                exp_prompt_title = ""
+                if experiment_id:
                     exp_dir = project_dir / "experiments" / experiment_id
                     if exp_dir.is_dir():
+                        existing_exp_meta = self.store.read(exp_dir, filename="experiment.json") or {}
+                        existing_chat_meta = self.store.read(exp_dir, filename="chat.json") or {}
+                        continuing_exp_chat = bool(
+                            (exp_dir / "conversation.json").is_file()
+                            or (exp_dir / "activity.json").is_file()
+                            or existing_chat_meta.get("log")
+                            or existing_exp_meta.get("completed")
+                            or existing_exp_meta.get("status") in ("complete", "needs_attention", "interrupted", "cancelled", "error")
+                        )
+                        if continuing_exp_chat:
+                            prior_exp_duration = float(
+                                existing_exp_meta.get("duration") or existing_chat_meta.get("duration") or 0.0
+                            )
+                            exp_prompt_title = str(
+                                existing_exp_meta.get("prompt") or existing_chat_meta.get("prompt") or ""
+                            ).strip()
                         self.store.update(exp_dir, filename="experiment.json", status="generating")
                         self.store.update(exp_dir, filename="chat.json", status="generating")
                 if not experiment_id:
@@ -1581,6 +1631,8 @@ class Server:
                     )
                 )
                 prior_world_duration = float(proj_data.get('duration') or 0.0) if continuing_world_chat else 0.0
+                continuing_chat = continuing_world_chat or continuing_exp_chat
+                prior_duration = prior_world_duration if continuing_world_chat else prior_exp_duration
 
                 effective_exp_id = experiment_id or 'world_setup'
 
@@ -1605,7 +1657,7 @@ class Server:
                     'chat_id': effective_exp_id,  # backward-compat alias
                     'is_world': not is_exp,
                     'prompt': prompt,
-                    'experiment_prompt': prompt,
+                    'experiment_prompt': exp_prompt_title or prompt,
                     'project_dir': str(project_dir),
                     'has_scene': has_scene,
                     'scene_path': str(primary_world) if primary_world else None,
@@ -1618,10 +1670,10 @@ class Server:
                     'experiment_chat': from_experiment_chat,
                     'workflow_id': workflow_id,
                 }
-                if continuing_world_chat:
+                if continuing_chat:
                     build_started_data['resumed'] = True
-                    if prior_world_duration > 0:
-                        build_started_data['duration'] = prior_world_duration
+                    if prior_duration > 0:
+                        build_started_data['duration'] = prior_duration
                 emit({'id': req_id, 'event': 'build_started', 'data': build_started_data})
 
                 world = World(
@@ -1632,9 +1684,9 @@ class Server:
                     model=model,
                     client_type=client_type,
                 )
-                if continuing_world_chat:
+                if continuing_chat:
                     world.is_resumed = True
-                    world._base_duration = prior_world_duration
+                    world._base_duration = prior_duration
                 world._start_time = time.time()
                 runner = world
                 reporter.bind(world)
@@ -1990,15 +2042,33 @@ class Server:
                 fields['error'] = str(error)
             try:
                 if experiment and hasattr(experiment, 'dir') and Path(experiment.dir).is_dir():
-                    self.store.update(Path(experiment.dir), filename="experiment.json", **fields)
-                    self.store.update(Path(experiment.dir), filename="chat.json", **fields)
+                    exp_path = Path(experiment.dir)
+                    existing_exp = self.store.read(exp_path, filename="experiment.json") or {}
+                    existing_chat = self.store.read(exp_path, filename="chat.json") or {}
+                    self.store.update(exp_path, filename="experiment.json", **fields)
+                    chat_fields = dict(fields)
+                    chat_id_val = existing_chat.get("id") or existing_exp.get("id") or getattr(experiment, "id", None)
+                    if chat_id_val:
+                        chat_fields.setdefault("id", chat_id_val)
+                        chat_fields.setdefault("experiment_id", existing_exp.get("experiment_id") or chat_id_val)
+                        chat_fields.setdefault("chat_id", existing_chat.get("chat_id") or chat_id_val)
+                    chat_prompt = existing_chat.get("prompt") or existing_exp.get("prompt")
+                    if chat_prompt:
+                        chat_fields["prompt"] = chat_prompt
+                    chat_title = existing_chat.get("title") or existing_exp.get("title")
+                    if chat_title:
+                        chat_fields["title"] = chat_title
+                    chat_created = existing_chat.get("created") or existing_exp.get("created")
+                    if chat_created:
+                        chat_fields["created"] = chat_created
+                    self.store.update(exp_path, filename="chat.json", **chat_fields)
                     # Keep world_setup's chat log, duration, and status isolated from experiment runs.
                     existing_proj = self.store.read(project_dir, filename="project.json") or {}
                     proj_fields = {
                         k: v for k, v in fields.items()
                         if k in ('scene_path', 'blend_path', 'glb_path', 'has_scene', 'has_blend', 'has_glb')
                     }
-                    if existing_proj.get('status') == 'generating':
+                    if existing_proj.get('status') in ('generating', 'interrupted') or not existing_proj.get('status'):
                         proj_fields['status'] = 'complete' if (has_scene or existing_proj.get('log')) else 'ready'
                     if proj_fields:
                         self.store.update(project_dir, **proj_fields)
@@ -2061,15 +2131,39 @@ class Server:
         )
 
         try:
-            self.store.update(env.project_dir, **fields)
             exp_dir = getattr(experiment, 'dir', None) or getattr(getattr(env, 'experiment', None), 'dir', None)
             if not exp_dir and parent_slug and exp_id:
                 cand = self.store.dir_for(parent_slug) / "experiments" / exp_id
                 if cand.is_dir():
                     exp_dir = cand
             if exp_dir and Path(exp_dir).is_dir():
-                self.store.update(Path(exp_dir), filename="experiment.json", **fields)
-                self.store.update(Path(exp_dir), filename="chat.json", **fields)
+                exp_path = Path(exp_dir)
+                existing_exp = self.store.read(exp_path, filename="experiment.json") or {}
+                existing_chat = self.store.read(exp_path, filename="chat.json") or {}
+                self.store.update(exp_path, filename="experiment.json", **fields)
+                chat_fields = dict(fields)
+                chat_id_val = existing_chat.get("id") or existing_exp.get("id") or exp_id
+                if chat_id_val:
+                    chat_fields.setdefault("id", chat_id_val)
+                    chat_fields.setdefault("experiment_id", existing_exp.get("experiment_id") or chat_id_val)
+                    chat_fields.setdefault("chat_id", existing_chat.get("chat_id") or chat_id_val)
+                chat_prompt = existing_chat.get("prompt") or existing_exp.get("prompt")
+                if chat_prompt:
+                    chat_fields["prompt"] = chat_prompt
+                if existing_chat.get("created") or existing_exp.get("created"):
+                    chat_fields["created"] = existing_chat.get("created") or existing_exp.get("created")
+                self.store.update(exp_path, filename="chat.json", **chat_fields)
+                proj_fields = {
+                    k: v for k, v in fields.items()
+                    if k in ('scene_path', 'blend_path', 'glb_path', 'has_scene', 'has_blend', 'has_glb')
+                }
+                existing_proj = self.store.read(env.project_dir, filename="project.json") or {}
+                if existing_proj.get('status') in ('generating', 'interrupted') or not existing_proj.get('status'):
+                    proj_fields['status'] = 'complete' if (scene_path or existing_proj.get('log')) else 'ready'
+                if proj_fields:
+                    self.store.update(env.project_dir, **proj_fields)
+            else:
+                self.store.update(env.project_dir, **fields)
         except Exception as exc:
             log(f"Failed to persist final status: {exc}")
 

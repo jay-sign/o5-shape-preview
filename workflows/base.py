@@ -18,6 +18,7 @@ class WorkflowContext:
     cancel_token: Any | None = None  # Flag, Event, or callable
     ask_user: Callable | None = None  # Interactive question callback
     guidance_drainer: Callable | None = None  # In-flight steering drainer
+    guidance_peek: Callable | None = None  # Non-destructive check for queued steering
     compute_policy: str | None = None  # 'device' | 'ask' | 'cloud'
     compute_config_dir: Path | None = None  # AppData dir holding compute_config.json
     model: str | None = None  # Optional model override from server/caller
@@ -41,6 +42,12 @@ class WorkflowContext:
         if self.guidance_drainer and callable(self.guidance_drainer):
             return self.guidance_drainer()
         return []
+
+    def has_guidance(self) -> bool:
+        """Return True when steering guidance is waiting without consuming it."""
+        if self.guidance_peek and callable(self.guidance_peek):
+            return bool(self.guidance_peek())
+        return False
 
 
 class BaseWorkflow(ABC):

@@ -141,6 +141,7 @@ class Binding:
     iterations: int = DEFAULT_ITERATIONS
     verbose: bool = True
     on_attempt: Any | None = None
+    has_guidance: Any | None = None
     counts: dict[str, int] = field(default_factory=dict)
 
     def next_dir(self, kind: str) -> Path:
@@ -161,6 +162,7 @@ def bind(
     iterations: int = DEFAULT_ITERATIONS,
     verbose: bool = True,
     on_attempt: Any | None = None,
+    has_guidance: Any | None = None,
 ) -> Binding:
     """Point design tools at a parent agent and working directory."""
     global _BOUND
@@ -172,6 +174,7 @@ def bind(
         iterations=iterations,
         verbose=verbose,
         on_attempt=on_attempt,
+        has_guidance=has_guidance,
     )
     _BOUND.out_root.mkdir(parents=True, exist_ok=True)
     return _BOUND
@@ -231,6 +234,17 @@ def _is_cancelled(agent=None) -> bool:
     b = _BOUND
     if b and getattr(b.agent, "_cancel_event", None) and b.agent._cancel_event.is_set():
         return True
+    return False
+
+
+def _has_pending_guidance() -> bool:
+    b = _BOUND
+    fn = getattr(b, "has_guidance", None) if b is not None else None
+    if callable(fn):
+        try:
+            return bool(fn())
+        except Exception:
+            return False
     return False
 
 
@@ -453,10 +467,14 @@ def _run_subagent_loop(
     while response.has_tool_calls and rounds < max_rounds:
         if _is_cancelled(agent):
             raise AgentCancelled("Build was stopped by user")
+        if _has_pending_guidance():
+            break
         rounds += 1
         results = agent.tools.run_all(response.tool_calls)
         if _is_cancelled(agent):
             raise AgentCancelled("Build was stopped by user")
+        if _has_pending_guidance():
+            break
         response = agent.tools.respond(results, context=response)
         for chunk in response:
             if _is_cancelled(agent):

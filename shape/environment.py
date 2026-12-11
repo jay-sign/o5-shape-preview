@@ -11,7 +11,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from project import Project
 from shape_reporting import Reporter, ConsoleReporter
@@ -134,6 +134,8 @@ class Environment:
         codex_reasoning_effort: str | None = None,
         agent: Agent | None = None,
         prompts_dir: str | Path | None = None,
+        guidance_drainer: Callable | None = None,
+        guidance_peek: Callable | None = None,
     ):
         if isinstance(project, (str, Path)):
             self.project = Project(project)
@@ -200,6 +202,8 @@ class Environment:
         self.active: Agent | None = None
         self._agents: list[Agent] = []
         self.guidance_queue: queue.Queue[tuple[str, list[str]]] = queue.Queue()
+        self._external_guidance_drainer = guidance_drainer
+        self._external_guidance_peek = guidance_peek
         self.phases_run: list[str] = []
         self._cancelled = False
         self.used_fallback = False
@@ -282,6 +286,35 @@ class Environment:
             clean_files = [str(f) for f in (files or [])]
             self.guidance_queue.put((message.strip(), clean_files))
 
+    def _has_pending_guidance(self) -> bool:
+        if not self.guidance_queue.empty():
+            return True
+        if callable(self._external_guidance_peek):
+            try:
+                return bool(self._external_guidance_peek())
+            except Exception:
+                return False
+        return False
+
+    def _drain_guidance_items(self) -> list[tuple[str, list[str]]]:
+        items: list[tuple[str, list[str]]] = []
+        while not self.guidance_queue.empty():
+            try:
+                items.append(self.guidance_queue.get_nowait())
+            except Exception:
+                break
+        if callable(self._external_guidance_drainer):
+            try:
+                for g in (self._external_guidance_drainer() or []):
+                    if isinstance(g, dict):
+                        msg_text = str(g.get("message") or "").strip()
+                        g_files = [str(f) for f in (g.get("files") or []) if f]
+                        if msg_text or g_files:
+                            items.append((msg_text or "Use the attached files as additional references for the current build.", g_files))
+            except Exception:
+                pass
+        return items
+
     def cancel(self):
         """Request cancellation. Safe to call from another thread."""
         self._cancelled = True
@@ -360,6 +393,7 @@ class Environment:
             project_dir=self.project_dir,
             iterations=self.config.design_iterations,
             on_attempt=getattr(self.reporter, "design_step", None),
+            has_guidance=self._has_pending_guidance,
         )
         coder.tools.include(agent_tools.shape_tools)
 
@@ -396,6 +430,7 @@ class Environment:
             project_dir=self.project_dir,
             iterations=self.config.design_iterations,
             on_attempt=getattr(self.reporter, "design_step", None),
+            has_guidance=self._has_pending_guidance,
         )
         reviewer.tools.include(agent_tools.shape_tools)
         reviewer.tools.remove("review_scene")   # ToolKit.remove() is a no-op returning False when absent
@@ -473,44 +508,64 @@ class Environment:
 
     def _drain_tools(self, agent: Agent, response: StreamingResponse, phase: str) -> StreamingResponse:
         iteration = 0
-        while response.has_tool_calls:
-            if self.cancelled:
-                raise AgentCancelled("World generation was stopped by user")
+        while True:
+            if response.has_tool_calls:
+                if self.cancelled:
+                    raise AgentCancelled("World generation was stopped by user")
 
-            if self.config.max_tool_iterations and self.config.max_tool_iterations > 0:
-                if iteration >= self.config.max_tool_iterations:
-                    self.warn(f"{phase}: reached tool iteration limit ({self.config.max_tool_iterations}).")
+                if self.config.max_tool_iterations and self.config.max_tool_iterations > 0:
+                    if iteration >= self.config.max_tool_iterations:
+                        self.warn(f"{phase}: reached tool iteration limit ({self.config.max_tool_iterations}).")
+                        break
+
+                if over_budget := self._over_budget():
+                    self.warn(f"{phase}: {over_budget}.")
                     break
 
-            if over_budget := self._over_budget():
-                self.warn(f"{phase}: {over_budget}.")
+                iteration += 1
+                results = self._run_tools(agent.tools, response.tool_calls)
+
+                guidance_items = self._drain_guidance_items()
+                g_lines: list[str] = []
+                g_files: list[str] = []
+                for g_text, item_files in guidance_items:
+                    self.reporter.user_guidance(g_text, files=item_files)
+                    g_lines.append(
+                        f"[USER STEERING DIRECTIVE]: The user watching your build sent this instruction: '{g_text}'. "
+                        "Incorporate this instruction into your next actions."
+                    )
+                    g_files.extend(str(f) for f in (item_files or []) if f)
+                extra_text = "\n\n".join(g_lines) if g_lines else None
+
+                response = agent.tools.respond(
+                    results,
+                    context=response,
+                    extra_text=extra_text,
+                    extra_files=g_files or None,
+                )
+                self._consume(response)
+            elif guidance_items := self._drain_guidance_items():
+                g_lines = []
+                g_files = []
+                for g_text, item_files in guidance_items:
+                    self.reporter.user_guidance(g_text, files=item_files)
+                    g_lines.append(
+                        f"[USER STEERING DIRECTIVE]: The user watching your build sent this instruction: '{g_text}'. "
+                        "Incorporate this instruction into your next actions."
+                    )
+                    g_files.extend(str(f) for f in (item_files or []) if f)
+                extra_text = "\n\n".join(g_lines) if g_lines else None
+                if not extra_text and not g_files:
+                    break
+                response = agent.tools.respond(
+                    [],
+                    context=response,
+                    extra_text=extra_text,
+                    extra_files=g_files or None,
+                )
+                self._consume(response)
+            else:
                 break
-
-            iteration += 1
-            results = self._run_tools(agent.tools, response.tool_calls)
-
-            guidance_items = []
-            while not self.guidance_queue.empty():
-                try:
-                    guidance_items.append(self.guidance_queue.get_nowait())
-                except Exception:
-                    break
-
-            if guidance_items:
-                for g_text, g_files in guidance_items:
-                    self.reporter.user_guidance(g_text)
-                    results.append(ToolResponse(
-                        output={
-                            "LIVE_USER_DIRECTIVE": (
-                                f"The user watching your build sent this instruction: '{g_text}'. "
-                                f"Incorporate this instruction into your next actions."
-                            )
-                        },
-                        files=g_files
-                    ))
-
-            response = agent.tools.respond(results, context=response)
-            self._consume(response)
 
         return response
 
@@ -522,7 +577,7 @@ class Environment:
         seen: dict[tuple, object] = {}
         results = []
 
-        for call, call_id in zip(calls, call_ids):
+        for idx, (call, call_id) in enumerate(zip(calls, call_ids)):
             if self.cancelled:
                 self.reporter.flush(force=True)
                 raise AgentCancelled("World generation was stopped by user")
@@ -531,24 +586,32 @@ class Environment:
             if key in seen:
                 results.append(seen[key])
                 self.reporter.tool_finished(call_id, call.name, elapsed=0.0, skipped=True)
-                continue
+            else:
+                started = time.time()
+                try:
+                    result = tool_kit.run(call)
+                except Exception as exc:
+                    self.reporter.tool_finished(call_id, call.name,
+                                                elapsed=time.time() - started,
+                                                error=str(exc)[:300])
+                    self.reporter.flush(force=True)
+                    raise
+                elapsed = time.time() - started
 
-            started = time.time()
-            try:
-                result = tool_kit.run(call)
-            except Exception as exc:
-                self.reporter.tool_finished(call_id, call.name,
-                                            elapsed=time.time() - started,
-                                            error=str(exc)[:300])
-                self.reporter.flush(force=True)
-                raise
-            elapsed = time.time() - started
+                seen[key] = result
+                results.append(result)
+                self.reporter.tool_finished(call_id, call.name, elapsed=elapsed,
+                                            result=result,
+                                            error=self._tool_error(result))
 
-            seen[key] = result
-            results.append(result)
-            self.reporter.tool_finished(call_id, call.name, elapsed=elapsed,
-                                        result=result,
-                                        error=self._tool_error(result))
+            if idx + 1 < len(calls) and self._has_pending_guidance():
+                for rem_call, rem_id in zip(calls[idx + 1:], call_ids[idx + 1:]):
+                    results.append(ToolResponse(
+                        output={"skipped": True, "reason": "Skipped so the user's live steering instruction can take effect immediately."},
+                        files=[],
+                    )._with_name(rem_call.name))
+                    self.reporter.tool_finished(rem_id, rem_call.name, elapsed=0.0, skipped=True)
+                break
 
         return results
 

@@ -483,3 +483,207 @@ def test_built_ui_live_activity_no_fake_progress_and_instant_artifacts():
             browser.close()
     finally:
         srv.shutdown()
+
+
+def test_built_ui_steering_bubble_and_multiturn_alignment():
+    """Verify live user_guidance renders visibly in #chat, partial conversation histories stay aligned, and follow-ups preserve state."""
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    import socket
+
+    playwright_sync = pytest.importorskip("playwright.sync_api")
+    dist_dir = Path(__file__).resolve().parent.parent / "out" / "renderer"
+    if not (dist_dir / "index.html").is_file():
+        pytest.skip("out/renderer not built")
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+
+    class QuietHandler(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    handler = partial(QuietHandler, directory=str(dist_dir))
+    srv = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+
+    try:
+        with playwright_sync.sync_playwright() as pw:
+            try:
+                browser = pw.chromium.launch()
+            except Exception as exc:
+                pytest.skip(f"Playwright Chromium unavailable: {exc}")
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            errors: list[str] = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.add_init_script(
+                """
+                (() => {
+                  let cb = null;
+                  window.__push = (m) => cb && cb(m);
+                  window.api = new Proxy({
+                    getBackendStatus: () => Promise.resolve({ ready: true, projects: [] }),
+                    send: () => Promise.resolve(1),
+                    getComputeConfig: () => Promise.resolve({ configured: false, policy: 'device' }),
+                    listProjects: () => Promise.resolve([]),
+                    getChat: () => Promise.resolve(null),
+                    onBackendMessage: (fn) => { cb = fn; return () => { cb = null; }; },
+                    removeAllBackendListeners: () => { cb = null; },
+                  }, { get: (t, k) => (k in t ? t[k] : () => Promise.resolve(null)) });
+                })();
+                """
+            )
+            page.goto(f"http://127.0.0.1:{port}/index.html")
+            page.wait_for_timeout(800)
+
+            # 1. Live steering (user_guidance) renders visibly in #chat, AND guidance_unconsumed restores composer text
+            page.evaluate(
+                """() => {
+                  window.__push({ event: 'ready', projects: [] });
+                  window.__push({
+                    event: 'build_started',
+                    id: 1,
+                    data: {
+                      slug: 'steer_ui_test',
+                      experiment_id: 'exp_01_steer',
+                      chat_id: 'exp_01_steer',
+                      prompt: 'Simulate pendulum',
+                      project_dir: 'C:/tmp/steer_ui_test',
+                      experiment_path: 'C:/tmp/steer_ui_test/experiments/exp_01_steer'
+                    }
+                  });
+                  window.__push({ event: 'user_turn', data: { prompt: 'Simulate pendulum', turn: 1 } });
+                  window.__push({ event: 'tool_call', data: { call_id: 'c1', name: 'write_file', args: { path: 'scripts/sim.py' }, turn: 1 } });
+                  window.__push({ event: 'tool_result', data: { call_id: 'c1', name: 'write_file', elapsed: 0.4, turn: 1 } });
+                  window.__push({ event: 'user_guidance', data: { message: 'Use longer rod 2m', files: [], time: 1700000002, turn: 1 } });
+                  window.__push({ event: 'tool_call', data: { call_id: 'c2', name: 'run_script', args: { path: 'scripts/sim.py' }, turn: 1 } });
+                  window.__push({ event: 'tool_result', data: { call_id: 'c2', name: 'run_script', elapsed: 1.2, turn: 1 } });
+                }"""
+            )
+            page.wait_for_timeout(350)
+            chat_text = page.locator("#chat").inner_text()
+            assert "Simulate pendulum" in chat_text
+            assert "Use longer rod 2m" in chat_text
+            bubbles = [b.strip() for b in page.locator("#chat .u .bub").all_inner_texts()]
+            assert any("Use longer rod 2m" in b for b in bubbles)
+
+            page.evaluate(
+                """() => {
+                  window.__push({ event: 'guidance_unconsumed', data: { items: [{ message: 'Unconsumed tail note', files: [] }] } });
+                }"""
+            )
+            page.wait_for_timeout(150)
+            composer_val = page.locator(".box textarea").input_value()
+            assert "Unconsumed tail note" in composer_val
+
+            # 2. Follow-up build_started on same experiment keeps artifacts and does not drop history
+            page.evaluate(
+                """() => {
+                  window.__push({
+                    event: 'artifacts_updated',
+                    data: {
+                      slug: 'steer_ui_test',
+                      experiment_id: 'exp_01_steer',
+                      artifacts: ['sim.py'],
+                      artifacts_list: [{ name: 'sim.py', path: 'C:/tmp/steer_ui_test/experiments/exp_01_steer/sim.py', size: 100 }]
+                    }
+                  });
+                  window.__push({
+                    event: 'complete',
+                    data: {
+                      slug: 'steer_ui_test',
+                      experiment_id: 'exp_01_steer',
+                      chat_id: 'exp_01_steer',
+                      duration: 5.0,
+                      artifacts: ['sim.py'],
+                      artifacts_list: [{ name: 'sim.py', path: 'C:/tmp/steer_ui_test/experiments/exp_01_steer/sim.py', size: 100 }]
+                    }
+                  });
+                  window.__push({
+                    event: 'build_started',
+                    id: 2,
+                    data: {
+                      slug: 'steer_ui_test',
+                      experiment_id: 'exp_01_steer',
+                      chat_id: 'exp_01_steer',
+                      resumed: true,
+                      prompt: 'Now increase damping',
+                      experiment_prompt: 'Simulate pendulum',
+                      project_dir: 'C:/tmp/steer_ui_test',
+                      experiment_path: 'C:/tmp/steer_ui_test/experiments/exp_01_steer'
+                    }
+                  });
+                }"""
+            )
+            page.wait_for_timeout(250)
+            assert page.locator("#pc").inner_text().strip() == "1"
+            followup_bubbles = [b.strip() for b in page.locator("#chat .u .bub").all_inner_texts()]
+            assert followup_bubbles == ["Simulate pendulum", "Use longer rod 2m", "Now increase damping"]
+
+            # 3. Loading a partial conversation_messages (missing Turn 1) aligns all 3 turns chronologically
+            page.evaluate(
+                """() => {
+                  window.__push({
+                    event: 'complete',
+                    data: {
+                      slug: 'steer_ui_test',
+                      experiment_id: 'exp_01_steer',
+                      chat_id: 'exp_01_steer',
+                      duration: 8.0,
+                      artifacts: ['sim.py'],
+                      artifacts_list: [{ name: 'sim.py', path: 'C:/tmp/steer_ui_test/experiments/exp_01_steer/sim.py', size: 100 }]
+                    }
+                  });
+                  window.__push({
+                    event: 'result',
+                    id: 99,
+                    result: {
+                      type: 'chat',
+                      data: {
+                        id: 'exp_partial',
+                        experiment_id: 'exp_partial',
+                        chat_id: 'exp_partial',
+                        slug: 'steer_ui_test',
+                        project_slug: 'steer_ui_test',
+                        prompt: 'Turn 1 original prompt',
+                        status: 'complete',
+                        conversation_messages: [
+                          { role: 'user', content: 'Turn 2 continue' },
+                          { role: 'assistant', content: 'Turn 2 reply' },
+                          { role: 'user', content: 'Turn 3 check' },
+                          { role: 'assistant', content: 'Turn 3 reply' }
+                        ],
+                        log: [
+                          { type: 'user_turn', text: 'Turn 1 original prompt', time: 100, turn: 1 },
+                          { type: 'tool', name: 'write_file', args: { path: 'Turn1_design.md' }, status: 'done', time: 101, turn: 1 },
+                          { type: 'user_turn', text: 'Turn 2 continue', time: 200, turn: 2 },
+                          { type: 'tool', name: 'run_script', args: { path: 'Turn2_sim.py' }, status: 'done', time: 201, turn: 2 },
+                          { type: 'user_turn', text: 'Turn 3 check', time: 300, turn: 3 },
+                          { type: 'assistant_text', text: 'Turn 3 reply', time: 305, turn: 3 }
+                        ]
+                      }
+                    }
+                  });
+                }"""
+            )
+            page.wait_for_timeout(400)
+            loaded_bubbles = [b.strip() for b in page.locator("#chat .u .bub").all_inner_texts()]
+            assert loaded_bubbles == ["Turn 1 original prompt", "Turn 2 continue", "Turn 3 check"]
+            # Expand both turn activity groups and verify chronological turn alignment
+            for gbtn in page.locator("#chat .m.grp .gh").all():
+                gbtn.click()
+            page.wait_for_timeout(150)
+            full_chat = page.locator("#chat").inner_text()
+            idx_t1 = full_chat.index("Turn 1 original prompt")
+            idx_s1 = full_chat.index("Turn1_design.md")
+            idx_t2 = full_chat.index("Turn 2 continue")
+            idx_s2 = full_chat.index("Running Script")
+            idx_t3 = full_chat.index("Turn 3 check")
+            idx_a3 = full_chat.index("Turn 3 reply")
+            assert idx_t1 < idx_s1 < idx_t2 < idx_s2 < idx_t3 < idx_a3
+            assert errors == []
+            browser.close()
+    finally:
+        srv.shutdown()

@@ -65,6 +65,9 @@ class MainAgent:
         compute_config_dir: Path | None = None,
         model: str | None = None,
         client_type: str | None = None,
+        guidance_peek: Callable | None = None,
+        on_experiment_bound: Callable | None = None,
+        ctx_extra: dict[str, Any] | None = None,
     ):
         self.project = project
         self._experiment = experiment
@@ -72,6 +75,8 @@ class MainAgent:
         self.reporter = reporter
         self.cancel_token = cancel_token
         self.guidance_drainer = guidance_drainer
+        self.guidance_peek = guidance_peek
+        self._on_experiment_bound = on_experiment_bound
         self.ask_user = ask_user
         self.registry = registry or default_registry()
         ai_choice = resolve_runtime_ai_choice(
@@ -89,12 +94,14 @@ class MainAgent:
             cancel_token=self.cancel_token,
             ask_user=self.ask_user,
             guidance_drainer=self.guidance_drainer,
+            guidance_peek=self.guidance_peek,
             compute_policy=compute_policy,
             compute_config_dir=compute_config_dir,
             model=self.model,
             client_type=self.client_type,
             codex_reasoning_effort=ai_choice["codex_reasoning_effort"],
             ai_config_dir=compute_config_dir,
+            extra=dict(ctx_extra or {}),
         )
 
         self.agent = Agent(
@@ -323,6 +330,15 @@ class MainAgent:
         tools = ToolCollection()
         main_self = self
 
+        def _sync_bound_conversation() -> None:
+            exp = main_self.experiment
+            if exp is not None and getattr(main_self, "_conv_dir", None) == Path(main_self.project.dir):
+                cb = getattr(main_self, "_on_experiment_bound", None)
+                if callable(cb):
+                    cb(exp)
+                    if Path(exp.dir).is_dir():
+                        main_self._conv_dir = Path(exp.dir)
+
         def _ensure_experiment() -> FsPolicy:
             exp = main_self.experiment
             if exp is None:
@@ -331,6 +347,7 @@ class MainAgent:
                 if main_self.reporter and hasattr(main_self.reporter, "bind_experiment"):
                     main_self.reporter.bind_experiment(exp)
                 tool_scope.set_context(project=main_self.project, experiment=exp, compute_ctx=main_self.ctx)
+                _sync_bound_conversation()
             return FsPolicy.for_experiment(exp, main_self.project)
 
         def _read_policy() -> FsPolicy:
@@ -700,7 +717,7 @@ class MainAgent:
                     reporter.tool_started(cid, tc.name, tc.args)
 
             results = []
-            for tc in calls:
+            for idx, tc in enumerate(calls):
                 if self.ctx.is_cancelled():
                     raise AgentCancelled("Execution cancelled by user.")
                 cid = tool_call_ids.get(id(tc), f"c_{uuid4().hex[:8]}")
@@ -727,6 +744,25 @@ class MainAgent:
                     print(f"  \033[32m[OK] {tc.name} ({elapsed:.2f}s) ->\033[0m {_fmt_res(res)}")
                     if reporter and hasattr(reporter, "tool_finished"):
                         reporter.tool_finished(cid, tc.name, elapsed=elapsed, result=res, error=error)
+                if idx == 0 or self._conv_dir == Path(self.project.dir):
+                    exp_now = self.experiment
+                    if exp_now is not None and self._conv_dir == Path(self.project.dir):
+                        cb = getattr(self, "_on_experiment_bound", None)
+                        if callable(cb):
+                            cb(exp_now)
+                            if Path(exp_now.dir).is_dir():
+                                self._conv_dir = Path(exp_now.dir)
+                if idx + 1 < len(calls) and self.ctx.has_guidance():
+                    for rem_tc in calls[idx + 1:]:
+                        rem_cid = tool_call_ids.get(id(rem_tc), f"c_{uuid4().hex[:8]}")
+                        skipped_res = ToolResponse(
+                            output={"skipped": True, "reason": "Skipped so the user's live steering instruction can take effect immediately."},
+                            files=[],
+                        )._with_name(rem_tc.name)
+                        results.append(skipped_res)
+                        if reporter and hasattr(reporter, "tool_finished"):
+                            reporter.tool_finished(rem_cid, rem_tc.name, elapsed=0.0, skipped=True)
+                    break
             return results
 
         # Memory: the agent's default session carries the history. Seed it from disk on a fresh

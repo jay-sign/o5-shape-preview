@@ -401,49 +401,67 @@ class World:
                     prev_root_msgs = len(prev_data["messages"])
             except Exception:
                 prev_root_msgs = 0
+
+        def _migrate_to_experiment(exp) -> None:
+            """Move Turn-1 root conversation entries into a newly promoted experiment immediately."""
+            if exp is None or not started_at_project_root:
+                return
+            self._active_experiment = exp
+            if not root_conv_path.is_file():
+                return
+            exp_conv_path = Path(exp.dir) / "conversation.json"
+            if exp_conv_path.is_file():
+                return
+            try:
+                root_conv = json.loads(root_conv_path.read_text(encoding="utf-8"))
+                if not isinstance(root_conv, dict) or not isinstance(root_conv.get("messages"), list):
+                    return
+                new_msgs = root_conv["messages"][prev_root_msgs:] or root_conv["messages"]
+                payload = {
+                    "project_slug": getattr(self.project, "slug", self.project.dir.name),
+                    "experiment_id": getattr(exp, "id", None),
+                    "messages": new_msgs,
+                    "memory": root_conv.get("memory", ""),
+                    "history_truncated": bool(root_conv.get("history_truncated")),
+                }
+                exp_conv_path.parent.mkdir(parents=True, exist_ok=True)
+                tmp_conv = exp_conv_path.with_name("conversation.json.tmp")
+                tmp_conv.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                tmp_conv.replace(exp_conv_path)
+                if prev_root_msgs == 0:
+                    root_conv_path.unlink(missing_ok=True)
+                elif len(root_conv["messages"]) > prev_root_msgs:
+                    trimmed = dict(root_conv)
+                    trimmed["messages"] = root_conv["messages"][:prev_root_msgs]
+                    tmp_root = root_conv_path.with_name("conversation.json.tmp")
+                    tmp_root.write_text(json.dumps(trimmed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                    tmp_root.replace(root_conv_path)
+            except Exception:
+                pass
+
+        self._on_experiment_bound = _migrate_to_experiment
         agent = MainAgent(
             project=self.project,
             experiment=self._active_experiment,
             reporter=self.reporter,
             cancel_token=lambda: self._cancelled,
             guidance_drainer=self._drain_pending_guidance,
+            guidance_peek=self._has_pending_guidance,
             ask_user=self.ask_user,
             compute_policy=self.compute_policy,
             compute_config_dir=self.compute_config_dir,
             model=model or getattr(self, "model", None),
             client_type=getattr(self, "client_type", None),
+            on_experiment_bound=_migrate_to_experiment,
+            ctx_extra={"world": self},
         )
         self._active_main_agent = agent
         try:
             return agent.chat(prompt, files=files)
         finally:
             if getattr(agent, "experiment", None) is not None:
-                self._active_experiment = agent.experiment
-                if started_at_project_root and root_conv_path.is_file():
-                    exp_conv_path = agent.experiment.dir / "conversation.json"
-                    if not exp_conv_path.is_file():
-                        try:
-                            root_conv = json.loads(root_conv_path.read_text(encoding="utf-8"))
-                            if isinstance(root_conv, dict) and isinstance(root_conv.get("messages"), list):
-                                new_msgs = root_conv["messages"][prev_root_msgs:] or root_conv["messages"]
-                                payload = {
-                                    "messages": new_msgs,
-                                    "memory": root_conv.get("memory", ""),
-                                    "history_truncated": bool(root_conv.get("history_truncated")),
-                                }
-                                tmp_conv = exp_conv_path.with_name("conversation.json.tmp")
-                                tmp_conv.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-                                tmp_conv.replace(exp_conv_path)
-                                if prev_root_msgs == 0:
-                                    root_conv_path.unlink(missing_ok=True)
-                                elif len(root_conv["messages"]) > prev_root_msgs:
-                                    trimmed = dict(root_conv)
-                                    trimmed["messages"] = root_conv["messages"][:prev_root_msgs]
-                                    tmp_root = root_conv_path.with_name("conversation.json.tmp")
-                                    tmp_root.write_text(json.dumps(trimmed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-                                    tmp_root.replace(root_conv_path)
-                        except Exception:
-                            pass
+                _migrate_to_experiment(agent.experiment)
+            self._on_experiment_bound = None
             self._active_main_agent = None
 
     def generate(self, world_prompt: str):
@@ -466,6 +484,8 @@ class World:
                 client_type=self.client_type,
                 ai_config_dir=self.compute_config_dir,
                 codex_reasoning_effort=self.codex_reasoning_effort,
+                guidance_drainer=self._drain_pending_guidance,
+                guidance_peek=self._has_pending_guidance,
             )
             self._active_env = env
             result = env.generate(world_prompt)
@@ -499,12 +519,14 @@ class World:
             cancel_token=lambda: self._cancelled,
             ask_user=self.ask_user,
             guidance_drainer=self._drain_pending_guidance,
+            guidance_peek=self._has_pending_guidance,
             compute_policy=self.compute_policy,
             compute_config_dir=self.compute_config_dir,
             model=self.model,
             client_type=self.client_type,
             codex_reasoning_effort=self.codex_reasoning_effort,
             ai_config_dir=self.compute_config_dir,
+            extra={"world": self},
         )
 
     def experiment(
