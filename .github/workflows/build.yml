@@ -134,11 +134,13 @@ jobs:
         run: npm run build
 
       - name: Package Standalone App with Electron Builder
-        run: |
-          npx electron-builder ${{ matrix.target_flag }} --${{ matrix.arch }} --publish never
-          ls -lh dist/
+        run: npx electron-builder ${{ matrix.target_flag }} --${{ matrix.arch }} --publish never
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: List Packaged Artifacts
+        shell: bash
+        run: ls -lh dist/
 
       - name: Upload Installer Artifacts
         uses: actions/upload-artifact@v4
