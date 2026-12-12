@@ -385,12 +385,39 @@ class World:
         model: str | None = None,
     ) -> str:
         """Process a conversational turn using the Main Chat Agent."""
-        from shape_tools.runner import reset_cancelled
-        reset_cancelled()
-        self._cancelled = False
-        from workflows.main_agent import MainAgent
         if experiment_id:
             self._active_experiment = self.project.experiment(experiment_id)
+        if self._cancelled:
+            from ai import AgentCancelled
+            if self.reporter and hasattr(self.reporter, "user_turn") and str(prompt or "").strip():
+                self.reporter.user_turn(str(prompt).strip(), files=files)
+            try:
+                conv_dir = Path(self._active_experiment.dir) if self._active_experiment else Path(self.project.dir)
+                conv_file = conv_dir / "conversation.json"
+                if conv_file.is_file():
+                    data = json.loads(conv_file.read_text(encoding="utf-8"))
+                else:
+                    data = {
+                        "project_slug": getattr(self.project, "slug", self.project.dir.name),
+                        "experiment_id": getattr(self._active_experiment, "id", None),
+                        "messages": [],
+                    }
+                msgs = data.get("messages") if isinstance(data, dict) else None
+                if isinstance(msgs, list) and str(prompt or "").strip():
+                    clean_p = str(prompt).strip()
+                    last_u = next((m for m in reversed(msgs) if isinstance(m, dict) and m.get("role") == "user"), None)
+                    if not last_u or str(last_u.get("content") or "").strip() != clean_p:
+                        msgs.append({"role": "user", "content": clean_p, "created": time.time()})
+                        conv_dir.mkdir(parents=True, exist_ok=True)
+                        tmp_c = conv_file.with_name("conversation.json.tmp")
+                        tmp_c.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                        tmp_c.replace(conv_file)
+            except Exception:
+                pass
+            raise AgentCancelled("Execution cancelled by user.")
+        from shape_tools.runner import reset_cancelled
+        reset_cancelled()
+        from workflows.main_agent import MainAgent
         started_at_project_root = (self._active_experiment is None)
         root_conv_path = self.project.dir / "conversation.json"
         prev_root_msgs = 0
@@ -474,9 +501,11 @@ class World:
             NOT an experiment prompt (e.g. 'Drop an egg safely').
         """
         try:
+            if self._cancelled:
+                from ai import AgentCancelled
+                raise AgentCancelled("Execution cancelled by user.")
             from shape_tools.runner import reset_cancelled
             reset_cancelled()
-            self._cancelled = False
             env = Environment(
                 self.project,
                 reporter=self.reporter,

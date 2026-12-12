@@ -873,7 +873,7 @@ svg .lb {
 .m .a code { overflow-wrap: anywhere; word-break: break-word; }
 .m .a pre { max-width: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .m .a pre code { white-space: pre-wrap; }
-.m .a table { display: block; max-width: 100%; overflow-x: auto; }
+.m .a table, .mdv table { display: block; max-width: 100%; overflow-x: auto; }
 .m .a img, .m .a video { max-width: 100%; height: auto; }
 .gl.gl-toggle { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; }
 .gl.gl-toggle i { font-style: normal; font-size: 11px; opacity: .6; }

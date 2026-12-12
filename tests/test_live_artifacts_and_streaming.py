@@ -687,3 +687,295 @@ def test_built_ui_steering_bubble_and_multiturn_alignment():
             browser.close()
     finally:
         srv.shutdown()
+
+
+def test_mid_generation_chat_switching_and_followup_isolation():
+    """Switching between world_setup and a running exp_* follow-up keeps each chat isolated and preserves history."""
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    import socket
+
+    playwright_sync = pytest.importorskip("playwright.sync_api")
+    dist_dir = Path(__file__).resolve().parent.parent / "out" / "renderer"
+    if not (dist_dir / "index.html").is_file():
+        pytest.skip("out/renderer not built")
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+
+    class QuietHandler(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    handler = partial(QuietHandler, directory=str(dist_dir))
+    srv = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+
+    try:
+        with playwright_sync.sync_playwright() as pw:
+            try:
+                browser = pw.chromium.launch()
+            except Exception as exc:
+                pytest.skip(f"Playwright Chromium unavailable: {exc}")
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            errors: list[str] = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.add_init_script(
+                """
+                (() => {
+                  let cb = null;
+                  window.__push = (m) => cb && cb(m);
+                  const WORLD_CHAT = {
+                    id: 'world_setup',
+                    experiment_id: 'world_setup',
+                    chat_id: 'world_setup',
+                    slug: 'rj_switch',
+                    project_slug: 'rj_switch',
+                    is_world: true,
+                    title: 'World: Drop Rig',
+                    prompt: 'Build 10m drop arena',
+                    status: 'complete',
+                    log: [],
+                    answer: { summary: '# Drop Rig Environment\\nHeight: 10 m bay with reference markers.' },
+                    text: '# Drop Rig Environment\\nHeight: 10 m bay with reference markers.',
+                    conversation_messages: [{ role: 'user', content: 'Build 10m drop arena' }],
+                    artifacts: ['design.md', 'world.xml'],
+                    artifacts_list: [{ name: 'design.md', path: 'C:/tmp/rj_switch/design.md', size: 200 }],
+                  };
+                  const EXP_CHAT = {
+                    id: 'exp_01_action',
+                    experiment_id: 'exp_01_action',
+                    chat_id: 'exp_01_action',
+                    slug: 'rj_switch',
+                    project_slug: 'rj_switch',
+                    is_world: false,
+                    title: '10m Jello Drop',
+                    prompt: 'Build 10m drop arena',
+                    status: 'complete',
+                    conversation_messages: [
+                      { role: 'user', content: 'Build 10m drop arena' },
+                      { role: 'user', content: 'continue please' },
+                      { role: 'assistant', content: 'Baseline drop simulation finished.' },
+                      { role: 'user', content: 'why is it low poly?' },
+                      { role: 'assistant', content: 'Real-time MuJoCo proxy meshes were used.' },
+                    ],
+                    log: [
+                      { type: 'user_turn', text: 'Build 10m drop arena', turn: 1, time: 100 },
+                      { type: 'tool', name: 'write_file', args: { path: 'design.md' }, status: 'done', turn: 1, time: 101 },
+                      { type: 'user_turn', text: 'continue please', turn: 2, time: 200 },
+                      { type: 'tool', name: 'run_script', args: { path: 'simulation.py' }, status: 'done', turn: 2, time: 201 },
+                      { type: 'assistant_text', text: 'Baseline drop simulation finished.', turn: 2, time: 205 },
+                      { type: 'user_turn', text: 'why is it low poly?', turn: 3, time: 300 },
+                      { type: 'assistant_text', text: 'Real-time MuJoCo proxy meshes were used.', turn: 3, time: 305 },
+                    ],
+                    artifacts: ['simulation.py'],
+                    artifacts_list: [{ name: 'simulation.py', path: 'C:/tmp/rj_switch/experiments/exp_01_action/simulation.py', size: 300 }],
+                  };
+                  const PROJECTS = [{
+                    slug: 'rj_switch',
+                    name: 'rj_switch',
+                    prompt: 'Build 10m drop arena',
+                    status: 'complete',
+                    has_world: true,
+                    created: 1700000000,
+                    experiments: [EXP_CHAT, WORLD_CHAT],
+                    chats: [EXP_CHAT, WORLD_CHAT],
+                  }];
+                  const emitChat = (expId) => {
+                    const data = expId === 'world_setup' ? WORLD_CHAT : EXP_CHAT;
+                    setTimeout(() => cb && cb({ event: 'result', id: 50, result: { type: 'chat', data } }), 20);
+                  };
+                  window.api = new Proxy({
+                    getBackendStatus: () => Promise.resolve({ ready: true, projects: PROJECTS }),
+                    listProjects: () => Promise.resolve(PROJECTS),
+                    getChat: (_proj, expId) => { emitChat(expId); return Promise.resolve(null); },
+                    send: (cmd, params) => {
+                      if (cmd === 'get_chat') emitChat(params?.experiment_id);
+                      if (cmd === 'build') {
+                        setTimeout(() => {
+                          cb && cb({
+                            event: 'build_started',
+                            id: 77,
+                            data: {
+                              slug: 'rj_switch',
+                              experiment_id: 'exp_01_action',
+                              chat_id: 'exp_01_action',
+                              resumed: true,
+                              prompt: params?.prompt || 'can you do the blender render now',
+                              experiment_prompt: 'Build 10m drop arena',
+                              project_dir: 'C:/tmp/rj_switch',
+                              experiment_path: 'C:/tmp/rj_switch/experiments/exp_01_action',
+                            },
+                          });
+                          cb && cb({
+                            event: 'user_turn',
+                            data: { prompt: params?.prompt || 'can you do the blender render now', turn: 4, time: 400 },
+                          });
+                          cb && cb({
+                            event: 'tool_call',
+                            data: { call_id: 'c_blend', name: 'run_script', args: { path: 'render_blender.py' }, turn: 4, time: 401 },
+                          });
+                        }, 20);
+                      }
+                      return Promise.resolve(1);
+                    },
+                    getComputeConfig: () => Promise.resolve({ configured: false, policy: 'device' }),
+                    onBackendMessage: (fn) => { cb = fn; return () => { cb = null; }; },
+                    removeAllBackendListeners: () => { cb = null; },
+                  }, { get: (t, k) => (k in t ? t[k] : () => Promise.resolve(null)) });
+                })();
+                """
+            )
+            page.goto(f"http://127.0.0.1:{port}/index.html")
+            page.wait_for_timeout(600)
+
+            # Open project -> lands on exp_01_action
+            page.locator(".project-group-header", has_text="rj_switch").click()
+            page.wait_for_timeout(400)
+            initial_bubbles = [b.strip() for b in page.locator("#chat .u .bub").all_inner_texts()]
+            assert initial_bubbles == ["Build 10m drop arena", "continue please", "why is it low poly?"]
+
+            # Send Turn 4 follow-up on exp_01_action (and verify no duplicate bubble even if user_turn echoed)
+            page.locator(".box textarea").fill("can you do the blender render now")
+            page.locator(".box textarea").press("Enter")
+            page.wait_for_timeout(350)
+            live_bubbles = [b.strip() for b in page.locator("#chat .u .bub").all_inner_texts()]
+            assert live_bubbles == [
+                "Build 10m drop arena",
+                "continue please",
+                "why is it low poly?",
+                "can you do the blender render now",
+            ]
+            assert page.locator("#now").count() == 1
+            assert "render_blender.py" in page.locator("#now .lc").inner_text()
+
+            # Switch to world_setup WHILE exp_01_action is still generating Turn 4
+            page.locator(".chat-row", has_text="World: Drop Rig").click()
+            page.wait_for_timeout(350)
+            world_text = page.locator("#chat").inner_text()
+            assert "Drop Rig Environment" in world_text
+            assert "can you do the blender render now" not in world_text
+            assert "To reproduce the run" not in world_text
+            assert page.locator("#now .lc").count() == 0
+
+            # Switch back to exp_01_action in sidebar -> all 3 prior turns + Turn 4 + live tool must remain intact
+            page.locator(".chat-row", has_text="10m Jello Drop").click()
+            page.wait_for_timeout(350)
+            # Duplicate live user_turn for the already-open Turn 4 must not produce a second Turn 4 bubble
+            page.evaluate(
+                """() => {
+                  window.__push({ event: 'user_turn', data: { prompt: 'can you do the blender render now', turn: 4, time: 999 } });
+                }"""
+            )
+            page.wait_for_timeout(150)
+            restored_bubbles = [b.strip() for b in page.locator("#chat .u .bub").all_inner_texts()]
+            assert restored_bubbles == [
+                "Build 10m drop arena",
+                "continue please",
+                "why is it low poly?",
+                "can you do the blender render now",
+            ]
+            assert page.locator("#now").count() == 1
+            assert "render_blender.py" in page.locator("#now .lc").inner_text()
+            assert "Baseline drop simulation finished." in page.locator("#chat").inner_text()
+
+            # Also verify View Live Progress banner from + New experiment restores everything cleanly
+            page.locator(".new-chat-btn").click()
+            page.wait_for_timeout(300)
+            assert page.locator(".background-generating-banner").count() == 1
+            page.locator(".background-generating-banner").click()
+            page.wait_for_timeout(350)
+            banner_bubbles = [b.strip() for b in page.locator("#chat .u .bub").all_inner_texts()]
+            assert banner_bubbles == restored_bubbles
+
+            # Verify status='stopped' and status='error' render cleanly without 'Finished in' or stale report fallback
+            page.evaluate(
+                """() => {
+                  window.__push({ event: 'cancelled', data: { slug: 'rj_switch', experiment_id: 'exp_01_action', chat_id: 'exp_01_action' } });
+                }"""
+            )
+            page.wait_for_timeout(150)
+            page.evaluate(
+                """() => {
+                  window.__push({
+                    event: 'result',
+                    id: 101,
+                    result: {
+                      type: 'chat',
+                      data: {
+                        id: 'exp_02_stopped',
+                        experiment_id: 'exp_02_stopped',
+                        chat_id: 'exp_02_stopped',
+                        slug: 'rj_switch',
+                        project_slug: 'rj_switch',
+                        status: 'stopped',
+                        prompt: 'Build 10m drop arena',
+                        answer: { summary: '# Old Stale Report\\nShould not stamp below failed turn 2.' },
+                        conversation_messages: [
+                          { role: 'user', content: 'Build 10m drop arena' },
+                          { role: 'assistant', content: 'Turn 1 done.' },
+                          { role: 'user', content: 'Cancelled turn 2' }
+                        ],
+                        log: [
+                          { type: 'user_turn', text: 'Build 10m drop arena', turn: 1, time: 100 },
+                          { type: 'assistant_text', text: 'Turn 1 done.', turn: 1, time: 105 },
+                          { type: 'user_turn', text: 'Cancelled turn 2', turn: 2, time: 200 }
+                        ],
+                        artifacts: ['report.md'],
+                        artifacts_list: [{ name: 'report.md', path: 'C:/tmp/rj_switch/experiments/exp_02_stopped/report.md', size: 100 }]
+                      }
+                    }
+                  });
+                }"""
+            )
+            page.wait_for_timeout(200)
+            stopped_txt = page.locator("#chat").inner_text()
+            assert "Stopped. Everything produced so far is kept." in stopped_txt
+            assert "Finished in" not in stopped_txt
+            assert "Old Stale Report" not in stopped_txt
+
+            page.evaluate(
+                """() => {
+                  window.__push({
+                    event: 'result',
+                    id: 102,
+                    result: {
+                      type: 'chat',
+                      data: {
+                        id: 'exp_03_error',
+                        experiment_id: 'exp_03_error',
+                        chat_id: 'exp_03_error',
+                        slug: 'rj_switch',
+                        project_slug: 'rj_switch',
+                        status: 'error',
+                        error: 'Provider HTTP 401',
+                        prompt: 'Build 10m drop arena',
+                        answer: { summary: '# Old Stale Report\\nShould not stamp below failed turn 2.' },
+                        conversation_messages: [
+                          { role: 'user', content: 'Build 10m drop arena' },
+                          { role: 'assistant', content: 'Turn 1 done.' },
+                          { role: 'user', content: 'Errored turn 2' }
+                        ],
+                        log: [
+                          { type: 'user_turn', text: 'Build 10m drop arena', turn: 1, time: 100 },
+                          { type: 'assistant_text', text: 'Turn 1 done.', turn: 1, time: 105 },
+                          { type: 'user_turn', text: 'Errored turn 2', turn: 2, time: 200 }
+                        ],
+                        artifacts: ['report.md'],
+                        artifacts_list: [{ name: 'report.md', path: 'C:/tmp/rj_switch/experiments/exp_03_error/report.md', size: 100 }]
+                      }
+                    }
+                  });
+                }"""
+            )
+            page.wait_for_timeout(200)
+            err_txt = page.locator("#chat").inner_text()
+            assert "Provider HTTP 401" in err_txt
+            assert "Finished in" not in err_txt
+            assert "Old Stale Report" not in err_txt
+            assert errors == []
+            browser.close()
+    finally:
+        srv.shutdown()

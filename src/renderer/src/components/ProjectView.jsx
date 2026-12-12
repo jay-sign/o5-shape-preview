@@ -1056,6 +1056,9 @@ export default function ProjectView({
 
   // ── STATE 0: Experiment Loading (Minimalist circle) ───────────────
 
+  const currentChatExpId = currentChat
+    ? (currentChat.experiment_id || currentChat.chat_id || currentChat.id || null)
+    : null
   const isViewingActiveGeneratingExp = Boolean(
     isGenerating &&
     (
@@ -1066,17 +1069,11 @@ export default function ProjectView({
         (
           (!currentChat && (
             activeChatId === generatingChatId ||
-            generatingChatId === null ||
-            (generatingChatId === 'world_setup' && String(activeChatId || '').startsWith('exp_')) ||
-            (activeChatId === 'world_setup' && String(generatingChatId || '').startsWith('exp_'))
+            (!generatingChatId && !activeChatId)
           )) ||
           (currentChat && (
-            !generatingChatId ||
-            currentChat.experiment_id === generatingChatId ||
-            currentChat.chat_id === generatingChatId ||
-            currentChat.id === generatingChatId ||
-            (generatingChatId === 'world_setup' && String(currentChat.experiment_id || currentChat.id || '').startsWith('exp_')) ||
-            (String(currentChat.experiment_id || currentChat.id || '') === 'world_setup' && String(generatingChatId || '').startsWith('exp_'))
+            (generatingChatId && currentChatExpId === generatingChatId) ||
+            (!generatingChatId && !currentChatExpId)
           ))
         )
       )
@@ -1130,7 +1127,7 @@ export default function ProjectView({
               <span>
                 Generation running in background for <strong>"{livePrompt ? (livePrompt.length > 40 ? livePrompt.slice(0, 40) + '…' : livePrompt) : 'project'}"</strong>
               </span>
-              <span style={{ marginLeft: 'auto', color: '#b9b4aa', fontWeight: 500 }}>
+              <span style={{ marginLeft: 'auto', color: '#b9b4aa', fontWeight: 500, whiteSpace: 'nowrap', flexShrink: 0 }}>
                 View Live Progress →
               </span>
             </div>
@@ -1543,7 +1540,12 @@ export default function ProjectView({
   const status = project?.status || 'unknown'
   const errorMessage = project?.error || ''
 
-  const isLiveSelected = currentTargetSlug === generatingSlug
+  const isLiveSelected = Boolean(
+    currentTargetSlug &&
+    generatingSlug &&
+    currentTargetSlug === generatingSlug &&
+    (!activeChatId || !generatingChatId || activeChatId === generatingChatId)
+  )
   const hasBlend = Boolean(project?.has_blend || currentTarget?.has_blend || (isLiveSelected && liveBlendPath))
   const blendPath = (hasBlend && (project?.blend_path || currentTarget?.blend_path || project?.scene_path || currentTarget?.scene_path)) || (isLiveSelected ? liveBlendPath : null)
   const hasGlb = Boolean(project?.has_glb || currentTarget?.has_glb || (isLiveSelected && liveGlbPath))
@@ -1580,15 +1582,15 @@ export default function ProjectView({
         mode="completed"
         project={mergedProject}
         projectName={currentProjectName}
-        prompt={prompt || livePrompt || ''}
+        prompt={prompt || (isGenerating ? '' : livePrompt) || ''}
         files={project?.files || []}
         projectPath={project?.project_path || currentTarget?.path || project?.path}
         status={resolvedStatus}
         errorMessage={errorMessage}
-        liveLog={liveLog}
+        liveLog={isGenerating ? [] : liveLog}
         savedLog={log}
-        liveText={liveText}
-        livePrompt={livePrompt}
+        liveText={isGenerating ? '' : liveText}
+        livePrompt={isGenerating ? '' : livePrompt}
         duration={duration}
         formatActivity={formatActivity}
         resolveMediaSrc={resolveMediaSrc}

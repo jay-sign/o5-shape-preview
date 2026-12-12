@@ -1076,15 +1076,34 @@ export default function ExperimentPage({
     }
     if (!hasSaved) return markLive(liveLog)
     const seenKeys = new Set()
-    ;(savedLog || []).forEach((e) => {
+    const savedUserTurns = []
+    let lastSavedAsstIdx = -1
+    let lastSavedUserIdx = -1
+    ;(savedLog || []).forEach((e, idx) => {
       if (e.id != null) seenKeys.add(String(e.id))
       if (e.call_id != null) seenKeys.add(String(e.call_id))
       if (e.callId != null) seenKeys.add(String(e.callId))
       if (e.time && e.type) seenKeys.add(`${e.type}_${e.time}`)
+      if (e.type === 'user_turn') {
+        savedUserTurns.push(e)
+        lastSavedUserIdx = idx
+      } else if (e.type === 'assistant_text' && String(e.text || '').trim()) {
+        lastSavedAsstIdx = idx
+      }
     })
+    const lastSavedUserTurn = savedUserTurns.length > 0 ? savedUserTurns[savedUserTurns.length - 1] : null
+    const hasOpenSavedUserTurn = Boolean(lastSavedUserTurn && lastSavedUserIdx > lastSavedAsstIdx)
     const savedSaid = new Set((savedLog || []).filter((e) => e.type === 'assistant_text').map((e) => String(e.text || '').trim()))
     const freshLive = markLive((liveLog || []).filter((e) => {
       if (e.type === 'assistant_text' && savedSaid.has(String(e.text || '').trim())) return false
+      if (e.type === 'user_turn') {
+        const eNorm = String(e.text || e.prompt || '').trim().toLowerCase()
+        if (
+          e.turn != null &&
+          savedUserTurns.some((s) => s.turn != null && Number(s.turn) === Number(e.turn) && String(s.text || s.prompt || '').trim().toLowerCase() === eNorm)
+        ) return false
+        if (hasOpenSavedUserTurn && String(lastSavedUserTurn.text || lastSavedUserTurn.prompt || '').trim().toLowerCase() === eNorm) return false
+      }
       if (e.id != null && seenKeys.has(String(e.id))) return false
       if (e.call_id != null && seenKeys.has(String(e.call_id))) return false
       if (e.callId != null && seenKeys.has(String(e.callId))) return false
@@ -1126,11 +1145,19 @@ export default function ExperimentPage({
     setIsLocallyStopped(false)
   }, [expKey, isRunning])
 
+  const prevRunningForStopRef = useRef(isRunning)
   useEffect(() => {
+    const wasRunning = prevRunningForStopRef.current
+    prevRunningForStopRef.current = isRunning
     if (isRunning) {
       setAttachmentError('')
+      if (!wasRunning) {
+        setIsLocallyStopped(false)
+      }
+    } else if (['done', 'completed', 'complete', 'success'].includes(String(status || '').toLowerCase())) {
+      setIsLocallyStopped(false)
     }
-  }, [isRunning])
+  }, [isRunning, status])
 
   // Auto-dequeue queued messages once they appear in the log (consumed by agent, or when generation finishes)
   useEffect(() => {
@@ -1647,9 +1674,13 @@ export default function ExperimentPage({
         out += '\n'
       }
 
-      const pyScript = (project?.files || []).find((f) => (f.name || f).endsWith('.py'))
-      const scriptName = typeof pyScript === 'string' ? pyScript : pyScript?.name || 'simulation.py'
-      out += 'To reproduce the run:\n\n```bash\npython ' + scriptName + '\n```'
+      const pyScript = (project?.files || []).find((f) => (f.name || f).endsWith('.py')) ||
+        (project?.artifacts_list || []).find((a) => String(a?.name || '').endsWith('.py'))
+      const isWorldSetup = Boolean(project?.is_world || project?.experiment_id === 'world_setup')
+      if (!isWorldSetup && pyScript) {
+        const scriptName = typeof pyScript === 'string' ? pyScript : pyScript?.name || 'simulation.py'
+        out += 'To reproduce the run:\n\n```bash\npython ' + scriptName + '\n```'
+      }
       return out
     }
 
@@ -1818,11 +1849,16 @@ export default function ExperimentPage({
     const WRAPPER_TOOLS = new Set(['run_experiment', 'o5_studio'])
     const liveItems = Array.isArray(liveLog) ? liveLog : []
 
-    // Prefer an active inner/leaf tool over long-running workflow wrappers (run_experiment, etc.)
+    // Prefer the currently executing inner/leaf tool (first running non-wrapper in execution order,
+    // or one with active step_progress detail/progress) over workflow wrappers like run_experiment.
     const runningEntries = liveItems.filter((e) => (
       e.status === 'running' && (e.type === 'tool' || Boolean(e.name || e.tool || e.callId))
     ))
-    const runningLeaf = [...runningEntries].reverse().find((e) => !WRAPPER_TOOLS.has(e.name || e.tool))
+    const runningLeaves = runningEntries.filter((e) => !WRAPPER_TOOLS.has(e.name || e.tool))
+    const runningLeaf =
+      runningLeaves.find((e) => typeof e.progress === 'number' || Boolean(e.detail)) ||
+      runningLeaves[0] ||
+      null
     const latestActivePhase = [...liveItems].reverse().find(
       (e) => e.type === 'phase' && e.active !== false && e.phase !== 'World Ready' && e.progress !== 100
     )
@@ -1999,7 +2035,16 @@ export default function ExperimentPage({
           }
           convMatchCursor = foundAt + 1
         } else if (li >= logScanStart && convMatchCursor >= turns.length) {
-          turns.push(makeTurnFromLog(ut, turns.length))
+          const prevTurn = turns.length > 0 ? turns[turns.length - 1] : null
+          const isDuplicateOpenLiveTurn = Boolean(
+            ut._live &&
+            prevTurn &&
+            !prevTurn.assistantMessage &&
+            normTxt(prevTurn.userMessage?.text) === uNorm
+          )
+          if (!isDuplicateOpenLiveTurn) {
+            turns.push(makeTurnFromLog(ut, turns.length))
+          }
           convMatchCursor = turns.length
         }
       }
@@ -2165,6 +2210,22 @@ export default function ExperimentPage({
     }
 
     // 3. Compile blocks sequentially turn by turn
+    const statusLower = String(status || '').toLowerCase()
+    const isStoppedOrCancelled = !isRunning && (
+      statusLower === 'interrupted' ||
+      statusLower === 'cancelled' ||
+      statusLower === 'stopped' ||
+      isLocallyStopped
+    )
+    const isErrorStatus = !isRunning && (statusLower === 'error' || statusLower === 'failed')
+    const isCompleted = !isRunning && !isStoppedOrCancelled && !isErrorStatus && (
+      statusLower === 'done' ||
+      statusLower === 'completed' ||
+      statusLower === 'complete' ||
+      statusLower === 'success' ||
+      mode === 'completed'
+    )
+
     const turnEnds = []
     turns.forEach((turn, tIdx) => {
       // 3A. User message speech bubble
@@ -2374,8 +2435,9 @@ export default function ExperimentPage({
 
       // 3D. The turn's final message. It is usually already in the log as the last assistant_text entry.
       const lastSaid = [...turn.entries].reverse().find((e) => e.type === 'assistant_text')
+      const allowAnswerFallback = turns.length === 1 || (!isErrorStatus && !isStoppedOrCancelled)
       const closingText = turn.assistantMessage?.text ||
-        (!isRunning && tIdx === turns.length - 1 && !(lastSaid && normTxt(lastSaid.text)) ? answerText : '')
+        (!isRunning && allowAnswerFallback && tIdx === turns.length - 1 && !(lastSaid && normTxt(lastSaid.text)) ? answerText : '')
       const alreadyShown = lastSaid && normTxt(lastSaid.text) === normTxt(closingText)
       if (closingText && !alreadyShown) {
         blocks.push({
@@ -2431,8 +2493,7 @@ export default function ExperimentPage({
     }
 
     // Terminal Stream Blocks: Stopped message vs Completed deliverables
-    const isStoppedOrCancelled = status === 'interrupted' || status === 'cancelled' || isCancelling || isLocallyStopped
-    const isCompleted = !isRunning && !isStoppedOrCancelled && (status === 'done' || status === 'completed' || status === 'success' || mode === 'completed')
+    // (isStoppedOrCancelled, isErrorStatus, isCompleted computed above)
 
     // Footer stats describe the turn that just finished, not the whole experiment
     const lastTurnEntries = turns.length > 0 ? (turns[turns.length - 1].entries || []) : []
@@ -3425,9 +3486,13 @@ export default function ExperimentPage({
               {isRunning && (
                 <div className="lc" role="status" aria-live="polite">
                   <span className="ll">
-                    {isWaitingForInput ? 'Waiting for you' : (activeStep && activeStep.label) || 'Working'}
+                    {isWaitingForInput
+                      ? 'Waiting for you'
+                      : (isCancelling || isLocallyStopped)
+                      ? 'Stopping...'
+                      : (activeStep && activeStep.label) || 'Working'}
                   </span>
-                  {!isWaitingForInput && activeStep && activeStep.detail && <span className="ld">{activeStep.detail}</span>}
+                  {!isWaitingForInput && !isCancelling && !isLocallyStopped && activeStep && activeStep.detail && <span className="ld">{activeStep.detail}</span>}
                   <time>
                     {formatDigitalTimer(elapsedSeconds)}
                     {!isWaitingForInput && activeStep && typeof activeStep.etaSeconds === 'number' && activeStep.etaSeconds > 5
@@ -3484,7 +3549,7 @@ export default function ExperimentPage({
                             >
                               {isHeavy ? (
                                 <span className="oi">
-                                  <ToolIcon name={optIcon || (i === 0 ? 'cloud' : i === 1 ? 'term' : 'close')} />
+                                  <ToolIcon name={optIcon || (/cloud/i.test(optText || '') ? 'cloud' : /local|device|cpu|machine/i.test(optText || '') ? 'term' : i === 0 ? 'cloud' : i === 1 ? 'term' : 'close')} />
                                 </span>
                               ) : (
                                 <kbd>{i + 1}</kbd>

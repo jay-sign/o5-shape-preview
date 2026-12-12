@@ -150,8 +150,11 @@ export default function App() {
   const targetProjectSlugRef = useRef(null)
   const activeChatIdRef = useRef(null)
   const openChatRef = useRef(null)
+  const generatingBaseChatRef = useRef(null)
   const generatingSlugRef = useRef(null)
   const generatingChatIdRef = useRef(null)
+  const navEpochRef = useRef(0)
+  const lastRequestedChatRef = useRef(null)
   const liveLogRef = useRef([])
   const liveTextRef = useRef('')
 
@@ -393,45 +396,78 @@ export default function App() {
                 const expId = targetExp.experiment_id || targetExp.chat_id || targetExp.id || 'world_setup'
                 setActiveChatId(expId)
                 activeChatIdRef.current = expId
+                navEpochRef.current += 1
+                lastRequestedChatRef.current = { epoch: navEpochRef.current, slug: projData.slug, expId }
                 window.api.send('get_chat', { project: projData.slug, experiment_id: expId, chat_id: expId })
               }
             }
           }
         } else if (msg.result?.type === 'chat' || msg.result?.type === 'experiment') {
           const chatData = msg.result.data || msg.result.experiment || msg.result.chat
-          if (chatData?.project_slug) {
-            setTargetProjectSlug(chatData.project_slug)
-          } else if (chatData?.slug) {
-            setTargetProjectSlug(chatData.slug)
+          const resSlug = chatData?.project_slug || chatData?.slug || null
+          const expId = chatData?.experiment_id || chatData?.chat_id || chatData?.id || null
+          const pendingReq = lastRequestedChatRef.current
+          if (pendingReq && expId === pendingReq.expId && (!resSlug || !pendingReq.slug || resSlug === pendingReq.slug)) {
+            const isStale = pendingReq.epoch !== navEpochRef.current
+            lastRequestedChatRef.current = null
+            if (isStale) {
+              setLoadingChatId(null)
+              return
+            }
           }
-          const expId = chatData?.experiment_id || chatData?.chat_id
+          const isRunningThisChat = Boolean(
+            isGeneratingRef.current &&
+            expId &&
+            generatingChatIdRef.current === expId &&
+            (!generatingSlugRef.current || !resSlug || generatingSlugRef.current === resSlug)
+          )
+          const normalizedChatData = isRunningThisChat ? { ...chatData, status: 'generating', error: null } : chatData
+          if (normalizedChatData?.project_slug) {
+            setTargetProjectSlug(normalizedChatData.project_slug)
+            targetProjectSlugRef.current = normalizedChatData.project_slug
+          } else if (normalizedChatData?.slug) {
+            setTargetProjectSlug(normalizedChatData.slug)
+            targetProjectSlugRef.current = normalizedChatData.slug
+          }
           if (expId) {
             setActiveChatId(expId)
+            activeChatIdRef.current = expId
           }
           setOpenChat((prev) => {
-            if (!prev) return chatData
-            const isSameChat = Boolean(
-              (chatData.experiment_id && (prev.experiment_id === chatData.experiment_id || prev.id === chatData.experiment_id)) ||
-              (chatData.chat_id && (prev.chat_id === chatData.chat_id || prev.id === chatData.chat_id)) ||
-              (chatData.id && prev.id === chatData.id)
-            )
-            if (!isSameChat) return chatData
-            return {
-              ...prev,
-              ...chatData,
-              log: (Array.isArray(chatData?.log) && chatData.log.length > 0) ? chatData.log : (prev.log || []),
-              text: chatData?.text || prev.text || '',
-              prompt: chatData?.prompt || prev.prompt || '',
-              files: (Array.isArray(chatData?.files) && chatData.files.length > 0) ? chatData.files : (prev.files || []),
-              artifacts: (Array.isArray(chatData?.artifacts) && chatData.artifacts.length > 0) ? chatData.artifacts : (prev.artifacts || []),
-              conversation_messages: (Array.isArray(chatData?.conversation_messages) && chatData.conversation_messages.length > 0)
-                ? chatData.conversation_messages
-                : (prev.conversation_messages || []),
-              blend_path: chatData?.blend_path || prev.blend_path || null,
-              glb_path: chatData?.glb_path || prev.glb_path || null,
-              has_blend: Boolean(chatData?.blend_path || prev.blend_path || chatData?.has_blend || prev.has_blend),
-              has_glb: Boolean(chatData?.glb_path || prev.glb_path || chatData?.has_glb || prev.has_glb),
+            if (!prev) {
+              openChatRef.current = normalizedChatData
+              if (isRunningThisChat) generatingBaseChatRef.current = normalizedChatData
+              return normalizedChatData
             }
+            const isSameChat = Boolean(
+              (normalizedChatData.experiment_id && (prev.experiment_id === normalizedChatData.experiment_id || prev.id === normalizedChatData.experiment_id)) ||
+              (normalizedChatData.chat_id && (prev.chat_id === normalizedChatData.chat_id || prev.id === normalizedChatData.chat_id)) ||
+              (normalizedChatData.id && prev.id === normalizedChatData.id)
+            )
+            if (!isSameChat) {
+              openChatRef.current = normalizedChatData
+              if (isRunningThisChat) generatingBaseChatRef.current = normalizedChatData
+              return normalizedChatData
+            }
+            const merged = {
+              ...prev,
+              ...normalizedChatData,
+              log: (Array.isArray(normalizedChatData?.log) && normalizedChatData.log.length > 0) ? normalizedChatData.log : (prev.log || []),
+              text: normalizedChatData?.text || prev.text || '',
+              prompt: normalizedChatData?.prompt || prev.prompt || '',
+              files: (Array.isArray(normalizedChatData?.files) && normalizedChatData.files.length > 0) ? normalizedChatData.files : (prev.files || []),
+              artifacts: (Array.isArray(normalizedChatData?.artifacts) && normalizedChatData.artifacts.length > 0) ? normalizedChatData.artifacts : (prev.artifacts || []),
+              conversation_messages: (Array.isArray(normalizedChatData?.conversation_messages) && normalizedChatData.conversation_messages.length > 0)
+                ? normalizedChatData.conversation_messages
+                : (prev.conversation_messages || []),
+              blend_path: normalizedChatData?.blend_path || prev.blend_path || null,
+              glb_path: normalizedChatData?.glb_path || prev.glb_path || null,
+              has_blend: Boolean(normalizedChatData?.blend_path || prev.blend_path || normalizedChatData?.has_blend || prev.has_blend),
+              has_glb: Boolean(normalizedChatData?.glb_path || prev.glb_path || normalizedChatData?.has_glb || prev.has_glb),
+            }
+            openChatRef.current = merged
+            if (isRunningThisChat) generatingBaseChatRef.current = merged
+            return merged
           })
           if (!isGeneratingRef.current) {
             setLiveLog([])
@@ -556,11 +592,13 @@ export default function App() {
           if (!isResumed && !isSameExperiment) {
             setOpenChat(null)
             openChatRef.current = null
+            generatingBaseChatRef.current = null
           } else if (isSameExperiment) {
             setOpenChat((prev) => {
               if (!prev) return prev
               const next = { ...prev, status: 'generating', error: null }
               openChatRef.current = next
+              generatingBaseChatRef.current = next
               return next
             })
           }
@@ -648,6 +686,22 @@ export default function App() {
             setLiveExperimentPath(newExpPath)
             liveExperimentPathRef.current = newExpPath
           }
+          if (generatingBaseChatRef.current) {
+            const cached = generatingBaseChatRef.current
+            const sameProj = cached.slug === reboundSlug || cached.project_slug === reboundSlug
+            const prevId = cached.experiment_id || cached.chat_id || cached.id
+            if (sameProj && (!prevId || prevId === oldExpId)) {
+              generatingBaseChatRef.current = {
+                ...cached,
+                id: newExpId,
+                experiment_id: newExpId,
+                chat_id: newExpId,
+                ...(newExpPath ? { experiment_path: newExpPath } : {}),
+                is_world: Boolean(msg.data?.is_world),
+                ...(msg.data?.title ? { title: msg.data.title } : {}),
+              }
+            }
+          }
           setOpenChat((prev) => {
             if (!prev) return prev
             const sameProj = prev.slug === reboundSlug || prev.project_slug === reboundSlug
@@ -663,6 +717,9 @@ export default function App() {
               ...(msg.data?.title ? { title: msg.data.title } : {}),
             }
             openChatRef.current = updated
+            if (generatingChatIdRef.current === newExpId) {
+              generatingBaseChatRef.current = updated
+            }
             return updated
           })
           setProjects((prev) =>
@@ -718,6 +775,22 @@ export default function App() {
             }
             if (msg.data?.blend_path) setLiveBlendPath(msg.data.blend_path)
             if (msg.data?.glb_path) setLiveGlbPath(msg.data.glb_path)
+          }
+
+          if (generatingBaseChatRef.current) {
+            const cached = generatingBaseChatRef.current
+            const sameProj = cached.slug === updSlug || cached.project_slug === updSlug
+            const prevId = cached.experiment_id || cached.chat_id || cached.id
+            if (sameProj && (!updExpId || !prevId || prevId === updExpId)) {
+              generatingBaseChatRef.current = {
+                ...cached,
+                artifacts_list: nextList,
+                artifacts: nextNames,
+                ...(msg.data?.experiment_path ? { experiment_path: msg.data.experiment_path } : {}),
+                ...(msg.data?.blend_path ? { blend_path: msg.data.blend_path, has_blend: true } : {}),
+                ...(msg.data?.glb_path ? { glb_path: msg.data.glb_path, has_glb: true } : {}),
+              }
+            }
           }
 
           setOpenChat((prev) => {
@@ -918,9 +991,20 @@ export default function App() {
         case 'step_progress':
           setLiveLog((prev) => {
             const list = [...prev]
-            const idx = list.slice().reverse().findIndex((e) =>
-              e.status === 'running' && (msg.data?.call_id ? (e.callId === msg.data.call_id || e.id === msg.data.call_id) : true)
-            )
+            let idx = -1
+            if (msg.data?.call_id) {
+              idx = list.slice().reverse().findIndex((e) =>
+                e.status === 'running' && (e.callId === msg.data.call_id || e.id === msg.data.call_id)
+              )
+            }
+            if (idx === -1 && msg.data?.name) {
+              idx = list.slice().reverse().findIndex((e) =>
+                e.status === 'running' && (e.name === msg.data.name || e.tool === msg.data.name)
+              )
+            }
+            if (idx === -1) {
+              idx = list.slice().reverse().findIndex((e) => e.status === 'running')
+            }
             if (idx !== -1) {
               const actual = list.length - 1 - idx
               list[actual] = {
@@ -1122,6 +1206,8 @@ export default function App() {
           ))
           setLiveLog(updatedLiveLog)
           liveLogRef.current = updatedLiveLog
+          const fallbackBase = generatingBaseChatRef.current
+          generatingBaseChatRef.current = null
           // Refresh projects list and load the completed experiment
           window.api.send('list_projects', {})
 
@@ -1137,7 +1223,12 @@ export default function App() {
                 prev &&
                 (prev.experiment_id === finishedChatId || prev.id === finishedChatId || prev.chat_id === finishedChatId)
               )
-              const base = isSameChat ? prev : {}
+              const cachedSame = Boolean(
+                fallbackBase &&
+                (fallbackBase.slug === finishedSlug || fallbackBase.project_slug === finishedSlug) &&
+                (fallbackBase.experiment_id === finishedChatId || fallbackBase.id === finishedChatId || fallbackBase.chat_id === finishedChatId)
+              )
+              const base = isSameChat ? prev : (cachedSame ? fallbackBase : {})
               const baseLog = Array.isArray(base?.log) ? base.log : []
               const currentText = liveTextRef.current || base.text || msg.data?.text || ''
               const currentPrompt = livePromptRef.current || base.prompt || ''
@@ -1240,6 +1331,8 @@ export default function App() {
           ]
           setLiveLog(updatedLiveLog)
           liveLogRef.current = updatedLiveLog
+          const fallbackBase = generatingBaseChatRef.current
+          generatingBaseChatRef.current = null
           window.api.send('list_projects', {})
 
           if (isWatchingRun && finishedSlug && finishedChatId) {
@@ -1252,7 +1345,12 @@ export default function App() {
                 prev &&
                 (prev.experiment_id === finishedChatId || prev.id === finishedChatId || prev.chat_id === finishedChatId)
               )
-              const base = isSameChat ? prev : {}
+              const cachedSame = Boolean(
+                fallbackBase &&
+                (fallbackBase.slug === finishedSlug || fallbackBase.project_slug === finishedSlug) &&
+                (fallbackBase.experiment_id === finishedChatId || fallbackBase.id === finishedChatId || fallbackBase.chat_id === finishedChatId)
+              )
+              const base = isSameChat ? prev : (cachedSame ? fallbackBase : {})
               const baseLog = Array.isArray(base?.log) ? base.log : []
               const currentPrompt = livePromptRef.current || base.prompt || ''
               const seen = new Set()
@@ -1326,6 +1424,7 @@ export default function App() {
           setGeneratingChatId(null)
           generatingSlugRef.current = null
           generatingChatIdRef.current = null
+          generatingBaseChatRef.current = null
           setLoadingChatId(null)
           if (msg.data?.message && (msg.data.message.includes('disabled') || msg.data.message.includes('offline') || msg.data.message.includes('maintenance'))) {
             setServiceStatus({ enabled: false, message: msg.data.message })
@@ -1420,7 +1519,9 @@ export default function App() {
     const isContinuingOpenChat = Boolean(experimentId && openChatRef.current && openChatId === experimentId)
 
     // 1. Optimistic transition: Immediately switch view to ExperimentPage in running mode
+    navEpochRef.current += 1
     if (!isContinuingOpenChat) {
+      generatingBaseChatRef.current = null
       setOpenChat(null)
       openChatRef.current = null
       setActiveChatId(experimentId || null)
@@ -1434,6 +1535,7 @@ export default function App() {
       setLiveExperimentPath(null)
       liveExperimentPathRef.current = null
     } else {
+      generatingBaseChatRef.current = openChatRef.current
       const keptArtifacts = Array.isArray(openChatRef.current?.artifacts_list) ? openChatRef.current.artifacts_list : []
       setLiveArtifacts(keptArtifacts)
       liveArtifactsRef.current = keptArtifacts
@@ -1443,7 +1545,9 @@ export default function App() {
     }
     setLoadingChatId(null)
     setLiveLog([])
+    liveLogRef.current = []
     setLiveText('')
+    liveTextRef.current = ''
     setLivePrompt(trimmed)
     setLiveFiles(attachments || [])
     livePromptRef.current = trimmed
@@ -1502,6 +1606,7 @@ export default function App() {
   // Open a specific experiment from the sidebar
   const handleOpenChat = useCallback((chat, explicitProjectSlug) => {
     if (!chat) return
+    navEpochRef.current += 1
     const projectSlug = explicitProjectSlug || chat.project_slug || chat.projectSlug || chat.slug || targetProjectSlug
     if (projectSlug) {
       setTargetProjectSlug(projectSlug)
@@ -1513,7 +1618,7 @@ export default function App() {
       activeChatIdRef.current = expId
     }
 
-    // Check if user is clicking the currently generating experiment (including world_setup -> exp_01 rebind)
+    // Check if user is clicking the currently generating experiment
     const activeGen = isGenerating || isGeneratingRef.current
     const activeGenSlug = generatingSlug || generatingSlugRef.current
     const activeGenExpId = generatingChatId || generatingChatIdRef.current
@@ -1523,16 +1628,32 @@ export default function App() {
       projectSlug === activeGenSlug &&
       (
         expId === activeGenExpId ||
-        (activeGenExpId === 'world_setup' && String(expId || '').startsWith('exp_'))
+        (!activeGenExpId && expId === 'world_setup')
       )
     )
 
     if (isThisActiveGeneratingExp) {
-      // Return directly to the live running generation view without fetching partial on-disk log
+      // Return directly to the live running generation view and restore any cached prior chat history
       const openId = openChatRef.current?.experiment_id || openChatRef.current?.chat_id || openChatRef.current?.id || null
-      if (openChatRef.current && openId !== expId) {
-        setOpenChat(null)
-        openChatRef.current = null
+      if (!openChatRef.current || openId !== expId) {
+        const cached = generatingBaseChatRef.current
+        const cachedId = cached?.experiment_id || cached?.chat_id || cached?.id || null
+        const sameCachedProj = cached && (cached.slug === projectSlug || cached.project_slug === projectSlug)
+        if (cached && sameCachedProj && cachedId === expId) {
+          setOpenChat(cached)
+          openChatRef.current = cached
+        } else {
+          setOpenChat(null)
+          openChatRef.current = null
+          if (projectSlug && expId && expId !== 'world_setup') {
+            lastRequestedChatRef.current = { epoch: navEpochRef.current, slug: projectSlug, expId }
+            if (window.api?.getChat) {
+              window.api.getChat(projectSlug, expId)
+            } else {
+              window.api?.send('get_chat', { project: projectSlug, experiment_id: expId, chat_id: expId })
+            }
+          }
+        }
       }
       setLoadingChatId(null)
       setViewMode('project')
@@ -1540,12 +1661,14 @@ export default function App() {
     }
 
     setLoadingChatId(expId)
-    setLiveLog([])
-    liveLogRef.current = []
-    setLivePrompt('')
-    livePromptRef.current = ''
-    setLiveText('')
-    liveTextRef.current = ''
+    if (!activeGen) {
+      setLiveLog([])
+      liveLogRef.current = []
+      setLivePrompt('')
+      livePromptRef.current = ''
+      setLiveText('')
+      liveTextRef.current = ''
+    }
     // If chat already has the full loaded log in memory, use it directly.
     // Otherwise clear openChat so the main view displays the centered loader until get_chat returns.
     if (typeof chat === 'object' && Array.isArray(chat.log) && chat.log.length > 0) {
@@ -1559,6 +1682,7 @@ export default function App() {
     setViewMode('project')
 
     if (projectSlug && expId) {
+      lastRequestedChatRef.current = { epoch: navEpochRef.current, slug: projectSlug, expId }
       if (window.api?.getChat) {
         window.api.getChat(projectSlug, expId)
       } else {
@@ -1609,8 +1733,10 @@ export default function App() {
 
   // Set target project in the prompt bar pill (without opening chat)
   const handleSetTargetProject = useCallback((project) => {
+    navEpochRef.current += 1
     if (!project) {
       setTargetProjectSlug(null)
+      targetProjectSlugRef.current = null
       setActiveChatId(null)
       activeChatIdRef.current = null
       setOpenChat(null)
@@ -1620,6 +1746,7 @@ export default function App() {
     }
     const slug = typeof project === 'string' ? project : project.slug
     setTargetProjectSlug(slug)
+    targetProjectSlugRef.current = slug
     setActiveChatId(null)
     activeChatIdRef.current = null
     setOpenChat(null)
@@ -1629,6 +1756,7 @@ export default function App() {
 
   // Close open chat and return to prompt bar
   const handleCloseChat = useCallback(() => {
+    navEpochRef.current += 1
     setOpenChat(null)
     openChatRef.current = null
     setActiveChatId(null)
@@ -1639,8 +1767,12 @@ export default function App() {
 
   // Start a new chat targeting an existing project
   const handleStartNewChat = useCallback((projectSlug) => {
+    navEpochRef.current += 1
     const slug = projectSlug || targetProjectSlug
-    if (slug) setTargetProjectSlug(slug)
+    if (slug) {
+      setTargetProjectSlug(slug)
+      targetProjectSlugRef.current = slug
+    }
     setActiveChatId(null)
     activeChatIdRef.current = null
     setOpenChat(null)
@@ -1651,8 +1783,10 @@ export default function App() {
 
   // Return to clean home screen without popping file browser
   const handleReturnHome = useCallback(() => {
+    navEpochRef.current += 1
     setSidebarCollapsed(false)
     setTargetProjectSlug(null)
+    targetProjectSlugRef.current = null
     setActiveChatId(null)
     activeChatIdRef.current = null
     setOpenChat(null)
@@ -1806,13 +1940,21 @@ export default function App() {
     setDeleteTarget(null)
 
     if (targetProjectSlug === slug) {
+      navEpochRef.current += 1
       setTargetProjectSlug(null)
+      targetProjectSlugRef.current = null
       setActiveChatId(null)
+      activeChatIdRef.current = null
       setOpenChat(null)
+      openChatRef.current = null
       setLoadingChatId(null)
-      setLiveLog([])
-      setLiveText('')
-      setLiveGlbPath(null)
+      if (!isGenerating && !isGeneratingRef.current) {
+        setLiveLog([])
+        liveLogRef.current = []
+        setLiveText('')
+        liveTextRef.current = ''
+        setLiveGlbPath(null)
+      }
     }
 
     setProjects((prev) => prev.filter((p) => p.slug !== slug))
@@ -1861,6 +2003,12 @@ export default function App() {
     const chatId = activeChatId || openChat?.experiment_id || openChat?.chat_id || undefined
     const filePaths = (files || []).map((f) => (typeof f === 'string' ? f : f?.path)).filter(Boolean)
     try {
+      navEpochRef.current += 1
+      if (openChat && (openChat.slug === slug || openChat.project_slug === slug)) {
+        generatingBaseChatRef.current = openChat
+      } else {
+        generatingBaseChatRef.current = null
+      }
       if (openChat && (openChat.slug === slug || openChat.project_slug === slug) && Array.isArray(openChat.log)) {
         const initialLog = openChat.log.map((entry, idx) => ({
           ...entry,
@@ -1941,14 +2089,31 @@ export default function App() {
 
   const handleOpenBackgroundRun = useCallback(() => {
     if (!isGenerating || !generatingSlugRef.current) return
+    navEpochRef.current += 1
     const genSlug = generatingSlugRef.current
     const genChatId = generatingChatIdRef.current
     setTargetProjectSlug(genSlug)
     targetProjectSlugRef.current = genSlug
     setActiveChatId(genChatId)
     activeChatIdRef.current = genChatId
-    setOpenChat(null)
-    openChatRef.current = null
+    const cached = generatingBaseChatRef.current
+    const cachedId = cached?.experiment_id || cached?.chat_id || cached?.id || null
+    const sameCachedProj = cached && (cached.slug === genSlug || cached.project_slug === genSlug)
+    if (cached && sameCachedProj && cachedId === genChatId) {
+      setOpenChat(cached)
+      openChatRef.current = cached
+    } else {
+      setOpenChat(null)
+      openChatRef.current = null
+      if (genSlug && genChatId && genChatId !== 'world_setup') {
+        lastRequestedChatRef.current = { epoch: navEpochRef.current, slug: genSlug, expId: genChatId }
+        if (window.api?.getChat) {
+          window.api.getChat(genSlug, genChatId)
+        } else {
+          window.api?.send('get_chat', { project: genSlug, experiment_id: genChatId, chat_id: genChatId })
+        }
+      }
+    }
     setLoadingChatId(null)
     setViewMode('project')
   }, [isGenerating])

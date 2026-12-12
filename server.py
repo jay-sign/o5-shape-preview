@@ -1007,6 +1007,7 @@ class Server:
         self.current_run_id: str | None = None
         self._early_guidance: list[dict[str, Any]] = []
         self._early_guidance_run_id: str | None = None
+        self._early_cancel_run_id: str | None = None
         self._early_guidance_lock = threading.Lock()
         self.service_enabled = True
         self.explorer_mgr = ExplorerManager()
@@ -1038,20 +1039,27 @@ class Server:
         return {'started': True, 'workflow_id': workflow_id, 'run_id': run_id, 'job_id': req_id}
 
     def _arm_early_guidance(self, run_id: str) -> None:
-        """Prepare early-steering buffer before emitting build_started."""
+        """Prepare early-steering and early-cancel buffers before emitting build_started."""
         with self._early_guidance_lock:
             self._early_guidance = []
             self._early_guidance_run_id = run_id
+            self._early_cancel_run_id = None
             self.current_run_id = run_id
 
     def _bind_active_env(self, run_id: str, env: Any) -> None:
-        """Atomically bind the active build World and flush any early steering."""
+        """Atomically bind the active build World and flush any early steering or early cancel."""
         with self._early_guidance_lock:
             self.current_env = env
             self.current_run_id = run_id
             pending = list(self._early_guidance) if self._early_guidance_run_id == run_id else []
+            early_cancel = (self._early_cancel_run_id == run_id)
             if self._early_guidance_run_id == run_id:
                 self._early_guidance.clear()
+            if early_cancel:
+                self._early_cancel_run_id = None
+        if early_cancel and env is not None and hasattr(env, 'cancel'):
+            log("Applying buffered early cancel before build loop start")
+            env.cancel()
         if env is not None and hasattr(env, 'inject_guidance'):
             for item in pending:
                 log(f"Flushing buffered early user guidance: {item['message']}")
@@ -1070,6 +1078,8 @@ class Server:
                 unconsumed.extend(self._early_guidance)
                 self._early_guidance.clear()
                 self._early_guidance_run_id = None
+            if self._early_cancel_run_id == run_id:
+                self._early_cancel_run_id = None
         if env is not None and hasattr(env, '_drain_pending_guidance'):
             try:
                 unconsumed.extend(env._drain_pending_guidance() or [])
@@ -2212,10 +2222,15 @@ class Server:
         except Exception:
             pass
 
-        runner = self.current_env
-        if runner is None:
-            emit({'id': req_id, 'result': 'idle'})
-            return
+        with self._early_guidance_lock:
+            runner = self.current_env
+            if runner is None:
+                if self.build_thread is not None and self.build_thread.is_alive() and self._early_guidance_run_id:
+                    self._early_cancel_run_id = self._early_guidance_run_id
+                    emit({'id': req_id, 'result': 'cancelling'})
+                    return
+                emit({'id': req_id, 'result': 'idle'})
+                return
 
         slug = getattr(runner, 'project_slug', None) or getattr(getattr(runner, 'project', None), 'name', 'current')
         log(f"Cancelling simulation: {slug}")
