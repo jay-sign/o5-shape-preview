@@ -18,48 +18,9 @@ Most good engineering and design questions start with *"what would happen if...?
 
 ---
 
-## Key Capabilities in This Preview
+## What Experiments Look Like
 
-### World Creation, Conversion, and Exploration
-- **Procedural 3D Worlds:** Build environments using Blender (`bpy 5.0`) backed by seven geometry-node and procedural asset generators (`shape_tools/generators/` for terrain, rocks, stylized and realistic trees, buildings, clouds, and city layouts), visual look-checks, and calibrated lighting.
-- **2D and Real-World Maps:** Generate 2D mazes, rooms, terrains, and thermal/fluid cutaways (`kernel/world_2d.py`), or pull real road networks and buildings from OpenStreetMap via `cityflow`.
-- **Import and Cross-Form Compilation:** Bring existing `.blend`, `.glb`, MuJoCo `.xml`, or 2D `.png`/`.svg` layouts (`kernel/world_forms.py`). Blender-based worlds compile automatically to MuJoCo MJCF with convex collision decomposition (`coacd`) and terrain heightfields when physics simulation is needed.
-- **Interactive 3D Viewing:** Inspect scenes natively in the Electron UI with the Three.js `SceneViewer` or launch the persistent Blender Explorer (`explorer/`) that preserves lighting and materials during exploration.
-
-### Two Execution Paths: Domain Kits and Open Experiments
-- **Fast Path (Domain Kits and Workflows):** `workflows/registry.py` exposes 37 workflows backed by 17 domain kits (`kits/`), each pairing curated reference assets, constants, typed tools, playbooks, and visual frame audits. Domains include:
-  - Rigid-body & destruction studies (`blender_physics`, `impact`, `chain_reaction`)
-  - Robotics & locomotion (`robot`, `creature_morphology`, `slime`, `soft_creatures`)
-  - Autonomous driving (`driving`, evaluated across 3,500 unseen simulated worlds, reaching 90.6% success on a 500-world matched-difficulty test set)
-  - Urban systems, crowds & epidemics (`city`, `crowd`, `outbreak`, `voting`)
-  - Evolution & emergence (`ecosystem`, `alien`, `origin`, `society`, `village`)
-- **Heavy Path (Open Experiment Pipeline):** For open-ended questions not covered by a preset kit, `run_experiment` coordinates a **Designer** (writes an explicit `experiment.md` contract), a **Worker** (executes guarded Python scripts or compiled solvers and renders artifacts), and a **Reviewer** (audits results against the contract before delivery).
-
-### Simulation, Learning, and Surrogate Libraries
-Real numerical work is performed by four internal libraries in `libs/` alongside fast kernels in `kernel/`:
-
-| Component | Role | Capabilities |
-|---|---|---|
-| `agentforge` | Reinforcement learning & search | PPO, SAC, CMA-ES, genetic algorithms, MAP-Elites, morphology co-evolution, vectorized environments |
-| `cityflow` | Urban & network dynamics | OpenStreetMap ingestion, IDM traffic microsimulation, SUMO bridge, crowd evacuation, epidemic modeling |
-| `evolab` | Artificial life & emergence | Neural-network agent grids, ecological competition, planetary evolution, societal rule tests |
-| `o5_studio` | Reporting & presentation | Publication-styled Matplotlib charts, interactive WebGL/HTML explorers, multi-section reports, `.pptx` decks |
-| `kernel/models/surrogate.py` | PyTorch surrogate modeling | Residual MLP ensembles with uncertainty estimation, active sampling, inverse design, and multi-objective search |
-| `cloud_worker/` | Remote GPU offloading | Packages and dispatches heavier simulation, RL training, and Blender rendering to self-hosted HTTP workers or Kaggle GPUs |
-
-### Safe Experiment Isolation & Provenance
-- **Pinned World Copies:** When an experiment runs physics or scripts against the project world, it pins a hash-verified copy inside its own `world/` subdirectory (`kernel/world_bundle.py`). Modifications happen via non-destructive JSON overlays (`kernel/world_overlay.py`), and `promote_world` asks explicitly before changing the shared project stage.
-- **Guarded Script Execution:** Experiment code runs through `tools/script_guard.py` and `tools/fs_policy.py`, confining file writes cleanly to the active experiment and protecting the pinned world.
-
-### Multi-Provider AI and Desktop Experience
-- Supports configurable AI clients (`ANTIGRAVITY`, `CODEX`, and `GEMINI-WEB`) with OAuth/browser authentication, isolated credential storage in AppData (`ai/config_store.py`, `ai/auth/`), and automatic provider failover.
-- Includes 15 bundled showcase projects under `demos/` spanning fluid and thermal dynamics, soft-tissue chemotaxis, reinforcement learning parkour, multi-agent traffic, social choice studies, custom C++ swarm solvers, and Blender physics scenes.
-
----
-
-## Experiments Built with o5 Shape
-
-Every loop below comes straight from multi-stage experiments inside `o5 Shape`, pairing final renders with the solvers, internal field X-rays, raw physics skeletons, and live WebGL inspectors underneath. Click any preview to open the full HD video.
+The five examples below come from multi-stage runs built inside `o5 Shape`, pairing rendered outputs directly with the solvers, internal field X-rays, raw physics skeletons, and interactive WebGL views underneath. Click any preview to open its full HD video.
 
 ### 1. Rotating an Entire Classroom Under Gravity
 
@@ -110,6 +71,45 @@ Trained across 124 million reinforcement learning steps, a simulated runner spri
 </p>
 
 A 3,388-node sports car chassis lattice is calibrated to withstand 3.382x curb weight on its roof before a 2,600 kg block drops 14 meters onto the cabin at sunset, delivering 1,277.3 kN at peak impact and crushing the roofline by 1.273 m while absorbing 274.8 kJ of plastic energy. Beside the Blender render, the desktop app's interactive WebGL inspector lets you orbit and scrub through the 3D structural lattice directly. Full videos: [`05_car_crush_demo.mp4`](showcase/videos/05_car_crush_demo.mp4) | [`05_car_crush_live_lab.mp4`](showcase/videos/05_car_crush_live_lab.mp4).
+
+---
+
+## Key Capabilities in This Preview
+
+### World Creation, Conversion, and Exploration
+- **Procedural 3D Worlds:** Build environments using Blender (`bpy 5.0`) backed by seven geometry-node and procedural asset generators (`shape_tools/generators/` for terrain, rocks, stylized and realistic trees, buildings, clouds, and city layouts), visual look-checks, and calibrated lighting.
+- **2D and Real-World Maps:** Generate 2D mazes, rooms, terrains, and thermal/fluid cutaways (`kernel/world_2d.py`), or pull real road networks and buildings from OpenStreetMap via `cityflow`.
+- **Import and Cross-Form Compilation:** Bring existing `.blend`, `.glb`, MuJoCo `.xml`, or 2D `.png`/`.svg` layouts (`kernel/world_forms.py`). Blender-based worlds compile automatically to MuJoCo MJCF with convex collision decomposition (`coacd`) and terrain heightfields when physics simulation is needed.
+- **Interactive 3D Viewing:** Inspect scenes natively in the Electron UI with the Three.js `SceneViewer` or launch the persistent Blender Explorer (`explorer/`) that preserves lighting and materials during exploration.
+
+### Two Execution Paths: Domain Kits and Open Experiments
+- **Fast Path (Domain Kits and Workflows):** `workflows/registry.py` exposes 37 workflows backed by 17 domain kits (`kits/`), each pairing curated reference assets, constants, typed tools, playbooks, and visual frame audits. Domains include:
+  - Rigid-body & destruction studies (`blender_physics`, `impact`, `chain_reaction`)
+  - Robotics & locomotion (`robot`, `creature_morphology`, `slime`, `soft_creatures`)
+  - Autonomous driving (`driving`, evaluated across 3,500 unseen simulated worlds, reaching 90.6% success on a 500-world matched-difficulty test set)
+  - Urban systems, crowds & epidemics (`city`, `crowd`, `outbreak`, `voting`)
+  - Evolution & emergence (`ecosystem`, `alien`, `origin`, `society`, `village`)
+- **Heavy Path (Open Experiment Pipeline):** For open-ended questions not covered by a preset kit, `run_experiment` coordinates a **Designer** (writes an explicit `experiment.md` contract), a **Worker** (executes guarded Python scripts or compiled solvers and renders artifacts), and a **Reviewer** (audits results against the contract before delivery).
+
+### Simulation, Learning, and Surrogate Libraries
+Real numerical work is performed by four internal libraries in `libs/` alongside fast kernels in `kernel/`:
+
+| Component | Role | Capabilities |
+|---|---|---|
+| `agentforge` | Reinforcement learning & search | PPO, SAC, CMA-ES, genetic algorithms, MAP-Elites, morphology co-evolution, vectorized environments |
+| `cityflow` | Urban & network dynamics | OpenStreetMap ingestion, IDM traffic microsimulation, SUMO bridge, crowd evacuation, epidemic modeling |
+| `evolab` | Artificial life & emergence | Neural-network agent grids, ecological competition, planetary evolution, societal rule tests |
+| `o5_studio` | Reporting & presentation | Publication-styled Matplotlib charts, interactive WebGL/HTML explorers, multi-section reports, `.pptx` decks |
+| `kernel/models/surrogate.py` | PyTorch surrogate modeling | Residual MLP ensembles with uncertainty estimation, active sampling, inverse design, and multi-objective search |
+| `cloud_worker/` | Remote GPU offloading | Packages and dispatches heavier simulation, RL training, and Blender rendering to self-hosted HTTP workers or Kaggle GPUs |
+
+### Safe Experiment Isolation & Provenance
+- **Pinned World Copies:** When an experiment runs physics or scripts against the project world, it pins a hash-verified copy inside its own `world/` subdirectory (`kernel/world_bundle.py`). Modifications happen via non-destructive JSON overlays (`kernel/world_overlay.py`), and `promote_world` asks explicitly before changing the shared project stage.
+- **Guarded Script Execution:** Experiment code runs through `tools/script_guard.py` and `tools/fs_policy.py`, confining file writes cleanly to the active experiment and protecting the pinned world.
+
+### Multi-Provider AI and Desktop Experience
+- Supports configurable AI clients (`ANTIGRAVITY`, `CODEX`, and `GEMINI-WEB`) with OAuth/browser authentication, isolated credential storage in AppData (`ai/config_store.py`, `ai/auth/`), and automatic provider failover.
+- Includes 15 bundled showcase projects under `demos/` spanning fluid and thermal dynamics, soft-tissue chemotaxis, reinforcement learning parkour, multi-agent traffic, social choice studies, custom C++ swarm solvers, and Blender physics scenes.
 
 ---
 
