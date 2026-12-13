@@ -6,6 +6,62 @@ The long-term goal is a world model capable of building rich, living environment
 
 ---
 
+## Selected Simulations
+
+All previews below come directly from multi-stage experiments generated inside `o5 Shape`. Compact loops play inline; clicking any preview or link opens the web-encoded `.mp4` masters stored in [`showcase/videos/`](showcase/videos/).
+
+### 1. Sunlit Afternoon Classroom
+
+<p align="center">
+  <a href="showcase/videos/01_classroom_spin.mp4">
+    <img src="showcase/previews/01_classroom_spin.gif" width="100%" alt="Sunlit Afternoon Classroom 773-body rigid rotation simulation" />
+  </a>
+</p>
+
+A Japanese classroom built procedurally in Blender (`bpy`) with custom 4K chalkboard art, furniture props, and 773 rigid bodies. Golden-hour sunlight opens cleanly across the desks before the full room rotates and collapses into settled wreckage. Full video: [`01_classroom_spin.mp4`](showcase/videos/01_classroom_spin.mp4).
+
+### 2. Proteus Hunger Test
+
+<p align="center">
+  <a href="showcase/videos/02_proteus_jug_cycles.mp4">
+    <img src="showcase/previews/02_proteus_pair.gif" width="100%" alt="Proteus Hunger Test Cycles render vs cytoplasmic motility X-ray" />
+  </a>
+</p>
+
+Chemotaxis-driven soft-tissue locomotion scaling a tall glass jug to consume trapped bait (98.01% ingested). Synchronized side by side between path-traced Cycles glass refraction (left) and the internal motility X-ray field at 4x speed (right). Full videos: [`02_proteus_jug_cycles.mp4`](showcase/videos/02_proteus_jug_cycles.mp4) | [`02_proteus_motility_xray.mp4`](showcase/videos/02_proteus_motility_xray.mp4).
+
+### 3. Hotel Corridor Swarm
+
+<p align="center">
+  <a href="showcase/videos/03_hotel_corridor_hero.mp4">
+    <img src="showcase/previews/03_hotel_swarm_pair.gif" width="100%" alt="Hotel Corridor Swarm EEVEE render vs 0.062 m spatial hash heatmap" />
+  </a>
+</p>
+
+Five hundred tendril chains pour out of hotel doorways, split cleanly around a marble hallway pillar, and converge on spawned food. After an earlier rigid MuJoCo capsule baseline stalled at 0.21 fps, rewriting the solver with C++ Verlet integration, a 0.05 m baked 3D SDF, and a 0.062 m spatial hash reduced contact checks from 24.50M to 56.1K per substep and hit 79.9 fps. Full videos: [`03_hotel_corridor_hero.mp4`](showcase/videos/03_hotel_corridor_hero.mp4) | [`03_hotel_spatial_hash.mp4`](showcase/videos/03_hotel_spatial_hash.mp4).
+
+### 4. Ruins Runner (PPO Policy vs Raw MuJoCo Rollout)
+
+<p align="center">
+  <a href="showcase/videos/04_ruins_clip_5.mp4">
+    <img src="showcase/previews/04_ruins_runner_pair.gif" width="100%" alt="Ruins Runner 124M PPO forest render vs raw MuJoCo capsule stick rollout" />
+  </a>
+</p>
+
+Side-by-side verification between the Stage 6 rendered forest run (124M PPO training steps, [`clip_5.mp4`](showcase/videos/04_ruins_clip_5.mp4)) and its underlying raw MuJoCo capsule rollout ([`best3_preview.mp4`](showcase/videos/04_ruins_stick_mujoco.mp4)). Keeping the plain stick-physics rollout visible beside the final render shows real trajectory parity, including where current policies catch on the 13 m fallen log barrier. Full videos: [`04_ruins_clip_5.mp4`](showcase/videos/04_ruins_clip_5.mp4) | [`04_ruins_stick_mujoco.mp4`](showcase/videos/04_ruins_stick_mujoco.mp4).
+
+### 5. Car Crush (355 kJ Sunset Impact vs Live Three.js FFD Lab)
+
+<p align="center">
+  <a href="showcase/videos/05_car_crush_demo.mp4">
+    <img src="showcase/previews/05_car_crush_pair.gif" width="100%" alt="Car Crush 355 kJ block drop render vs live Three.js 3,388-node FFD lattice lab" />
+  </a>
+</p>
+
+A 3,388-node Ferrari 458 structural lattice calibrated to 3.382x curb-weight roof resistance before taking a 2,600 kg block dropped 14 m (1,277.3 kN peak force, 1.273 m roof intrusion, 274.8 kJ plastic energy). Left shows the Blender Sunset HDRI drop render; right captures the interactive Three.js trilinear FFD lattice inspector inside the desktop application. Full videos: [`05_car_crush_demo.mp4`](showcase/videos/05_car_crush_demo.mp4) | [`05_car_crush_live_lab.mp4`](showcase/videos/05_car_crush_live_lab.mp4).
+
+---
+
 ## Vision and Core Idea
 
 Most good engineering and design questions start with *"what would happen if...?"*, and the honest way to answer them is to simulate. Normally that requires choosing an engine, modeling an environment, setting up boundary conditions or controllers, running trials, plotting telemetry, and assembling something legible to inspect. That cycle takes days, so many questions go untested.
@@ -73,6 +129,7 @@ o5-shape-preview/
 ├── scripts/            # Packaging hooks (afterPack.cjs) and backend bundling helpers
 ├── shape/              # High-level Scene/Shape modeling API sitting above bpy
 ├── shape_tools/        # 7 procedural geometry-node generators, materials, lighting, film staging, and replay tools
+├── showcase/           # Git-tracked README preview GIF loops and web-optimized HD simulation MP4s
 ├── src/
 │   ├── main/           # Electron main process & Python JSON-lines RPC bridge
 │   ├── preload/        # IPC preload script
